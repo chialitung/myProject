@@ -167,6 +167,7 @@ function controls() {
   previewLink();
   const changed = !!changedSnapshot();
   byId('changed').textContent=changed?'来源或日期有变。下方仍为原快照，重新读取后再选择或生成。':'';
+  byId('reload-settings').disabled = loading || changed || !snapshot;
   byId('provider').disabled=byId('allow-external').disabled=loading || changed;
   for (const button of byId('history').querySelectorAll('button')) button.disabled=loading;
   byId('generate').textContent=changed?'请先重新读取快照':
@@ -242,10 +243,12 @@ function showOutbound() {
 }
 function payload() {
   byId('allow-external').checked = false;
+  byId('model-state').textContent=snapshot.deepseek_enabled ? 'DeepSeek 已启用 · '+snapshot.model : 'DeepSeek 未启用';
+  byId('model-settings').textContent=snapshot.deepseek_enabled ? '更改设置 ↗' : '前往配置 ↗';
   byId('payload').textContent = JSON.stringify(snapshot.redacted,null,2);
   byId('outbound-description').textContent = snapshot.deepseek_enabled ?
     '选择 DeepSeek 后只会发送下列匿名引用、类型、状态、周别、日期、预计及逾期标记。不发送标题、描述、联系人或原始数据。模型：' + snapshot.model :
-    '本地模板不联网。DeepSeek 尚未配置；下方仅供核对潜在外发字段。';
+    '本地模板不联网。DeepSeek 未启用；下方仅供核对可外发字段。';
   byId('provider').options[1].disabled = !snapshot.deepseek_enabled;
   byId('provider').options[1].textContent = snapshot.deepseek_enabled ? 'DeepSeek · 脱敏提炼' : 'DeepSeek · 需启用';
   if (!snapshot.deepseek_enabled) {
@@ -280,9 +283,33 @@ function statusLabel(c) {
   return [c.overdue?'已逾期':'',c.label,c.status_label!==c.label?c.status_label:''].filter(Boolean).join(' · ');
 }
 const expandedRefs = new Set();
-async function updateSelection(refs, ref) {
+async function refreshSelection(refs) {
   const next=await request(api+'/preview','POST',{snapshot_id:snapshot.snapshot_id,selected_refs:refs,selection_only:true});
-  snapshot={...snapshot,...next}; payload(); filterOptions(false);
+  snapshot={...snapshot,...next}; payload();
+}
+// Read only the settings and redacted preview. Never reset the candidate list,
+// take a new project snapshot, or replace work in the editor.
+const reloadSettings=guarded(async()=>{
+  byId('allow-external').checked=false;
+  showOutbound();
+  await refreshSelection(snapshot.selected_refs);
+  announce(snapshot.deepseek_enabled ? '已读取 DeepSeek 设置。使用前请重新核对脱敏字段。' :
+    'DeepSeek 未启用，当前使用本地模板。');
+});
+byId('reload-settings').onclick=reloadSettings;
+if (typeof BroadcastChannel === 'function') {
+  const channel=new BroadcastChannel('tm-board-deepseek');
+  channel.onmessage=({data})=>{
+    if(data!=='changed' || !snapshot) return;
+    if(!loading && !changedSnapshot()) return reloadSettings();
+    byId('allow-external').checked=false;
+    byId('model-state').textContent='DeepSeek 设置已变化，请重新读取设置。';
+    showOutbound();
+    controls();
+  };
+}
+async function updateSelection(refs, ref) {
+  await refreshSelection(refs); filterOptions(false);
   requestAnimationFrame(()=>{
     if(!loading) (byId('candidates').querySelector('input[value="'+ref+'"]') || byId('picked')).focus({preventScroll:true});
   });
@@ -379,6 +406,7 @@ byId('preview').onclick = guarded(async()=>{
   if(capabilities) input.source=byId('source-kind').value;
   snapshot=await request(api+'/preview','POST',input);
   dirty=false; report=null;
+  byId('provider').value='local';
   byId('draft').hidden=true;
   renderOptions();
   byId('pick').focus({preventScroll:true});
@@ -391,7 +419,7 @@ byId('generate').onclick = guarded(async()=>{
   const provider = byId('provider').value;
   const body = {snapshot_id:snapshot.snapshot_id, selected_refs:snapshot.selected_refs, provider,
     payload_hash:snapshot.payload_hash, approve_external: provider==='deepseek' && byId('allow-external').checked};
-  if (provider==='deepseek' && !confirm('确认仅将已核对的匿名结构化字段发送给 DeepSeek？此次请求可能产生费用。')) return;
+  if (provider==='deepseek' && !confirm('确认仅将已核对的匿名结构化字段发送给 DeepSeek（'+snapshot.model+'）？此次请求可能产生费用。')) return;
   byId('allow-external').checked=false; showOutbound();
   announce(provider==='deepseek'?'正在生成周报，请勿重复提交。':'正在读取本地草稿…');
   const current = await request(api,'POST',body,{'Idempotency-Key':crypto.randomUUID()});

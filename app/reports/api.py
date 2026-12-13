@@ -197,6 +197,7 @@ def preview(request: Request, body: Preview):
         fail(str(exc), 422)
     if not body.snapshot_id:
         sid, captured, checksum = ledger.snapshot(facts, view["data"])
+    config = provider.get_config()
     return {
         **({} if body.selection_only else facts),
         "snapshot_id": sid,
@@ -204,9 +205,9 @@ def preview(request: Request, body: Preview):
         "facts_sha256": checksum,
         "selected_refs": [r["ref"] for r in selected],
         "redacted": permitted(selected),
-        "payload_hash": provider.preview_hash(selected),
-        "deepseek_enabled": provider.enabled(),
-        "model": provider.model_name() if provider.enabled() else None,
+        "payload_hash": provider.preview_hash(selected, config),
+        "deepseek_enabled": config.enabled,
+        "model": config.model if config.enabled else None,
     }
 
 
@@ -232,18 +233,20 @@ def create(
         selected = choose(facts, body.selected_refs)
     except ValueError as exc:
         fail(str(exc), 422)
-    if provider.preview_hash(selected) != body.payload_hash:
-        fail("已选条目或模型配置变化，请重新核对预览。")
+    config = provider.get_config()
+    if provider.preview_hash(selected, config) != body.payload_hash:
+        fail("已选条目或 DeepSeek 设置已变化。请点「重新读取设置」，核对脱敏字段后再生成。")
     if body.provider == "deepseek" and not body.approve_external:
         fail("尚未确认脱敏外发内容", 403)
     run_sha = fingerprint(
         [
             checksum,
             body.provider,
-            body.payload_hash,
+            # Local drafts do not depend on credentials, settings or a service restart.
+            body.payload_hash if body.provider == "deepseek" else fingerprint(permitted(selected)),
             provider.PROMPT_VERSION,
             TEMPLATE_VERSION,
-            provider.enabled() if body.provider == "deepseek" else False,
+            config.enabled if body.provider == "deepseek" else False,
         ]
     )
     rid, fresh = ledger.reserve(

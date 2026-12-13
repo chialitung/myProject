@@ -302,9 +302,11 @@ def create_app(db_path=None, timezone=None):
 
     from app.reminders import register
     from app.reports import install
+    from app.deepseek_api import register_deepseek
     from app.update_api import register_updates
 
     register(app, store.path, lambda p: store.read() if p == 1 else None)
     install(app, store.path, store.read)
     register_updates(app, PREFIX, read_body)
+    register_deepseek(app, PREFIX, read_body)
     return app

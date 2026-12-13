@@ -21,6 +21,14 @@
         "sha256": "cc046309535ed8eca4d8bfeae91631432c17f702810bf4075927d59f80b7b648",
         "size": 11884
       },
+      "app/deepseek_api.py": {
+        "sha256": "a3feaae2603d9801ce717f7c0130fd052651404a6db78c60810af9edfbbb101b",
+        "size": 4018
+      },
+      "app/deepseek_config.py": {
+        "sha256": "8487be703547795d510d1f519052d7d24fe2393fa6ad65485259ad713bdd6256",
+        "size": 8156
+      },
       "app/domain/__init__.py": {
         "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "size": 0
@@ -46,8 +54,8 @@
         "size": 3469
       },
       "app/main.py": {
-        "sha256": "88e7919157c272b22ea9293afe07be056552eba396cf6e79b6c2673a04f6dfcd",
-        "size": 12144
+        "sha256": "f8607800f298e6566160fb13b66c061397072fd3875a8161793fe7434c966aeb",
+        "size": 12241
       },
       "app/platform_fs.py": {
         "sha256": "2f5272e9fe53ab03444d71fbf2294abb9793717312b45af0d3ba28078be2b63b",
@@ -86,8 +94,8 @@
         "size": 123
       },
       "app/reports/api.py": {
-        "sha256": "5f4a2fb0f5a438ea099e2e90197f80855e5e8825d7b07e84caf2101bc169844b",
-        "size": 13990
+        "sha256": "9fb3cc960259952c76f8ae60ca6fe74504e6564e329cb81414013279eae09bf0",
+        "size": 14261
       },
       "app/reports/domain.py": {
         "sha256": "6c2707f0c96232672563fda4d71b630bfa4ab1df9e46618958728f8608817069",
@@ -98,8 +106,8 @@
         "size": 15629
       },
       "app/reports/provider.py": {
-        "sha256": "ef00d1ee389d102e98a3050c9372d94e0725bb87470914754eb9c1751ab82e74",
-        "size": 8976
+        "sha256": "7296f0b0f31999526cfc7acc34377173a62b2df3f42adfad9f1a7408895bfb88",
+        "size": 9798
       },
       "app/reports/render.py": {
         "sha256": "26786f9a4d799e9ab56871048327d02d26de23ab4b3455c99eb3751d93426210",
@@ -114,12 +122,12 @@
         "size": 20666
       },
       "app/reports/workspace.html": {
-        "sha256": "4f1c338364743df049a450e4b159eb9a43fb1e804747d4550aeb9de2b816b27b",
-        "size": 21042
+        "sha256": "a10ee95cfa98fa047dac4fef485a9326082eee1c06e76af8ccb340e7f8df2364",
+        "size": 21659
       },
       "app/reports/workspace.js": {
-        "sha256": "d34f40f8bfd3ae04197ea322d46bea73998e1796f2244209b35e25f5521dcad6",
-        "size": 32567
+        "sha256": "2dee4b8824423ab8fdf6a02595cbda049145e3d1ed86ede6cd485a896163d8c7",
+        "size": 33929
       },
       "app/static/board.html": {
         "sha256": "b19f73b47da0472f5cd65d8a90168120bb1d66bc5c5b4067cd902f12cab4ed4e",
@@ -132,6 +140,10 @@
       "app/static/css/settings-data.css": {
         "sha256": "0ea4beb667fcf10db6f29d764965de7f4800a14fa84c8a202df5df0f1ea26dd2",
         "size": 3325
+      },
+      "app/static/css/settings-deepseek.css": {
+        "sha256": "a25f86a0f348d17a228d6e496f251ff34edcd43ee3374a261f6d5fa09831a547",
+        "size": 1745
       },
       "app/static/css/settings-mail.css": {
         "sha256": "bd715830c15a6f945e729bc56ea9ee1d5d966e14cedc6a7f31b309a4312c75df",
@@ -173,6 +185,10 @@
         "sha256": "57774d43c8df79d7443843d83a5f66f5262dea08288c92ce3d925d2ebdc3eef5",
         "size": 14571
       },
+      "app/static/js/settings-deepseek.js": {
+        "sha256": "9affcc0601324ebd95a8b50d2066a8739b6404a254e3e3764b97ec1734660305",
+        "size": 10987
+      },
       "app/static/js/settings-mail.js": {
         "sha256": "a16c16077fe39819ea19623ddebe29f7f41867673a207b2c9ff6183825caa893",
         "size": 18368
@@ -194,8 +210,8 @@
         "size": 1485
       },
       "app/static/settings.html": {
-        "sha256": "3210ff95ba9729f631d50e86911775f7586d9d7ac0ff5c6c85718e9d0b74ebc2",
-        "size": 4402
+        "sha256": "f8553e1faa067f839c0ef91c3c97e92e362457105c87527542f891e1ddcbd9a8",
+        "size": 4902
       },
       "app/update_api.py": {
         "sha256": "35b6a2786a78690573b1cd5fe326cdfd4dcc9ecf81b697f1c53c9d81a4b8f1a2",
@@ -230,7 +246,7 @@
         "size": 24963
       }
     },
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
-  "signature": "ZGTYfwWO5Q/9IqaXihMxYlaeaMKdAe/EZ2+j+0wSNCKCsdJulr720fLOK2knJXaq+CdnjCqeM8QSOO/TvndRCAEDe23/hTKzpRWF3ZRJ+2AUDs5ZX/UliG0pI2bPuC26R9XadCrUcVOx8V6ZV0oBMvyoVKVVrto/NPCXlzdao3C1KVMEiai8H1Um95T2KNKwPqUU/0hal1EyRV5KWl2Pd2Lv4mhBg987cF77UNJFRkWh3Vo539A48NFmmfbjQ+opZpdxO4doj7W0M0pOzSeYVXqQuUdtxJUHGoo56OpayFpWnfehJ1K14tjW9fAr5Tpb93zlgZbhCZ+30QeC0crYE/SZcm8fRJWqygpHbNmzzZzrnF+vogXXD44hY344TzBl6ZsEmYVcsRnSpCtb4Dg2lOed+y1/kT0UOqVH6mQ8xVB02mCGL9H2W7mkSIeoT7+1ytf0Q16jx+zomn/ATcKVNrm4ccSAaN1gKhrR+XkK4YjX/AEb6D/4J4139G9uE/18"
+  "signature": "Z9KTNq60fdi0Ln7jCABqFc8GO26e9s4IV8a9CMBNdp4nhe0OpAL/D2SAMFv68pNel5JndEMd53A02AXJ7Y6qu4DdIZc2/zcSncWQgMsI/7YIj1gOfoK4pDsZKG032Jx+hVwYaYLm8nep5RzgLqQtx5ZCSrAFIlm0jgHTkY5O0cMGqvm2J/RUi/ssowN4YZLI6CzdTl4ieertHpgjS01/fxmEKkbkVj/Gqxk23aZPp3WgQhHAz0mGx9sOkQUJi/tSzZ9Po6Nrv3lnxmC5Di86zjxtHcK3eIpkpBUMI3W0pZSmVh4H7AatbI/zHNi5ONcNCRXd3KX5+lgDNmI9LwqklG018RdftumNxjmALSx8dl/urZqf9CUtjD5z+qpWOKEsxeL74dfUc/5FaX8NcLq0/n5vyt/557KS0oJ8E4Wo00x9DCmbI1yXhlcdQ0PEV2HYZy7Tm40W9bozt35AmJ/5/yB6Wp0Wh8z7XiJNf5Edho7rpCvjaf13xMEmORksVVIH"
 }

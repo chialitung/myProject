@@ -1,7 +1,6 @@
 """One approved, fully structured request. No raw board text reaches the model."""
 
 import json
-import os
 import re
 import time
 from datetime import UTC, datetime
@@ -9,6 +8,8 @@ from email.utils import parsedate_to_datetime
 from unicodedata import category, normalize
 
 import httpx
+
+from app.deepseek_config import get_config
 
 from .domain import canonical, clipped, fingerprint, permitted
 
@@ -32,21 +33,10 @@ RULES = (
 )
 
 
-def model_name():
-    return os.environ.get("TM_BOARD_DEEPSEEK_MODEL", "").strip()
-
-
-def enabled():
-    return bool(
-        os.environ.get("TM_BOARD_DEEPSEEK_ENABLED") == "1"
-        and os.environ.get("DEEPSEEK_API_KEY", "").strip()
-        and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", model_name())
-    )
-
-
-def payload(selected):
-    return {
-        "model": model_name(),
+def payload(selected, config=None):
+    config = config if config is not None else get_config()
+    data = {
+        "model": config.model,
         "stream": False,
         "max_tokens": 1536,
         "response_format": {"type": "json_object"},
@@ -55,10 +45,20 @@ def payload(selected):
             {"role": "user", "content": canonical(permitted(selected))},
         ],
     }
+    if config.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}:
+        data["thinking"] = {"type": "disabled"}
+    return data
 
 
-def preview_hash(selected):
-    return fingerprint(payload(selected))
+def _approval_hash(data, config):
+    # The store's opaque revision also changes on key rotation. Keep credentials
+    # out of both the outbound JSON and the report ledger.
+    return fingerprint([data, config.enabled, config.source, config.revision])
+
+
+def preview_hash(selected, config=None):
+    config = config if config is not None else get_config()
+    return _approval_hash(payload(selected, config), config)
 
 
 def _unique(pairs):
@@ -137,17 +137,21 @@ def _delay(value):
 
 def generate(selected, local, expected_hash, *, transport=None):
     """Always return an editable local fallback. Only operate on a reviewed payload."""
-    data = payload(selected)
+    config = get_config()
+    data = payload(selected, config)
     audit = {
         "provider": "local",
-        "model": data["model"],
+        "model": config.model if config.enabled else None,
         "prompt_version": PROMPT_VERSION,
         "attempts": 0,
-        "payload_hash": fingerprint(data),
+        "payload_hash": _approval_hash(data, config),
         "evidence": {},
     }
-    if not selected or not enabled() or expected_hash != audit["payload_hash"]:
-        return local, {**audit, "fallback_reason": "模型未启用、输入为空或外发范围已变化"}
+    changed = "DeepSeek 设置或外发范围已变化。请重新读取设置，核对脱敏字段后再生成。"
+    if expected_hash != audit["payload_hash"]:
+        return local, {**audit, "fallback_reason": changed}
+    if not selected or not config.enabled or not config.api_key:
+        return local, {**audit, "fallback_reason": "未选取记录或 DeepSeek 未启用，已生成本地稿。"}
     reason = "模型响应不符合约束"
     started = time.monotonic()
     try:
@@ -156,12 +160,18 @@ def generate(selected, local, expected_hash, *, transport=None):
         ) as client:
             for attempt in range(2):
                 remaining = 90 - (time.monotonic() - started)
-                if remaining <= 1 or not enabled() or model_name() != data["model"]:
+                if remaining <= 1:
+                    reason = "模型请求超时"
+                    break
+                # Recheck the immutable snapshot before every attempt, including
+                # after a retry delay. Never silently substitute another key.
+                if get_config() != config:
+                    reason = changed
                     break
                 audit["attempts"] += 1
                 retry = 1
                 try:
-                    headers = {"Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"].strip()}
+                    headers = {"Authorization": "Bearer " + config.api_key}
                     with client.stream(
                         "POST", ENDPOINT, json=data, headers=headers, timeout=min(35, remaining)
                     ) as res:

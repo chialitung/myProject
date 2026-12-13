@@ -11,6 +11,8 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;color:var(--ink)}
 header{background:#123942;color:#fff;padding:15px 0;border-bottom:3px solid #47b496}main,header>div{width:min(1176px,94vw);margin:auto}
 header a{color:#cde8e0;text-decoration:none}header a:hover{text-decoration:underline}header>div,.row,.buttons{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header nav,.model-tools{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap}
+header nav{font-size:14px}.model-tools{margin-top:8px}.model-tools a,.model-tools button{text-underline-offset:3px}
 header>div,.row{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:20px;margin-bottom:6px}
 h3{font-size:16px;margin:15px 0 7px}a{color:var(--teal)}small,.muted{font-size:14px;color:var(--muted)}
 button,input,textarea,select{font:inherit;color:inherit;min-width:0}
@@ -31,7 +33,7 @@ summary{cursor:pointer;color:var(--teal);font-weight:600}
 #setup .forms input,#setup .forms select{width:100%;height:44px}
 #source,.week-note{margin-top:7px}
 .week-note{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px}
-.week-note button{font-size:14px;color:var(--teal);background:none;padding:0;border:none;text-decoration:underline;text-underline-offset:3px}
+.week-note button,.model-tools button{font-size:14px;font-weight:500;color:var(--teal);background:none;padding:0;border:none;text-decoration:underline;text-underline-offset:3px}
 .story{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .story>div{display:flex;gap:12px;align-items:center;line-height:1.5}.story small{display:block;margin-top:2px}
 .mini{width:80px;height:45px;flex:none;border:1px solid #c6d8df;border-radius:5px;background:
@@ -176,7 +178,9 @@ textarea{display:block;min-height:54px;resize:vertical}.editor textarea{field-si
 <script defer src="/reports/workspace.js"></script>
 </head>
 <body>
-<header><div><h1>周报中心</h1><a href="/">返回项目看板 →</a></div></header>
+<header><div><h1>周报中心</h1><nav aria-label="周报导航">
+<a href="/settings#deepseek" target="_blank" rel="noopener">DeepSeek 设置 ↗</a>
+<a href="/">返回项目看板 →</a></nav></div></header>
 <main>
 <p id="message" role="status" aria-live="polite"></p>
 <section id="setup">
@@ -219,6 +223,11 @@ textarea{display:block;min-height:54px;resize:vertical}.editor textarea{field-si
 <div class="forms">
 <label>生成方式<select id="provider"><option value="local">本地模板 · 不联网</option><option value="deepseek" disabled>DeepSeek · 需启用</option></select></label>
 <button id="generate" class="primary">生成草稿</button>
+</div>
+<div class="model-tools muted">
+<span id="model-state" role="status"></span>
+<a id="model-settings" href="/settings#deepseek" target="_blank" rel="noopener">前往配置 ↗</a>
+<button id="reload-settings" type="button">重新读取设置</button>
 </div>
 <details id="outbound" class="details">
 <summary>核对脱敏范围</summary>

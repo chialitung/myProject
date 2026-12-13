@@ -17,7 +17,7 @@ GROUPS = {
     "": """.gitattributes .gitignore LICENSE README.md RELEASE.md 交付清单.md
            requirements.lock start-linux.sh start-windows.bat start_board.py update_core.py
            release-update.json make_update_manifest.py verify_release.py""",
-    "app/": "__init__.py __main__.py layout.py main.py platform_fs.py update_api.py",
+    "app/": "__init__.py __main__.py deepseek_api.py deepseek_config.py layout.py main.py platform_fs.py update_api.py",
     "app/api/": "__init__.py",
     "app/db/": "__init__.py mapper.py",
     "app/domain/": "__init__.py checks.py commands.py",
@@ -26,10 +26,10 @@ GROUPS = {
     "app/reports/": """__init__.py api.py domain.py ledger.py provider.py render.py source.py
                         weekly.html workspace.html workspace.js""",
     "app/static/": "board.html settings.html",
-    "app/static/css/": """board.css settings-data.css settings-mail.css settings-preferences.css
+    "app/static/css/": """board.css settings-data.css settings-deepseek.css settings-mail.css settings-preferences.css
                           settings-update.css settings.css theme.css""",
     "app/static/js/": """board.js marked.js preferences.js repository.js settings-data.js
-                         settings-mail.js settings-preferences.js settings-update.js settings.js theme.js""",
+                         settings-deepseek.js settings-mail.js settings-preferences.js settings-update.js settings.js theme.js""",
     "migrations/": "env.py",
     "migrations/versions/": "v001_board.py",
 }

@@ -24,6 +24,8 @@
 !/app/api/__init__.py
 !/app/db/__init__.py
 !/app/db/mapper.py
+!/app/deepseek_api.py
+!/app/deepseek_config.py
 !/app/domain/__init__.py
 !/app/domain/checks.py
 !/app/domain/commands.py
@@ -52,6 +54,7 @@
 !/app/static/board.html
 !/app/static/css/board.css
 !/app/static/css/settings-data.css
+!/app/static/css/settings-deepseek.css
 !/app/static/css/settings-mail.css
 !/app/static/css/settings-preferences.css
 !/app/static/css/settings-update.css
@@ -62,6 +65,7 @@
 !/app/static/js/preferences.js
 !/app/static/js/repository.js
 !/app/static/js/settings-data.js
+!/app/static/js/settings-deepseek.js
 !/app/static/js/settings-mail.js
 !/app/static/js/settings-preferences.js
 !/app/static/js/settings-update.js
