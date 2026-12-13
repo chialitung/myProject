@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周报中心 · 项目进展看板</title>
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/theme.css">
+<style>
+:root{--ink:#183446;--muted:#506d7d;--line:#d9e4e8;--teal:#006b58;--white:#fff;--bg:#f4f7f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;color:var(--ink)}
+header{background:#123942;color:#fff;padding:15px 0;border-bottom:3px solid #47b496}main,header>div{width:min(1176px,94vw);margin:auto}
+header a{color:#cde8e0;text-decoration:none}header a:hover{text-decoration:underline}header>div,.row,.buttons{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header>div,.row{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:20px;margin-bottom:6px}
+h3{font-size:16px;margin:15px 0 7px}a{color:var(--teal)}small,.muted{font-size:14px;color:var(--muted)}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
+button,a.btn,input,textarea,select{border:1px solid #bbced3;background:#fff;border-radius:7px;padding:8px 12px}
+button,a.btn{cursor:pointer;font-weight:600;display:inline-block;text-decoration:none;white-space:nowrap}
+button:hover,a.btn:hover{border-color:var(--teal);color:var(--teal)}
+button.primary{background:var(--teal);border-color:var(--teal);color:white}
+button.primary:hover{background:#004f42}
+button:disabled{opacity:.55;cursor:not-allowed}
+[hidden]{display:none!important}input[type=checkbox]{accent-color:var(--teal);width:18px;height:18px;vertical-align:middle}
+main{padding-bottom:50px;overflow-wrap:anywhere}section{scroll-margin-top:70px}section,details.history{background:white;margin:18px 0;padding:22px 25px;border:1px solid var(--line);border-radius:12px}
+summary{cursor:pointer;color:var(--teal);font-weight:600}
+.details{margin:15px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;font-size:13px;background:var(--bg);padding:15px}
+.forms{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin-top:12px}.forms label{display:grid;gap:4px}
+.forms button{min-height:44px}
+#setup .forms label{flex:1 1 175px}#setup .forms label:first-child{flex-basis:222px}
+#setup .forms button,#generate{padding-inline:22px}
+#setup .forms input,#setup .forms select{width:100%;height:44px}
+#source,.week-note{margin-top:7px}
+.week-note{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px}
+.week-note button{font-size:14px;color:var(--teal);background:none;padding:0;border:none;text-decoration:underline;text-underline-offset:3px}
+.story{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.story>div{display:flex;gap:12px;align-items:center;line-height:1.5}.story small{display:block;margin-top:2px}
+.mini{width:80px;height:45px;flex:none;border:1px solid #c6d8df;border-radius:5px;background:
+  linear-gradient(#49606c,#49606c) 6px 6px/40px 3px,
+  linear-gradient(#eb7b22,#eb7b22) 42px 12px/2px 25px,
+  linear-gradient(var(--theme-stage-product,#9bb5de),var(--theme-stage-product,#9bb5de)) 6px 15px/28px 4px,
+  linear-gradient(var(--theme-stage-dev,#128575),var(--theme-stage-dev,#128575)) 25px 23px/36px 4px,
+  linear-gradient(var(--theme-stage-ui,#8670b8),var(--theme-stage-ui,#8670b8)) 48px 31px/23px 4px,#f6fafc;background-repeat:no-repeat}
+.mini.three{background:
+  linear-gradient(#49606c,#49606c) 6px 6px/55px 3px,
+  linear-gradient(#dce6ec,#dce6ec) 6px 14px/20px 13px,
+  linear-gradient(var(--mini-top,#128575) 2px,var(--mini-fill,#ccebe0) 2px) 29px 14px/20px 13px,
+  linear-gradient(#dce6ec,#dce6ec) 52px 14px/20px 13px,
+  linear-gradient(#ccebe0,#ccebe0) 6px 30px/32px 8px,
+  linear-gradient(#f9ddbf,#f9ddbf) 40px 30px/32px 8px,#f6fafc;background-repeat:no-repeat}
+#message:not(:empty){position:sticky;top:8px;z-index:2;background:#e0f3eb;color:#105644;padding:10px 16px;border:1px solid #bddbce;border-radius:10px;margin:14px 0 0}
+#message.error:not(:empty),.warning:not(:empty){color:#83360d;background:#fff4df;border-color:#ebcc96}
+.warning:not(:empty){padding:10px 14px;border-radius:6px;margin:13px 0}
+.list{max-height:385px;overflow:auto;margin-bottom:12px;scrollbar-gutter:stable}
+.candidate{position:relative;border-top:1px solid var(--line)}
+.candidate label{display:grid;grid-template-columns:25px minmax(0,1fr);gap:6px;padding:8px;cursor:pointer}
+.candidate strong,.candidate small{display:block;overflow-wrap:anywhere}
+.candidate label strong{padding-right:54px}
+.candidate .meta{display:flex;gap:2px 10px;flex-wrap:wrap;font-size:13px;color:#345963;line-height:1.4}
+.candidate .toggle{position:absolute;top:4px;right:6px;padding:3px 8px;font-size:13px}
+.candidate:not(.expanded) label strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.candidate:not(.expanded) .abstract{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.candidate .swap{display:grid;gap:6px;padding:10px;background:#fff4df;color:#793710;font-size:14px}
+.swap button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.audit-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;margin:8px 0}
+.audit-table th,.audit-table td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:5px 3px}
+.audit-table th:nth-child(3){width:36%}.audit-table th:last-child{width:26%}
+.audit-table th{color:#345963;background:var(--bg)}
+.tag{background:#e7f3ee;color:#00634e;font-weight:600;font-size:13px;padding:3px 9px;border-radius:5px}
+.editor label{display:grid;font-weight:600;gap:4px;min-width:0;margin-top:9px}
+.editor label>span,.edit-meta{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.editor h3{font-size:17px;padding-top:14px;border-top:1px solid var(--line)}
+.editor h3 span{font-size:14px;color:var(--teal);margin-right:10px}
+.editor input,.editor textarea{font-weight:400;width:100%}
+textarea{display:block;min-height:54px;resize:vertical}.editor textarea{field-sizing:content;max-height:12em}
+.weeks,.risks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.risks{grid-template-columns:repeat(2,minmax(0,1fr))}
+.editor article{border:1px solid var(--line);border-radius:9px;background:#fafcfd;padding:12px 14px;min-width:0}
+.editor article h4{margin:0 0 6px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font-size:17px}
+.editor h4 small{font-weight:400;font-variant-numeric:tabular-nums}
+.editor [data-group="1"]{box-shadow:inset 0 3px var(--teal);background:#f2faf7}
+.editor [data-group="resolved"]{background:#f1f8f5}.editor [data-group="open"]{background:#fff8ee}
+.edit-row{border-top:1px solid var(--line);margin-top:8px;padding-top:9px}
+.edit-row label,.edit-row summary,.schedule,.snapshot-meta{font-size:14px}
+.edit-row textarea{min-height:40px;padding:7px 9px;font-size:15px;line-height:1.5}
+.edit-row strong,.edit-row small{display:block;overflow-wrap:anywhere}
+.edit-row details{margin-top:6px}.edit-row details p{font-size:14px;margin-top:5px}
+.edit-row .review,.late{color:#934208}
+.schedule,.snapshot-meta{margin-top:6px;color:var(--muted)}
+.schedule>div{max-height:320px;overflow:auto}.schedule dl{margin:6px 0 0}
+.schedule dt{font-weight:600;color:var(--ink)}.schedule dd{margin:0 0 6px;font-variant-numeric:tabular-nums}
+.check{font-size:14px;line-height:1.6;background:var(--bg);padding:10px 14px;border-radius:7px}
+.check p{margin-top:5px}
+.buttons{margin:14px 0 0}
+#versions a{margin-right:15px}.history-entry{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.candidate:has(:checked){background:#edf7f3;box-shadow:inset 3px 0 var(--teal)}
+.candidate:hover{background:#e3f2eb}
+.candidate small{line-height:1.35;margin-top:3px}
+.candidate .abstract{white-space:pre-line}
+:focus-visible{outline:3px solid #287b86;outline-offset:2px}
+.candidate:focus-within{outline:2px solid #287b86;outline-offset:-2px}
+.filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.filter input[type=search]{flex:1 1 220px}
+#summary{font-variant-numeric:tabular-nums;color:#174f46;font-weight:600}
+.warning summary{color:inherit}.warning ul{max-height:10em;overflow:auto;padding-left:1.4em;margin:6px 0}
+.warning p+details{margin-top:4px}
+#workflow{flex:1 0 220px;font-size:14px;color:var(--muted)}
+#workflow[data-alert=true],#week-range[data-alert=true],.field-info.limit{color:#934208}
+.output{display:flex;gap:4px 14px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-top:16px}
+.output label{font-size:14px;cursor:pointer}
+#artifact{color:#345963;font-size:14px;overflow-wrap:anywhere}
+.field-info{font-size:13px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.editor [aria-invalid=true]{border-color:#ac451d}
+.editor input,.editor textarea{scroll-margin:90px 0 165px}
+.history-entry button{flex:none}.history-entry>span{min-width:0}
+#pick,#draft{scroll-margin-top:18px}
+#message:not(:empty)~#draft,#message:not(:empty)~#pick{scroll-margin-top:90px}
+
+#actions{position:sticky;bottom:0;padding:12px 0;background:white;border-top:1px solid var(--line);z-index:1}
+#actions a[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+#source,#origin{overflow-wrap:anywhere}
+.edit-row label,.forms label{min-width:0}
+/* Paper, ink and one guiding mark. Selection uses the checkbox instead of
+   tinting entire lists; amber/green describe risk rather than theme state. */
+:root[data-theme="cranberry"]{
+  --ink:var(--theme-ink);--muted:var(--theme-muted);--line:var(--theme-line);
+  --teal:var(--theme-secondary);--bg:var(--theme-bg);
+  --mini-top:var(--theme-primary);--mini-fill:var(--theme-neutral)
+}
+[data-theme="cranberry"] header{background:var(--theme-paper);color:var(--ink);border-color:transparent;box-shadow:0 1px var(--line)}
+[data-theme="cranberry"] header h1{display:flex;align-items:center;gap:12px}
+[data-theme="cranberry"] header h1::before{content:"";height:.9em;width:3px;border-radius:1px;background:var(--theme-primary)}
+[data-theme="cranberry"] header a{color:var(--theme-secondary)}
+[data-theme="cranberry"] :is(a,summary):hover{color:var(--theme-primary-text)}
+[data-theme="cranberry"] .history>summary{color:var(--ink)}
+[data-theme="cranberry"] .history>summary:hover{color:var(--theme-primary-text)}
+[data-theme="cranberry"] .history>summary::marker{color:var(--theme-muted)}
+[data-theme="cranberry"] :is(button,a.btn,input,textarea,select,.mini){border-color:var(--theme-control)}
+[data-theme="cranberry"] .mini{background-color:var(--theme-accent-wash)}
+[data-theme="cranberry"] :is(input,textarea,select):enabled:hover{border-color:var(--theme-muted)}
+[data-theme="cranberry"] input[type=checkbox]{accent-color:var(--theme-primary)}
+[data-theme="cranberry"] button.primary{background:var(--theme-primary);border-color:var(--theme-primary)}
+[data-theme="cranberry"] button.primary:enabled:hover{background:var(--theme-primary-hover);border-color:var(--theme-primary-hover)}
+[data-theme="cranberry"] button.primary:enabled:active{background:var(--theme-primary-text)}
+[data-theme="cranberry"] :is(button:enabled:not(.primary),a.btn:not([aria-disabled=true])):hover{background:var(--theme-accent-wash);color:var(--theme-primary-text);border-color:var(--theme-accent-border)}
+[data-theme="cranberry"] :is(button:disabled,#actions a[aria-disabled=true]){color:var(--muted);opacity:1;background:var(--theme-neutral);border-color:var(--line)}
+[data-theme="cranberry"] :is(.candidate .meta,.audit-table th,#artifact){color:var(--muted)}
+[data-theme="cranberry"] :is(.tag,#summary){color:var(--theme-secondary)}
+[data-theme="cranberry"] .tag{background:var(--theme-neutral)}
+[data-theme="cranberry"] #message:not(.error):not(:empty){background:var(--theme-paper);color:var(--ink);border-color:var(--line);box-shadow:0 3px 12px rgba(var(--theme-ink-rgb),.07)}
+[data-theme="cranberry"] .editor h3 span{color:var(--theme-primary-text)}
+[data-theme="cranberry"] .editor article{background:var(--theme-accent-wash)}
+[data-theme="cranberry"] .editor article[data-group="1"]{background:var(--theme-paper);box-shadow:inset 0 2px var(--theme-primary)}
+[data-theme="cranberry"] .editor [data-group="resolved"] h4{color:#1B6756}
+[data-theme="cranberry"] .editor [data-group="open"] h4{color:#905115}
+[data-theme="cranberry"] .candidate:has(:checked){background:var(--theme-accent-wash);box-shadow:none}
+[data-theme="cranberry"] .candidate:hover{background:var(--theme-neutral)}
+[data-theme="cranberry"] :is(:focus-visible,.candidate:focus-within){outline-color:var(--theme-focus);outline-width:2px}
+[data-theme="cranberry"] :is(input:not([type=checkbox]),textarea,select):focus-visible{outline-offset:-1px}
+[data-theme="cranberry"] .editor [aria-invalid=true]{border-color:#ac451d}
+@media (forced-colors:active){
+  .candidate:has(:checked){border-inline-start:3px solid Highlight}
+  .editor article[data-group="1"]{border-top:3px solid Highlight}
+}
+@media(max-width:900px){.weeks,.risks{grid-template-columns:1fr}.edit-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.edit-row>:not(label){grid-column:1/-1}}
+@media(max-width:760px){section,details.history{padding:14px}.forms label{width:100%}.buttons{gap:8px}#actions>*{font-size:14px}#actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0}
+#workflow{grid-column:1/-1}
+#actions>*{text-align:center}#workflow{text-align:left}#actions .btn,#actions button{padding:6px 9px;white-space:normal}.candidate label{gap:4px;padding:7px 4px}.candidate .meta{column-gap:7px}.audit-table{font-size:13px}
+.forms{gap:10px}.story{grid-template-columns:1fr}.story small{font-size:13px}.mini{zoom:.85}
+#setup .forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#setup .forms label:first-child,#preview{grid-column:1/-1}
+#setup input[type=date]{padding-inline:5px;font-size:14px}#setup .forms label{font-size:14px}.row{gap:6px 12px}
+.editor article{padding:10px}.weeks,.risks{gap:10px}.output{display:grid}}
+@media(max-width:540px){.edit-row{grid-template-columns:1fr}}
+@media(max-width:365px){#setup .forms{grid-template-columns:minmax(0,1fr)}.mini{display:none}#actions .btn,#actions button{padding:6px 3px;font-size:13px}}
+</style>
+<script defer src="/static/js/preferences.js"></script>
+<script defer src="/reports/workspace.js"></script>
+</head>
+<body>
+<header><div><h1>周报中心</h1><a href="/">返回项目看板 →</a></div></header>
+<main>
+<p id="message" role="status" aria-live="polite"></p>
+<section id="setup">
+<div class="row"><h2>1 · 选择汇报周与数据来源</h2><span id="timezone" class="muted"></span></div>
+<div class="forms">
+<label>数据来源<select id="source-kind" aria-describedby="source" disabled>
+<option value="project_json" disabled>项目进展.json</option>
+<option value="sqlite" selected>服务版看板 · SQLite</option>
+</select></label>
+<label>汇报日期<input id="report-date" type="date" min="1900-01-01" max="9997-12-31" aria-describedby="week-range" required></label>
+<label>橙线（周一，可自定义）<input id="marker" type="date" aria-describedby="week-range"></label>
+<button id="preview" class="primary" disabled>读取快照</button>
+</div>
+<div class="week-note"><span id="week-range" class="muted" role="status"></span><button id="monday" hidden>恢复周一</button></div>
+<p id="source" class="muted">正在读取可用来源…</p>
+<div class="story" aria-label="两页离线周报">
+<div><span class="mini" aria-hidden="true"></span><p><strong>第 1 页 · 模块进展与交付排期</strong><small>甘特图展示全部模块，图下用一句话点出近期节点和依赖。</small></p></div>
+<div><span class="mini three" aria-hidden="true"></span><p><strong>第 2 页 · 三周工作与风险</strong><small>一句话总结本周交付、下周计划和需要决策的事项，分列已解决与待解决风险。</small></p></div>
+</div>
+</section>
+<details class="history"><summary>最近的周报<span id="recent-count"></span></summary><div id="history"></div></details>
+<section id="pick" tabindex="-1" hidden>
+<div class="row"><h2>2 · 选取关键工作与风险</h2><span class="tag" id="snapshot-info"></span></div>
+<p class="muted" id="window"></p>
+<details class="snapshot-meta"><summary>核对来源与归周规则</summary>
+<p id="snapshot-source"></p>
+<p>已完成按实际完成日期归周，优先采用交付结果；未完成按计划日期归周，逾期保留原时限。估算节点不算交付，缺少日期显示「—」。</p>
+<p>优先选择每周 2 至 3 项重要工作，已解决、待解决风险各选 1 项。同一问题不重复汇报。勾选仅影响第二页的条目，不删减第一页的模块。</p>
+</details>
+<div id="changed" class="warning" role="status"></div><div id="warnings" class="warning"></div>
+<div class="filter">
+<input id="keyword" type="search" placeholder="搜索标题、模块、描述、风险负责人或编号" aria-label="搜索候选记录">
+<select id="group" aria-label="筛选时间与风险"><option value="">全部类别</option><option value="0">上周</option><option value="1">本周</option><option value="2">下周</option><option value="resolved">已解决风险</option><option value="open">待解决风险</option></select>
+<label><input type="checkbox" id="picked"> 只看已选</label>
+<button id="clear" hidden>清除筛选</button>
+</div>
+<p id="summary" role="status"></p>
+<div id="candidates" class="list" aria-label="候选记录"></div>
+<button id="more" hidden>显示更多</button>
+<div class="forms">
+<label>生成方式<select id="provider"><option value="local">本地模板 · 不联网</option><option value="deepseek" disabled>DeepSeek · 需启用</option></select></label>
+<button id="generate" class="primary">生成草稿</button>
+</div>
+<details id="outbound" class="details">
+<summary>核对脱敏范围</summary>
+<p class="muted" id="outbound-description"></p>
+<div id="send-table"></div>
+<details><summary>查看脱敏字段原文</summary><pre id="payload"></pre></details>
+<label id="consent" hidden><input id="allow-external" type="checkbox"> 我已核对以上字段并获准发送给 DeepSeek，仅本次使用</label>
+</details>
+</section>
+<section id="draft" tabindex="-1" hidden>
+<div class="row"><h2>3 · 核稿与导出</h2><span id="state" class="tag"></span></div>
+<p id="origin" class="muted"></p><div id="notice" class="warning"></div>
+<details class="details" id="audit"><summary>核对来源、日期与外发记录</summary>
+<p id="provenance" class="muted"></p>
+<div id="audit-table"></div><p class="muted" id="reference-use"></p>
+<details><summary>查看本地快照及引用原文</summary><pre id="evidence"></pre></details></details>
+<div class="editor">
+<h3><span>第 1 页</span>模块进展与交付排期</h3>
+<details id="schedule" class="schedule"><summary>核对甘特图排期与天数</summary><div id="schedule-data" role="status"></div></details>
+<label><span>图下一句点评 <span id="comment-info" class="field-info"></span></span><textarea id="comment" maxlength="100" rows="2" placeholder="写清近期评审、交付节点，以及仍需协调的依赖。" required></textarea></label>
+<h3><span>第 2 页</span>三周工作与风险</h3>
+<label><span>一句话总结（主标题） <span id="headline-info" class="field-info"></span></span><textarea id="headline" maxlength="60" rows="1" placeholder="本周最关键的交付是什么？哪项风险或决策需要推进？" required></textarea></label>
+<div id="lines"></div>
+</div>
+<div class="output">
+<p id="artifact" role="status"></p>
+<label id="download-mode" hidden><input type="checkbox" id="download-only"> 仅下载，不另存到本机目录</label>
+</div>
+<div id="actions" class="buttons">
+<span id="workflow" role="status"></span>
+<button id="save">保存修改</button>
+<a id="view" class="btn" target="_blank" rel="noopener">投屏预览 ↗</a>
+<button id="approve" class="primary">确认定稿</button>
+<button id="export" class="primary" title="下载两页离线 HTML" disabled>下载离线版</button>
+</div>
+<details class="check"><summary>投屏检查与版本说明</summary>
+<p>预览两页，检查甘特图阶段缩写、第二页底部风险和最小字号。悬停阶段核对日期与含首尾的自然日天数。</p>
+<p>鼠标移至底部或用 Tab 聚焦按钮，可全屏或翻页。按 ← / → 切页，Z 放大密集页，V 切换字号估算。请在实际投影设备上复核。</p>
+<p>草稿预览采用打开时的主题，定稿后投屏和下载保留定稿时的配色。再编辑并保存会另建待审核版本，原定稿保留。导出的是可离线打开的单个 HTML，不发送邮件。</p>
+</details>
+<div id="versions" class="buttons"></div>
+</section>
+
+</main>
+</body></html>

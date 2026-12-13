@@ -1,0 +1,203 @@
+// 每个栏目只挂载一次。切换栏目隐藏而不销毁表单，已编辑的内容不会丢失。
+const byId = id => document.getElementById(id);
+const nav = byId('settings-nav');
+const select = byId('settings-select');
+const pending = byId('settings-pending');
+const heading = byId('settings-title');
+const pages = new Map();
+const dirty = new Set();
+const projectId = 1;
+let project, initializing, current, toastTimer;
+
+function toast(message, error = false) {
+  const box = byId('settings-toast');
+  clearTimeout(toastTimer);
+  box.dataset.error = String(Boolean(error));
+  box.textContent = message;
+  toastTimer = setTimeout(() => { box.textContent = ''; }, error ? 7000 : 3500);
+}
+
+async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
+                          headers, timeout = 20000} = {}) {
+  const options = new Headers(headers);
+  options.set('Accept', 'application/json');
+  if (method !== 'GET') {
+    options.set('X-CSRF-Token', project.csrf_token);
+    options.set('Content-Type', 'application/json');
+    if (typeof body !== 'string' && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body)) {
+      body = JSON.stringify(body ?? {});
+    }
+  }
+  let response;
+  try {
+    response = await fetch('/api/v1/projects/' + projectId + path, {
+      method, body, headers:options, mode:'same-origin', credentials:'same-origin',
+      redirect:'error', cache:'no-store', signal:AbortSignal.timeout(timeout)
+    });
+  } catch (cause) {
+    const message = cause.name === 'TimeoutError' ? '等待本机服务响应超时。' : '暂时无法连接本机服务。';
+    throw Object.assign(new Error(message), {status:0, cause});
+  }
+  if (response.status === 304) {
+    const token = response.headers.get('X-CSRF-Token');
+    if (token && project) project.csrf_token = token;
+    return {unchanged:true, csrf_token:token};
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    const error = payload?.error || {};
+    throw Object.assign(new Error(error.message || '本机服务未返回有效数据。'), {
+      status:response.ok ? 0 : response.status, fields:error.field_errors || [], code:error.code
+    });
+  }
+  return payload;
+}
+
+function accept(snapshot) {
+  if (!Number.isSafeInteger(snapshot?.revision) || !snapshot.data || !snapshot.csrf_token) {
+    throw new Error('未能读取项目资料，请核对看板服务。');
+  }
+  if (project && snapshot.revision < project.revision) return;
+  project = snapshot;
+  const label = byId('settings-project');
+  label.textContent = project.data.project?.name || '项目进展看板';
+  label.title = label.textContent;
+}
+
+function protectDraft(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+function setDirty(id, changed) {
+  const {marker, option, label} = pages.get(id);
+  if (changed) dirty.add(id); else dirty.delete(id);
+  marker.hidden = !changed;
+  option.textContent = label + (changed ? ' · 未保存' : '');
+  pending.hidden = !dirty.size;
+  pending.textContent = dirty.size + ' 项未保存';
+  if (dirty.size) window.addEventListener('beforeunload', protectDraft);
+  else window.removeEventListener('beforeunload', protectDraft);
+}
+
+async function activate(page) {
+  const {panel, id} = page;
+  if (page.busy) return;
+  page.busy = true;
+  panel.setAttribute('aria-busy', 'true');
+  try {
+    if (page.mounted) {
+      if (typeof page.onReturn === 'function') await page.onReturn();
+      return;
+    }
+    panel.textContent = '正在载入…';
+    if (!project) {
+      initializing ??= api('/board').then(accept).finally(() => { initializing = null; });
+      await initializing;
+    }
+    const module = await import('./settings-' + panel.dataset.module + '.js');
+    if (current !== page) return;
+    panel.replaceChildren();
+    page.onReturn = await module.mount(panel, {
+      id, projectId, get project() { return project; },
+      api, accept, toast, navigate,
+      setDirty: changed => setDirty(id, changed),
+      isActive: () => current === page
+    });
+    page.mounted = true;
+  } catch (error) {
+    // A refresh failure must never replace an existing editor or its unsaved draft.
+    if (page.mounted || dirty.has(id)) {
+      if (current === page) toast(error.message || '暂时无法更新，已保留原有内容。', true);
+      return;
+    }
+    const message = document.createElement('div');
+    message.className = 'card settings-error';
+    message.setAttribute('role', 'alert');
+    message.textContent = error.status !== undefined || project === undefined
+      ? error.message : '无法打开此栏目，请重试。';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn';
+    retry.textContent = '重试';
+    retry.onclick = () => { focusHeading(); activate(page); };
+    message.append(retry);
+    panel.replaceChildren(message);
+  } finally {
+    page.busy = false;
+    panel.removeAttribute('aria-busy');
+  }
+}
+
+function focusHeading() {
+  (select.offsetWidth ? select : heading).focus({preventScroll:true});
+}
+
+function route(focus = true) {
+  const page = pages.get(location.hash.slice(1)) || pages.get('mail-rules');
+  if (location.hash !== '#' + page.id) history.replaceState(null, '', '#' + page.id);
+  if (current === page) return;
+  if (current) {
+    current.panel.hidden = true;
+    current.link.removeAttribute('aria-current');
+  }
+  current = page;
+  page.panel.hidden = false;
+  page.link.setAttribute('aria-current', 'page');
+  select.value = page.id;
+  heading.textContent = page.label;
+  byId('settings-description').textContent = page.link.dataset.description;
+  document.title = page.label + ' · 配置中心 · 项目进展看板';
+  window.scrollTo(0, 0);
+  if (focus) focusHeading();
+  activate(page);
+}
+
+function navigate(id) {
+  if (!pages.has(id)) return;
+  if (current?.id === id) {
+    window.scrollTo(0, 0);
+    focusHeading();
+    return;
+  }
+  history.pushState(null, '', '#' + id);
+  route();
+}
+
+for (const group of nav.querySelectorAll('[role=group]')) {
+  const options = document.createElement('optgroup');
+  options.label = group.querySelector('h2').textContent;
+  select.append(options);
+  for (const link of group.querySelectorAll('a')) {
+    const id = link.hash.slice(1);
+    const label = link.querySelector('span').textContent;
+    const marker = document.createElement('small');
+    marker.hidden = true;
+    marker.textContent = '未保存';
+    link.append(marker);
+    link.setAttribute('aria-controls', id);
+    link.onclick = event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(id);
+    };
+    const option = new Option(label, id);
+    options.append(option);
+    pages.set(id, {id, label, link, option, marker, panel:byId(id)});
+  }
+}
+nav.addEventListener('keydown', event => {
+  const links = [...nav.querySelectorAll('a')];
+  const index = links.indexOf(event.target);
+  if (index < 0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const next = {ArrowUp:index-1, ArrowDown:index+1, Home:0, End:links.length-1}[event.key];
+  if (!Number.isInteger(next)) return;
+  event.preventDefault();
+  links.at(next % links.length).focus();
+});
+pending.onclick = () => navigate(dirty.values().next().value);
+select.onchange = () => navigate(select.value);
+history.scrollRestoration = 'manual';
+window.addEventListener('popstate', () => route());
+window.addEventListener('hashchange', () => route());
+route(false);

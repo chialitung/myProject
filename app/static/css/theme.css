@@ -1,0 +1,56 @@
+/* Shared chrome, not business status. Default is the board's original teal.
+   Opt in to these tokens in each surface; no blanket repaint of archived documents. */
+:root {
+  --theme-primary:#006D68;
+  --theme-primary-hover:#005653;
+  --theme-primary-text:#005653;
+  --theme-accent-soft:#ECF7F5;
+  --theme-accent-strong:#D8EFEB;
+  --theme-accent-wash:#F6FBFA;
+  --theme-accent-border:#A8C7C7;
+  --theme-focus:#1782AC;
+  --theme-ink:#103D46;
+  --theme-bg:#F1F5F6;
+  --theme-rgb:0,109,104;
+  --theme-ink-rgb:16,61,70;
+  --theme-on-dark:#D3E8E7;
+  --theme-focus-on-dark:#83E4D1;
+  --theme-rule:#47B496;
+}
+/* Ink on warm paper. Reserve the brand for actions & position, not data severity. */
+:root[data-theme="cranberry"] {
+  --theme-primary:#D31145;
+  --theme-primary-hover:#B20E3C;
+  --theme-primary-text:#AF103B;
+  --theme-accent-soft:#FCF1F3;
+  --theme-accent-strong:#F7DDE4;
+  --theme-accent-wash:#FAFAF8;
+  --theme-accent-border:#E8BCC7;
+  --theme-focus:#B31140;
+  --theme-ink:#20262E;
+  --theme-secondary:#515B66;
+  --theme-muted:#626B75;
+  --theme-bg:#F6F6F4;
+  --theme-paper:#FFFFFF;
+  --theme-neutral:#F2F3F3;
+  --theme-line:#E3E4E3;
+  --theme-line-soft:#EEEFEF;
+  --theme-control:#CCD0D4;
+  --theme-rgb:211,17,69;
+  --theme-ink-rgb:32,38,46;
+  --theme-on-dark:#E4E7EC;
+  --theme-focus-on-dark:#FFC6D4;
+  --theme-rule:var(--theme-primary);
+  /* Muted minerals: each solid swatch and its translucent stripes carry white text. */
+  --theme-stage-product:#486287;
+  --theme-stage-ui:#6C5987;
+  --theme-stage-fs:#80566F;
+  --theme-stage-dev:#286966;
+  --theme-stage-st:#805F35;
+  --theme-stage-uat:#364354;
+  --theme-stage-deploy:#496B4C;
+}
+:root[data-theme="cranberry"] { accent-color:var(--theme-primary) }
+@media (forced-colors:none) {
+  :root[data-theme="cranberry"] ::selection { color:white; background:var(--theme-primary) }
+}

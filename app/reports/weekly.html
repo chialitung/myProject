@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN"{% if theme == "cranberry" %} data-theme="cranberry"{% endif %}><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{ facts.project }} · 周报 {{ facts.week_start }}</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#0c1b28;color:#152b3a;overflow-wrap:anywhere;font-family:KaiTi,"楷体",STKaiti,"华文楷体","Kaiti SC","AR PL UKai CN",DFKai-SB,"Noto Serif CJK SC",serif}
+h1,h2,h3,p,dl,dd{margin:0}
+.deck{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform:translate(-50%,-50%) scale(var(--scale,1));background:#f3f6f7}
+.report-header{position:absolute;inset:28px 64px auto;height:43px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd7dd;font-size:21px;line-height:1.2;font-weight:700;color:#385663;white-space:nowrap;font-variant-numeric:tabular-nums}
+.report-header span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:70%}
+.slide{position:absolute;inset:93px 64px 94px}
+.slide h1{width:1472px;font-size:36px;line-height:45px;margin-bottom:19px}
+.slide .summary-title{font-size:35px;text-wrap:balance}
+.slide-content{display:flow-root;width:1472px;transform:scale(var(--content-scale,1));transform-origin:top center}
+.slide.inspect{overflow:auto;right:34px}
+.inspect .slide-content{transform:none}
+.chart,.work,.risk{background:#fff;border:1px solid #d6e1e5;border-radius:12px}
+.chart-head,.row{display:grid;grid-template-columns:minmax(0,1fr) {{ chart.track }}px}
+.chart-head{height:64px;border-radius:12px 12px 0 0;background:#f8f9fc;color:#46576a;border-bottom:1px solid #d6e1e5}
+.module,.chart-head>strong{display:flex;flex-direction:column;justify-content:center;padding:5px 12px 5px 20px;border-right:1px solid #d6e1e5;font-size:23px;line-height:1.15}
+.axis,.track{position:relative}
+.axis span,.axis b,.axis em{position:absolute;white-space:nowrap;transform:translateX(-50%);font-size:17px;line-height:20px}
+.axis b{top:0;color:#25384b}
+.axis span{bottom:0}
+.axis em{top:21px;left:clamp(62px,var(--monday),100% - 62px);color:#9a410a;font-size:16px;font-weight:700;font-style:normal;background:#ffedd8;border-radius:4px;padding:0 7px}
+.axis em.manual{left:clamp(130px,var(--monday),100% - 130px)}
+.axis em small{color:#385663;font-size:inherit;padding-inline-start:12px}
+.row:not(:last-child){border-bottom:1px solid #e4e9ef}
+.track{display:flex;align-items:center;isolation:isolate;min-width:0}
+.track>i{position:absolute;top:0;bottom:0;border-left:1px solid #edf0f4;pointer-events:none}
+.track .quarter{border-color:#d7e0ea}
+.track .cut{border-left:2px solid #f97316;left:var(--monday);z-index:1}
+.track .reference{border-left:2px dashed #65798e;z-index:1}
+.bar{position:absolute;top:calc(50% - 11px);height:22px;cursor:help}
+.bar::before{content:"";position:absolute;inset:0;border-radius:4px;background:var(--bar);mix-blend-mode:multiply}
+.bar.done::before{background:color-mix(in srgb,var(--bar) 45%,white)}
+.bar.estimated::before{background:repeating-linear-gradient(45deg,#ffffffa8 0 3px,transparent 3px 7px),color-mix(in srgb,var(--bar) 74%,white)}
+.bar-label{position:absolute;z-index:2;transform:translate(-50%,-50%);font-size:15px;font-weight:750;line-height:16px;color:#fff;white-space:nowrap;padding:1px 2px;border-radius:3px}
+.done .bar-label,.estimated .bar-label{color:#152b3a}
+.label-outside .bar-label{color:color-mix(in srgb,var(--bar) 78%,#112336);background:#fff}
+.bar:hover,.bar:focus-visible,.bar.active,.bar:is(:hover,:focus-visible,.active) .bar-label{outline:2px solid #152b3a;outline-offset:1px}
+.bar:is(:hover,:focus-visible,.active)::before{mix-blend-mode:normal}
+#tip{position:fixed;z-index:10;pointer-events:none;padding:7px 11px;max-width:calc(100vw - 16px);background:#142f3f;color:white;border-radius:6px;font-size:clamp(15px,1.1vw,21px);line-height:1.4;box-shadow:0 2px 10px #18304433}
+.missing{font-size:16px;line-height:1.3;color:#596d79}
+.module .missing{margin-top:3px}
+.track .missing{position:relative;z-index:2;background:#fff;padding:3px 8px;margin-left:12px}
+.empty{font-size:19px;color:#596d79;padding:14px 18px}
+.takeaway{margin-top:16px;border-left:5px solid #2563eb;background:#e9effb;padding:12px 16px;font-size:22px;line-height:1.35}
+.weeks,.risks{display:grid;gap:19px}
+.weeks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.risks{grid-template-columns:repeat(2,minmax(0,1fr))}
+.work{padding:13px 17px 9px;border-color:#dde6ea}
+.work:nth-child(2){background:#f8fcfa;border-color:#c9e1d9;border-top:3px solid #167b69;padding-top:11px}
+.work h2{display:flex;justify-content:space-between;align-items:center;font-size:26px;margin-bottom:8px;line-height:1.2}
+.work h2 span{font-size:18px;font-weight:500;color:#49606c;font-variant-numeric:tabular-nums}
+.work-items{list-style:none;margin:0;padding:0}
+.work-items li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid #e1e9ed}
+.work-items li.empty{display:block}
+.work-meta{display:grid;align-content:start;justify-items:start;gap:4px;font-size:17px;line-height:1.2}
+.status{background:#e9f3ef;color:#185f57;font-weight:700;border-radius:5px;padding:3px 5px}
+.future{background:#e7efff;color:#194c91}
+.late{background:#fff0d7;color:#75370a}
+.work-date{padding-left:5px;color:#49606c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.work-date.original{padding-left:0;font-size:16px;color:#864612}
+.work-title{display:block;font-size:21px;line-height:1.18}
+.work-detail{display:block;color:#38515f;font-size:19px;line-height:1.26;margin-top:4px}
+.work-detail em{font-style:normal;color:#75400f}
+.risk-heading{font-size:24px;margin:17px 0 8px}
+.risk{padding:11px 17px 13px;background:#e7f3ee;border-color:#bfd9d1}
+.risk.open{background:#fff3e4;border-color:#e8c79e}
+.risk h3{display:flex;align-items:center;gap:12px;font-size:23px;margin-bottom:5px;line-height:1.18}
+.risk h3 span{color:#185f57;flex:none}
+.risk.open h3 span{color:#79420f}
+.risk-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:16px;margin:0 0 8px;color:#435a67;font-size:17px;line-height:1.2}
+.risk-meta span+span{border-left:1px solid #9fb4b8;padding-left:16px}
+.risk-meta b{color:#79420f}
+dl{display:grid;grid-template-columns:83px minmax(0,1fr);gap:5px 10px;font-size:19px;line-height:1.25}
+dt{font-weight:700;color:#49606c}
+.compact h1{margin-bottom:11px}
+.compact .takeaway{margin-top:10px;padding-block:8px}
+.compact .work-items li{padding-block:6px}
+.compact .work,.compact .risk{padding-block:8px}
+.compact .risk-heading{margin:10px 0 5px}
+footer{position:absolute;inset:auto 0 0;height:82px;padding:0 64px 22px;display:flex;align-items:center;justify-content:flex-end;gap:20px;color:#49606c;font-size:18px}
+#projection{margin-right:auto;line-height:1.45;font:17px/1.45 system-ui,sans-serif;color:#385663}
+nav{display:flex;align-items:center;gap:12px;white-space:nowrap}
+button{font:inherit;font-weight:700;padding:8px 16px;border:1px solid #acbec7;border-radius:8px;background:white;color:#173647;cursor:pointer}
+button.main{background:#163748;color:white}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid #188a75;outline-offset:3px}
+@media (hover:hover){footer nav{opacity:0;pointer-events:none;transition:opacity .15s ease}
+footer:hover nav,footer:focus-within nav{opacity:1;pointer-events:auto}}
+@media (prefers-reduced-motion:reduce){footer nav{transition:none}}
+{% if theme == "cranberry" %}{# Bake the local palette into the immutable, offline artifact. #}
+{% include "theme.css" %}
+/* Warm white deck, neutral matte. A short rule survives projection at a
+   distance without washing the timeline or editorial copy in brand color. */
+body{background:#E1E3E4;color:var(--theme-ink)}
+.deck{background:var(--theme-bg)}
+.report-header{border-color:var(--theme-control);color:var(--theme-secondary)}
+.report-header::after{content:"";position:absolute;left:0;bottom:-1px;width:42px;height:3px;background:var(--theme-primary)}
+.axis b,.chart-head>strong{color:var(--theme-ink)}
+.chart,.work,.chart-head,.module,.chart-head>strong,.risk{border-color:var(--theme-line)}
+.chart-head{background:var(--theme-neutral);color:var(--theme-secondary)}
+.row:not(:last-child),.work-items li{border-color:var(--theme-line)}
+.track>i{border-color:var(--theme-line-soft)}
+.track .quarter{border-color:var(--theme-control)}
+.bar.done .bar-label{color:var(--theme-ink)}
+.bar.estimated:not(.label-outside) .bar-label{background:#FFFFFFEA;color:var(--theme-ink)}
+.bar:hover,.bar:focus-visible,.bar.active,.bar:is(:hover,:focus-visible,.active) .bar-label{outline-color:var(--theme-focus)}
+#tip{background:var(--theme-ink);box-shadow:0 2px 10px rgba(var(--theme-ink-rgb),.2)}
+.takeaway{background:var(--theme-paper);border-color:var(--theme-primary);border-left-width:3px;padding-left:18px}
+.work:nth-child(2){background:var(--theme-paper);border-color:var(--theme-line);border-top-color:var(--theme-primary)}
+.work:nth-child(2) h2{color:var(--theme-primary-text)}
+.future{color:#36566E;background:#EDF2F6}
+.risk.resolved,.risk.open{background:var(--theme-paper);border-color:var(--theme-line)}
+.risk.resolved h3 span{color:#1B6756}
+.risk.open h3 span{color:#905115}
+.risk-meta span+span{border-color:var(--theme-control)}
+.work-detail,.risk-meta,dt,.work-date:not(.original),.work h2 span,.empty,.missing,footer,#projection{color:var(--theme-secondary)}
+#page{color:var(--theme-ink)}
+button{border-color:var(--theme-control);color:var(--theme-ink)}
+button:enabled:hover,button[aria-pressed=true]{background:var(--theme-accent-wash);color:var(--theme-primary-text);border-color:var(--theme-accent-border)}
+button.main{background:var(--theme-primary);border-color:var(--theme-primary)}
+button.main:enabled:hover{color:white;background:var(--theme-primary-hover);border-color:var(--theme-primary-hover)}
+button:enabled:active,button.main:enabled:active{color:white;background:var(--theme-primary-text)}
+button:disabled{background:var(--theme-neutral);border-color:var(--theme-line);color:var(--theme-muted);opacity:1}
+button:focus-visible{outline-color:var(--theme-focus)}
+@media (forced-colors:active){
+  .bar::before{border:1px solid CanvasText;mix-blend-mode:normal}
+  .bar.estimated::before{border-style:dashed}
+  .bar.done::before{border-color:GrayText}
+}
+{% endif %}</style></head>
+<body><main class="deck">
+<header class="report-header"><span title="{{ facts.project }}">{{ facts.project }}{% if facts.retrospective %} · 基于当前数据回看{% endif %}</span><span>{{ week_label }}</span></header>
+<section class="slide" aria-labelledby="title1">
+<h1 id="title1">模块进展与交付排期</h1>
+<div class="slide-content">
+<div class="chart" role="group" aria-label="项目模块排期甘特图" style="--monday:{{ chart.marker|round(5) }}%">
+<div class="chart-head"><strong>项目模块</strong><div class="axis">
+{% for m in chart.months %}{% if m.get('quarter') %}<b style="left:{{ m.quarter_x|round(4) }}px">{{ m.quarter }}</b>{% endif %}
+{% if m.month %}<span style="left:{{ m.center|round(4) }}px">{{ m.month }}</span>{% endif %}{% endfor %}
+<em{% if chart.reference != none %} class="manual"{% endif %}>本周 {{ facts.week_start[5:]|replace('-', '.') }}{% if chart.reference != none %}<small>参考 {{ facts.marker_date[5:]|replace('-', '.') }}</small>{% endif %}</em>
+</div></div>
+{% for row in chart.rows %}
+<div class="row" style="min-height:{{ row.height }}px"><div class="module"><strong>{{ row.name }}</strong>
+{% if row.missing and row.bars %}<span class="missing">{{ row.missing|join('、') }} 待补排期</span>{% endif %}</div>
+<div class="track">
+{% for m in chart.months %}<i class="{{ 'quarter' if m.get('quarter') else '' }}" style="left:{{ m.left|round(4) }}px"></i>{% endfor %}
+<i class="cut" title="汇报周周一 {{ facts.week_start }}"></i>
+{% if chart.reference != none %}<i class="reference" style="left:{{ chart.reference|round(5) }}%" title="参考日期 {{ facts.marker_date }}"></i>{% endif %}
+{% for bar in row.bars %}
+{% set tip = bar.abbr ~ " / " ~ bar.start ~ " / " ~ bar.end ~ " / " ~ bar.duration ~ " 天" ~ ("（估算）" if bar.estimated else "") %}
+<span role="img" tabindex="0" aria-label="{{ tip }}" title="{{ tip }}"
+class="bar{{ ' done' if bar.done else '' }}{{ ' estimated' if bar.estimated else '' }}{{ ' label-outside' if bar.outside else '' }}"
+style="--bar:{{ stage_styles.get(bar.abbr, '#556578') if theme == 'cranberry' else bar.color }};left:{{ bar.left }}%;width:{{ bar.width }}%"><span class="bar-label"
+style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{ bar.abbr }}</span></span>
+{% endfor %}
+{% if not row.bars %}<span class="missing">{{ row.missing|join('、') }} 待补排期</span>{% endif %}
+</div></div>
+{% else %}<p class="empty">数据中暂无模块排期记录</p>{% endfor %}
+</div>
+<p class="takeaway">{{ narrative.gantt_comment }}</p>
+</div></section>
+<section class="slide" aria-labelledby="title2" hidden>
+<h1 id="title2" class="summary-title">{{ narrative.headline }}</h1>
+<div class="slide-content overview">
+<div class="weeks">
+{% for week in facts.weeks %}
+<article class="work"><h2>{{ week.label }}<span>{{ week.start[5:]|replace('-', '.') }}–{{ week.end[5:]|replace('-', '.') }}</span></h2>
+<ul class="work-items">
+{% for item in weeks.get(loop.index0, []) %}
+{% set late = item.get('overdue') %}
+<li><div class="work-meta"><span class="status {{ 'late' if late else 'future' if item.status != 'done' else '' }}">{{ item.label }}</span>
+<span class="work-date{{ ' original' if late else '' }}" title="{{ item.date or '日期待确认' }}">{% if late %}原定 {% endif %}{{ item.date[5:]|replace('-', '.') if item.date else '—' }}</span></div>
+<div><strong class="work-title">{{ item.title }}</strong><span class="work-detail">{% if item.context %}<em>{{ item.context }}</em>{{ ' · ' if item.detail else '' }}{% endif %}{{ item.detail or ('' if item.context else '—') }}</span></div></li>
+{% else %}<li class="empty">数据中暂无记录</li>{% endfor %}
+</ul></article>
+{% endfor %}
+</div>
+<h2 class="risk-heading">风险进展</h2>
+<div class="risks">
+{% for key, label in [('resolved','已解决'),('open','待解决')] %}
+{% set risk = risks.get(key) %}
+<article class="risk {{ key }}"><h3><span>{{ label }}</span>{{ risk.title if risk else '数据中暂无记录' }}</h3>
+{% if risk %}<p class="risk-meta"><span>{{ '解决日期' if key=='resolved' else '目标日期' }} {{ risk.date or '—' }}{% if risk.get('overdue') %} <b>已逾期</b>{% endif %}</span><span>负责人 {{ risk.owner or '待确认' }}</span></p>
+<dl><dt>风险描述</dt><dd>{{ risk.summary or '待确认' }}</dd><dt>{{ '处理结果' if key=='resolved' else '下一步' }}</dt><dd>{{ risk.action or '待确认' }}</dd></dl>{% endif %}
+</article>
+{% endfor %}
+</div></div></section>
+<footer><p id="projection" role="status" hidden></p><nav aria-label="演示控制"><button id="inspect" type="button" aria-pressed="false" hidden>放大阅读 (Z)</button><button id="full" type="button">全屏</button><button id="prev" type="button" aria-label="上一页">← 上一页</button><span id="page" aria-live="polite"></span><button id="next" class="main" type="button" aria-label="下一页">下一页 →</button></nav></footer>
+</main>
+<div id="tip" aria-hidden="true" hidden></div>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const page = document.querySelector('#page');
+const full = document.querySelector('#full');
+const inspect = document.querySelector('#inspect');
+const projection = document.querySelector('#projection');
+const tip = document.querySelector('#tip');
+projection.hidden = location.hash !== '#check';
+const contentAreas = slides.map(slide => slide.querySelector('.slide-content'));
+let index = 0, activeBar;
+function hideTip() {
+  if (activeBar) activeBar.classList.remove('active');
+  activeBar = null;
+  tip.hidden = true;
+}
+function showTip(bar) {
+  hideTip();
+  activeBar = bar;
+  bar.classList.add('active');
+  tip.textContent = bar.getAttribute('aria-label');
+  tip.hidden = false;
+  const rect = bar.querySelector('.bar-label').getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth-tip.offsetWidth-8, (rect.left+rect.right-tip.offsetWidth)/2))+'px';
+  const top = rect.top - tip.offsetHeight - 9;
+  tip.style.top = (top < 8 ? rect.bottom+9 : top)+'px';
+}
+document.addEventListener('focusin', event => {
+  const bar = event.target.closest('.bar');
+  if (bar) showTip(bar);
+  else hideTip();
+});
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', event => {
+  const bar = event.target.closest('.bar');
+  if (bar) showTip(bar);
+  else hideTip();
+});
+document.addEventListener('scroll', hideTip, true);
+function explainScale(content, fitScale) {
+  if (projection.hidden) return;
+  const text = ['.bar-label','.axis span','.axis em','.missing','.empty','.row strong','.takeaway',
+    '.work h2 span','.work-date','.work-date.original','.work-meta','.work-title','.work-detail','.risk-meta','dl'];
+  const sizes = text.map(selector => content.querySelector(selector)).filter(node => node && node.textContent.trim())
+    .map(node => parseFloat(getComputedStyle(node).fontSize)*fitScale);
+  const deckScale = Math.min(innerWidth/1600,innerHeight/900);
+  const pixels = Math.min(21,...sizes)*deckScale;
+  const mode = inspect.hidden ? '' : ' · Z '+(fitScale<1?'放大':'恢复整页');
+  projection.textContent = '第 '+(index+1)+' 页 · 正文缩放 '+Math.round(fitScale*100)+'% · 最小文字约 '
+    + pixels.toFixed(1)+' CSS px'+mode+' · ← → 翻页 · 悬停底部显示操作 · V 隐藏提示';
+}
+function fitContent() {
+  const content = contentAreas[index], slide = slides[index];
+  const enlarged = slide.classList.contains('inspect');
+  slide.classList.remove('compact');
+  if (!content.offsetHeight) return;
+  if (!enlarged && content.offsetTop+content.offsetHeight>slide.clientHeight) slide.classList.add('compact');
+  const scale = Math.min(1,(slide.clientHeight-content.offsetTop)/content.offsetHeight);
+  content.style.setProperty('--content-scale', scale);
+  inspect.hidden = !enlarged && scale >= 1;
+  inspect.setAttribute('aria-pressed', String(enlarged));
+  inspect.textContent = enlarged ? '恢复整页 (Z)' : '放大阅读 (Z)';
+  explainScale(content,enlarged?1:scale);
+}
+inspect.onclick = () => {
+  hideTip();
+  slides[index].scrollTop = 0;
+  slides[index].classList.toggle('inspect');
+  fitContent();
+};
+function show(target) {
+  hideTip();
+  slides[index].classList.remove('inspect');
+  slides[index].scrollTop = 0;
+  index = Math.max(0, Math.min(target, slides.length - 1));
+  slides.forEach((slide, position) => { slide.hidden = position !== index; });
+  prev.disabled = index === 0;
+  next.disabled = index === slides.length - 1;
+  page.textContent = (index + 1) + ' / ' + slides.length;
+  fitContent();
+}
+function fit() {
+  hideTip();
+  document.documentElement.style.setProperty('--scale', Math.min(innerWidth / 1600, innerHeight / 900));
+  fitContent();
+}
+prev.onclick = () => show(index - 1);
+next.onclick = () => show(index + 1);
+full.hidden = !document.fullscreenEnabled;
+full.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    full.textContent = '可按 F11 全屏';
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  full.textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+});
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === 'Escape') hideTip();
+  if (event.key.toLowerCase() === 'v' && !event.repeat) {
+    projection.hidden = !projection.hidden;
+    fitContent();
+  }
+  if (event.key.toLowerCase() === 'z' && !event.repeat && !inspect.hidden) inspect.click();
+  if (['ArrowLeft','PageUp'].includes(event.key)) { event.preventDefault(); show(index - 1); }
+  if (['ArrowRight','PageDown'].includes(event.key)) { event.preventDefault(); show(index + 1); }
+});
+window.addEventListener('resize', fit);
+if (typeof ResizeObserver !== 'undefined') {
+  const observer = new ResizeObserver(fitContent);
+  contentAreas.forEach(content => observer.observe(content));
+}
+fit();
+show(0);
+</script>
+</body></html>
