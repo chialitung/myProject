@@ -1,6 +1,7 @@
 # Deny by default. Keep exact paths in sync with verify_release.py.
 # Never include archives, credentials, databases, exports, local configs or caches.
 *
+/.tm-board-update/
 !/app/
 !/app/api/
 !/app/db/
@@ -53,6 +54,7 @@
 !/app/static/css/settings-data.css
 !/app/static/css/settings-mail.css
 !/app/static/css/settings-preferences.css
+!/app/static/css/settings-update.css
 !/app/static/css/settings.css
 !/app/static/css/theme.css
 !/app/static/js/board.js
@@ -62,14 +64,19 @@
 !/app/static/js/settings-data.js
 !/app/static/js/settings-mail.js
 !/app/static/js/settings-preferences.js
+!/app/static/js/settings-update.js
 !/app/static/js/settings.js
 !/app/static/js/theme.js
 !/app/static/settings.html
+!/app/update_api.py
+!/make_update_manifest.py
 !/migrations/env.py
 !/migrations/versions/v001_board.py
+!/release-update.json
 !/requirements.lock
 !/start-linux.sh
 !/start-windows.bat
 !/start_board.py
+!/update_core.py
 !/verify_release.py
 !/交付清单.md

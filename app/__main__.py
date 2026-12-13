@@ -70,17 +70,22 @@ def main(argv=None):
             import uvicorn
 
             from app.main import create_app
+            from start_board import ServiceBusy, service_lock
 
             if not 1 <= args.port <= 65535:
                 p.error("端口必须在 1 至 65535 之间")
-            uvicorn.run(
-                create_app(args.db, args.timezone),
-                host="127.0.0.1",
-                port=args.port,
-                access_log=False,
-                proxy_headers=False,
-                server_header=False,
-            )
+            try:
+                with service_lock():
+                    uvicorn.run(
+                        create_app(args.db, args.timezone),
+                        host="127.0.0.1",
+                        port=args.port,
+                        access_log=False,
+                        proxy_headers=False,
+                        server_header=False,
+                    )
+            except ServiceBusy as exc:
+                p.error(str(exc))
             return
         if args.command in ("check-import", "import-json"):
             with args.file.open("rb") as stream:

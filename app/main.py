@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import sqlite3
@@ -181,7 +182,11 @@ def create_app(db_path=None, timezone=None):
                     "SELECT 1 FROM alembic_version,projects WHERE version_num='0001_board' AND projects.id=1"
                 ).fetchone()
             )
-        return JSONResponse({"status": "ready" if ok else "not_ready"}, status_code=200 if ok else 503)
+        response = JSONResponse({"status": "ready" if ok else "not_ready"}, status_code=200 if ok else 503)
+        # Let the launcher distinguish its ready child from a different service on the same port.
+        if ok and (nonce := os.environ.get("TM_BOARD_STARTUP_NONCE")):
+            response.headers["X-TM-Board-Startup"] = nonce
+        return response
 
     @app.get("/")
     def index():
@@ -297,7 +302,9 @@ def create_app(db_path=None, timezone=None):
 
     from app.reminders import register
     from app.reports import install
+    from app.update_api import register_updates
 
     register(app, store.path, lambda p: store.read() if p == 1 else None)
     install(app, store.path, store.read)
+    register_updates(app, PREFIX, read_body)
     return app

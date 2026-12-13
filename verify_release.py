@@ -1,19 +1,23 @@
 """Local release gate. No network, staging, commits or pushes. Python 3.12+."""
 
 import argparse
-from pathlib import Path
+import hashlib
+import json
 import re
+import runpy
 import stat
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
 # Deliberately exact: a new file, even under app/, is not automatically public.
 GROUPS = {
     "": """.gitattributes .gitignore LICENSE README.md RELEASE.md 交付清单.md
-           requirements.lock start-linux.sh start-windows.bat start_board.py verify_release.py""",
-    "app/": "__init__.py __main__.py layout.py main.py platform_fs.py",
+           requirements.lock start-linux.sh start-windows.bat start_board.py update_core.py
+           release-update.json make_update_manifest.py verify_release.py""",
+    "app/": "__init__.py __main__.py layout.py main.py platform_fs.py update_api.py",
     "app/api/": "__init__.py",
     "app/db/": "__init__.py mapper.py",
     "app/domain/": "__init__.py checks.py commands.py",
@@ -23,17 +27,22 @@ GROUPS = {
                         weekly.html workspace.html workspace.js""",
     "app/static/": "board.html settings.html",
     "app/static/css/": """board.css settings-data.css settings-mail.css settings-preferences.css
-                          settings.css theme.css""",
+                          settings-update.css settings.css theme.css""",
     "app/static/js/": """board.js marked.js preferences.js repository.js settings-data.js
-                         settings-mail.js settings-preferences.js settings.js theme.js""",
+                         settings-mail.js settings-preferences.js settings-update.js settings.js theme.js""",
     "migrations/": "env.py",
     "migrations/versions/": "v001_board.py",
 }
 FILES = {directory + name for directory, names in GROUPS.items() for name in names.split()}
+MANIFEST = "release-update.json"
+RUNTIME = {name for name in FILES if name.startswith(("app/", "migrations/"))} | {
+    "requirements.lock", "start-linux.sh", "start-windows.bat", "start_board.py", "update_core.py",
+}
 IGNORE = "\n".join([
     "# Deny by default. Keep exact paths in sync with verify_release.py.",
     "# Never include archives, credentials, databases, exports, local configs or caches.",
     "*",
+    "/.tm-board-update/",
     *("!/" + directory for directory in GROUPS if directory),
     *("!/" + name for name in sorted(FILES)),
     "",
@@ -51,7 +60,7 @@ RULES = {
     "业务名称": r"""[\u4e00-\u9fff]{2,12}管理系统["'_\s]""",
     "疑似手机号": r"(?<![\w])1[3-9][0-9]{9}(?![\w])",
 }
-EMAIL = re.compile(r"[\w.+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)", re.I)
+EMAIL = re.compile(r"[\w.+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)", re.IGNORECASE)
 SAFE_DOMAINS = {"example.com", "example.org", "example.net", "example.invalid", "users.noreply.github.com"}
 
 
@@ -79,22 +88,58 @@ def scan(name, data, tree=False):
         require(text.replace("\r\n", "\n") == expected, f"{name}：与发布策略不一致")
 
 
+def read_local(name):
+    require(name in FILES, "路径不在发布清单中")
+    path = ROOT
+    for part in Path(name).parts:
+        path /= part
+        info = path.lstat()
+        require(not stat.S_ISLNK(info.st_mode) and
+                not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                f"{name}：不允许链接或重解析点")
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= LIMIT,
+            f"{name}：非普通文件、硬链接或过大")
+    data = path.read_bytes()
+    scan(name, data)
+    return data
+
+
+def fingerprint(name, data):
+    # Git stores LF even when *.bat is checked out as CRLF.
+    if name == "start-windows.bat":
+        data = data.replace(b"\r\n", b"\n")
+    require(b"\r" not in data, f"{name}：除 Windows 入口外，运行文件必须使用 LF")
+    return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+
+
+def verify_signed(raw, fingerprints):
+    require(fingerprints.keys() == RUNTIME, "运行清单不完整")
+    require(fingerprint("update_core.py", read_local("update_core.py")) == fingerprints["update_core.py"],
+            "请使用与候选版本一致、已审阅的本地验签程序")
+    # Use the exact same signature and path policy as an installed copy. No app imports or network.
+    core = runpy.run_path(str(ROOT / "update_core.py"))
+    try:
+        manifest = core["verify_manifest"](raw)
+    except core["UpdateError"]:
+        raise ValueError("签名清单无效，请核对版本号、签名密钥和运行路径") from None
+    require(manifest["files"] == fingerprints, "签名清单与实际运行文件不同，请审阅后重新签名")
+    return manifest["version"]
+
+
 def local():
     checked = 0
+    fingerprints = {}
     for name in sorted(FILES):
-        path = ROOT
         if name == "LICENSE" and not (ROOT / name).exists() and not (ROOT / name).is_symlink():
             continue  # The actual license comes from the clean remote checkout.
-        for part in Path(name).parts:
-            path /= part
-            info = path.lstat()
-            require(not stat.S_ISLNK(info.st_mode) and
-                    not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
-                    f"{name}：不允许链接或重解析点")
-        require(stat.S_ISREG(info.st_mode) and info.st_size <= LIMIT, f"{name}：非普通文件或过大")
-        scan(name, path.read_bytes())
+        data = read_local(name)
+        if name in RUNTIME:
+            fingerprints[name] = fingerprint(name, data)
+        elif name == MANIFEST:
+            raw = data
         checked += 1
-    return f"仅预检了本地清单中的 {checked} 个文件，未核验 Git 历史或清单外文件。"
+    version = verify_signed(raw, fingerprints)
+    return f"仅预检了本地清单中的 {checked} 个文件，签名版本 {version}。未核验 Git 历史或清单外文件。"
 
 
 def git(*args):
@@ -112,7 +157,7 @@ def check_tree(staged):
         listing = git("ls-files", "--stage", "-z")
     else:
         commit = git("cat-file", "commit", head)
-        parents = re.findall(rb"^parent ([0-9a-f]+)$", commit.partition(b"\n\n")[0], re.M)
+        parents = re.findall(rb"^parent ([0-9a-f]+)$", commit.partition(b"\n\n")[0], re.MULTILINE)
         require(parents == [base], "仅允许以 origin/main 为唯一父提交的新提交")
         scan("提交署名与说明", commit)
         listing = git("ls-tree", "-rz", head)
@@ -136,11 +181,31 @@ def check_tree(staged):
     require(blobs.keys() == FILES, "缺少：" + ", ".join(sorted(FILES - blobs.keys())))
     require(blobs["LICENSE"] == git("rev-parse", base.decode() + ":LICENSE").strip(),
             "必须完整保留 origin/main 的 LICENSE")
+    fingerprints = {}
     for name, oid in sorted(blobs.items()):
         require(int(git("cat-file", "-s", oid)) <= LIMIT, f"{name}：文件过大")
-        scan(name, git("cat-file", "blob", oid), tree=True)
+        data = git("cat-file", "blob", oid)
+        scan(name, data, tree=True)
+        if name in RUNTIME:
+            fingerprints[name] = fingerprint(name, data)
+        elif name == MANIFEST:
+            raw = data
+    version = verify_signed(raw, fingerprints)
+    if git("ls-tree", "-z", base, "--", MANIFEST):
+        prior = base.decode() + ":" + MANIFEST
+        require(int(git("cat-file", "-s", prior)) <= LIMIT, "原有版本清单异常")
+        previous = git("cat-file", "blob", prior)
+        if previous != raw:
+            try:
+                old = json.loads(previous)["manifest"]["version"]
+                require(isinstance(old, str) and re.fullmatch(r"[0-9]{1,6}(?:[.][0-9]{1,6}){2}", old),
+                        "原有版本号异常")
+            except (TypeError, KeyError, RecursionError, json.JSONDecodeError):
+                raise ValueError("无法核对原有版本清单") from None
+            require(tuple(map(int, version.split("."))) > tuple(map(int, old.split("."))),
+                    "签名清单变化时必须提高版本号")
     target = "暂存区" if staged else f"提交 {head.decode()}"
-    return f"{target}：已核验 {len(blobs)} 个文件。仍须人工复核内容和发布范围。"
+    return f"{target}：已核验 {len(blobs)} 个文件，签名版本 {version}。仍须人工复核内容和发布范围。"
 
 
 def main():

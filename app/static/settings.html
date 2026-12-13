@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/css/settings-mail.css">
   <link rel="stylesheet" href="/static/css/settings-preferences.css">
   <link rel="stylesheet" href="/static/css/settings-data.css">
+  <link rel="stylesheet" href="/static/css/settings-update.css">
   <script type="module" src="/static/js/settings.js"></script>
 </head>
 <body>
@@ -51,6 +52,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14c0 4 17 4 17 0V5M3.5 12c0 4 17 4 17 0"/></svg>
           <span>数据管理</span>
         </a>
+        <a href="#updates" data-description="手动检查 GitHub 上的正式版本。确认后，只下载新增或内容有变化的程序文件。">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <span>软件更新</span>
+        </a>
       </div>
     </div>
     <select id="settings-select" aria-label="选择配置栏目"></select>
@@ -67,6 +72,7 @@
     <section id="mail-log" data-module="mail" aria-label="投递记录" hidden></section>
     <section id="preferences" data-module="preferences" aria-label="看板偏好" hidden></section>
     <section id="data" data-module="data" aria-label="数据管理" hidden></section>
+    <section id="updates" data-module="update" aria-label="软件更新" hidden></section>
   </main>
 </div>
 <div id="settings-toast" role="status" aria-live="polite" aria-atomic="true"></div>

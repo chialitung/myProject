@@ -102,6 +102,7 @@ async function activate(page) {
       id, projectId, get project() { return project; },
       api, accept, toast, navigate,
       setDirty: changed => setDirty(id, changed),
+      firstDraft: () => dirty.values().next().value,
       isActive: () => current === page
     });
     page.mounted = true;
@@ -138,6 +139,7 @@ function route(focus = true) {
   if (location.hash !== '#' + page.id) history.replaceState(null, '', '#' + page.id);
   if (current === page) return;
   if (current) {
+    current.panel.querySelector('dialog[open]')?.close();
     current.panel.hidden = true;
     current.link.removeAttribute('aria-current');
   }
