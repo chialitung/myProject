@@ -25,11 +25,11 @@
 #mail-form :is(button,input){scroll-margin-bottom:124px}
 .mail-actions{position:sticky;bottom:10px;z-index:1;box-shadow:0 3px 15px rgba(var(--theme-ink-rgb),.07);padding:13px 17px}
 .mail-actions p{flex:1;min-width:min(270px,100%)}
-.mail-actions .controls,.mail-confirm .controls{margin-left:auto;justify-content:flex-end}
-.mail-confirm{border:1px solid var(--line);width:min(455px,92%);max-height:90dvh;overflow:auto;padding:22px;border-radius:var(--radius);color:var(--text)}
-.mail-confirm::backdrop{background:rgba(var(--theme-ink-rgb),.35)}
-.mail-confirm p{margin-top:12px;color:var(--text-2)}
-.mail-confirm .controls{margin-top:22px}
+.mail-actions .controls,:is(.mail-confirm,.smtp-confirm) .controls{margin-left:auto;justify-content:flex-end}
+:is(.mail-confirm,.smtp-confirm){border:1px solid var(--line);width:min(455px,92%);max-height:90dvh;overflow:auto;padding:22px;border-radius:var(--radius);color:var(--text)}
+:is(.mail-confirm,.smtp-confirm)::backdrop{background:rgba(var(--theme-ink-rgb),.35)}
+:is(.mail-confirm,.smtp-confirm) p{margin-top:12px;color:var(--text-2)}
+:is(.mail-confirm,.smtp-confirm) .controls{margin-top:22px}
 .mail-results details{border-top:1px solid var(--line-soft)}
 .mail-results h3+details{margin-top:10px}
 .mail-results summary{padding:12px 4px;color:var(--ink);font-weight:550}
@@ -76,3 +76,19 @@
 :root[data-theme="cranberry"] .mail-days label:hover span{border-color:var(--theme-primary-text)}
 :root[data-theme="cranberry"] .mail-results summary:hover{background:var(--theme-accent-wash)}
 :root[data-theme="cranberry"] .mail-results details:not([open]) summary::marker{color:var(--text-3)}
+
+.mail-smtp-grid{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:12px 16px;border:0;padding:0;margin:0;min-width:0}
+.mail-smtp-grid label{display:grid;gap:6px;color:var(--text-2);font-size:13px;min-width:0}
+.mail-smtp-grid :is(input,select){width:100%;min-width:0}
+#smtp-form .controls{justify-content:flex-end}
+@container mail (max-width:620px){.mail-smtp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container mail (max-width:365px){.mail-smtp-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* The report toggle is distinct from the reminder worker. */
+.weekly-mail-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0}
+.weekly-mail-fields label,.weekly-mail-fields textarea{min-width:0}
+.weekly-mail-pill{font-size:.86rem;padding:.22rem .65rem;border-radius:99px;background:var(--paper);border:1px solid var(--line)}
+.weekly-mail-pill[data-on=true]{color:var(--theme-primary);background:var(--theme-accent-soft)}
+.weekly-mail-setting p{margin:0}
+@media(max-width:550px){.weekly-mail-fields{grid-template-columns:1fr}}

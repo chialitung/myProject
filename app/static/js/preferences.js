@@ -3,8 +3,7 @@
   const key = 'tm-board-preferences-v1';
   const options = Object.freeze({
     workScope: ['all','late','week','next'],
-    agendaOrder: ['new','due'],
-    reportSource: ['auto','sqlite','project_json']
+    agendaOrder: ['new','due']
   });
   const normalize = source => Object.fromEntries(Object.entries(options)
     .map(([name, allowed])=>[name,allowed.includes(source?.[name]) ? source[name] : allowed[0]]));

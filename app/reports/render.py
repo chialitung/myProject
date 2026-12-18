@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from .domain import STAGES, day
+from .domain import day
 
 ROOT = Path(__file__).parent
 ENV = Environment(
@@ -14,12 +14,7 @@ ENV = Environment(
     autoescape=True,
     undefined=StrictUndefined,
 )
-TEMPLATE_VERSION = "weekly-5"
-# Existing snapshots carry abbreviations, not stage keys. Never interpolate a user
-# string into a CSS variable name; map through the fixed stage dictionary.
-STAGE_STYLES = {
-    abbr: f"var(--theme-stage-{key},{color})" for key, (abbr, color) in STAGES.items()
-}
+TEMPLATE_VERSION = "weekly-9"
 # The template sets the same track width in the 1600 × 900 design coordinate system.
 TRACK = 1265
 
@@ -119,15 +114,12 @@ def _place_labels(bars, markers):
 
 def chart(facts):
     monday = day(facts["week_start"])
-    reference = day(facts["marker_date"])
+    report_day = day(facts["marker_date"])
     bars = [bar for row in facts["modules"] for bar in row["bars"]]
     start = min([monday - timedelta(days=7)] + [day(b["start"]) for b in bars]).replace(day=1)
     end = month_after(max([monday + timedelta(days=7)] + [day(b["end"]) for b in bars]))
     scale = TRACK / (end - start).days
-    marker = (monday - start).days * scale
-    markers = [marker]
-    if reference != monday:
-        markers.append((reference - start).days * scale)
+    marker = (report_day - start).days * scale
     rows = []
     for module in facts["modules"]:
         row = {**module, "bars": []}
@@ -136,7 +128,7 @@ def chart(facts):
             left = min(TRACK - 2, (day(bar["start"]) - start).days * scale)
             width = max(2, bar["duration"] * scale)
             row["bars"].append({**bar, "left": left, "width": width})
-        row["height"] = _place_labels(row["bars"], markers)
+        row["height"] = _place_labels(row["bars"], [marker])
         # Keep the public chart positions in percentages; label offsets use design pixels.
         for bar in row["bars"]:
             bar["left"] = round(bar["left"] * 100 / TRACK, 7)
@@ -145,7 +137,6 @@ def chart(facts):
     return {
         "track": TRACK,
         "marker": marker * 100 / TRACK,
-        "reference": markers[1] * 100 / TRACK if len(markers) > 1 else None,
         "months": _ticks(start, end),
         "rows": rows,
     }
@@ -175,7 +166,6 @@ def render(facts, selected, narrative, *, theme="default"):
         .render(
             facts=facts,
             theme=theme,
-            stage_styles=STAGE_STYLES,
             chart=chart(facts),
             narrative=narrative,
             weeks=weeks,

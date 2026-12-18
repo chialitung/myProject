@@ -188,7 +188,6 @@ def confirm_and_validate(before, after, acks, *, business_date=None, legacy_snap
                     prior = old_progress.get(entry["id"])
                     if json_equal(entry, prior):
                         continue
-                    check(k == "task", loc + ".progress", "请在工作项中追加进展")
                     # The full-snapshot bridge also represents legacy, undated
                     # rows. Typed edits must supply a real date for new entries.
                     if not legacy_snapshot or "date" in entry:
@@ -431,6 +430,9 @@ def apply(before, body, next_ids, *, byte_bound=None, business_date=None):
                         path + ".data.id",
                         "不能更改记录 ID",
                     )
+                    if (kind == "stage" and "actualEnd" in data and data["actualEnd"] != row.get("actualEnd")
+                        and "actualEndSource" not in data):
+                        row.pop("actualEndSource", None)
                     row.update(data, id=uid)
                     if act == "resolve":
                         check(kind in ("agenda", "risk", "task"), path, "无法对该类型执行完成操作")

@@ -17,8 +17,9 @@ project_directory = layout.project_directory
 class ProjectSource:
     def __init__(self, directory):
         self.dir = directory
-        self.archived = directory == layout.ROOT / ".archive" / "legacy-html"
         self.report_dir = layout.report_directory(directory)
+        archive = layout.ROOT / ".archive"
+        self.archived = directory == archive / "legacy-html" or self.report_dir == archive / "reports"
         self.path = directory / NAME if directory else None
 
     def available(self):

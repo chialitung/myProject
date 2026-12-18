@@ -63,7 +63,7 @@ def _environment():
     return _config(enabled, model or DEFAULT, key, "environment", "")
 
 
-def _path(*, create=False):
+def _path(*, create=False, filename="deepseek.json"):
     if WINDOWS:
         state = Path(os.environ.get("LOCALAPPDATA", ""))
     else:
@@ -83,7 +83,7 @@ def _path(*, create=False):
             raise
     else:
         require_private(folder, directory=True)
-    return folder / "deepseek.json"
+    return folder / filename
 
 
 def _verify_open(path, handle):
@@ -138,7 +138,7 @@ def get_config() -> Config:
 
 
 @contextmanager
-def _writer(path):
+def _writer(path, *, code="deepseek_busy"):
     # Atomic replace protects readers; an independent OS lock serializes writers across installations.
     lock = path.with_suffix(".lock")
     reject_windows_links(lock)
@@ -155,12 +155,12 @@ def _writer(path):
 
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise BoardError("deepseek_busy", "正在保存其他更改，请稍后重试。", 409) from None
+            raise BoardError(code, "正在保存其他更改，请稍后重试。", 409) from None
         yield
 
 
 def _replace(path, data):
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".deepseek-", suffix=".tmp")
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-", suffix=".tmp")
     temporary = Path(name)
     try:
         with os.fdopen(fd, "wb") as handle:

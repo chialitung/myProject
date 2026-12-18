@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .rules import ReminderError, canonical, mask, policy, recipient_tag, signals
+from .rules import MAIL_TIMEZONE, ReminderError, canonical, mask, policy, recipient_tag, signals
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notification_policies (
@@ -92,6 +92,12 @@ def configure(db_path, settings, project_id=1):
 
 def store_policy(c, p, project_id):
     """Write a validated policy in the caller's transaction, always revoking approval."""
+    from .plan_runner import plan_busy
+    from .plans import pause_all
+
+    if plan_busy(c):
+        raise ReminderError("有邮件正在提交，请稍后再修改收件人。")
+    pause_all(c, "recipients_changed")
     setup(c)
     recs = p["recipients"]
     rules = {k: v for k, v in p.items() if k != "recipients"}
@@ -157,6 +163,10 @@ def read_policy(c, project_id=1, timezone="UTC"):
         and row["transport_id"]
         and not row["paused_for"]
     )
+    # Do not reinterpret an old approval in a new calendar. Reading a legacy
+    # policy is side-effect free; only explicit reapproval stamps the new zone.
+    if "schedule_timezone" not in settings and row["enabled"]:
+        data.update(enabled=False, paused_for="mail_timezone_changed")
     for target, r in zip(data["settings"]["recipients"], targets):
         target["rid"] = r["rid"]
         if not r["confirmed_at"]:
@@ -238,6 +248,7 @@ def runs(db_path, project_id=1):
         result = {
             "enabled": p["enabled"],
             "last_scan": p["last_scan"],
+            "timezone": MAIL_TIMEZONE,
             "paused_for": p["paused_for"],
             "runs": [],
             "count": 0,

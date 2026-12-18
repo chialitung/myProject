@@ -1,4 +1,4 @@
-"""Report workspace and project-scoped FastAPI routes. No email side effects."""
+"""Report workspace and project-scoped FastAPI routes. Only an explicit manual send can submit mail."""
 
 from __future__ import annotations
 
@@ -9,14 +9,16 @@ import re
 from datetime import UTC, date, datetime
 from typing import Literal
 from urllib.parse import quote
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, FastAPI, Header, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import provider
+from . import analysis, context as reporting_context, mail, provider
 from .domain import build_facts, choose, fingerprint, narrative, permitted
 from .ledger import Ledger, Publisher, fail
+from app.stakeholders import directory
 from .render import ROOT, TEMPLATE_VERSION, render
 from .source import ProjectSource, project_directory
 
@@ -40,10 +42,11 @@ class Preview(Body):
 
 class Generate(Body):
     snapshot_id: str = Field(max_length=48)
-    provider: Literal["local", "deepseek"] = "local"
+    provider: Literal["deepseek"] = "deepseek"
     selected_refs: list[str] | None = Field(None, max_length=11)
     payload_hash: str = Field(max_length=64)
     approve_external: StrictBool = False
+    analyze_all: StrictBool = False
     allow_stale: StrictBool = False
 
 
@@ -64,6 +67,7 @@ class Edit(Body):
     gantt_comment: str = Field(min_length=1, max_length=100)
     items: list[Item] = Field(max_length=9)
     risks: list[Risk] = Field(max_length=2)
+    potential: str | None = Field(None, max_length=80, exclude_if=lambda value: value is None)
 
 
 class Approval(Body):
@@ -123,6 +127,7 @@ def result(row):
                 "filename",
             )
         },
+        "analysis": facts.get("analysis") if json.loads(row["audit_json"]).get("analyze_all") else None,
         "narrative": json.loads(row["narrative_json"]) if row["narrative_json"] else None,
         "etag": etag(row),
         "selected": json.loads(row["selected_json"]),
@@ -143,7 +148,7 @@ def workspace():
 
 @router.get("/reports/workspace.js", include_in_schema=False)
 def workspace_script():
-    return FileResponse(ROOT / "workspace.js", media_type="text/javascript")
+    return FileResponse(ROOT / "workspace.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
 
 @router.get(PREFIX)
@@ -163,6 +168,160 @@ def history(request: Request):
         **({"archived": True} if project.archived else {}),
         **({"custom_output": True} if state.report_publisher.path != project.report_dir else {}),
     }}
+
+
+class QuickReport(Body):
+    report_date: date
+    scope_hash: str = Field(min_length=64, max_length=64)
+    approve_external: StrictBool = False
+    theme: Theme = "default"
+
+
+class ReportContextSettings(Body):
+    revision: int = Field(ge=0, strict=True)
+    purpose: str = Field(default="", max_length=240)
+    scope: str = Field(default="", max_length=400)
+    focus: str = Field(default="", max_length=280)
+
+
+def _report_profile(con):
+    row = con.execute("SELECT revision,purpose,scope,focus FROM report_context WHERE id=1").fetchone()
+    return dict(row) if row else {"revision": 0, **reporting_context.DEFAULT}
+
+
+@router.get(PREFIX + "/context")
+def report_profile(request: Request):
+    with store(request).db() as con:
+        return _report_profile(con)
+
+
+@router.post(PREFIX + "/context")
+def save_report_profile(request: Request, body: ReportContextSettings):
+    values = body.model_dump(exclude={"revision"})
+    if any(analysis.CONTACT.search(v) or re.search(r"[\x00-\x09\x0b-\x1f\ud800-\udfff]", v) for v in values.values()):
+        fail("周报背景请勿填写联系方式、链接、密钥或控制字符。", 422)
+    with store(request).db(True) as con:
+        current = _report_profile(con)
+        if body.revision != current["revision"]:
+            fail("周报背景已修改，请重新载入后再保存。")
+        if any(current[k] != v for k, v in values.items()):
+            con.execute("""INSERT INTO report_context VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+                revision=excluded.revision,purpose=excluded.purpose,scope=excluded.scope,focus=excluded.focus""",
+                (body.revision + 1, values["purpose"], values["scope"], values["focus"]))
+        return _report_profile(con)
+
+
+def _prepare_analysis(ledger, facts, data):
+    with ledger.db() as con:
+        people = directory(con)
+        profile = _report_profile(con)
+    analysis.prepare(facts, data, people, profile)
+
+
+def _scope(ledger, report_date):
+    if not 1900 <= report_date.year <= 9997:
+        fail("请选择有效的汇报日期。", 422)
+    view = ledger.read_board()
+    facts = build_facts(view, report_date.isoformat(), None)
+    facts["source"] = {"kind": "sqlite", "label": "当前看板 SQLite"}
+    _prepare_analysis(ledger, facts, view["data"])
+    config = provider.get_config()
+    evidence = facts["analysis"]
+    remote = config.enabled and bool(config.api_key) and bool(evidence["records"])
+    digest = provider.preview_hash(evidence, config)
+    scope = {
+        "scope_hash": fingerprint([digest, facts["project_revision"], facts["report_date"], facts.get("reporter")]),
+        "model": config.model if remote else None,
+        "max_analysis_calls": provider.MAX_ANALYSIS_CALLS if remote else 0,
+        "analysis": evidence if remote else None,
+        "count": len(evidence["records"]),
+        "weeks": facts["weeks"],
+    }
+    return scope, facts, view["data"], digest
+
+
+@router.get(PREFIX + "/scope")
+def scope_preview(request: Request, report_date: date):
+    # Changing the date must never persist a snapshot or send project data.
+    return _scope(store(request), report_date)[0]
+
+
+@router.post(PREFIX + "/quick")
+def quick_report(request: Request, body: QuickReport, idempotency_key: UUID = Header()):
+    ledger = store(request)
+    scope, facts, data, digest = _scope(ledger, body.report_date)
+    if body.scope_hash != scope["scope_hash"]:
+        fail("看板、联系人或模型设置已变化，请核对更新后的范围再生成。")
+    remote = bool(scope["model"])
+    if not remote:
+        fail("请先配置并启用 DeepSeek。" if scope["count"] else "本期没有可分析的记录。", 422)
+    if not body.approve_external:
+        fail("本次外发授权与生成方式不一致，请刷新页面。", 403)
+    sid, _, _ = ledger.snapshot(facts, data)
+    selected = []
+    key = str(idempotency_key)
+    # A quick export must never finalize a previous manually edited draft.
+    rid, fresh = ledger.reserve(
+        sid, selected, "deepseek", key,
+        fingerprint(body.model_dump(mode="json")), fingerprint(["quick", key]),
+        facts["project_revision"], False, facts["source"],
+    )
+    if fresh:
+        _finish(ledger, rid, selected, digest, facts, True)
+    row = ledger.load(rid)
+    if not fresh and interrupted(row):
+        row = recover_draft(ledger, row)
+    if row["status"] == "generating":
+        fail("同一请求正在生成，请稍后。")
+    audit = json.loads(row["audit_json"])
+    if audit.get("provider") != "deepseek":
+        # This is a reviewed, fixed diagnostic from the provider adapter, not an
+        # upstream exception or response body. Keep generic 5xx masking elsewhere.
+        return JSONResponse(
+            {"detail": "DeepSeek 未生成周报，没有下载文件。" + audit.get("error", "请重新生成。")},
+            status_code=502,
+        )
+    if row["status"] == "draft":
+        if row["version"] != 1:
+            fail("报告内容已被修改，请重新生成。")
+        ledger.approve(rid, 1, _html(row, body.theme))
+        row = ledger.load(rid)
+    return result(row)
+
+
+@router.get(PREFIX + "/mail/settings")
+def weekly_mail_settings(request: Request):
+    return mail.settings(store(request))
+
+
+@router.post(PREFIX + "/mail/settings")
+def save_weekly_mail_settings(request: Request, body: mail.MailSettings):
+    return mail.save_settings(store(request), body)
+
+
+@router.get(PREFIX + "/mail/defaults")
+def weekly_defaults(request: Request):
+    return mail.defaults(store(request))
+
+
+@router.post(PREFIX + "/mail/defaults")
+def save_weekly_defaults(request: Request, body: mail.Defaults):
+    return mail.save_defaults(store(request), body)
+
+
+@router.get(PREFIX + "/{rid}/mail")
+def weekly_mail(request: Request, rid: str):
+    return mail.preview(store(request), rid)
+
+
+@router.post(PREFIX + "/{rid}/mail")
+def send_weekly_mail(request: Request, rid: str, body: mail.MailRequest):
+    return mail.submit(store(request), rid, body)
+
+
+@router.post(PREFIX + "/{rid}/mail/send")
+def send_saved_weekly_mail(request: Request, rid: str, body: mail.SavedSend):
+    return mail.one_click(store(request), rid, body)
 
 
 @router.post(PREFIX + "/preview")
@@ -188,6 +347,7 @@ def preview(request: Request, body: Preview):
             )
         except ValueError as exc:
             fail(str(exc), 422)
+        _prepare_analysis(ledger, facts, view["data"])
         facts["source"] = source_meta
         facts["warnings"].extend(imported_warnings)
 
@@ -206,18 +366,31 @@ def preview(request: Request, body: Preview):
         "selected_refs": [r["ref"] for r in selected],
         "redacted": permitted(selected),
         "payload_hash": provider.preview_hash(selected, config),
+        "analysis_hash": provider.preview_hash(facts["analysis"], config) if "analysis" in facts else None,
         "deepseek_enabled": config.enabled,
         "model": config.model if config.enabled else None,
     }
 
 
-def _finish(ledger, rid, selected, payload_hash, facts):
-    local = narrative(selected, facts)
+def _finish(ledger, rid, selected, payload_hash, facts, analyze_all):
+    local = None if analyze_all else narrative(selected, facts)
     try:
-        draft, audit = provider.generate(selected, local, payload_hash)
+        scope = facts["analysis"] if analyze_all else selected
+        draft, audit = provider.generate(scope, local, payload_hash)
+        if analyze_all and audit.get("provider") == "deepseek" and audit.get("quality_review") != "passed":
+            draft = None
+            audit = {**audit, "provider": "failed", "error": "周报缺少通过复核的记录。"}
+        if analyze_all and audit["provider"] == "deepseek":
+            chosen = {c["ref"]: c for c in facts["candidates"] + facts["analysis_extra"]}
+            selected = [chosen[item["ref"]] for item in draft["items"] + draft["risks"]]
     except Exception:  # noqa: BLE001 - side-effect boundary; never expose upstream messages
-        draft, audit = local, {"provider": "local", "fallback_reason": "模型请求失败，已生成本地稿"}
-    ledger.new_version(rid, 0, draft, audit)
+        draft, audit = None, {"provider": "failed", "error": "模型请求或结果处理失败。"}
+    if analyze_all:
+        audit["analyze_all"] = True
+    if not draft or audit.get("provider") != "deepseek":
+        ledger.failed(rid, audit)
+        return
+    ledger.new_version(rid, 0, draft, audit, selected=selected)
 
 
 @router.post(PREFIX, status_code=202)
@@ -234,21 +407,20 @@ def create(
     except ValueError as exc:
         fail(str(exc), 422)
     config = provider.get_config()
-    if provider.preview_hash(selected, config) != body.payload_hash:
-        fail("已选条目或 DeepSeek 设置已变化。请点「重新读取设置」，核对脱敏字段后再生成。")
-    if body.provider == "deepseek" and not body.approve_external:
-        fail("尚未确认脱敏外发内容", 403)
-    run_sha = fingerprint(
-        [
-            checksum,
-            body.provider,
-            # Local drafts do not depend on credentials, settings or a service restart.
-            body.payload_hash if body.provider == "deepseek" else fingerprint(permitted(selected)),
-            provider.PROMPT_VERSION,
-            TEMPLATE_VERSION,
-            config.enabled if body.provider == "deepseek" else False,
-        ]
-    )
+    scope = selected
+    if body.analyze_all:
+        if body.provider != "deepseek" or "analysis" not in facts:
+            fail("请重新读取快照并选择 DeepSeek 分析。", 422)
+        scope = facts["analysis"]
+        if not scope["records"]:
+            fail("本期没有可分析的记录。", 422)
+        if body.selected_refs is not None:
+            fail("完整分析不接受预选条目。", 422)
+    if provider.preview_hash(scope, config) != body.payload_hash:
+        fail("已选条目或 DeepSeek 设置已变化。请点「重新读取设置」，核对外发范围后再生成。")
+    if not body.approve_external:
+        fail("尚未确认外发内容", 403)
+    run_sha = fingerprint([checksum, body.provider, body.payload_hash, TEMPLATE_VERSION])
     rid, fresh = ledger.reserve(
         body.snapshot_id,
         selected,
@@ -261,10 +433,7 @@ def create(
         facts.get("source"),
     )
     if fresh:
-        if body.provider == "local":
-            ledger.new_version(rid, 0, narrative(selected, facts), {"provider": "local", "attempts": 0})
-        else:
-            tasks.add_task(_finish, ledger, rid, selected, body.payload_hash, facts)
+        tasks.add_task(_finish, ledger, rid, selected, body.payload_hash, facts, body.analyze_all)
     row = ledger.load(rid)
     if not fresh and interrupted(row):
         row = recover_draft(ledger, row)
@@ -280,12 +449,7 @@ def interrupted(row):
 
 def recover_draft(ledger, row):
     rid = row["report_id"]
-    ledger.new_version(
-        rid,
-        0,
-        narrative(json.loads(row["selected_json"]), json.loads(row["facts_json"])),
-        {"provider": "local", "fallback_reason": "先前生成中断，未重发外部请求，已恢复为本地草稿。"},
-    )
+    ledger.failed(rid, {"provider": "failed", "error": "生成中断，请重新生成。"})
     return ledger.load(rid)
 
 
@@ -325,7 +489,9 @@ def edit(request: Request, rid: str, body: Edit, if_match: str | None = Header(N
     ledger = store(request)
     row = ledger.load(rid)
     require_version(row, if_match)
-    draft = body.model_dump()
+    draft = body.model_dump(exclude_none=True)
+    if not row["version"]:
+        fail("没有可编辑的周报。")
     previous = json.loads(row["narrative_json"])
     for key in ("items", "risks"):
         if [v["ref"] for v in draft[key]] != [v["ref"] for v in previous[key]]:
@@ -373,6 +539,8 @@ def approve(request: Request, rid: str, body: Approval, if_match: str | None = H
     ledger = store(request)
     row = ledger.load(rid)
     require_version(row, if_match)
+    if not row["version"]:
+        fail("没有可定稿的周报。")
     if not body.confirm:
         fail("需要确认定稿", 422)
     # A draft follows the current browser palette. An approved artifact is immutable,

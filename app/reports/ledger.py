@@ -21,6 +21,14 @@ from .domain import canonical
 from .render import TEMPLATE_VERSION
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS report_context(
+    id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
+    purpose TEXT NOT NULL, scope TEXT NOT NULL, focus TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS report_mail_defaults(
+    id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
+    recipients TEXT NOT NULL, cc TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS report_snapshots(
     snapshot_id TEXT PRIMARY KEY, project_revision INTEGER NOT NULL,
     week_start TEXT NOT NULL, captured_at_utc TEXT NOT NULL, schema_version INTEGER NOT NULL,
@@ -168,13 +176,26 @@ class Ledger:
             con.execute("INSERT INTO report_receipts VALUES(?,?,?)", (key, request_sha, rid))
         return rid, not dup
 
-    def new_version(self, rid, version, narrative, audit=None):
+    def failed(self, rid, audit):
+        # Release the content fingerprint for a new request, preserving receipt idempotency.
+        with self.db(True) as con:
+            con.execute(
+                """UPDATE report_runs SET status='failed', audit_json=?, fingerprint=?
+                   WHERE report_id=? AND status='generating' AND version=0""",
+                (canonical(audit), "failed:" + rid, rid),
+            )
+
+    def new_version(self, rid, version, narrative, audit=None, *, selected=None):
         with self.db(True) as con:
             current = self.row(con, rid)
-            if version == 0 and current["version"]:
+            if version == 0 and current["status"] != "generating":
                 return  # A late worker must not overwrite a recovered or edited draft.
             if current["version"] != version:
                 fail("草稿已变化，请重新打开", 412)
+            if selected is not None:
+                if version != 0:
+                    raise ValueError("Cannot change sources on an existing draft")
+                con.execute("UPDATE report_runs SET selected_json=? WHERE report_id=?", (canonical(selected), rid))
             v = version + 1
             encoded = canonical(narrative)
             con.execute(
@@ -222,6 +243,7 @@ class Ledger:
                            json_extract(facts_json, '$.source.label') AS source_label,
                            json_extract(facts_json, '$.source.filename') AS source_filename,
                            json_extract(facts_json, '$.marker_date') AS marker_date,
+                           json_extract(facts_json, '$.report_date') AS report_date,
                            json_extract(facts_json, '$.timezone') AS timezone
                     FROM report_runs JOIN report_snapshots USING(snapshot_id)
                     ORDER BY created_utc DESC, report_id DESC LIMIT 50""")

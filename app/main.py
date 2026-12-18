@@ -305,8 +305,14 @@ def create_app(db_path=None, timezone=None):
     from app.deepseek_api import register_deepseek
     from app.update_api import register_updates
 
+    from app.stakeholders import install as install_stakeholders
+
+    install_stakeholders(app, PREFIX, store)
     register(app, store.path, lambda p: store.read() if p == 1 else None)
     install(app, store.path, store.read)
     register_updates(app, PREFIX, read_body)
     register_deepseek(app, PREFIX, read_body)
+    from app.db_inspector import install as install_database_inspector
+
+    install_database_inspector(app, PREFIX, store.path, token, read_body)
     return app

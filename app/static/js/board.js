@@ -123,15 +123,65 @@ const markdown = new marked.Marked({
   }
 });
 
+// 正文只保存 @姓名。旧姓名仍可识别，停用的人员不进入新提及的候选列表。
+let directoryRequest, mentionNames;
+function loadDirectory() {
+  return directoryRequest ??= fetch('/api/v1/projects/1/stakeholders',{cache:'no-store'})
+    .then(res => {
+      if (!res.ok) throw Error();
+      return res.json();
+    }).then(({people}) => {
+      mentionNames = people.flatMap(p => [p.name,...p.aliases]).sort((a,b)=>b.length-a.length);
+      $$('[data-mention-pending]').forEach(resolveMention);
+      return people.filter(p=>p.active);
+    }).finally(()=>{ directoryRequest = null; });
+}
+
+function resolveMention(span) {
+  const raw = span.textContent.slice(1);
+  const name = mentionNames.find(n => raw.toLowerCase().startsWith(n.toLowerCase()) &&
+    !/[A-Za-z0-9_]/.test(raw.charAt(n.length)));
+  if (!name) return span.replaceWith(span.textContent);
+  span.removeAttribute('data-mention-pending');
+  span.className = 'stakeholder-mention';
+  span.textContent = '@'+raw.slice(0,name.length);
+  span.after(raw.slice(name.length));
+}
+
 function mdBlock(value) {
-  try { return markdown.parse(String(value ?? '')); }
-  catch (e) { return esc(value); }
+  try {
+    const html = markdown.parse(String(value ?? ''));
+    if (!html.includes('@')) return html;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const walker = document.createTreeWalker(tpl.content,NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.data.includes('@') && !node.parentElement?.closest('a,code,pre')) nodes.push(node);
+    }
+    for (const node of nodes) {
+      let start = 0;
+      for (const m of node.data.matchAll(/(?<![\w.+@/-])@[A-Za-z][A-Za-z .’'-]{0,99}/g)) {
+        const span = document.createElement('span');
+        span.textContent = m[0];
+        span.dataset.mentionPending = '';
+        node.before(node.data.slice(start,m.index),span);
+        if (mentionNames) resolveMention(span);
+        else loadDirectory().catch(()=>{});
+        start = m.index+m[0].length;
+      }
+      if (start) node.data = node.data.slice(start);
+    }
+    return tpl.innerHTML;
+  } catch (e) { return esc(value); }
 }
 
 function mdInline(value) {
   if (!value) return '';
   return mdBlock(value)
     .replace(/<\/?(?:strong|em|del|code)\b[^>]*>|<[^>]+>/gi, tag =>
+      ['<span data-mention-pending="">','<span class="stakeholder-mention">','</span>'].includes(tag) ? tag :
       /^<\/?(?:strong|em|del|code)\b/i.test(tag)
         ? tag.replace(/^(<\/?\w+)[^>]*>/, '$1>')
         : /^<\/?(?:p|h[1-6]|li|br|tr|td|th|pre|blockquote)\b/i.test(tag) ? ' ' : '')
@@ -147,6 +197,138 @@ function mdText(value) {
   return output.value;
 }
 
+function bindContact(input, mention = false) {
+  let list = input.nextElementSibling;
+  if (mention) {
+    list = document.createElement('div');
+    list.hidden = true;
+    list.id = input.id+'-mentions';
+    list.className = 'contact-options mention-options';
+    list.setAttribute('role','listbox');
+    list.setAttribute('aria-label','提及项目联系人');
+    input.after(list);
+    input.setAttribute('aria-controls',list.id);
+    input.setAttribute('aria-autocomplete','list');
+    input.setAttribute('aria-description','输入 @ 提及联系人，用上下键选择，回车插入，Esc 关闭');
+  }
+  let trigger, inserting = false;
+  function token() {
+    const end = input.selectionStart;
+    if (end !== input.selectionEnd) return null;
+    const before = input.value.slice(0,end);
+    if ((before.match(/`+/g) || []).length % 2) return null;
+    const match = /(?<![\w.+@/-])[@＠]([^@＠\n，。！？、；：,;!?]{0,100})$/.exec(before);
+    return match && {start:match.index, end, query:match[1].trim().toLowerCase()};
+  }
+  let people, matches = [], index = -1, failed = false;
+  function close() {
+    list.hidden = true;
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function choose(person) {
+    if (mention) {
+      const current = token();
+      if (!current || current.start!==trigger.start || current.end!==trigger.end) return close();
+      const suffix = input.value.slice(current.end);
+      const text = '@'+person.name+(/^[\s，。！？、；：,;!?]/.test(suffix)?'':' ');
+      close();
+      inserting = true;
+      input.setSelectionRange(current.start,current.end);
+      if (!document.execCommand?.('insertText',false,text)) {
+        input.setRangeText(text,current.start,current.end,'end');
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      inserting = false;
+      return;
+    }
+    input.value = person.name;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    close();
+  }
+  function show(filter) {
+    if (document.activeElement !== input) return;
+    const query = mention ? trigger.query : filter ? input.value.trim().toLowerCase() : '';
+    matches = (people || []).filter(p => [p.name,p.role,...p.aliases].some(s => s.toLowerCase().includes(query)));
+    index = -1;
+    input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-expanded','true');
+    list.hidden = false;
+    list.replaceChildren();
+    for (const [i,p] of matches.entries()) {
+      const option = document.createElement('div');
+      option.id = list.id+'-'+i;
+      option.setAttribute('role','option');
+      option.innerHTML = '<strong></strong><small></small>';
+      option.firstChild.textContent = p.name;
+      option.lastChild.textContent = p.role;
+      option.onmousedown = e => e.preventDefault();
+      option.onclick = () => choose(p);
+      list.append(option);
+    }
+    if (!matches.length) list.textContent = failed ? (mention ? '名单读取失败，请重新输入 @ 重试' : '读取失败，请重新聚焦重试') :
+      !people ? '正在载入…' : !people.length ? '名单为空，可先填写姓名' : '没有匹配项，请在配置中心维护联系人';
+    if (mention) {
+      if (matches.length) select(0);
+      requestAnimationFrame(()=>{
+        if (!list.hidden && list.isConnected) list.scrollIntoView({block:'nearest'});
+      });
+    }
+  }
+  function select(i) {
+    index = i;
+    Array.from(list.children).forEach((el,j)=>el.setAttribute('aria-selected',String(j===index)));
+    input.setAttribute('aria-activedescendant',list.children[index].id);
+    list.children[index].scrollIntoView({block:'nearest'});
+  }
+  async function load() {
+    failed = false;
+    const initial = input.value;
+    show(false);
+    try { people = await loadDirectory(); }
+    catch { failed = true; people = null; }
+    if (!list.hidden) show(input.value !== initial);
+  }
+  if (mention) {
+    const suggest = event => {
+      if (inserting || event.isComposing || document.activeElement!==input) return;
+      const next = token();
+      if (!next || (list.hidden && !/[@＠]/.test(event.data || ''))) return close();
+      const fresh = list.hidden || trigger?.start!==next.start;
+      trigger = next;
+      if (fresh) {
+        people = null;
+        load();
+      } else show(true);
+    };
+    input.addEventListener('input',suggest);
+    input.addEventListener('compositionstart',close);
+    input.addEventListener('compositionend',suggest);
+    input.addEventListener('click',close);
+    input.addEventListener('selectionchange',()=>{
+      if (!list.hidden && (input.selectionStart!==trigger.end || input.selectionEnd!==trigger.end)) close();
+    });
+  } else {
+    input.addEventListener('focus',()=>{ input.select(); load(); });
+    input.addEventListener('click',()=>{ if (list.hidden) show(false); });
+    input.addEventListener('input',()=>show(true));
+  }
+  input.addEventListener('blur',close);
+  input.addEventListener('keydown',e=>{
+    if (e.isComposing || e.keyCode===229) return;
+    if (!mention && list.hidden && e.key==='ArrowDown') show(false);
+    if (list.hidden || !['Escape','Enter','ArrowDown','ArrowUp'].includes(e.key)) return;
+    if (mention && !matches.length && e.key!=='Escape') return close();
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.key==='Escape') return close();
+    if (!matches.length) return;
+    if (e.key==='Enter') return choose(matches[Math.max(0,index)]);
+    select(e.key==='ArrowDown' ? (index+1)%matches.length : index<=0 ? matches.length-1 : index-1);
+  });
+  if (!mention) input.validContact = value => people && (!people.length || people.some(p=>p.name===value));
+}
+
 function mdField(id, label, value, options = {}) {
   const { kind = 'markdown', rows = 6, placeholder = '', required = false } = options;
   const caption = `<label for="${id}">${label}${required ? ' <b class="req">*</b>' : ''}</label>`;
@@ -159,12 +341,16 @@ ${esc(value)}</textarea>
   }
   if (kind === 'contact') {
     return `<div class="field md-field" data-md-contact>${caption}
-      <input type="text" ${attrs} value="${esc(value)}">
+      <input type="text" id="${id}" value="${esc(value)}" placeholder="搜索英文姓名或职责"
+        role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false"
+        aria-controls="${id}-people"${required ? ' aria-required="true"' : ''}>
+      <div class="contact-options" role="listbox" aria-label="项目联系人" id="${id}-people" hidden></div>
     </div>`;
   }
   return `<div class="field md-field" data-md-field>
     ${caption}
     <div class="md-tools" role="group" aria-label="${label}的 Markdown 格式">
+      <button type="button" class="btn tiny ghost" data-mention-add title="提及联系人" aria-label="提及联系人">@</button>
       <button type="button" class="btn tiny ghost" data-md="bold" title="加粗（Ctrl / ⌘ + B）" aria-label="加粗"><strong>B</strong></button>
       <button type="button" class="btn tiny ghost" data-md="paragraph" title="另起一段">段落</button>
       <select data-md-heading aria-label="标题级别">
@@ -229,6 +415,7 @@ function mountMarkdown(scope) {
   $$('.md-field', scope).forEach(field => {
     const ta = $('textarea', field);
     if (!ta) return;
+    bindContact(ta,true);
     field.addEventListener('focusin', () => {
       $$('.md-field.md-tools-open', scope).forEach(other => { if (other !== field) other.classList.remove('md-tools-open'); });
       field.classList.add('md-tools-open');
@@ -253,6 +440,16 @@ function mountMarkdown(scope) {
       }
       if (change.range) input.setSelectionRange(...change.range);
       update();
+    };
+    const mention = $('[data-mention-add]',field);
+    mention.onmousedown = event => event.preventDefault();
+    mention.onclick = () => {
+      input.focus();
+      const text = /[\w.+@/-]$/.test(input.value.slice(0,input.selectionStart)) ? ' @' : '@';
+      if (!document.execCommand?.('insertText',false,text)) {
+        input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      }
     };
     $$('[data-md]', field).forEach(button => {
       button.onmousedown = event => event.preventDefault();
@@ -424,6 +621,7 @@ function riskPath(r, render = mdText) {
 const taskRisks = id => grouped('risks', 'taskId', id);
 const linksFrom = id => grouped('links', 'from', id);
 const sortedModules = () => boardView().moduleOrder ??= DB.modules.slice().sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0));
+const activeModules = () => boardView().activeModules ??= sortedModules().filter(m => !m.archived);
 const sortedStages = mid => grouped('stages', 'moduleId', mid, (a, b) => a.seq - b.seq);
 const stageTasks = id => grouped('tasks', 'stageId', id, (a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')));
 
@@ -433,14 +631,14 @@ function modulesWithStages() {
   return boardView().rows ??= sortedModules().map(m => {
     const stages = sortedStages(m.id);
     const planned = stages.filter(metricStage);
-    return { ...m, stages, plannedCount: planned.length, doneCount: planned.filter(s => s.status === 'done').length };
+    return { ...m, stages, completedCount: stages.filter(s => s.status === 'done').length, plannedCount: planned.length, doneCount: planned.filter(s => s.status === 'done').length };
   });
 }
 
 // 指标与下钻共用一份明细，统一以项目所在时区为准。
 function boardMetrics() {
   const today = todayIso(), soon = addDays(today, 7);
-  const planned = DB.stages.filter(metricStage);
+  const planned = DB.stages.filter(s => metricStage(s) && visibleOnHome(s));
   const done = planned.filter(s => s.status === 'done');
   const pending = planned.filter(s => s.status !== 'done');
   const percent = planned.length ? Math.round(done.length * 100 / planned.length) : 0;
@@ -449,7 +647,7 @@ function boardMetrics() {
     ['已完成阶段', done, 'complete', 'M20 12a8 8 0 1 1-6-8M9 11l3 3 9-10'],
     ['逾期阶段', pending.filter(s => s.planEnd < today), 'danger', 'M12 3a9 9 0 1 0 .01 0M12 8v5m0 3v.1'],
     ['7 天内到期', pending.filter(s => s.planEnd >= today && s.planEnd <= soon), 'warn', 'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4m-8 7h4'],
-    ['待解决风险', DB.risks.filter(r => r.status === 'open'), 'risk', 'M6 21V4c5-4 8 4 14 0v10c-6 4-9-4-14 0']
+    ['待解决风险', DB.risks.filter(r => r.status === 'open' && visibleOnHome(r)), 'risk', 'M6 21V4c5-4 8 4 14 0v10c-6 4-9-4-14 0']
   ];
   return {today, soon, planned, done, percent, metrics};
 }
@@ -595,6 +793,7 @@ function returnHomeMetric() {
 function ganttRange() {
   let first = '', last = '';
   for (const s of DB.stages) {
+    if (!visibleOnHome(s)) continue;
     // 导入的旧阶段可能只填一端日期；不要推算另一端，也不能让时间轴反转。
     const left = s.planStart || s.planEnd, right = s.planEnd || s.planStart;
     if (left && (!first || left < first)) first = left;
@@ -695,7 +894,7 @@ function bindAxisLabels(sc, root, label, rail, todayX) {
 
 function renderGantt(range = ganttRange()) {
   if (document.body.classList.contains('no-data')) return;
-  const root = $('#gantt'), sc = $('#gantt-scroll'), mods = modulesWithStages();
+  const root = $('#gantt'), sc = $('#gantt-scroll'), mods = modulesWithStages().filter(m => !m.archived);
   // 记录可视区中点所在的月份和月内位置，不沿用缩放前的像素偏移。
   const axisBefore = sc._timeAxis;
   const center = axisBefore && axisBefore.start + (sc.scrollLeft + axisBefore.viewport / 2) / axisBefore.monthWidth;
@@ -707,7 +906,9 @@ function renderGantt(range = ganttRange()) {
     sc._timeAxis = sc.onscroll = root.onfocusin = root.onfocusout = null;
     $('#gantt-tip').hidden = true;
     root.style.width = '';
-    root.innerHTML = '<div class="empty-mini" style="padding:60px">暂无模块。<button class="btn tiny" id="gantt-add-module">新增模块</button></div>';
+    root.innerHTML = DB.modules.length
+      ? '<div class="empty-mini" style="padding:60px">所有模块均已归档。<button class="btn tiny" id="gantt-add-module">管理模块</button></div>'
+      : '<div class="empty-mini" style="padding:60px">暂无模块。<button class="btn tiny" id="gantt-add-module">新增模块</button></div>';
     $('#gantt-add-module', root).onclick = () => openModuleManager();
     $('#jump-today').disabled = true;
     return;
@@ -865,7 +1066,7 @@ function renderGantt(range = ganttRange()) {
 }
 
 function updateExpandBtn() {
-  const ids = DB.modules.map(m => m.id);
+  const ids = activeModules().map(m => m.id);
   const btn = $('#expand-all');
   if (!btn) return;
   const all = ids.length > 0 && ids.every(id => expanded.has(id));
@@ -934,10 +1135,17 @@ function renderPanel(selector, rows, render, empty, query = '') {
   }
 }
 
-function homePath(row) {
+function homeContext(row) {
   const task = row.taskId && getTask(row.taskId);
   const stage = getStage(row.stageId || task?.stageId);
   const module = getModule(row.moduleId || stage?.moduleId || task?.moduleId);
+  return {task, stage, module};
+}
+function visibleOnHome(row) {
+  return !homeContext(row).module?.archived;
+}
+function homePath(row) {
+  const {task, stage, module} = homeContext(row);
   const path = [module?.name, stage && stageName(stage), row.owner].filter(Boolean);
   const title = [...path, task?.title].filter(Boolean).map(mdText).join(' · ');
   return `<span class="home-path" title="${esc(title)}">${path.map(mdInline).join(' · ') || '未关联'}</span>`;
@@ -960,7 +1168,7 @@ function renderInsights() {
   const t = todayIso();
   const until = nextWeekSunday(t);
   const work = DB.tasks
-    .filter(x => x.status !== 'done' && x.dueDate && x.dueDate <= until)
+    .filter(x => x.status !== 'done' && x.dueDate && x.dueDate <= until && visibleOnHome(x))
     .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
   const sunday = addDays(until, -7);
   const buckets = {all: work, late: [], week: [], next: []};
@@ -972,7 +1180,7 @@ function renderInsights() {
   }
 
   const openRisks = (DB.risks || [])
-    .filter(r => r.status === 'open')
+    .filter(r => r.status === 'open' && visibleOnHome(r))
     .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
 
   $('#kw-note').textContent = `截至 ${fmtMD(until)}`;
@@ -1006,7 +1214,7 @@ function renderInsights() {
 
   // 待汇报 / 沟通 / 决策：只列待处理
   const pending = (DB.agenda || [])
-    .filter(x => x.status !== 'done')
+    .filter(x => x.status !== 'done' && visibleOnHome(x))
     .sort((a, b) => (agendaByDue && String(a.dueDate || '9999~').localeCompare(String(b.dueDate || '9999~'))) || b.id - a.id);
   $('#agenda-priority').setAttribute('aria-pressed', String(agendaByDue));
   $('#agenda-note').textContent = `${pending.length} 项待处理`;
@@ -1552,6 +1760,10 @@ function deletionPlan(data, target) {
     deleteLines.push(`含 ${progN} 条进展；${ownRisks} 个风险点将失去归属；${agN} 条事项关联、${otherN} 条其他关系将解除`);
   }
 
+  if (kind === 'risk' || kind === 'agenda') {
+    const count = recordByKey(recordKey(kind,id),data).progress?.length;
+    if (count) deleteLines.push(`含 ${count} 条进展`);
+  }
   const unlinkLines = [];
   if (affectedRisks.length && kind !== 'task') unlinkLines.push(`${affectedRisks.length} 个风险点将失去对应归属（风险点本身保留）`);
   if (unclassifiedAgendas.length) unlinkLines.push(`${unclassifiedAgendas.length} 条事项将解除对应的模块或阶段归属（事项本身保留）`);
@@ -1692,7 +1904,8 @@ const moduleManagerState = { name: '', undo: null };
 function openModuleManager(focusId, focusAction) {
   const level = resolveOpenLevel(0);
   const inner = $(LEVELS[level].inner);
-  const modules = modulesWithStages();
+  const modules = modulesWithStages().filter(m => !m.archived);
+  const archived = modulesWithStages().filter(m => m.archived);
   const previousScroll = $('#module-add-form', inner) ? $('.dr-scroll', inner).scrollTop : 0;
   inner.innerHTML = `
     <div class="dr-scroll">
@@ -1713,10 +1926,11 @@ function openModuleManager(focusId, focusAction) {
         <div class="tl-head"><span>甘特图模块顺序</span>
           ${moduleManagerState.undo ? '<button type="button" class="btn tiny ghost" data-module-undo>撤销排序</button>' : ''}
         </div>
+        <p class="small muted">所有阶段已完成后，可在「更多」中归档。归档后，模块及所属记录将从首页隐藏。</p>
         ${modules.length ? modules.map((m, index) => `
           <div class="fl-item" data-module-row="${m.id}">
             <span class="mini-title">${mdInline(m.name)}</span>
-            <span class="mini-note">${m.stages.length} 个阶段</span>
+            <span class="mini-note">${m.stages.length ? `${m.completedCount}/${m.stages.length} 已完成` : '暂无阶段'}</span>
             <button type="button" class="btn tiny" data-module="${m.id}" data-action="up"
               aria-label="上移 ${esc(mdText(m.name))}" ${index === 0 ? 'disabled' : ''}>上移</button>
             <button type="button" class="btn tiny" data-module="${m.id}" data-action="down"
@@ -1724,12 +1938,23 @@ function openModuleManager(focusId, focusAction) {
             <details class="more-menu">
               <summary class="btn tiny ghost" aria-label="更多操作 ${esc(mdText(m.name))}">更多</summary>
               <div class="more-pop">
+                <button type="button" class="btn tiny" data-module="${m.id}" data-action="archive"
+                  aria-label="归档模块 ${esc(mdText(m.name))}" ${m.stages.length && m.completedCount === m.stages.length ? '' : 'disabled'}>归档模块</button>
                 <button type="button" class="btn tiny danger" data-module="${m.id}" data-action="delete"
                   aria-label="删除模块 ${esc(mdText(m.name))}">删除模块</button>
               </div>
             </details>
-          </div>`).join('') : '<div class="empty-mini">暂无模块，请在上方添加。</div>'}
+          </div>`).join('') : '<div class="empty-mini">暂无使用中的模块。</div>'}
       </div>
+      ${archived.length ? `<div class="dr-sect">
+        <div class="tl-head"><span>已归档（${archived.length}）</span></div>
+        ${archived.map(m=>`<div class="fl-item" data-module-row="${m.id}">
+          <span class="mini-title">${mdInline(m.name)}</span>
+          <span class="mini-note">${m.stages.length} 个阶段</span>
+          <button type="button" class="btn tiny" data-module="${m.id}" data-action="activate"
+            aria-label="重新激活 ${esc(mdText(m.name))}">重新激活</button>
+        </div>`).join('')}
+      </div>` : ''}
     </div>`;
   setDw(level, DW.stage);
   setEntryMeta(level, { kind: 'modules', key: 'modules', title: '管理模块', width: DW.stage });
@@ -1780,6 +2005,14 @@ function openModuleManager(focusId, focusAction) {
       const action = button.dataset.action;
       if (action === 'delete') {
         confirmDeletion({ kind: 'module', id }, { keepWorkspace: () => true, onDeleted: () => { moduleManagerState.undo = null; openModuleManager(); } });
+      } else if (action === 'archive' || action === 'activate') {
+        const next = clone(DB);
+        const archive = action === 'archive';
+        next.modules.find(m => m.id === id).archived = archive;
+        if (!(await commitCandidate(next)).ok) return;
+        moduleManagerState.undo = null;
+        openModuleManager(id, archive ? 'activate' : 'more');
+        toast(archive ? '模块已归档，可在管理模块中重新激活' : '模块已重新激活');
       } else if (await moveModule(id, action === 'up' ? -1 : 1)) {
         openModuleManager(id, action);
       }
@@ -1796,9 +2029,10 @@ function openModuleManager(focusId, focusAction) {
 
   if (focusId != null) {
     const target = `[data-module="${focusId}"]`;
-    const preferred = $(target + `[data-action="${focusAction}"]`, inner);
+    const preferred = focusAction === 'more' ? $(`[data-module-row="${focusId}"] summary`,inner)
+      : $(target + `[data-action="${focusAction}"]`, inner);
     const fallback = $(target + ':not(:disabled)', inner);
-    (preferred && !preferred.disabled ? preferred : fallback)?.focus({ preventScroll: true });
+    (preferred && !preferred.disabled ? preferred : fallback)?.focus({ preventScroll: !['activate','more'].includes(focusAction) });
   }
 }
 
@@ -1806,7 +2040,8 @@ async function moveModule(id, step, isUndo = false) {
   if (step !== -1 && step !== 1) return false;
   const modules = clone(sortedModules());
   const from = modules.findIndex(m => m.id === id);
-  const to = from + step;
+  let to = from + step;
+  while (modules[to]?.archived) to += step;
   if (from === -1 || to < 0 || to >= modules.length) return false;
   [modules[from], modules[to]] = [modules[to], modules[from]];
   modules.forEach((m, index) => { m.orderNo = index + 1; });
@@ -2253,7 +2488,8 @@ function draftDependencyConfirmation(labels) {
   });
 }
 
-function progressPanel() {
+function progressPanel(kind, prefix) {
+  const label = RECORDS[kind].label;
   return `<section class="dr-sect" data-task-rel>
       <div class="tl-head"><h3>进展 <b data-progress-count></b></h3>
         <button type="button" class="btn tiny" data-rel-add="progress" aria-expanded="false">＋ 记进展</button>
@@ -2263,10 +2499,10 @@ function progressPanel() {
         <button type="button" class="btn tiny" data-progress-undo>撤回移除</button>
       </div>
       <form class="progress-form" data-rel-form hidden>
-        <p class="small muted">进展随工作项一起保存，也可以直接保存工作项。</p>
+        <p class="small muted">保存${label}时会一并保存进展，无需先暂存。</p>
         <label class="field"><span>进展日期 <b class="req">*</b></span><input type="date" name="date" required value="${todayIso()}"></label>
-        ${mdField('tk-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定'})}
-        <label class="progress-start"><input type="checkbox" name="startNow"> 同时开始工作</label>
+        ${mdField(prefix+'-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定'})}
+        ${kind==='task'?'<label class="progress-start"><input type="checkbox" name="startNow"> 同时开始工作</label>':''}
         <div class="controls">
           <button type="submit" class="btn tiny primary">暂存本条</button>
           <button type="button" class="btn tiny" data-progress-another>再记一条</button>
@@ -2276,25 +2512,12 @@ function progressPanel() {
       <div data-rel-progress></div>
     </section>`;
 }
-function legacyProgressPanel(key, record) {
-  if (!record.progress?.length) return '';
-  return `<details class="record-owner" data-legacy-progress>
-    <summary>历史进展 · ${record.progress.length} 条</summary>
-    ${record.progress.map(entry=>{
-      const targets = edgesFor(key).filter(e=> e.type==='progress' && e.from===key && e.progressId===entry.id);
-      return `<article class="progress-entry" data-progress-id="${esc(entry.id)}" tabindex="-1">
-        <time>${esc(fmtFull(entry.date))}</time><div class="md-content">${mdBlock(entry.body)}</div>
-        ${targets.map(e=>`<button type="button" class="btn tiny ghost" data-history-link="${esc(e.to)}">${esc(mdText(recordTitle(e.to)))}</button>`).join('')}
-      </article>`;
-    }).join('')}
-  </details>`;
-}
-// 进展是工作项的追加字段组。关系选择或编辑进展时不触碰已确认的 DB 快照。
-function bindTaskProgress(inner, level, key, v, draft, read, changed) {
+// 进展随所属记录一起保存。关系选择或编辑进展时不触碰已确认的 DB 快照。
+function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
   const form = $('[data-rel-form]',inner);
   const list = $('[data-rel-progress]',inner);
   const button = $('[data-rel-add=progress]',inner);
-  const body = $('#tk-progress-body',form);
+  const body = $('textarea',form);
   body.name = 'body';
   body.required = true;
   const rows = [...(v.progress||[])].reverse().sort((a,b)=>String(b.date).localeCompare(String(a.date)) || (b.createdSeq||0)-(a.createdSeq||0));
@@ -2321,7 +2544,7 @@ function bindTaskProgress(inner, level, key, v, draft, read, changed) {
     if (!body.value.trim()) { toast('请填写进展内容',true); body.focus(); return false; }
     const p = {tmp:++draft.seq, date:fields.date.value, body:body.value.trim(), links:[]};
     draft.progress.push(p);
-    if (fields.startNow.checked && read().status === 'todo') $('[data-seg=tk-status] [data-val=doing]',inner)?.click();
+    if (fields.startNow?.checked && read().status === 'todo') $('[data-seg=tk-status] [data-val=doing]',inner)?.click();
     clear();
     changed();
     if (keep) show(true);
@@ -2336,14 +2559,14 @@ function bindTaskProgress(inner, level, key, v, draft, read, changed) {
       ? `已移除 ${last.date || '未定日期'} 的进展${last.pending?.length ? '及其待建关联' : ''}。保存或关闭前可撤回。` : '';
   }
   $('[data-rel-form-cancel]',form).onclick = () => {
-    if (body.value.trim()) discarded.push({date:fields.date.value, body:body.value, start:fields.startNow.checked});
+    if (body.value.trim()) discarded.push({date:fields.date.value, body:body.value, start:fields.startNow?.checked});
     clear();changed();showRecovery();
     (recovery.hidden ? button : undo).focus();
   };
   undo.onclick = () => {
     const last = discarded.at(-1);
     if (!last) return;
-    if (!last.row && (body.value.trim() || (!form.hidden && (fields.date.value!==todayIso() || fields.startNow.checked)))) {
+    if (!last.row && (body.value.trim() || (!form.hidden && (fields.date.value!==todayIso() || fields.startNow?.checked)))) {
       toast('请先暂存正在填写的进展，再撤回移除。',true);
       body.focus();
       return;
@@ -2354,7 +2577,7 @@ function bindTaskProgress(inner, level, key, v, draft, read, changed) {
       for (const {record,index} of last.pending) draft.pendingRecords.splice(index,0,record);
     } else {
       fields.date.value=last.date;
-      fields.startNow.checked=last.start;
+      if (fields.startNow) fields.startNow.checked=last.start;
       body.value=last.body;
       body.dispatchEvent(new Event('input',{bubbles:true}));
       show(true);
@@ -2369,8 +2592,8 @@ function bindTaskProgress(inner, level, key, v, draft, read, changed) {
   function openProgressTask(add) {
     const sid = read().stageId;
     recordChild(level,n=>openPicker({
-      level:n, title:'关联工作项到这条进展', sub:read().title || '新工作项',
-      type:'task', items:taskPickerItems(v.id), excludeKey:key, defaultStageId:sid, create:true,
+      level:n, title:'关联工作项到这条进展', sub:read().title || '新'+RECORDS[kind].label,
+      type:'task', items:taskPickerItems(kind==='task'?v.id:null), excludeKey:key, defaultStageId:sid, create:true,
       filters:[
         {key:'moduleId',label:'模块',options:moduleOptionList()},
         {key:'stageId',label:'阶段',options:stageOptionList()},
@@ -2676,6 +2899,7 @@ function openRecordForm(kind,id,level,preset={}) {
           ${task?taskDetails(v,from,optional):risk?riskDetails(v,preset.deferSaveOwner):agendaDetails(v,defer)}
         </section>
         ${defer?'':`
+        ${progressPanel(kind,prefix)}
         <section class="dr-sect" data-record-extras>
           <div class="tl-head"><h3>关联记录 <b data-rel-count>0</b></h3>
             <button class="btn tiny" type="button" data-add-related ${agenda?'id="ag-link-task"':''}>＋ 关联记录</button>
@@ -2683,11 +2907,11 @@ function openRecordForm(kind,id,level,preset={}) {
           <div data-record-relations></div>
           ${task && id?'<button type="button" id="tk-flow" class="btn tiny ghost">查看工作顺序</button>':''}
         </section>
-        ${task?progressPanel()+`<details class="record-owner" data-owner-block>
+        ${task?`<details class="record-owner" data-owner-block>
           <summary>归属风险项 · <b id="tk-risk-n">0</b></summary>
           <div id="tk-risk-list"></div>
           <button class="btn tiny" type="button" id="tk-risk-add" data-add-owner-risk>新增归属风险项</button>
-        </details>`:legacyProgressPanel(key,v)}`}
+        </details>`:''}`}
         ${id && !defer ? `<div class="small muted" data-record-created>${created
           ? `创建于 <time datetime="${esc(created)}">${esc(fmtFull(created))}</time>`
           : '创建日期未知'}</div>` : ''}
@@ -2726,6 +2950,7 @@ function openRecordForm(kind,id,level,preset={}) {
   }
   function bind() {
     const module=field('module'), stageSelect=field('stage');
+    bindContact(field('owner'));
     const ownerTask=field('task');
     const syncOwner=chosen=>{
       if (!ownerTask) return;
@@ -2734,16 +2959,20 @@ function openRecordForm(kind,id,level,preset={}) {
       ownerTask.innerHTML=`<option value="">${sid?'无归属工作项':'请先选择阶段'}</option>` +
         stageTasks(sid).map(t=>`<option value="${t.id}" ${chosen===t.id?'selected':''}>${esc(mdText(t.title))}</option>`).join('');
     };
+    const syncCategoryTitles=()=>{
+      for (const select of [module,stageSelect]) select.title=select.selectedOptions[0]?.textContent || '';
+    };
+    syncCategoryTitles();
     syncOwner(v.taskId);
     module.onchange=()=>{
       stageSelect.innerHTML=recordStageOptions(+module.value,null,task);
       stageSelect.disabled=!module.value;
+      syncCategoryTitles();
       syncOwner();
       updateOutcome();
     };
-    stageSelect.onchange=()=>{syncOwner();updateOutcome();};
+    stageSelect.onchange=()=>{syncCategoryTitles();syncOwner();updateOutcome();};
     if (task && !defer) {
-      progress=bindTaskProgress(inner,level,key,v,draft,read,changed);
       q('#tk-risk-add').onclick=()=>ownerForm(null);
       if (id) q('#tk-flow').onclick=()=>recordChild(level,n=>openFlowDrawer(n,id,{
         edges:draft.edges,pendingRecords:draft.pendingRecords,onEditPending:tmp=>{
@@ -2756,7 +2985,7 @@ function openRecordForm(kind,id,level,preset={}) {
     }
     if (!defer) {
       q('[data-add-related]').onclick=()=>openDraftRelationPicker(level,key,current(),draft,changed);
-      $$('[data-history-link]',inner).forEach(b=>b.onclick=()=>recordChild(level,n=>openBoardRecord(b.dataset.historyLink,n)));
+      progress=bindRecordProgress(inner,level,kind,key,v,draft,read,changed);
     }
     if (q('[data-progress-source]')) q('[data-progress-source]').onclick=()=>recordChild(level,n=>openBoardRecord(v.sourceProgress.record,n,v.sourceProgress.progressId));
     field('title').oninput=e=>{q('.dr-head h2').innerHTML=mdInline(e.target.value)||'新'+label;};
@@ -2786,6 +3015,8 @@ function openRecordForm(kind,id,level,preset={}) {
     const f=read();
     const errors=[];
     if (!f.title) errors.push(['title','请填写'+label+'标题']);
+    if (f.owner.trim() && f.owner!==v.owner && !field('owner').validContact(f.owner))
+      errors.push(['owner','请从下拉名单选择联系人']);
     if (task) {
       if ((!id || v.stageId || f.moduleId) && !getStage(f.stageId)) errors.push([f.moduleId?'stage':'module','请选择工作项所属模块和阶段']);
       if (!f.detail.trim() && (!id || v.detail)) errors.push(['detail','请填写工作项描述']);
@@ -3440,7 +3671,7 @@ function recordListRow(item, kind, statuses, creationSort) {
   const links = edgesFor(key).length;
   const detail = [];
   if (r.owner) detail.push(mdText(r.owner));
-  if (kind === 'task' && r.progress?.length) detail.push(`进展 ${r.progress.length}`);
+  if (r.progress?.length) detail.push(`进展 ${r.progress.length}`);
   if (kind === 'risk' && r.taskId && getTask(r.taskId)) detail.push(mdText(getTask(r.taskId).title));
   if (kind === 'agenda' && r.status === 'done' && r.doneDate) detail.push(`完成 ${fmtFull(r.doneDate)}`);
   if (links) detail.push(`关联 ${links}`);
@@ -4778,6 +5009,7 @@ function renderMessageCount() {
   const today = todayIso();
   let count = 0;
   for (const task of DB.tasks) {
+    if (!visibleOnHome(task)) continue;
     const a = taskAlerts(task, today);
     if (a.lateDays || a.shouldStart || a.pending) count++;
   }
@@ -4789,7 +5021,7 @@ function renderMessageCount() {
 const msgState = { filter: 'all', undo: null };
 
 function collectMessageItems() {
-  return DB.tasks.map(task => ({ task, alerts: taskAlerts(task) }))
+  return DB.tasks.filter(visibleOnHome).map(task => ({ task, alerts: taskAlerts(task) }))
     .filter(x => x.alerts.lateDays || x.alerts.shouldStart || x.alerts.pending)
     .sort((a, b) => b.alerts.lateDays - a.alerts.lateDays ||
       String(a.task.planStart || '9999-12-31').localeCompare(String(b.task.planStart || '9999-12-31')) ||
@@ -5349,7 +5581,7 @@ function bind() {
   $('#zoom-out').onclick = () => { zoom = Math.max(zoom / 1.25, 0.6); renderGantt(); };
   $('#zoom-reset').onclick = () => { zoom = 1; renderGantt(); };
   $('#expand-all').onclick = () => {
-    const ids = DB.modules.map(m => m.id);
+    const ids = activeModules().map(m => m.id);
     const all = ids.length > 0 && ids.every(id => expanded.has(id));
     expanded.clear();
     if (!all) ids.forEach(id => expanded.add(id));

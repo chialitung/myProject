@@ -1,0 +1,148 @@
+/* The catalog uses the settings tokens; only check results carry status colors. */
+#database{container:db / inline-size}
+#database svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#database code{font-family:ui-monospace,Consolas,"Liberation Mono",monospace;font-size:13px;overflow-wrap:anywhere}
+#database small,.db-caption{font-size:13px;color:var(--text-2);font-weight:400}
+#database mark{background:var(--theme-accent-strong);color:var(--theme-primary-text);border-bottom:1px solid var(--theme-accent-border)}
+#database h4{margin:0;font-size:14px;font-weight:600}
+.db-top,.db-overview,.db-spread,#db-identity,#db-recent,.db-counter,
+#db-health header,#db-health footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px 14px}
+.db-top{padding:16px 18px}
+.db-overview{flex-wrap:nowrap;justify-content:flex-start;gap:12px;min-width:0}
+.db-symbol{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;color:var(--theme-primary-text);background:var(--tint);flex:none}
+#database .db-symbol svg{width:23px;height:23px}
+#db-identity{justify-content:flex-start;gap:4px 12px}
+#db-identity strong{font-size:17px;font-weight:600}
+#db-identity span{color:var(--text-2);font-size:14px}
+#db-identity span+span{border-left:1px solid var(--line);padding-left:12px}
+#db-meta{margin-top:2px}
+#db-recent{width:100%;border-top:1px solid var(--line-soft);padding-top:8px;font-size:13px;gap:4px}
+.db-link,.db-close,.db-tabs button,#db-list button,#db-filters button{background:none;border:0;padding:0}
+.db-link{display:inline-flex;align-items:center;gap:5px;color:var(--theme-primary-text);padding:4px 0;font-weight:550;text-align:left;overflow-wrap:anywhere}
+.db-link:hover{text-decoration:underline;text-underline-offset:3px}
+#database .db-link svg{width:15px}
+.db-empty{text-align:center;color:var(--text-2);padding:48px 16px}
+#db-workspace{display:grid;grid-template-columns:minmax(224px,26%) minmax(0,1fr);align-items:start;gap:var(--gap)}
+.db-rail{position:sticky;top:18px;padding:13px}
+.db-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.db-tools label{position:relative;display:flex;align-items:center}
+.db-tools svg{position:absolute;left:9px;color:var(--text-3);pointer-events:none}
+#db-search{width:100%;padding-inline:31px 7px}
+#db-category,#db-search,#db-mobile-table{font-size:13px;min-height:38px}
+#db-mobile-table{width:100%;display:none}
+.db-counter{font-size:12px;margin:9px 4px 6px;gap:3px;min-height:25px}
+#db-list{position:relative;overflow-y:auto;scrollbar-width:thin;max-height:clamp(224px,calc(100dvh - 372px),690px);margin-inline:-5px}
+#db-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;text-align:left;padding:10px 9px;border-radius:7px}
+#db-list button+button{margin-top:2px}
+#db-list code{font-size:12px;display:block;color:var(--text-3);font-weight:400;margin-top:1px}
+#db-list button:hover,#db-filters button:not(:disabled):hover,.db-close:hover{background:var(--bg)}
+#db-list button[aria-pressed=true]{background:var(--tint);font-weight:600;color:var(--theme-primary-text);box-shadow:inset 3px 0 0 var(--primary)}
+#db-list button:focus-visible{outline-offset:-3px}
+#db-list small{flex-shrink:0;max-width:40%}
+.db-detail{container:dbdetail / inline-size;padding:0;--inset:18px}
+.db-table-head{padding:var(--inset) var(--inset) 12px}
+.db-table-head h3{display:flex;gap:5px 10px;align-items:baseline;flex-wrap:wrap;color:var(--ink);font-size:18px;scroll-margin-top:90px}
+.db-table-head h3 code{font-size:14px;color:var(--text-2);font-weight:500}
+.db-table-head p{margin-top:6px}
+.db-table-head .db-link{margin-bottom:6px;font-size:13px}
+.db-spread{gap:4px 12px}
+.db-rule{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;margin-top:10px;background:var(--bg);padding:8px 12px;border-radius:7px}
+.db-rule span:first-child{font-size:13px}
+.db-rule strong{font-size:15px}
+.db-tabs{display:flex;gap:22px;padding:0 var(--inset);border-bottom:1px solid var(--line)}
+.db-tabs button{padding:8px 2px;border-bottom:2px solid transparent;font-weight:550;color:var(--text-2)}
+.db-tabs button:hover{color:var(--theme-primary-text)}
+.db-tabs button[aria-pressed=true]{color:var(--theme-primary-text);border-color:var(--primary)}
+.db-hits{padding:8px var(--inset) 0;color:var(--text-2);font-size:13px}
+#db-fields{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px}
+#db-fields th,#db-fields td{vertical-align:top;padding:12px 8px;line-height:1.65}
+#db-fields thead th{position:sticky;top:0;background:var(--card);color:var(--text-3);font-weight:550;padding-block:10px}
+#db-fields th:first-child{width:28%;padding-left:var(--inset)}
+#db-fields th:last-child,#db-fields td:last-child{width:49%;padding-right:var(--inset)}
+#db-fields tbody tr{border-top:1px solid var(--line-soft)}
+#db-fields tbody tr:hover,.db-relation:hover{background:var(--theme-accent-wash)}
+#db-fields th small{display:block;font-size:12px}
+#db-fields td:last-child{color:var(--text-2)}
+#db-fields td span+span::before{content:' · ';color:var(--text-3)}
+#db-relations{padding-bottom:12px}
+#db-relations h4{padding:14px var(--inset) 6px;color:var(--text-2)}
+.db-relation{padding:8px var(--inset)}
+.db-relation+.db-relation{border-top:1px solid var(--line-soft)}
+.db-relation p{font-size:13px;color:var(--text-2)}
+.db-relation small{font-size:12px;padding:1px 6px;background:var(--bg);border-radius:4px}
+
+:root:has(#db-health[open]){overflow:hidden}
+#db-health{position:fixed;inset:0;margin:0 0 0 auto;padding:0;--inset:24px;width:min(590px,100vw);height:100dvh;max-width:100vw;max-height:100dvh;
+  border:0;background:var(--card);color:var(--text);box-shadow:-10px 0 60px rgba(var(--theme-ink-rgb),.1);overflow:hidden;overflow-wrap:anywhere}
+#db-health::backdrop{background:rgba(var(--theme-ink-rgb),.36)}
+#db-health[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#db-health header,#db-health footer{padding:16px var(--inset)}
+#db-health header{border-bottom:1px solid var(--line)}
+#db-health header>div{flex:1}
+#db-health h3{outline:0;font-size:18px;margin-bottom:3px}
+#db-health button{scroll-margin-block:10px}
+.db-close{width:36px;height:36px;display:grid;place-items:center;border-radius:8px}
+#db-health .db-close svg{width:20px;height:20px}
+.db-body{overflow:auto;overscroll-behavior:contain;padding:16px var(--inset);scrollbar-width:thin}
+#db-health-summary{color:var(--text-2);font-size:13px}
+#db-filters{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-16px;background:var(--card);padding-block:12px}
+#db-health-results button{scroll-margin-top:106px}
+#db-filters button{padding:6px 10px;font-size:13px;border-radius:7px;color:var(--text-2)}
+#db-filters button[aria-pressed=true]{background:var(--tint);color:var(--theme-primary-text);font-weight:600}
+#db-filters button:disabled{opacity:.6}
+#db-health article{border-top:1px solid var(--line);padding:14px 0;--status:var(--text-2)}
+#db-health [data-severity=pass]{--status:var(--ok)}
+#db-health [data-severity=warning]{--status:var(--warn)}
+#db-health [data-severity=error]{--status:var(--danger)}
+#db-health h4{display:flex;gap:6px 12px;align-items:baseline;flex-wrap:wrap;font-size:15px}
+#db-health h4 span{color:var(--status);font-size:13px}
+#db-health h4 small{margin-left:auto;color:var(--status)}
+#db-health article p{font-size:13px;margin-top:6px;color:var(--text-2)}
+#db-health article p.db-tip{color:var(--text)}
+#db-health article .db-link{margin-top:5px;font-size:13px}
+#db-health footer{border-top:1px solid var(--line);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#db-health footer small{flex:1;min-width:110px}
+
+@container db (max-width:690px){
+  #db-workspace{grid-template-columns:minmax(0,1fr)}
+  .db-rail{position:static}
+  .db-desktop{display:none}
+  #db-mobile-table{display:block}
+  .db-table-head h3{scroll-margin-top:152px}
+  .db-tools{grid-template-columns:1fr minmax(110px,34%)}
+  .db-top .controls,.db-top .controls .btn{flex:1}
+  .db-top .controls{min-width:min(270px,100%)}
+}
+@container db (max-width:440px){
+  .db-tools{grid-template-columns:minmax(0,1fr)}
+  .db-symbol{display:none}
+  .db-top .controls .btn{font-size:13px;padding-inline:7px}
+  #db-identity strong{width:100%}
+  #db-meta{font-size:12px;margin-top:5px}
+  .db-detail{--inset:13px}
+}
+@container dbdetail (max-width:480px){
+  #db-fields,#db-fields tbody,#db-fields tr{display:block}
+  #db-fields thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  #db-fields tr{padding:11px var(--inset)}
+  #db-fields th:first-child,#db-fields tbody td{display:block;width:100%;padding:0}
+  #db-fields th small{display:inline-block;margin-left:9px}
+  #db-fields td{margin-top:4px}
+  #db-fields td:last-child::before{content:'规则：';font-weight:550}
+}
+@media(max-width:839px){#db-fields thead th{top:64px}}
+@media(max-width:500px){
+  #db-health{--inset:15px}
+  #db-health footer small{font-size:12px}
+  #db-filters button{padding-inline:8px}
+  #db-category,#db-search,#db-mobile-table,.db-tabs button{min-height:42px}
+}
+@media(max-height:520px){
+  .db-rail,#db-filters{position:static}
+  #db-health header,#db-health footer{padding-block:8px}
+}
+@media(forced-colors:active){
+  #database button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+  #db-health{border-left:1px solid CanvasText}
+}
+

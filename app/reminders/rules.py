@@ -1,4 +1,4 @@
-"""Pure, project-local calendar rules. No system clock, I/O, or guessed deadlines."""
+"""Mail calendar, separate from board dates. No I/O or guessed deadlines."""
 
 from __future__ import annotations
 
@@ -6,12 +6,24 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class ReminderError(ValueError):
     """A message that may be safely displayed to the operator."""
+
+
+MAIL_TIMEZONE = "Asia/Shanghai"
+
+
+def mail_clock(instant=None):
+    """One UTC instant, one Beijing mail day, independent of OS and board timezones."""
+    if instant is None:
+        instant = datetime.now(UTC)
+    if instant.utcoffset() is None:
+        raise ReminderError("时钟必须带有时区")
+    return instant.astimezone(zone(MAIL_TIMEZONE))
 
 
 TYPES = {"task": "工作项", "stage": "阶段", "risk": "风险", "agenda": "事项"}
@@ -98,9 +110,13 @@ def mask(a):
 
 def policy(settings):
     """Allowlist every option; reject 'enabled', credentials and unexpected switches."""
-    if not isinstance(settings, dict) or set(settings) - DEFAULTS.keys() - {"timezone", "recipients"}:
+    allowed = {"timezone", "schedule_timezone", "recipients"}
+    if not isinstance(settings, dict) or set(settings) - DEFAULTS.keys() - allowed:
         raise ReminderError("提醒配置存在未知字段")
-    p = {**DEFAULTS, **settings}
+    # Keep timezone as the project binding; the delivery calendar is separate.
+    p = {**DEFAULTS, "schedule_timezone": MAIL_TIMEZONE, **settings}
+    if p["schedule_timezone"] != MAIL_TIMEZONE:
+        raise ReminderError("发信时区须为 Asia/Shanghai（北京时间）")
     zone(p.get("timezone"))
     for name in ("start", "end"):
         if not isinstance(p[name], str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", p[name]):
