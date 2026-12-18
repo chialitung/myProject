@@ -540,10 +540,9 @@ function weeklyMailEditor(panel, ctx) {
           <h3 id="weekly-send-title">周报手动投递</h3>
           <span class="weekly-mail-pill" data-on="${snapshot.enabled}">${snapshot.enabled?'已开启':'已关闭'}</span>
         </div>
-        <p class="mail-help" id="weekly-send-help">开启后，在周报中心点击「发送周报邮件」即向当时页面显示的已保存名单发送完整 HTML 附件。生成、刷新、保存设置都不会发信，也不会开启任何提醒计划。</p>
         <p data-weekly-status role="status"></p>
         <div class="controls">
-          <button type="button" class="btn primary" role="switch" aria-label="周报手动投递" aria-checked="${snapshot.enabled}" aria-describedby="weekly-send-help"></button>
+          <button type="button" class="btn primary" role="switch" aria-label="周报手动投递" aria-checked="${snapshot.enabled}"></button>
           <button type="button" class="btn ghost" data-weekly-off hidden>清除原启用设置</button>
           <a class="btn" href="#smtp">SMTP 服务</a>
           <a class="btn ghost" href="/reports">周报中心</a>

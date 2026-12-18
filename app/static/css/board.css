@@ -696,7 +696,6 @@ a.btn{text-decoration:none}
 #metric-details{width:min(610px,calc(100% - 24px));box-shadow:0 24px 80px var(--menu-shadow,#092d3f26)}
 #metric-details[open]{display:flex;flex-direction:column;gap:9px;overflow:hidden}
 #metric-details .dr-head{align-items:center}
-#metric-scope{padding:8px 10px;background:var(--bg);border-radius:7px}
 #metric-count{font-size:12px}
 #metric-details .metric-row .pk-m{white-space:normal}
 @media(max-height:500px){#metric-details[open]{overflow:auto} #metric-list{min-height:108px}}
@@ -707,6 +706,11 @@ a.btn{text-decoration:none}
 .metric-row .pk-m{font-size:12px}
 .tag.agenda{background:#f3edff;color:#6245a5}
 .tag.stage{background:var(--active-bg,#e7f6f3);color:var(--active-text,#006d68)}
+#metric-details .tag.stage.done{background:#eefaf1;color:var(--ok)}
+#metric-details .tag.stage.in_progress{background:var(--doing-bg,#eef4ff);color:var(--doing-text,#1d4ed8)}
+#metric-details .tag.stage.not_started{background:var(--theme-neutral,#f1f2f5);color:var(--text-2)}
+#metric-details .tag.stage.overdue{background:#fef2f2;color:var(--danger)}
+#metric-details .tag.stage.blocked{background:#fff7eb;color:var(--warn)}
 #metric-more{margin:6px auto;display:flex}
 #workspace .dr-head h2,.ws-nav-bar [data-ws-back]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #workspace .mini-meta .tag{display:inline-block;white-space:normal;overflow-wrap:anywhere}

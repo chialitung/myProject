@@ -101,7 +101,7 @@ function overview(data, library, active) {
     <button type="button" class="btn primary" data-new>${svg('add')} 新建计划</button></div>
   </div>${data.legacy_enabled ? '<p class="mp-notice">旧版单一规则仍在运行。首次启用新计划时将停用旧规则，避免重复投递。<a href="#mail-rules">查看旧规则</a></p>':''}`;
   if (!data.plans.length) return `${notices}
-    <div class="mp-intro"><h3>从常用模板开始</h3><p class="mp-meta">选择模板，补充收件人，核对预览后再启用。也可以直接新建计划。</p></div>
+    <div class="mp-intro"><h3>从常用模板开始</h3></div>
     <div class="mp-grid">${data.templates.slice(0,3).map(t => templateCard(t,data,true)).join('')}</div>
     <a href="#mail-templates" class="mp-library">查看全部模板 ${svg('next')}</a>`;
   const n = data.plans.filter(p => p.enabled).length;

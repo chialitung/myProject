@@ -157,7 +157,7 @@ function renderDelivery() {
     ? deliveryMessages[mail.send_blocked] || '暂不可发送，请核对设置。'
     : mail.delivery?.status==='not_sent'
       ? '上次确认未被邮件服务器接收。请核对设置与名单后再手动发送。'
-      : '名单已就绪。发送仅在点击上方按钮时发生。';
+      : '名单已就绪。';
   mailStatus(note, ['recipient_invalid','unknown'].includes(mail.send_blocked));
   const messageId=byId('weekly-message-id');
   messageId.hidden=!mail.delivery?.message_id;
@@ -208,7 +208,7 @@ byId('compose').onclick=()=>{
   byId('mail').hidden=false;
   byId('to').value=mail.defaults.recipient;
   byId('cc').value=mail.defaults.cc;
-  byId('mail-status').textContent='草稿不会通过看板发送。';
+  byId('mail-status').textContent='';
   byId('to').focus();
 };
 byId('send-form').onsubmit=async event=>{

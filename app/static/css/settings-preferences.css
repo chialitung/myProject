@@ -5,7 +5,7 @@
 .prefs-runtime div{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);gap:10px}
 .prefs-runtime dt{font-weight:550}
 .prefs-runtime dd{margin:0;overflow-wrap:anywhere}
-[data-preference-notice]:empty{display:none}
+[data-preference-notice]:empty,[data-theme-notice]:empty{display:none}
 @media(max-width:640px){.prefs-fields{grid-template-columns:minmax(0,1fr)}}
 
 .prefs-fields label:last-child{grid-column:1/-1}

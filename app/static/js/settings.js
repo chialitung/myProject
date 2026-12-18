@@ -154,7 +154,7 @@ function route(focus = true) {
   page.link.setAttribute('aria-current', 'page');
   select.value = page.id;
   heading.textContent = page.label;
-  byId('settings-description').textContent = page.link.dataset.description;
+  byId('settings-description').textContent = page.link.dataset.description || '';
   document.title = page.label + ' · 配置中心 · 项目进展看板';
   window.scrollTo(0, 0);
   if (focus) focusHeading();

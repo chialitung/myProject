@@ -80,14 +80,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;f
 <button type="button" class="weekly-secondary" id="compose" disabled>编辑邮件草稿</button>
 <button type="button" class="weekly-secondary" id="weekly-refresh">刷新投递状态</button>
 </div>
-<p id="weekly-note" class="muted">点击发送会立即向上述已保存名单投递完整周报。地址对所有收件人可见。</p>
+<p id="weekly-note" class="muted">地址对所有收件人可见。</p>
 <p class="weekly-status" id="weekly-status" role="status" aria-live="polite"></p>
 <small id="weekly-message-id" hidden></small>
 <details id="delivery-preview"><summary>查看邮件正文</summary><p id="body"></p></details>
 <div id="mail" hidden>
 <h3>编辑邮件草稿</h3>
 <form id="send-form">
-<small>用逗号或换行分隔多个邮箱。这里的修改只用于草稿，不会在看板中投递。</small>
+<small>用逗号或换行分隔多个邮箱。</small>
 <label>收件人<textarea required rows="2" id="to" maxlength="26000" placeholder="name@example.com" autocomplete="off" spellcheck="false"></textarea></label>
 <label>抄送人（选填）<textarea rows="2" id="cc" maxlength="26000" autocomplete="off" spellcheck="false"></textarea></label>
 <button id="send" type="submit">下载邮件草稿</button>

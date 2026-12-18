@@ -653,15 +653,10 @@ function boardMetrics() {
 }
 
 function renderStats() {
-  const {today, soon, planned, percent, metrics} = boardMetrics();
-  const hints = {
-    progress: planned.length ? '按有截止日的适用阶段计算完成占比' : '暂无有截止日的适用阶段',
-    complete: '查看已完成且有截止日的适用阶段',
-    warn: `查看 ${today} 至 ${soon} 到期的未完成阶段（含首尾两天）`
-  };
+  const {planned, percent, metrics} = boardMetrics();
   const current = document.activeElement?.dataset.metric;
   $('#stats').innerHTML = metrics.map(([label, list, tone, icon], i) =>
-    `<button class="stat ${tone}" aria-haspopup="dialog" data-metric="${i}" title="${hints[tone] || '查看' + label}">
+    `<button class="stat ${tone}" aria-haspopup="dialog" data-metric="${i}" title="查看${label}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>
       <span class="k">${label}</span>
       <span class="v">${i === 0 ? (planned.length ? percent + '<small>%</small>' : '—') : list.length}${i === 1 && planned.length ? '<small>/ ' + planned.length + '</small>' : ''}</span>
@@ -708,19 +703,13 @@ function listArrowKeys(list, event) {
 
 let metricOrigin = null;
 function openMetricDetails(index, back = null) {
-  const {today, soon, planned, done, metrics} = boardMetrics();
+  const {metrics} = boardMetrics();
   const [label, rows, tone] = metrics[index];
   const dlg = $('#metric-details'), list = $('#metric-list');
   const stage = tone !== 'risk', type = stage ? 'stage' : 'risk';
   const statuses = stage ? STATUS_TEXT : RISK_STATUS;
   if (tone === 'danger' || tone === 'warn') rows.sort((a,b) => a.planEnd.localeCompare(b.planEnd) || a.id - b.id);
-  $('#metric-title').textContent = tone === 'progress' ? '整体进度 · 适用阶段' : label;
-  const rule = stage
-    ? `有截止日的适用阶段 ${planned.length} 个，已完成 ${done.length} 个。不计无截止日及“不适用”阶段。`
-    : '只统计待解决风险，含未定期限；不计已解决、可忽略的风险。';
-  const detail = tone === 'danger' ? '未完成且截止日早于今天，按截止日升序。'
-    : tone === 'warn' ? `未完成且今天至 ${soon} 到期（含首尾两天），按截止日升序。` : '';
-  $('#metric-scope').textContent = `项目日期 ${today}（${repository.zone}）。${rule}${detail}`;
+  $('#metric-title').textContent = label;
   let selected = back ? rows.findIndex(row => row.id === back.id) : 0;
   const expired = selected < 0;
   if (expired) {
@@ -729,7 +718,7 @@ function openMetricDetails(index, back = null) {
     if (selected < 0) selected = Math.min(rows.length - 1, back.position);
   }
   const note = expired ? '原记录已不在此指标中。' + (rows.length ? '已定位到邻近记录。' : '') : '';
-  $('#metric-count').textContent = note + (rows.length ? `共 ${rows.length} 条 · ↑ ↓ 选择，回车打开` : '暂无记录');
+  $('#metric-count').textContent = note + (rows.length ? `共 ${rows.length} 条` : '暂无记录');
   let shown = 0;
   function more(size = 24) {
     const first = shown;
@@ -739,8 +728,11 @@ function openMetricDetails(index, back = null) {
     list.insertAdjacentHTML('beforeend', batch.map((row, n) => {
       const name = stage ? stageName(row) : riskTitle(row);
       const path = stage ? mdText(getModule(row.moduleId)?.name) : riskPath(row);
-      const meta = [path, row.owner, statuses[row.status], row.planEnd || row.due].filter(Boolean).join(' · ');
-      return `<button class="metric-row" data-hit="${first + n}" data-hit-id="${row.id}"><span class="tag ${type}">${stage ? '阶段' : '风险'}</span>
+      const overdue = stage && row.status !== 'done' && row.planEnd < todayIso();
+      const tagClass = stage ? `stage ${row.status === 'done' ? 'done' : overdue ? 'overdue' : row.status}` : type;
+      const tagText = stage ? (overdue ? '已逾期' : statuses[row.status]) : '风险';
+      const meta = [path, row.owner, !stage || overdue ? statuses[row.status] : '', row.planEnd || row.due].filter(Boolean).join(' · ');
+      return `<button class="metric-row" data-hit="${first + n}" data-hit-id="${row.id}"><span class="tag ${tagClass}">${tagText}</span>
         <span class="pk-main"><span class="pk-t">${esc(mdText(name))}</span><span class="pk-m">${esc(meta)}</span></span></button>`;
     }).join('') + (shown < rows.length ? '<button class="btn" id="metric-more">加载更多</button>' : ''));
     if (first) $(`[data-hit="${first}"]`, list)?.focus();
@@ -1185,7 +1177,6 @@ function renderInsights() {
 
   $('#kw-note').textContent = `截至 ${fmtMD(until)}`;
   $('#kw-period').title = `已逾期 / 本周 ${t} 至 ${sunday} / 下周 ${addDays(sunday,1)} 至 ${until}`;
-  $('#risk-note').textContent = openRisks.length ? `${openRisks.length} 项待解决` : '';
 
   renderPanel('#keywork-list', buckets[keyPeriod], x => {
     const late = taskAlerts(x, t).lateDays;
@@ -1210,14 +1201,13 @@ function renderInsights() {
       </div>
       <span class="mini-date ${late ? 'late' : 'plain'}">${r.due ? fmtFull(r.due) : '无限期'}${late ? '<small>已逾期</small>' : ''}</span>
     </div>`;
-  }, '<div class="empty-mini">没有待解决的风险点。点右上角「＋」新增，或在编辑工作项时增加风险点。</div>');
+  }, '<div class="empty-mini">没有待解决的风险点。</div>');
 
   // 待汇报 / 沟通 / 决策：只列待处理
   const pending = (DB.agenda || [])
     .filter(x => x.status !== 'done' && visibleOnHome(x))
     .sort((a, b) => (agendaByDue && String(a.dueDate || '9999~').localeCompare(String(b.dueDate || '9999~'))) || b.id - a.id);
   $('#agenda-priority').setAttribute('aria-pressed', String(agendaByDue));
-  $('#agenda-note').textContent = `${pending.length} 项待处理`;
   renderPanel('#agenda-list', pending, x => {
     const self = recordKey('agenda', x.id);
     const peers = new Set(edgesFor(self).map(edge => edge.from === self ? edge.to : edge.from));
@@ -4167,7 +4157,6 @@ function openRelationGraph(level, opts = {}) {
               <button type="button" class="btn tiny" data-graph-next aria-label="下一个命中">下一个</button>
             </span>
           </div>` : ''}
-        ${draftPreview ? '<p class="small" style="color:#92400e;margin-top:8px">正在预览当前草稿中拟新增 / 拟解除的关系，保存前不影响首页图形。</p>' : ''}
         ${cycles.length && gs.mode === 'flow' ? `<details class="graph-cycle">
           <summary>循环关系 · ${cycles.length} 条</summary>
           <ol>${cycles.map(c=>`<li>${c.map(k=>esc(data.titles.get(k) || k)).join(' → ')}</li>`).join('')}</ol>
@@ -4769,7 +4758,7 @@ function showRelationComposer(level, key, record, draft, onDone) {
       const hint = find('[data-rel-hint]');
       hint.classList.toggle('has-conflict', conflicts.length>0);
       state.outsideCount = total - $$('[data-pk-check]:checked',list).length;
-      hint.textContent = !total ? '先勾选已有记录或新建，再选择关联方式。'
+      hint.textContent = !total ? ''
         : `已选 ${total} 条，当前列表外 ${state.outsideCount} 条。${RELATION_DIRECTION}` +
           (conflicts.length ? conflicts.join('，')+'。可移除重复项。' : '随主记录保存。');
       for (const btn of $$('[data-rel-kind]',inner)) {
@@ -5448,7 +5437,6 @@ function renderAll() {
     $('#risk-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#agenda-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#kw-note').textContent = '';
-    $('#risk-note').textContent = $('#agenda-note').textContent = '';
     $('#gantt').style.width = '';
     $('#gantt-scroll')._timeAxis = $('#gantt-scroll').onscroll = null;
     $('#gantt-tip').hidden = true;
