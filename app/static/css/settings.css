@@ -125,3 +125,9 @@ button:disabled,input:disabled,select:disabled{cursor:not-allowed}
   :root[data-theme="cranberry"] #settings-nav a[aria-current]{outline:2px solid Highlight;outline-offset:-3px}
   :root[data-theme="cranberry"] :is(input,select,textarea):not([type=radio],[type=checkbox]):focus-visible{outline-color:Highlight}
 }
+
+#stakeholders [type=search],#stakeholders [data-people] .controls>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+#stakeholders form :is(input,textarea){display:block;width:100%;margin-top:5px}
+#stakeholders [data-people] .controls{border-top:1px solid var(--line-soft);padding:14px 0}
+#stakeholders small{color:var(--primary);font-weight:600}
+#stakeholders [data-people] p{white-space:pre-line;margin-top:4px}

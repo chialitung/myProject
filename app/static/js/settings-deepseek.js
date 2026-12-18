@@ -53,8 +53,8 @@ export async function mount(panel, ctx) {
         <h3>如何用于周报？</h3>
         <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 <span aria-hidden="true">↗</span></a>
       </div>
-      <p>启用并保存后，在周报中心重新「读取快照」，将「生成方式」切换为 DeepSeek。</p>
-      <p class="ds-help">每次生成前都需核对并确认发送脱敏字段，调用可能产生费用。使用本地模板不联网。</p>
+      <p>启用并保存后，在周报中心选定汇报日期，点击「生成并下载周报」。</p>
+      <p class="ds-help">点击生成即授权本次向 DeepSeek 发送相关记录的标题、正文和关联，调用可能产生费用。关闭后暂停生成周报，仍可查看历史周报。</p>
     </section>
     <dialog aria-labelledby="deepseek-question" aria-describedby="deepseek-effect">
       <h3 id="deepseek-question"></h3><p id="deepseek-effect"></p>
@@ -149,7 +149,7 @@ export async function mount(panel, ctx) {
       if (action !== 'load') {
         notifyReports();
         notice(action === 'clear' ? '已停用密钥并关闭周报提炼。' :
-          result.enabled ? '已保存并启用。请在周报中心重新读取快照。' : '已保存，周报提炼已关闭。', 'ok');
+          result.enabled ? '已保存并启用。周报中心会自动使用新设置。' : '已保存，周报提炼已关闭。', 'ok');
       }
     } catch (error) {
       // Never echo a raw credential or upstream failure in the page.

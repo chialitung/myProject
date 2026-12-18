@@ -263,7 +263,7 @@ export async function mount(panel, ctx) {
       summary(saved);
       const version = saved.committed_revision ?? saved.revision;
       result.innerHTML = `<p>已导入服务版 · v${version} · <bdi>${esc(ticket.name)}</bdi></p>
-        <div class="controls"><a data-view-board href="/">返回看板</a><a href="#mail-rules">核对邮件规则</a></div>`;
+        <div class="controls"><a data-view-board href="/">返回看板</a><a href="#mail-plans">核对邮件发送计划</a></div>`;
       clearPreview();
       result.hidden = false;
       document.dispatchEvent(new CustomEvent('settings:imported', {detail:{revision:saved.revision}}));

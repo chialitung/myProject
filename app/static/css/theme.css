@@ -10,7 +10,15 @@
   --theme-accent-border:#A8C7C7;
   --theme-focus:#1782AC;
   --theme-ink:#103D46;
+  --theme-body-text:#162E37;
+  --theme-secondary:#485F69;
+  --theme-muted:#546B74;
   --theme-bg:#F1F5F6;
+  --theme-paper:#FFFFFF;
+  --theme-neutral:#F2F6F6;
+  --theme-line:#DBE4E6;
+  --theme-line-soft:#EAF0F1;
+  --theme-control:#A8C7C7;
   --theme-rgb:0,109,104;
   --theme-ink-rgb:16,61,70;
   --theme-on-dark:#D3E8E7;
@@ -28,6 +36,7 @@
   --theme-accent-border:#E8BCC7;
   --theme-focus:#B31140;
   --theme-ink:#20262E;
+  --theme-body-text:var(--theme-ink);
   --theme-secondary:#515B66;
   --theme-muted:#626B75;
   --theme-bg:#F6F6F4;

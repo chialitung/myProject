@@ -7,13 +7,16 @@ import os
 import sqlite3
 import uuid
 from contextlib import nullcontext
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from .rules import (
+    MAIL_TIMEZONE,
     ReminderError,
+    canonical,
     digest,
     hits,
     in_window,
+    mail_clock,
     mask,
     parse_day,
     recipient_tag,
@@ -26,7 +29,7 @@ from .storage import audit, connect, fetch_cycles, pause, read_policy, refresh, 
 
 def preview(board, business_date=None, *, timezone="UTC", db_path=None, project_id=1):
     """Local preview of rule hits, independent of delivery history. No claims or SMTP."""
-    day = parse_day(business_date) if business_date is not None else datetime.now(zone(timezone)).date()
+    day = parse_day(business_date) if business_date is not None else mail_clock().date()
     with connect(db_path) if db_path else nullcontext(None) as c:
         p = read_policy(c, project_id, timezone)
         rules = p["settings"]
@@ -51,7 +54,9 @@ def preview(board, business_date=None, *, timezone="UTC", db_path=None, project_
             )
         return {
             "business_date": day.isoformat(),
-            "timezone": timezone,
+            "timezone": MAIL_TIMEZONE,
+            "project_timezone": timezone,
+            "schedule": {k: rules[k] for k in ("weekdays", "start", "end")},
             "enabled": p["enabled"] and timezone == rules["timezone"],
             "paused_for": p["paused_for"] if timezone == rules["timezone"] else "timezone_changed",
             "recipients": [r["recipient"] for r in targets],
@@ -66,7 +71,7 @@ def approval_digest(p, snapshot, day, transport):
     if not p["settings"]["recipients"]:
         raise ReminderError("请先配置并核对收件人名单")
     if p["settings"]["timezone"] != snapshot["timezone"]:
-        raise ReminderError("提醒时区必须和项目时区一致")
+        raise ReminderError("项目时区已变更，请重新保存邮件规则")
     return digest(
         [
             p["instance"],
@@ -96,9 +101,16 @@ def _still_approved(current, approved, transport):
 
 
 def enable(db_path, snapshot, confirm, transport, project_id=1, now=None):
-    day = (now or datetime.now(UTC)).astimezone(zone(snapshot["timezone"])).date()
+    from .plan_runner import legacy_conflict
+    from .plans import has_active
+
+    day = mail_clock(now).date()
     with connect(db_path, write=True) as c:
+        if project_id == 1 and has_active(c):
+            raise ReminderError("已有启用的发送计划，请先暂停全部计划再核准旧规则")
         p = read_policy(c, project_id)
+        if project_id == 1 and legacy_conflict(c, [r["email"] for r in p["settings"]["recipients"]], day):
+            raise ReminderError("同一收件人今天已有计划邮件，或仍有投递结果待核对，暂不能核准旧规则")
         proof = approval_digest(p, snapshot, day, transport)
         if (
             not isinstance(confirm, str)
@@ -107,10 +119,13 @@ def enable(db_path, snapshot, confirm, transport, project_id=1, now=None):
         ):
             raise ReminderError("审批校验失败，请重新核对今天的预览")
         approved = stamp(now)
+        # Persist the policy marker only at an explicit, fresh approval. The marker
+        # is part of both approval_digest and _bound_transport, unlike old policies.
+        saved = canonical({k: v for k, v in p["settings"].items() if k != "recipients"})
         c.execute(
-            """UPDATE notification_policies SET enabled=1,approved_at=?,approval=?,
+            """UPDATE notification_policies SET settings=?,enabled=1,approved_at=?,approval=?,
                   transport_id=?,paused_for=NULL,epoch=epoch+1 WHERE project_id=?""",
-            (approved, proof, _bound_transport(p, transport), project_id),
+            (saved, approved, proof, _bound_transport(p, transport), project_id),
         )
         c.execute(
             """UPDATE notification_recipients SET confirmed_at=?
@@ -168,6 +183,13 @@ def _sweep(c, project_id, day, now):
     )
 
 
+def _mail_day_bounds(day):
+    # An older ledger can label the same instant with a different business date.
+    # Preserve that label and also guard the actual accepted instant in Beijing.
+    midnight = datetime.combine(day, time.min, zone(MAIL_TIMEZONE))
+    return stamp(midnight), stamp(midnight + timedelta(days=1))
+
+
 def _eligible(c, project_id, day, now, targets):
     # Fast path for repeated ticks. This is only a filter: _claim still arbitrates
     # races transactionally and _prepare rechecks current policy and records.
@@ -176,10 +198,11 @@ def _eligible(c, project_id, day, now, targets):
         for row in c.execute(
             """SELECT rid FROM mail_outbox WHERE project_id=? AND (
                  status IN ('unknown','sending','paused') OR
+                 (status='accepted' AND accepted_at>=? AND accepted_at<?) OR
                  (business_date=? AND (status IN ('accepted','exhausted','expired') OR
                      (status='retry_wait' AND next_retry_at>?) OR
                      (status='claimed' AND lease_until>?))))""",
-            (project_id, day.isoformat(), stamp(now), stamp(now)),
+            (project_id, *_mail_day_bounds(day), day.isoformat(), stamp(now), stamp(now)),
         )
     }
     return [r for r in targets if r["rid"] not in blocked]
@@ -189,8 +212,9 @@ def _claim(c, project_id, target, day, now):
     rid = target["rid"]
     if c.execute(
         """SELECT 1 FROM mail_outbox WHERE project_id=? AND rid=?
-                 AND status IN ('unknown','sending','paused')""",
-        (project_id, rid),
+                 AND (status IN ('unknown','sending','paused')
+                      OR (status='accepted' AND accepted_at>=? AND accepted_at<?))""",
+        (project_id, rid, *_mail_day_bounds(day)),
     ).fetchone():
         return None
     batch_id = uuid.uuid4().hex
@@ -226,7 +250,7 @@ def _claim(c, project_id, target, day, now):
 
 
 def _prepare(db_path, project_id, target, p, snapshot, claim, now, day, transport):
-    local = now.astimezone(zone(snapshot["timezone"]))
+    local = mail_clock(now)
     with connect(db_path, write=True) as c:
         current = read_policy(c, project_id)
         if (
@@ -304,14 +328,13 @@ def _finish(db_path, project_id, claim, verdict, reason, now):
 
 def tick(db_path, load_board, *, project_id=1, dry_run=True, now=None, transport=None):
     """Scan one project. A supplied transport is for isolated in-process tests only."""
-    if now is not None and now.tzinfo is None:
-        raise ReminderError("时钟必须带有时区")
     instant = now or datetime.now(UTC)
+    local = mail_clock(instant)
     if dry_run:
         s = load_board(project_id)
         return preview(
             s["data"],
-            instant.astimezone(zone(s["timezone"])).date().isoformat(),
+            local.date().isoformat(),
             timezone=s["timezone"],
             db_path=db_path,
             project_id=project_id,
@@ -320,7 +343,6 @@ def tick(db_path, load_board, *, project_id=1, dry_run=True, now=None, transport
         p = read_policy(c, project_id)
     if not p["enabled"] or not p["settings"]["recipients"]:
         return {"status": "disabled", "results": []}
-    local = instant.astimezone(zone(p["settings"]["timezone"]))
     with connect(db_path, write=True) as c:
         _sweep(c, project_id, local.date(), instant)
         c.execute(
@@ -356,7 +378,7 @@ def tick(db_path, load_board, *, project_id=1, dry_run=True, now=None, transport
         return scanned
     for target in targets:
         clock = now or datetime.now(UTC)
-        wall = clock.astimezone(local.tzinfo)
+        wall = mail_clock(clock)
         if wall.date() != local.date() or not in_window(p["settings"], wall):
             break
         with connect(db_path, write=True) as c:

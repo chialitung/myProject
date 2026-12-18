@@ -179,6 +179,19 @@ def normalize(raw, *, importing=True, prior=None, owned=False):
                 warnings.append(path + " 完成状态缺少实际结束日，不推断日期。")
             if kind == "stage" and bool(r.get("planStart")) != bool(r.get("planEnd")):
                 warnings.append(path + " 计划日期不完整，请在看板中确认。")
+    # 手动归档要求至少有一个阶段，且每个阶段都已完成。导入与交互保存共用此校验。
+    completed = {s["moduleId"] for s in d["stages"] if s["status"] == "done"}
+    incomplete = {s["moduleId"] for s in d["stages"] if s["status"] != "done"}
+    for module in d["modules"]:
+        path = f"module:{module['id']}.archived"
+        archived = module.get("archived", False)
+        check(isinstance(archived, bool), path, "归档状态须为布尔值")
+        if archived:
+            check(
+                module["id"] in completed and module["id"] not in incomplete,
+                path,
+                "模块须至少有一个阶段且全部已完成才能归档。修改阶段前请先在管理模块中重新激活。",
+            )
     migration = not d.get("_relV2")
     merged = {}
     note_sets = {}

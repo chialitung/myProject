@@ -1,11 +1,12 @@
-"""Masked, compare-and-swap editor. No credentials, approval, delivery or board edits."""
+"""Local rule and SMTP editors. No delivery or approval in request handlers."""
 
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.domain.checks import decode
 
-from .rules import DEFAULTS, ReminderError, digest, mask, policy, recipient_tag
+from .rules import DEFAULTS, MAIL_TIMEZONE, ReminderError, digest, mask, policy, recipient_tag
+from .smtp import save_smtp, smtp_status
 from .storage import connect, read_policy, store_policy
 
 
@@ -39,7 +40,8 @@ def _read(c, project_id):
     return {
         "revision": rev,
         "version": p["version"],
-        "timezone": zone,
+        "timezone": MAIL_TIMEZONE,
+        "project_timezone": zone,
         "enabled": p["enabled"] and settings["timezone"] == zone,
         "paused_for": p["paused_for"] if settings["timezone"] == zone else "timezone_changed",
         "rules": {k: settings[k] for k in DEFAULTS},
@@ -79,7 +81,7 @@ def _validate(body, current, lookup):
             row = {**row, "email": lookup[tag]}
             del row["recipient_tag"]
         recipients.append(row)
-    return policy({**rules, "timezone": current["timezone"], "recipients": recipients})
+    return policy({**rules, "timezone": current["project_timezone"], "recipients": recipients})
 
 
 def _edit(path, project_id, body=None):
@@ -110,3 +112,23 @@ def install(app, prefix, db_path):
                 raise HTTPException(413, "邮件规则不能超过 128 KiB。")
             raw.extend(chunk)
         return await run_in_threadpool(_edit, db_path, project_id, decode(raw))
+
+    @app.get(prefix + "/smtp")
+    def read_smtp(project_id: int):
+        if project_id != 1:
+            raise HTTPException(404, "项目不存在")
+        return smtp_status()
+
+    @app.post(prefix + "/smtp")
+    async def edit_smtp(project_id: int, request: Request):
+        if project_id != 1:
+            raise HTTPException(404, "项目不存在")
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > 8192:
+                raise HTTPException(413, "SMTP 配置不能超过 8 KiB。")
+            raw.extend(chunk)
+        try:
+            return await run_in_threadpool(save_smtp, db_path, decode(raw))
+        except ReminderError as exc:
+            raise HTTPException(422, str(exc)) from None

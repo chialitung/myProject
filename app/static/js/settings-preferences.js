@@ -55,7 +55,7 @@ export async function mount(panel, ctx) {
       <p id="theme-description" role="status" class="small muted" aria-live="polite" data-theme-notice></p>
     </fieldset>
     <form class="card stack" id="preferences-form">
-      <div><h3>打开页面时的默认显示</h3><p class="muted small">仅保存在这个浏览器。重新打开看板或周报中心时生效，不改变项目数据，也不改变通知规则。</p></div>
+      <div><h3>打开页面时的默认显示</h3><p class="muted small">仅保存在这个浏览器。重新打开看板时生效，不改变项目数据，也不改变通知规则。</p></div>
       <div class="prefs-fields">
         <label for="view-work-scope">首页关键工作范围
           <select id="view-work-scope" name="workScope">
@@ -66,14 +66,7 @@ export async function mount(panel, ctx) {
         <label for="view-agenda-order">首页待处理事项排序
           <select id="view-agenda-order" name="agendaOrder"><option value="new">最新登记优先</option><option value="due">到期优先</option></select>
         </label>
-        <label for="view-report-source">周报默认数据来源
-          <select id="view-report-source" name="reportSource">
-            <option value="auto">自动（正式版默认 SQLite）</option><option value="sqlite">当前服务版 SQLite</option>
-            <option value="project_json">优先原 JSON，备用 SQLite</option>
-          </select>
-        </label>
       </div>
-      <p class="small muted">周报仍应在读取快照前核对实际来源。此偏好不会更改任何历史稿件。</p>
       <div class="controls">
         <button class="btn primary" type="submit" data-save-preferences>保存偏好</button>
         <button class="btn ghost" type="button" data-reset-preferences>恢复默认</button>

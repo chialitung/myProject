@@ -282,6 +282,13 @@ body.no-data .gantt-scroll{max-height:none}
 .fl-item:hover{background:var(--active-bg,#fafbfc)}
 .fl-item .mini-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fl-item .mini-note{padding-top:0}
+[data-module-row] .more-pop{width:max-content}
+[data-module-row] .more-pop .btn{display:block;width:100%;white-space:nowrap}
+@media(max-width:480px){
+  .fl-item[data-module-row]{flex-wrap:wrap;gap:6px}
+  .fl-item[data-module-row] .mini-title{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}
+  .fl-item[data-module-row] .mini-note{margin-right:auto}
+}
 .fl-item .btn.tiny{flex:0 0 auto}
 .fl-item .pk-main{flex:1;min-width:0}
 .fl-item .pill,.fl-item .tag{flex:0 0 auto;margin-top:0}
@@ -947,8 +954,11 @@ a.btn{text-decoration:none}
 #workspace .record-editor > [data-record-created]{margin-top:20px;text-align:right}
 #workspace .record-base .field{margin-bottom:14px}
 #workspace .record-editor .field>span,#workspace .record-editor .md-field>label{font-size:13px;color:var(--text-2);font-weight:500}
-#workspace .record-editor .record-category{padding:12px;border-radius:12px;background:var(--bg);margin-bottom:16px}
-#workspace .record-editor .record-category .field{margin:0}
+#workspace .record-editor .record-category{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;padding:12px;border-radius:12px;background:var(--bg);margin-bottom:16px}
+#workspace .record-editor .record-category .field{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+#workspace .record-editor .record-category .field>span{white-space:nowrap}
+#workspace .record-editor .record-category select{min-width:0;text-overflow:ellipsis}
+#workspace .record-editor .record-category .field-err{grid-column:1/-1}
 #workspace .record-editor .record-category select:disabled{color:var(--text-3);background:transparent}
 #workspace .record-editor .record-status{display:flex;flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
 #workspace .record-status .seg{display:flex;flex-wrap:wrap}
@@ -971,7 +981,8 @@ a.btn{text-decoration:none}
 @media(max-width:480px){
   #workspace .record-editor .record-status{gap:6px}
   #workspace .record-status .seg-btn{padding-inline:8px}
-  #workspace .record-editor .record-category{gap:8px}
+  #workspace .record-editor .record-category{gap:8px;padding:8px 4px}
+  #workspace .record-editor .record-category select{padding-inline:3px;font-size:13px}
   #workspace .record-editor .progress-generate select{min-height:44px}
 }
 
@@ -1049,3 +1060,11 @@ a.btn{text-decoration:none}
   :root :is([aria-pressed=true],.seg-btn.on,.is-selected,.is-match-current){outline:2px solid Highlight;outline-offset:-2px}
   :root :is(button,input,textarea,select,a,summary):focus-visible{outline:2px solid Highlight!important;outline-offset:1px}
 }
+
+.stakeholder-mention{color:var(--primary);background:var(--tint);border-radius:4px;font-weight:600}
+.mention-options{scroll-margin-block:8px;flex-shrink:0}
+.mention-options[hidden]{display:none}
+.contact-options{max-height:190px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:13px;padding:4px;overflow-wrap:anywhere}
+.contact-options [role=option]{padding:7px 9px;cursor:pointer;border-radius:5px}
+.contact-options small{display:block;color:var(--text-2);font-size:12px}
+.contact-options [role=option]:is(:hover,[aria-selected=true]){background:var(--tint);color:var(--primary)}

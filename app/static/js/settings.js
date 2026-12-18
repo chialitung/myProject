@@ -22,7 +22,8 @@ async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
   const options = new Headers(headers);
   options.set('Accept', 'application/json');
   if (method !== 'GET') {
-    options.set('X-CSRF-Token', project.csrf_token);
+    const session = path === '/database/check' ? await api('/database/session') : project;
+    options.set('X-CSRF-Token', session.csrf_token);
     options.set('Content-Type', 'application/json');
     if (typeof body !== 'string' && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body)) {
       body = JSON.stringify(body ?? {});
@@ -46,7 +47,7 @@ async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
     const error = payload?.error || {};
-    throw Object.assign(new Error(error.message || '本机服务未返回有效数据。'), {
+    throw Object.assign(new Error(error.message || (typeof payload?.detail==='string' && payload.detail) || '本机服务未返回有效数据。'), {
       status:response.ok ? 0 : response.status, fields:error.field_errors || [], code:error.code
     });
   }
@@ -91,7 +92,7 @@ async function activate(page) {
       return;
     }
     panel.textContent = '正在载入…';
-    if (!project) {
+    if (!project && id !== 'database') {
       initializing ??= api('/board').then(accept).finally(() => { initializing = null; });
       await initializing;
     }
@@ -135,10 +136,15 @@ function focusHeading() {
 }
 
 function route(focus = true) {
-  const page = pages.get(location.hash.slice(1)) || pages.get('mail-rules');
+  const page = pages.get(location.hash.slice(1)) || pages.get('mail-plans');
   if (location.hash !== '#' + page.id) history.replaceState(null, '', '#' + page.id);
   if (current === page) return;
   if (current) {
+    if (current.onReturn?.beforeLeave?.() === false) {
+      history.replaceState(null, '', '#' + current.id);
+      select.value = current.id;
+      return;
+    }
     current.panel.querySelector('dialog[open]')?.close();
     current.panel.hidden = true;
     current.link.removeAttribute('aria-current');

@@ -51,7 +51,9 @@ def project_directory():
 
 def report_directory(source):
     """Never write reports into the new root or the originals. No startup filesystem changes."""
-    if source == ROOT / ".archive" / "legacy-html":
-        target = source.parent / "reports"
-        return target if local_directory(target) else None
+    # SQLite reports can use the dedicated output even without legacy inputs.
+    archive = ROOT / ".archive"
+    if source is None or source == archive / "legacy-html":
+        target = archive / "reports"
+        return target if local_directory(archive) and local_directory(target) else None
     return source

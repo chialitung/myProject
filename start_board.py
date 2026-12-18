@@ -319,6 +319,9 @@ def main():
         print(f"准备启动。服务就绪后请打开 http://{HOST}:{port}/ ，按 Ctrl+C 停止。", flush=True)
         engine = _engine()
         pending = engine.apply_pending(before_apply=lambda: _backup_existing(command, env))
+        # The web process only submits mail from explicit weekly-report confirmations.
+        if os.getenv("TM_BOARD_MAIL_SEND") == "1":
+            env["TM_BOARD_MAIL_SEND"] = "1"
         env[TICKET] = ticket
         if pending:
             status = _supervise(engine, args, env, port, fd)

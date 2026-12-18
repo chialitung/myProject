@@ -68,7 +68,7 @@ def build_facts(view: dict, report_date: str | None, marker_date: str | None) ->
     if not today or not target:
         raise ValueError("汇报日期无效")
     w = week_start(target)
-    marker = day(marker_date) if marker_date else w
+    marker = day(marker_date) if marker_date else target
     if not marker or not w <= marker <= w + timedelta(days=6):
         raise ValueError("标线日期须在汇报周内")
     data = view["data"]
@@ -196,8 +196,6 @@ def build_facts(view: dict, report_date: str | None, marker_date: str | None) ->
             continue
         estimated = bool(s.get("isEstimated"))
         detail = "预计阶段结束" if estimated else "计划阶段结束"
-        if action := plain(s.get("nextAction")):
-            detail += "；下一步：" + action
         add(
             f"S{i:02d}",
             "stage",

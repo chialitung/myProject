@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"{% if theme == "cranberry" %} data-theme="cranberry"{% endif %}><head>
+<html lang="zh-CN" data-theme="{{ theme }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>{{ facts.project }} · 周报 {{ facts.week_start }}</title>
@@ -25,19 +25,16 @@ h1,h2,h3,p,dl,dd{margin:0}
 .axis span,.axis b,.axis em{position:absolute;white-space:nowrap;transform:translateX(-50%);font-size:17px;line-height:20px}
 .axis b{top:0;color:#25384b}
 .axis span{bottom:0}
-.axis em{top:21px;left:clamp(62px,var(--monday),100% - 62px);color:#9a410a;font-size:16px;font-weight:700;font-style:normal;background:#ffedd8;border-radius:4px;padding:0 7px}
-.axis em.manual{left:clamp(130px,var(--monday),100% - 130px)}
-.axis em small{color:#385663;font-size:inherit;padding-inline-start:12px}
+.axis em{top:21px;left:clamp(62px,var(--report-day),100% - 62px);color:#9a410a;font-size:16px;font-weight:700;font-style:normal;background:#ffedd8;border-radius:4px;padding:0 7px}
 .row:not(:last-child){border-bottom:1px solid #e4e9ef}
 .track{display:flex;align-items:center;isolation:isolate;min-width:0}
 .track>i{position:absolute;top:0;bottom:0;border-left:1px solid #edf0f4;pointer-events:none}
 .track .quarter{border-color:#d7e0ea}
-.track .cut{border-left:2px solid #f97316;left:var(--monday);z-index:1}
-.track .reference{border-left:2px dashed #65798e;z-index:1}
+.track .cut{border-left:2px solid #f97316;left:var(--report-day);z-index:1}
 .bar{position:absolute;top:calc(50% - 11px);height:22px;cursor:help}
 .bar::before{content:"";position:absolute;inset:0;border-radius:4px;background:var(--bar);mix-blend-mode:multiply}
 .bar.done::before{background:color-mix(in srgb,var(--bar) 45%,white)}
-.bar.estimated::before{background:repeating-linear-gradient(45deg,#ffffffa8 0 3px,transparent 3px 7px),color-mix(in srgb,var(--bar) 74%,white)}
+
 .bar-label{position:absolute;z-index:2;transform:translate(-50%,-50%);font-size:15px;font-weight:750;line-height:16px;color:#fff;white-space:nowrap;padding:1px 2px;border-radius:3px}
 .done .bar-label,.estimated .bar-label{color:#152b3a}
 .label-outside .bar-label{color:color-mix(in srgb,var(--bar) 78%,#112336);background:#fff}
@@ -68,6 +65,7 @@ h1,h2,h3,p,dl,dd{margin:0}
 .work-title{display:block;font-size:21px;line-height:1.18}
 .work-detail{display:block;color:#38515f;font-size:19px;line-height:1.26;margin-top:4px}
 .work-detail em{font-style:normal;color:#75400f}
+.potential{margin-top:10px;padding:9px 16px;border-left:4px solid #B7791F;background:#fff6e5;color:#623d08;font-size:20px;line-height:1.35}
 .risk-heading{font-size:24px;margin:17px 0 8px}
 .risk{padding:11px 17px 13px;background:#e7f3ee;border-color:#bfd9d1}
 .risk.open{background:#fff3e4;border-color:#e8c79e}
@@ -94,70 +92,83 @@ button:focus-visible{outline:3px solid #188a75;outline-offset:3px}
 @media (hover:hover){footer nav{opacity:0;pointer-events:none;transition:opacity .15s ease}
 footer:hover nav,footer:focus-within nav{opacity:1;pointer-events:auto}}
 @media (prefers-reduced-motion:reduce){footer nav{transition:none}}
-{% if theme == "cranberry" %}{# Bake the local palette into the immutable, offline artifact. #}
+{# Embed the shared board palette. The exported preset is fixed, even offline. #}
 {% include "theme.css" %}
-/* Warm white deck, neutral matte. A short rule survives projection at a
-   distance without washing the timeline or editorial copy in brand color. */
-body{background:#E1E3E4;color:var(--theme-ink)}
-.deck{background:var(--theme-bg)}
+body,.deck{background:var(--theme-bg);color:var(--theme-body-text)}
 .report-header{border-color:var(--theme-control);color:var(--theme-secondary)}
 .report-header::after{content:"";position:absolute;left:0;bottom:-1px;width:42px;height:3px;background:var(--theme-primary)}
-.axis b,.chart-head>strong{color:var(--theme-ink)}
-.chart,.work,.chart-head,.module,.chart-head>strong,.risk{border-color:var(--theme-line)}
-.chart-head{background:var(--theme-neutral);color:var(--theme-secondary)}
-.row:not(:last-child),.work-items li{border-color:var(--theme-line)}
-.track>i{border-color:var(--theme-line-soft)}
-.track .quarter{border-color:var(--theme-control)}
-.bar.done .bar-label{color:var(--theme-ink)}
-.bar.estimated:not(.label-outside) .bar-label{background:#FFFFFFEA;color:var(--theme-ink)}
+.work,.risk,.work-items li{border-color:var(--theme-line)}
+/* Match the board's fixed Gantt palette, independent of the report chrome. */
+.chart{color:#162E37;background:#FFFFFF}
+.chart,.chart-head,.module,.chart-head>strong{border-color:#DBE4E6}
+.chart-head{background:#F8FAFB;color:#546B74}
+.axis b,.chart-head>strong,.chart .missing{color:#546B74}
+.row:not(:last-child){border-color:#EAF0F1}
+.track>i:where(:not(.cut)){border-color:#EAF0F1}
+.track .quarter{border-color:#DBE4E6}
+.bar::before{mix-blend-mode:normal}
+.bar.done::before{background:color-mix(in srgb,var(--bar) 14%,white);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bar) 43%,white)}
+.bar.estimated::before{background-image:repeating-linear-gradient(125deg,#ffffff48 0 3px,transparent 3px 7px)}
+.bar:not(.done) .bar-label{color:white}
+.bar.done .bar-label{color:color-mix(in srgb,var(--bar) 76%,black)}
+.bar.label-outside .bar-label{color:color-mix(in srgb,var(--bar) 80%,black)}
 .bar:hover,.bar:focus-visible,.bar.active,.bar:is(:hover,:focus-visible,.active) .bar-label{outline-color:var(--theme-focus)}
 #tip{background:var(--theme-ink);box-shadow:0 2px 10px rgba(var(--theme-ink-rgb),.2)}
-.takeaway{background:var(--theme-paper);border-color:var(--theme-primary);border-left-width:3px;padding-left:18px}
-.work:nth-child(2){background:var(--theme-paper);border-color:var(--theme-line);border-top-color:var(--theme-primary)}
+.takeaway{background:var(--theme-accent-soft);border-color:var(--theme-primary);border-left-width:3px;padding-left:18px}
+.work:nth-child(2){background:var(--theme-accent-wash);border-color:var(--theme-line);border-top-color:var(--theme-primary)}
 .work:nth-child(2) h2{color:var(--theme-primary-text)}
-.future{color:#36566E;background:#EDF2F6}
-.risk.resolved,.risk.open{background:var(--theme-paper);border-color:var(--theme-line)}
-.risk.resolved h3 span{color:#1B6756}
-.risk.open h3 span{color:#905115}
 .risk-meta span+span{border-color:var(--theme-control)}
-.work-detail,.risk-meta,dt,.work-date:not(.original),.work h2 span,.empty,.missing,footer,#projection{color:var(--theme-secondary)}
+.work-detail,.risk-meta,dt,.work-date:not(.original),.work h2 span,.empty,footer,#projection{color:var(--theme-secondary)}
 #page{color:var(--theme-ink)}
-button{border-color:var(--theme-control);color:var(--theme-ink)}
+button{border-color:var(--theme-control);color:var(--theme-ink);background:var(--theme-paper)}
 button:enabled:hover,button[aria-pressed=true]{background:var(--theme-accent-wash);color:var(--theme-primary-text);border-color:var(--theme-accent-border)}
-button.main{background:var(--theme-primary);border-color:var(--theme-primary)}
+button.main{color:white;background:var(--theme-primary);border-color:var(--theme-primary)}
 button.main:enabled:hover{color:white;background:var(--theme-primary-hover);border-color:var(--theme-primary-hover)}
 button:enabled:active,button.main:enabled:active{color:white;background:var(--theme-primary-text)}
 button:disabled{background:var(--theme-neutral);border-color:var(--theme-line);color:var(--theme-muted);opacity:1}
 button:focus-visible{outline-color:var(--theme-focus)}
+/* Risk and task states, stage swatches, and orange report cursor are data,
+   not brand; both presets retain the same semantic colors. */
 @media (forced-colors:active){
   .bar::before{border:1px solid CanvasText;mix-blend-mode:normal}
   .bar.estimated::before{border-style:dashed}
   .bar.done::before{border-color:GrayText}
 }
-{% endif %}</style></head>
+/* Keep both pages in document flow until the presentation script starts. */
+html:not(.presenting),html:not(.presenting) body{height:auto;overflow:visible}
+html:not(.presenting) .deck{position:static;transform:none;width:auto;height:auto;padding:clamp(12px,3vw,48px)}
+html:not(.presenting) :is(.report-header,.slide){position:static;height:auto;padding-block:16px}
+html:not(.presenting) .report-header{flex-wrap:wrap;gap:8px;white-space:normal}
+html:not(.presenting) :is(.slide h1,.slide-content){width:auto}
+html:not(.presenting) .chart{overflow-x:auto}
+html:not(.presenting) :is(.row,.chart-head){min-width:1472px}
+html:not(.presenting) footer{display:none}
+@media(max-width:1200px){
+  html:not(.presenting) :is(.weeks,.risks,.risk-meta){grid-template-columns:1fr}
+}
+</style></head>
 <body><main class="deck">
-<header class="report-header"><span title="{{ facts.project }}">{{ facts.project }}{% if facts.retrospective %} · 基于当前数据回看{% endif %}</span><span>{{ week_label }}</span></header>
+<header class="report-header"><span title="{{ facts.project }}">{{ facts.project }}{% if facts.get("reporter") %} · 汇报人 {{ facts.reporter }}{% endif %}{% if facts.retrospective %} · 基于当前数据回看{% endif %}</span><span>{{ week_label }}</span></header>
 <section class="slide" aria-labelledby="title1">
 <h1 id="title1">模块进展与交付排期</h1>
 <div class="slide-content">
-<div class="chart" role="group" aria-label="项目模块排期甘特图" style="--monday:{{ chart.marker|round(5) }}%">
+<div class="chart" role="group" aria-label="项目模块排期甘特图" style="--report-day:{{ chart.marker|round(5) }}%">
 <div class="chart-head"><strong>项目模块</strong><div class="axis">
 {% for m in chart.months %}{% if m.get('quarter') %}<b style="left:{{ m.quarter_x|round(4) }}px">{{ m.quarter }}</b>{% endif %}
 {% if m.month %}<span style="left:{{ m.center|round(4) }}px">{{ m.month }}</span>{% endif %}{% endfor %}
-<em{% if chart.reference != none %} class="manual"{% endif %}>本周 {{ facts.week_start[5:]|replace('-', '.') }}{% if chart.reference != none %}<small>参考 {{ facts.marker_date[5:]|replace('-', '.') }}</small>{% endif %}</em>
+<em>汇报日 {{ facts.marker_date[5:]|replace('-', '.') }}</em>
 </div></div>
 {% for row in chart.rows %}
 <div class="row" style="min-height:{{ row.height }}px"><div class="module"><strong>{{ row.name }}</strong>
 {% if row.missing and row.bars %}<span class="missing">{{ row.missing|join('、') }} 待补排期</span>{% endif %}</div>
 <div class="track">
 {% for m in chart.months %}<i class="{{ 'quarter' if m.get('quarter') else '' }}" style="left:{{ m.left|round(4) }}px"></i>{% endfor %}
-<i class="cut" title="汇报周周一 {{ facts.week_start }}"></i>
-{% if chart.reference != none %}<i class="reference" style="left:{{ chart.reference|round(5) }}%" title="参考日期 {{ facts.marker_date }}"></i>{% endif %}
+<i class="cut" title="汇报日 {{ facts.marker_date }}"></i>
 {% for bar in row.bars %}
 {% set tip = bar.abbr ~ " / " ~ bar.start ~ " / " ~ bar.end ~ " / " ~ bar.duration ~ " 天" ~ ("（估算）" if bar.estimated else "") %}
 <span role="img" tabindex="0" aria-label="{{ tip }}" title="{{ tip }}"
 class="bar{{ ' done' if bar.done else '' }}{{ ' estimated' if bar.estimated else '' }}{{ ' label-outside' if bar.outside else '' }}"
-style="--bar:{{ stage_styles.get(bar.abbr, '#556578') if theme == 'cranberry' else bar.color }};left:{{ bar.left }}%;width:{{ bar.width }}%"><span class="bar-label"
+style="--bar:{{ bar.color }};left:{{ bar.left }}%;width:{{ bar.width }}%"><span class="bar-label"
 style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{ bar.abbr }}</span></span>
 {% endfor %}
 {% if not row.bars %}<span class="missing">{{ row.missing|join('、') }} 待补排期</span>{% endif %}
@@ -166,7 +177,7 @@ style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{
 </div>
 <p class="takeaway">{{ narrative.gantt_comment }}</p>
 </div></section>
-<section class="slide" aria-labelledby="title2" hidden>
+<section class="slide" aria-labelledby="title2">
 <h1 id="title2" class="summary-title">{{ narrative.headline }}</h1>
 <div class="slide-content overview">
 <div class="weeks">
@@ -191,7 +202,9 @@ style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{
 <dl><dt>风险描述</dt><dd>{{ risk.summary or '待确认' }}</dd><dt>{{ '处理结果' if key=='resolved' else '下一步' }}</dt><dd>{{ risk.action or '待确认' }}</dd></dl>{% endif %}
 </article>
 {% endfor %}
-</div></div></section>
+</div>
+{% if narrative.get("potential") %}<p class="potential"><strong>潜在风险（待核实）</strong>　{{ narrative.potential }}</p>{% endif %}
+</div></section>
 <footer><p id="projection" role="status" hidden></p><nav aria-label="演示控制"><button id="inspect" type="button" aria-pressed="false" hidden>放大阅读 (Z)</button><button id="full" type="button">全屏</button><button id="prev" type="button" aria-label="上一页">← 上一页</button><span id="page" aria-live="polite"></span><button id="next" class="main" type="button" aria-label="下一页">下一页 →</button></nav></footer>
 </main>
 <div id="tip" aria-hidden="true" hidden></div>
@@ -312,6 +325,7 @@ if (typeof ResizeObserver !== 'undefined') {
   const observer = new ResizeObserver(fitContent);
   contentAreas.forEach(content => observer.observe(content));
 }
+document.documentElement.classList.add('presenting');
 fit();
 show(0);
 </script>

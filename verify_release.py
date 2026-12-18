@@ -17,19 +17,19 @@ GROUPS = {
     "": """.gitattributes .gitignore LICENSE README.md RELEASE.md 交付清单.md
            requirements.lock start-linux.sh start-windows.bat start_board.py update_core.py
            release-update.json make_update_manifest.py verify_release.py""",
-    "app/": "__init__.py __main__.py deepseek_api.py deepseek_config.py layout.py main.py platform_fs.py update_api.py",
+    "app/": "__init__.py __main__.py db_catalog.py db_health.py db_inspector.py deepseek_api.py deepseek_config.py layout.py main.py stakeholders.py platform_fs.py update_api.py",
     "app/api/": "__init__.py",
     "app/db/": "__init__.py mapper.py",
     "app/domain/": "__init__.py checks.py commands.py",
     "app/legacy/": "__init__.py diff.py",
-    "app/reminders/": "__init__.py __main__.py editor.py rules.py runner.py smtp.py storage.py",
-    "app/reports/": """__init__.py api.py domain.py ledger.py provider.py render.py source.py
+    "app/reminders/": "__init__.py __main__.py editor.py plans.py plan_runner.py rules.py runner.py smtp.py storage.py",
+    "app/reports/": """__init__.py analysis.py api.py context.py domain.py ledger.py mail.py provider.py render.py slot_recovery.py source.py
                         weekly.html workspace.html workspace.js""",
     "app/static/": "board.html settings.html",
-    "app/static/css/": """board.css settings-data.css settings-deepseek.css settings-mail.css settings-preferences.css
+    "app/static/css/": """board.css settings-data.css settings-database.css settings-deepseek.css settings-mail.css settings-plans.css settings-preferences.css
                           settings-update.css settings.css theme.css""",
     "app/static/js/": """board.js marked.js preferences.js repository.js settings-data.js
-                         settings-deepseek.js settings-mail.js settings-preferences.js settings-update.js settings.js theme.js""",
+                         settings-database.js settings-deepseek.js settings-mail.js settings-stakeholders.js settings-plans.js settings-preferences.js settings-report-context.js settings-update.js settings.js theme.js""",
     "migrations/": "env.py",
     "migrations/versions/": "v001_board.py",
 }
