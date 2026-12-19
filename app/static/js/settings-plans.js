@@ -24,7 +24,7 @@ function frequency(days) {
 const schedule = value => `${frequency(value.weekdays)} · ${value.time}`;
 const address = r => `${r.recipient} · #${r.recipient_tag}`;
 const scope = r => (r.kinds || []).map(k => ({task:'工作',risk:'风险',agenda:'事项',stage:'阶段'})[k]).join('、');
-const authorization = r => `${r.allow_titles ? '含记录标题' : '不含记录标题'}${r.legacy ? ' · 原订阅：'+scope(r) : ''}`;
+const authorization = r => `${r.allow_titles ? '含记录标题' : '不含记录标题'}${r.legacy ? ' · 范围：'+scope(r) : ''}`;
 const itemsById = (rows, id) => rows.find(row => row.id === id);
 const checked = value => value ? ' checked' : '';
 const selection = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map(n => n.value);
@@ -40,10 +40,10 @@ function templateCard(row, data, simple) {
   return `<article class="mp-template card">
     <div class="mp-spread"><span class="mp-symbol">${svg(row.condition)}</span>
       <span class="mp-meta">${row.builtin ? '预设' : '自建'}</span></div>
-    <h3>${html(row.name)}</h3>
+    <h3>${BoardText.render(row.name,true)}</h3>
     <span class="mp-meta">${html(schedule(row))}</span>
     <p>${html(condition(data,row).description)}</p>
-    ${simple ? '' : `<div class="mp-example">${html(row.subject)}</div>`}
+    ${simple ? '' : `<div class="mp-example">${BoardText.render(row.subject,true)}</div>`}
     <div class="mp-spread">
       <button type="button" class="mp-link" data-use="${html(row.id)}">用此模板创建 ${svg('next')}</button>
       ${simple ? '' : `<button type="button" class="btn tiny" data-template="${html(row.id)}">编辑</button>`}
@@ -57,12 +57,12 @@ function planRow(row, data) {
   return `<li class="mp-plan">
     <button class="mp-name" data-edit="${html(row.id)}">
       <span class="mp-symbol">${svg(row.condition)}</span>
-      <span><strong>${html(row.name)}</strong><span class="mp-meta">${html(condition(data,row).label)}</span></span>
+      <span><strong>${BoardText.render(row.name,true)}</strong><span class="mp-meta">${html(condition(data,row).label)}</span></span>
     </button>
     <div class="mp-clock"><strong>${html(row.time)}</strong><span class="mp-meta">${html(frequency(row.weekdays))}</span></div>
     <div class="mp-count" title="${html(names.join('、'))}">${svg('recipients')} ${row.recipient_ids.length} 人</div>
     <div class="mp-state">
-      <button type="button" role="switch" aria-label="${row.enabled?'暂停':'启用'} ${html(row.name)}"
+      <button type="button" role="switch" aria-label="${row.enabled?'暂停':'启用'} ${html(BoardText.plain(row.name))}"
         aria-checked="${row.enabled}" data-toggle="${html(row.id)}"><span aria-hidden="true"></span>${row.enabled?'已启用':'已暂停'}</button>
       ${reason ? `<small>${html(reason)}</small>`:''}
     </div>
@@ -99,9 +99,9 @@ function overview(data, library, active) {
     </div>
     <div class="controls"><a class="btn" href="#report-mail">周报邮件设置</a>
     <button type="button" class="btn primary" data-new>${svg('add')} 新建计划</button></div>
-  </div>${data.legacy_enabled ? '<p class="mp-notice">旧版单一规则仍在运行。首次启用新计划时将停用旧规则，避免重复投递。<a href="#mail-rules">查看旧规则</a></p>':''}`;
+  </div>`;
   if (!data.plans.length) return `${notices}
-    <div class="mp-intro"><h3>从常用模板开始</h3><p class="mp-meta">选择模板，补充收件人，核对预览后再启用。也可以直接新建计划。</p></div>
+    <div class="mp-intro"><h3>从常用模板开始</h3></div>
     <div class="mp-grid">${data.templates.slice(0,3).map(t => templateCard(t,data,true)).join('')}</div>
     <a href="#mail-templates" class="mp-library">查看全部模板 ${svg('next')}</a>`;
   const n = data.plans.filter(p => p.enabled).length;
@@ -114,25 +114,15 @@ function overview(data, library, active) {
         </div><span class="mp-meta">北京时间 · UTC+8</span>
       </div>
       ${visible.length ? `<div class="mp-column mp-plan" aria-hidden="true"><span>计划 / 条件</span><span>时间</span><span>收件人</span><span>状态</span><span>操作</span></div>
-        <ul>${visible.map(row=>planRow(row,data)).join('')}</ul>` : '<div class="mp-empty">暂无该状态的计划</div>'}
+        <ul>${visible.map(row=>planRow(row,data)).join('')}</ul>` : '<div class="mp-empty settings-empty">暂无该状态的计划</div>'}
     </div>
-    <div class="mp-strip"><span>启用后按计划检查，未命中时不发邮件。</span><a href="#mail-templates">从模板创建 →</a></div>`;
+    <div class="mp-strip"><span>启用后按计划检查，未命中时不发邮件。</span><a href="#mail-templates" class="mp-library">从模板创建 ${svg('next')}</a></div>`;
 }
 
 // Native dialogs provide a focus trap, Escape handling and focus restoration.
 function confirmAction(panel, title, description, action, danger = false) {
-  return new Promise(resolve => {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'mp-confirm';
-    dialog.setAttribute('aria-label', title);
-    dialog.innerHTML = `<form method="dialog">
-      <h3>${html(title)}</h3><p>${html(description)}</p>
-      <div class="controls"><button class="btn" value="cancel" autofocus>取消</button>
-        <button class="btn ${danger ? 'danger' : 'primary'}" value="ok" data-accept>${html(action)}</button></div>
-    </form>`;
-    panel.append(dialog);
-    dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'ok'); };
-    dialog.showModal();
+  return BoardOverlay.confirm({
+    title, message:description, confirmText:action, danger, className:'mp-confirm', parent:panel
   });
 }
 
@@ -144,8 +134,8 @@ function recipientRows(data, selected) {
         <label><input type="checkbox" name="mp-contacts" value="${html(r.id)}"${checked(selected.includes(r.id))}>
           <span><strong>${html(address(r))}</strong><small>${html(authorization(r))}</small></span>
         </label>
-        ${r.legacy ? '' : `<button type="button" class="mp-link" data-remove-contact="${html(r.id)}" aria-label="移除 ${html(address(r))}">移除</button>`}
-      </div>`).join('') : '<p class="mp-meta">还没有收件人，添加后可在其他计划复用。</p>'}`;
+        <button type="button" class="mp-link" data-remove-contact="${html(r.id)}" aria-label="移除 ${html(address(r))}">移除</button>
+      </div>`).join('') : '<p class="settings-empty">还没有收件人，添加后可在其他计划复用。</p>'}`;
 }
 
 function contactEditor(data, ids) {
@@ -177,7 +167,7 @@ function editorMarkup(data, record, preset, library) {
         <section class="mp-block">
           ${choose ? `<label>套用模板<select name="mp-preset">
             <option value="">不使用模板</option>
-            ${data.templates.map(t => `<option value="${html(t.id)}"${t.id===preset?.id?' selected':''}>${html(t.name)}</option>`).join('')}
+            ${data.templates.map(t => `<option value="${html(t.id)}"${t.id===preset?.id?' selected':''}>${html(BoardText.plain(t.name))}</option>`).join('')}
           </select></label>` : ''}
           <label>${library?'模板':'计划'}名称<input name="mp-name" autocomplete="off" required maxlength="60" placeholder="例如：每周风险跟进" value="${html(row.name)}"></label>
         </section>
@@ -214,7 +204,7 @@ function editorMarkup(data, record, preset, library) {
     <footer class="mp-foot">
       <p data-feedback role="status" hidden></p>
       <div class="mp-edit-actions controls">
-        ${record && !record.builtin && !record.enabled ? '<button class="mp-link mp-danger" type="button" data-delete>删除</button>' : ''}
+        ${record && !record.builtin && !record.enabled ? '<button class="btn danger mp-danger" type="button" data-delete>删除</button>' : ''}
         <button type="button" class="btn" data-preview-plan>预览</button>
         <button type="button" class="btn primary" data-save-plan>${library?'保存模板':'保存计划'}</button>
       </div>
@@ -231,7 +221,7 @@ function previewMarkup(result, data, draft) {
       <button type="button" class="mp-link" data-today>回到今天</button>
     </div>
     <section class="mp-summary">
-      <h3>${html(draft.name)}</h3>
+      <h3>${BoardText.render(draft.name,true)}</h3>
       <p>${html(condition(data,draft).label)} · ${html(schedule(draft))}</p>
       <p>候选 ${result.count} 条 · ${total ? `${hit}/${total} 名收件人有内容` : '未指定收件人'}${!hit ? ' · 本次不投递' : ''}</p>
     </section>
@@ -240,10 +230,10 @@ function previewMarkup(result, data, draft) {
         <strong>${r.public ? '通用预览' : html(address(r))}</strong>
         <p class="mp-meta">${r.public ? '未选择收件人，仅供参考' : html(authorization(r))} · ${r.count ? r.count+' 条' : '未命中，不投递'}</p>
       </div>
-      <h3>${html(r.subject)}</h3>
-      <pre>${html(r.body)}</pre>
+      <h3>${BoardText.render(r.subject,true)}</h3>
+      <div class="rich-display">${BoardText.render(r.body)}</div>
     </article>`).join('')}
-    <p class="mp-meta">仅预览，不会发送。实际投递按北京时间与当时的看板状态重新计算。</p>`;
+    <p class="mp-meta">预览已排版。实际邮件按纯文本投递，保留 Markdown 标记。发送时按北京时间和看板状态重新计算。</p>`;
 }
 export async function mount(panel, ctx) {
   const library = ctx.id === 'mail-templates';
@@ -325,13 +315,16 @@ export async function mount(panel, ctx) {
       active = 'all';
       draw();
     } catch {
-      main.replaceChildren();
+      const box = document.createElement('div');
+      box.className = 'card settings-state';
+      box.textContent = '更改已保存，但列表刷新失败。';
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'btn';
-      retry.textContent = '已保存，点击重新载入列表';
+      retry.textContent = '重新载入列表';
       retry.onclick = () => guarded(async () => { data = await ctx.api(BASE+'plans'); draw(); });
-      main.append(retry);
+      box.append(retry);
+      main.replaceChildren(box);
     }
   }
   function open(record=null, preset=null, startPreview=false) {
@@ -342,6 +335,7 @@ export async function mount(panel, ctx) {
     const field = key => form.elements.namedItem('mp-'+key);
     const subject = field('subject'), body = field('body'), name = field('name');
     body.value = (record || preset || empty).body;
+    for (const control of [name,subject,body]) BoardText.mount(control);
     const heading = q('[data-heading]'), title = heading.textContent;
     const primary = q('[data-save-plan]'), backActions = q('.mp-view-actions');
     const addresses = () => {
@@ -366,9 +360,9 @@ export async function mount(panel, ctx) {
         : '请设置发送时间。';
       q('[data-help]').textContent = condition(data,value).description;
       q('[name=mp-weekdays]').setCustomValidity(value.weekdays.length ? '' : '请至少选择一个发送日。');
-      name.setCustomValidity(value.name ? '' : '请输入名称。');
-      subject.setCustomValidity(value.subject ? '' : '请输入邮件主题。');
-      body.setCustomValidity(value.body.trim() ? '' : '请输入正文。');
+      name.rich.requireValue('请输入名称。');
+      subject.rich.requireValue('请输入邮件主题。');
+      body.rich.requireValue('请输入正文。');
       if (!library) q('[data-total]').textContent = `已选 ${value.recipient_ids.length} 人`;
       setDirty(JSON.stringify(value)!==baseline || pendingContact());
       primary.disabled = !!record && !dirty;
@@ -418,9 +412,11 @@ export async function mount(panel, ctx) {
       view.innerHTML = previewMarkup(result,data,draft);
       const canSave = !record || dirty;
       backActions.innerHTML = `<button type="button" class="btn" data-back>${svg('back')} 返回编辑</button>
-        ${canSave ? `<button type="button" class="btn primary" data-save-review>${library?'保存模板':'保存计划'}</button>` : ''}
-        ${proof ? '<button type="button" class="btn primary" data-enable>启用计划</button>' : ''}
-        ${!library && !data.smtp_ready && !canSave ? '<button type="button" class="btn primary" data-smtp>配置 SMTP</button>' : ''}`;
+        <div class="controls mp-view-primary">
+          ${canSave ? `<button type="button" class="btn primary" data-save-review>${library?'保存模板':'保存计划'}</button>` : ''}
+          ${proof ? '<button type="button" class="btn primary" data-enable>启用计划</button>' : ''}
+          ${!library && !data.smtp_ready && !canSave ? '<button type="button" class="btn primary" data-smtp>配置 SMTP</button>' : ''}
+        </div>`;
       show(true);
       if (library) banner('仅预览模板，实际内容会按收件人权限生成。');
       else if (canSave) banner('当前为草稿。先保存计划，再从列表启用。');
@@ -447,10 +443,9 @@ export async function mount(panel, ctx) {
     }
     async function enable() {
       if (!proof || !record || record.enabled || dirty) return;
-      const text = [`${record.name} · ${schedule(record)}（北京时间）`,
+      const text = [`${BoardText.plain(record.name)} · ${schedule(record)}（北京时间）`,
         `确认允许系统向这 ${record.recipient_ids.length} 位收件人，按此计划自动发送今后符合条件的内容？`,
         '若已到发送时刻，后台作业下一次扫描时可能投递。',
-        data.legacy_enabled ? '同时停用旧版单一规则。' : '',
         !data.worker_armed ? '近期尚未确认后台投递作业运行，启用计划不会启动该作业。':''].filter(Boolean).join('\n');
       if (!await ask(panel,'确认启用计划？', text, '确认启用')) return;
       await guarded(async () => {
@@ -509,7 +504,7 @@ export async function mount(panel, ctx) {
     }
     async function remove() {
       const noun = library ? '模板' : '计划';
-      if (!record || !await ask(panel,`删除此${noun}？`,`${record.name}\n${library ? '已创建的发送计划不会受影响。' : '删除后停止后续投递，已发送的邮件无法撤回。'}`,'确认删除',true)) return;
+      if (!record || !await ask(panel,`删除此${noun}？`,`${BoardText.plain(record.name)}\n${library ? '已创建的发送计划不会受影响。' : '删除后停止后续投递，已发送的邮件无法撤回。'}`,'确认删除',true)) return;
       await guarded(async () => {
         await post(library?'templates':'plans',{action:'delete',...identity()});
         await committed(noun+'已删除。');
@@ -521,7 +516,7 @@ export async function mount(panel, ctx) {
     form.onsubmit = e => e.preventDefault();
     form.oninput = e => { if (e.target!==field('preset')) changed(); };
     if (field('preset')) field('preset').onchange = applyTemplate;
-    form.onfocusin = e => { if ([body,subject].includes(e.target)) target=e.target; };
+    form.onfocusin = e => { if ([body,subject].includes(e.target.sourceField)) target=e.target.sourceField; };
     drawer.oncancel = e => { e.preventDefault(); cancel(); };
     drawer.onclick = async e => {
       const button = e.target.closest('button');
@@ -546,15 +541,12 @@ export async function mount(panel, ctx) {
         if (a.variable==='items') {
           target=body;
           if (body.value.includes('{{items}}')) {
-            const start=body.value.indexOf('{{items}}');
-            body.focus();
-            body.setSelectionRange(start,start+9);
+            body.rich.selectText('{{items}}');
             banner('记录列表只能使用一次，已定位到现有变量。');
             return;
           }
         }
-        target.setRangeText(`{{${a.variable}}}`,target.selectionStart,target.selectionEnd,'end');
-        target.focus();
+        target.rich.insert(`{{${a.variable}}}`);
       }
       changed();
     };
@@ -634,9 +626,9 @@ export async function mount(panel, ctx) {
     }
     open(plan,null,Boolean(a.toggle || a.show));
   };
-  refresh.beforeLeave = () => {
+  refresh.beforeLeave = async () => {
     if (busy || panel.querySelector('.mp-confirm[open]')) return false;
-    if (dirty && !window.confirm('放弃尚未保存的修改并离开？')) return false;
+    if (dirty && !await confirmAction(panel,'放弃尚未保存的修改？','放弃尚未保存的修改并离开？','放弃修改',true)) return false;
     if (drawer.open) close();
     return true;
   };

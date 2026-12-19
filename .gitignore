@@ -32,6 +32,7 @@
 !/app/domain/__init__.py
 !/app/domain/checks.py
 !/app/domain/commands.py
+!/app/domain/requirements.py
 !/app/layout.py
 !/app/legacy/__init__.py
 !/app/legacy/diff.py
@@ -63,6 +64,9 @@
 !/app/stakeholders.py
 !/app/static/board.html
 !/app/static/css/board.css
+!/app/static/css/reports.css
+!/app/static/css/requirements.css
+!/app/static/css/rich-text.css
 !/app/static/css/settings-data.css
 !/app/static/css/settings-database.css
 !/app/static/css/settings-deepseek.css
@@ -72,10 +76,14 @@
 !/app/static/css/settings-update.css
 !/app/static/css/settings.css
 !/app/static/css/theme.css
+!/app/static/css/ui.css
 !/app/static/js/board.js
 !/app/static/js/marked.js
+!/app/static/js/overlay.js
 !/app/static/js/preferences.js
 !/app/static/js/repository.js
+!/app/static/js/requirements.js
+!/app/static/js/rich-text.js
 !/app/static/js/settings-data.js
 !/app/static/js/settings-database.js
 !/app/static/js/settings-deepseek.js
@@ -87,11 +95,14 @@
 !/app/static/js/settings-update.js
 !/app/static/js/settings.js
 !/app/static/js/theme.js
+!/app/static/js/tiptap.js
+!/app/static/requirements.html
 !/app/static/settings.html
 !/app/update_api.py
 !/make_update_manifest.py
 !/migrations/env.py
 !/migrations/versions/v001_board.py
+!/migrations/versions/v002_requirements.py
 !/release-update.json
 !/requirements.lock
 !/start-linux.sh

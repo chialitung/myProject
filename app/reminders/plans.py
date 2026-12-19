@@ -299,10 +299,15 @@ def _contact(c, body):
     if body.get("action") == "delete":
         _need(set(body) == {"action", "id"} and isinstance(body["id"], str))
         item = saved.get(body["id"])
-        _need(item and not item["legacy"], "原有配置的收件人须在原规则中管理。")
-        for row in c.execute("SELECT spec FROM mail_plans"):
-            _need(body["id"] not in json.loads(row[0])["recipient_ids"], "有计划正在引用该收件人。", 409)
-        c.execute("UPDATE mail_contacts SET active=0 WHERE rid=?", (item["rid"],))
+        _need(item, "收件人不存在。", 404)
+        if installed(c):
+            for row in c.execute("SELECT spec FROM mail_plans"):
+                _need(body["id"] not in json.loads(row[0])["recipient_ids"], "有计划正在引用该收件人。", 409)
+        if item["legacy"]:
+            c.execute("UPDATE notification_recipients SET active=0 WHERE project_id=1 AND rid=?", (item["rid"],))
+            storage.pause(c, 1, "recipients_changed")
+        else:
+            c.execute("UPDATE mail_contacts SET active=0 WHERE rid=?", (item["rid"],))
         return {"deleted": True}
     _need(set(body) == {"email", "allow_titles"} and type(body["allow_titles"]) is bool)
     email = addr(body["email"])
@@ -336,7 +341,7 @@ def _listing(c):
         "conditions": [{"id": key, "label": label, "description": description}
                        for key, (label, description, _) in _OPTIONS.items()],
         "timezone": MAIL_TIMEZONE, "today": mail_clock().date().isoformat(),
-        "smtp_ready": _relay() is not None, "legacy_enabled": storage.read_policy(c)["enabled"],
+        "smtp_ready": _relay() is not None,
         **worker_status(c),
     }
 
@@ -344,7 +349,7 @@ def _listing(c):
 def _proof(c, plan, relay, snapshot, day, expires):
     payload = [
         _identity(c, plan, relay), snapshot["revision"], digest(snapshot["data"]),
-        day.isoformat(), expires, storage.read_policy(c)["enabled"],
+        day.isoformat(), expires,
     ]
     return f"{expires}." + hmac.digest(_KEY, canonical(payload).encode(), "sha256").hex()
 

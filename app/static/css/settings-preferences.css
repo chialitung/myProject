@@ -1,14 +1,16 @@
-.prefs-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.prefs-fields label{display:grid;gap:6px;min-width:0;font-weight:550}
-.prefs-fields select{width:100%}
-.prefs-runtime{display:grid;gap:8px;margin:0}
-.prefs-runtime div{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);gap:10px}
-.prefs-runtime dt{font-weight:550}
-.prefs-runtime dd{margin:0;overflow-wrap:anywhere}
-[data-preference-notice]:empty{display:none}
+.prefs-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.prefs-fields label{display:grid;gap:6px;min-width:0;font-size:13px;font-weight:550;color:var(--text)}
+.prefs-fields select{width:100%;font-weight:400;color:var(--text)}
+.prefs-runtime{display:grid;gap:0;margin:0;padding-block:4px}
+.prefs-runtime div{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--line-soft)}
+.prefs-runtime div:first-child{border-top:0;padding-top:6px}
+.prefs-runtime div:last-child{padding-bottom:6px}
+.prefs-runtime dt{font-size:13px;font-weight:550;color:var(--text-2)}
+.prefs-runtime dd{margin:0;color:var(--ink);font-weight:550;overflow-wrap:anywhere}
+.prefs-notice:empty,[data-theme-notice]:empty{display:none}
+.prefs-notice[data-tone=ok]{color:var(--ok)}
+.prefs-notice[data-tone=error]{color:var(--danger)}
 @media(max-width:640px){.prefs-fields{grid-template-columns:minmax(0,1fr)}}
-
-.prefs-fields label:last-child{grid-column:1/-1}
 
 #theme-picker{margin:0;min-width:0;gap:10px}
 .theme-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -44,3 +46,15 @@
   .theme-choices label:has(:focus-visible){outline-color:Highlight}
   .theme-swatch{forced-color-adjust:none}
 }
+
+/* Weekly report context */
+.rc-intro{display:grid;gap:4px}
+.rc-fields{display:grid;gap:14px}
+.rc-field{display:grid;gap:6px;min-width:0}
+.rc-field-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rc-field-head label{font-size:13px;font-weight:550;color:var(--text)}
+.rc-count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-field textarea{display:block;width:100%;min-height:86px}
+.rc-status:empty{display:none}
+.rc-status[data-tone=ok]{color:var(--ok)}
+.rc-status[data-tone=error]{color:var(--danger)}

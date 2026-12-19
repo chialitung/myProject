@@ -15,7 +15,7 @@ const icon = name => {
     search:'M16 16l5 5M4 10.5a6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0-13 0Z',
     refresh:'M3 4v6h6m-6 0a9 9 0 1 1 1.5 7',
     check:'M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5L12 2Zm-4 9 3 3 5-5',
-    next:'M5 12h14m-6-6 6 6-6 6',close:'M6 6l12 12M6 18 18 6'
+    next:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m7-7-7 7 7 7',close:'M6 6l12 12M6 18 18 6'
   };
   return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${shapes[name]}"/></svg>`;
 };
@@ -66,7 +66,7 @@ function shell() {
       <button type="button" class="db-link" id="db-report">查看结果 ${icon('next')}</button>
     </div>
   </div>
-  <div id="db-error" class="card settings-error" role="alert" hidden></div>
+  <div id="db-error" class="card settings-state settings-error" data-tone="error" role="alert" hidden></div>
   <div id="db-workspace" hidden>
     <div class="db-rail card" role="region" aria-label="选择数据表">
       <div class="db-tools">
@@ -96,7 +96,7 @@ function shell() {
       <div id="db-health-results"></div>
     </div>
     <footer><small class="db-caption" id="db-checked-at"></small>
-      <button type="button" id="db-rerun" class="btn">重新自检</button></footer>
+      <button type="button" id="db-rerun" class="btn primary">重新自检</button></footer>
   </dialog>`;
 }
 
@@ -130,7 +130,7 @@ export async function mount(root,ctx) {
     const previous = history.at(-1);
     const restricted = matches.length && matches.length < table.fields.length && !showAll;
     detail.innerHTML = `<div class="db-table-head">
-      ${previous ? `<button type="button" class="db-link" data-back-table>← 返回 ${html(tables.get(previous.name)?.label || previous.name)}</button>` : ''}
+      ${previous ? `<button type="button" class="db-link" data-back-table>${icon('back')} 返回 ${html(tables.get(previous.name)?.label || previous.name)}</button>` : ''}
       <div class="db-spread"><h3 tabindex="-1">${emphasis(table.label,query)}
         <code>${emphasis(table.name,query)}</code></h3><span class="db-caption">${html(table.category)}</span></div>
       <p>${emphasis(table.purpose,query)}</p>
@@ -251,8 +251,10 @@ export async function mount(root,ctx) {
     $('#db-filters').querySelectorAll('button').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.status===status));
     });
-    $('#db-health-results').innerHTML = checks.filter(item=>status==='all' || item.status===status)
-      .map(item=>checkCard(item,tables)).join('');
+    const visible = checks.filter(item=>status==='all' || item.status===status);
+    $('#db-health-results').innerHTML = visible.length
+      ? visible.map(item=>checkCard(item,tables)).join('')
+      : '<p class="settings-empty">该状态下暂无检查项。</p>';
     $('.db-body').scrollTop = 0;
   }
   function showHealth() {
@@ -270,7 +272,7 @@ export async function mount(root,ctx) {
     $('#db-recent span').textContent = $('#db-health-summary').textContent = '正在检查数据库…';
     $('#db-checked-at').textContent = '';
     $('#db-filters').replaceChildren();
-    $('#db-health-results').replaceChildren();
+    $('#db-health-results').innerHTML = '<div class="settings-state"><span class="settings-spinner" aria-hidden="true"></span>正在检查数据库…</div>';
     try {
       const {checks:rows,checked_at} = await ctx.api('/database/check',{body:{},timeout:20000});
       if (!Array.isArray(rows) || !rows.length || rows.some(row=>!statuses.has(row.status))) throw new Error();
@@ -285,9 +287,12 @@ export async function mount(root,ctx) {
       filterChecks('all');
     } catch(error) {
       $('#db-recent span').textContent = '上次自检未完成';
-      $('#db-health-summary').textContent = inspectionMessage(error) ? '自检未完成。'+inspectionMessage(error) : error.status===403 ?
+      const message = inspectionMessage(error) ? '自检未完成。'+inspectionMessage(error) : error.status===403 ?
         '自检未完成。请保存配置草稿后重新打开配置中心，再试一次。' :
         '自检未完成，无法判断数据库是否正常。请确认本机服务可用，稍后重新自检。';
+      $('#db-health-summary').textContent = message;
+      $('#db-health-results').innerHTML = '<div class="settings-state" data-tone="error" role="alert"></div>';
+      $('#db-health-results').firstElementChild.textContent = message;
     } finally {
       checking = false;
       $('#db-rerun').disabled = false;

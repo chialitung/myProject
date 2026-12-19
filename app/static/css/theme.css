@@ -63,3 +63,40 @@
 @media (forced-colors:none) {
   :root[data-theme="cranberry"] ::selection { color:white; background:var(--theme-primary) }
 }
+/* Shared acrylic chrome: 88%–94% light surfaces and 12–16px blur. Ink-derived borders,
+   shadows and backdrops follow each theme's --theme-ink-rgb; status colors stay fixed. */
+:root {
+  --theme-glass-bg:rgba(255,255,255,.90);
+  --theme-glass-strong:rgba(255,255,255,.94);
+  --theme-glass-subtle:rgba(255,255,255,.88);
+  --theme-glass-solid:#FFFFFF;
+  --theme-glass-border:rgba(var(--theme-ink-rgb),.10);
+  --theme-glass-line:rgba(var(--theme-ink-rgb),.08);
+  --theme-glass-highlight:rgba(255,255,255,.75);
+  --theme-glass-tint:rgba(var(--theme-rgb),.05);
+  --theme-blur-sm:12px;
+  --theme-blur-md:14px;
+  --theme-blur-lg:16px;
+  --theme-blur:var(--theme-blur-md);
+  --theme-shadow-sm:0 1px 3px rgba(var(--theme-ink-rgb),.06);
+  --theme-shadow-md:0 6px 20px rgba(var(--theme-ink-rgb),.09);
+  --theme-shadow-lg:0 18px 48px rgba(var(--theme-ink-rgb),.14);
+  --theme-shadow-drawer:-8px 0 32px rgba(var(--theme-ink-rgb),.12);
+  --theme-backdrop:rgba(var(--theme-ink-rgb),.30);
+  --theme-z-sticky:10;
+  --theme-z-popover:30;
+  --theme-z-tooltip:50;
+  --theme-z-backdrop:60;
+  --theme-z-drawer:61;
+  --theme-z-dialog:80;
+  --theme-z-toast:1000;
+  --theme-duration-fast:120ms;
+  --theme-duration-base:180ms;
+  --theme-duration-exit:140ms;
+  --theme-duration-toast:160ms;
+  --theme-duration-slow:260ms;
+  --theme-ease-standard:cubic-bezier(.2,.7,.2,1);
+  --theme-ease-out:cubic-bezier(.16,1,.3,1);
+  --theme-ease-in:cubic-bezier(.4,0,1,1);
+  --theme-transition:var(--theme-duration-base) var(--theme-ease-standard);
+}

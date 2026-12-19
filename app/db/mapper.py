@@ -172,10 +172,19 @@ def persist(c, board, revision, zone, now, old=None, changes=None):
     old = old or {}
     # Multiple commands can retire and re-link a parent in either order within one transaction.
     c.execute("PRAGMA defer_foreign_keys=ON")
+    pool = board.get("requirementPool")
+    if pool != old.get("requirementPool") or (
+        changes is None
+        and c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='requirements'"
+        ).fetchone()
+    ):
+        write_pool(c, pool or {}, old.get("requirementPool") if changes else None)
     header = {
         k: v
         for k, v in board.items()
-        if k not in (*TABLES.values(), "project", "links", "recordLinks", "exportedAt")
+        if k
+        not in (*TABLES.values(), "project", "links", "recordLinks", "exportedAt", "requirementPool")
     }
     put(
         c,
@@ -264,6 +273,10 @@ def persist(c, board, revision, zone, now, old=None, changes=None):
 def extract(c):
     p = c.execute("SELECT * FROM projects WHERE id=1").fetchone()
     board = json.loads(p["envelope"])
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='requirements'").fetchone():
+        pool = read_pool(c)
+        if pool["items"]:
+            board["requirementPool"] = pool
     board["project"] = dict(id=1, **unpack("project", p))
     record_map = {}
     for kind, table in TABLES.items():
@@ -302,3 +315,53 @@ def extract(c):
         board["recordLinks"].append(e)
     board["links"] = next_projection(board["recordLinks"])
     return board, p["board_revision"], p["timezone"]
+
+
+def write_pool(c, pool, previous):
+    # Only a confirmed full import can remove requirements. Normal edits preserve row order.
+    if previous is None:
+        c.execute("DELETE FROM requirement_links")
+        c.execute("DELETE FROM requirement_progress")
+        c.execute("DELETE FROM requirements")
+    existing = {r["id"]: r for r in (previous or {}).get("items", [])}
+    for r in pool.get("items", []):
+        prior = existing.get(r["id"])
+        if prior == r:
+            continue
+        c.execute(
+            """INSERT INTO requirements(id,module_id,title,requester,proposed_at,description,status,target_version,reason)
+          VALUES(:id,:moduleId,:title,:requester,:proposedAt,:description,:status,:version,:reason)
+          ON CONFLICT(id) DO UPDATE SET module_id=excluded.module_id,title=excluded.title,
+          requester=excluded.requester,proposed_at=excluded.proposed_at,description=excluded.description,
+          status=excluded.status,target_version=excluded.target_version,reason=excluded.reason""",
+            r,
+        )
+        if prior and prior["progress"] == r["progress"]:
+            continue
+        c.execute("DELETE FROM requirement_progress WHERE owner=?", (r["id"],))
+        c.executemany(
+            "INSERT INTO requirement_progress VALUES(?,?,?,?)",
+            [(r["id"], p["id"], p["date"], p["body"]) for p in r["progress"]],
+        )
+    if previous is not None:
+        if previous["links"] == pool["links"]:
+            return
+        c.execute("DELETE FROM requirement_links")
+    c.executemany(
+        "INSERT INTO requirement_links VALUES(?,?,?)",
+        [(e["from"], e["to"], e["type"]) for e in pool.get("links", [])],
+    )
+
+
+def read_pool(c):
+    items = {}
+    for row in c.execute("""SELECT id,module_id AS moduleId,title,requester,proposed_at AS proposedAt,
+        description,status,target_version AS version,reason FROM requirements ORDER BY rowid"""):
+        items[row["id"]] = dict(row, progress=[])
+    for row in c.execute("SELECT * FROM requirement_progress ORDER BY rowid"):
+        items[row["owner"]]["progress"].append(dict(id=row["id"], date=row["date"], body=row["body"]))
+    links = [
+        {"from": a, "to": b, "type": k}
+        for a, b, k in c.execute("SELECT source,target,type FROM requirement_links ORDER BY rowid")
+    ]
+    return dict(items=list(items.values()), links=links)

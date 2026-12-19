@@ -15,7 +15,7 @@ const STAGE_MAP = {};
 STAGE_DEF.forEach((s, i) => { STAGE_MAP[s.key] = Object.assign({ seq: i + 1 }, s); });
 
 const STATUS_TEXT = { not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '受阻', na: '不适用' };
-const AGENDA_TYPE = { report: '待汇报', communicate: '沟通', decide: '决策' };
+const AGENDA_TYPE = { report: '汇报', communicate: '沟通', decide: '决策' };
 const AGENDA_STATUS = { open: '待处理', done: '已完成' };
 const TASK_TEXT = { todo: '待开始', doing: '进行中', done: '已完成' };
 const RISK_STATUS = { open: '待解决', resolved: '已解决', ignored: '可忽略' };
@@ -132,6 +132,7 @@ function loadDirectory() {
       return res.json();
     }).then(({people}) => {
       mentionNames = people.flatMap(p => [p.name,...p.aliases]).sort((a,b)=>b.length-a.length);
+      BoardText.setContacts(mentionNames);
       $$('[data-mention-pending]').forEach(resolveMention);
       return people.filter(p=>p.active);
     }).finally(()=>{ directoryRequest = null; });
@@ -202,7 +203,7 @@ function bindContact(input, mention = false) {
   if (mention) {
     list = document.createElement('div');
     list.hidden = true;
-    list.id = input.id+'-mentions';
+    list.id = input.sourceField.id+'-mentions';
     list.className = 'contact-options mention-options';
     list.setAttribute('role','listbox');
     list.setAttribute('aria-label','提及项目联系人');
@@ -213,12 +214,11 @@ function bindContact(input, mention = false) {
   }
   let trigger, inserting = false;
   function token() {
-    const end = input.selectionStart;
-    if (end !== input.selectionEnd) return null;
-    const before = input.value.slice(0,end);
-    if ((before.match(/`+/g) || []).length % 2) return null;
+    const {empty,$from,from:end} = input.sourceField.rich.editor.state.selection;
+    if (!empty || $from.parent.type.spec.code || $from.marks().some(m=>m.type.name==='code')) return null;
+    const before = $from.parent.textBetween(0,$from.parentOffset,'\n','\n');
     const match = /(?<![\w.+@/-])[@＠]([^@＠\n，。！？、；：,;!?]{0,100})$/.exec(before);
-    return match && {start:match.index, end, query:match[1].trim().toLowerCase()};
+    return match && {start:end-match[0].length, end, query:match[1].trim().toLowerCase()};
   }
   let people, matches = [], index = -1, failed = false;
   function close() {
@@ -230,15 +230,12 @@ function bindContact(input, mention = false) {
     if (mention) {
       const current = token();
       if (!current || current.start!==trigger.start || current.end!==trigger.end) return close();
-      const suffix = input.value.slice(current.end);
+      const {$from} = input.sourceField.rich.editor.state.selection;
+      const suffix = $from.parent.textBetween($from.parentOffset,$from.parent.content.size);
       const text = '@'+person.name+(/^[\s，。！？、；：,;!?]/.test(suffix)?'':' ');
       close();
       inserting = true;
-      input.setSelectionRange(current.start,current.end);
-      if (!document.execCommand?.('insertText',false,text)) {
-        input.setRangeText(text,current.start,current.end,'end');
-        input.dispatchEvent(new Event('input',{bubbles:true}));
-      }
+      input.sourceField.rich.insert(text,current.start,current.end);
       inserting = false;
       return;
     }
@@ -261,7 +258,7 @@ function bindContact(input, mention = false) {
       option.setAttribute('role','option');
       option.innerHTML = '<strong></strong><small></small>';
       option.firstChild.textContent = p.name;
-      option.lastChild.textContent = p.role;
+      option.lastChild.textContent = mdText(p.role);
       option.onmousedown = e => e.preventDefault();
       option.onclick = () => choose(p);
       list.append(option);
@@ -293,7 +290,7 @@ function bindContact(input, mention = false) {
     const suggest = event => {
       if (inserting || event.isComposing || document.activeElement!==input) return;
       const next = token();
-      if (!next || (list.hidden && !/[@＠]/.test(event.data || ''))) return close();
+      if (!next || (list.hidden && next.query && !/[@＠]/.test(event.data || ''))) return close();
       const fresh = list.hidden || trigger?.start!==next.start;
       trigger = next;
       if (fresh) {
@@ -301,12 +298,12 @@ function bindContact(input, mention = false) {
         load();
       } else show(true);
     };
-    input.addEventListener('input',suggest);
+    input.sourceField.addEventListener('input',suggest);
     input.addEventListener('compositionstart',close);
     input.addEventListener('compositionend',suggest);
     input.addEventListener('click',close);
-    input.addEventListener('selectionchange',()=>{
-      if (!list.hidden && (input.selectionStart!==trigger.end || input.selectionEnd!==trigger.end)) close();
+    input.sourceField.rich.editor.on('selectionUpdate',({editor})=>{
+      if (!list.hidden && (!editor.state.selection.empty || editor.state.selection.from<trigger.start)) close();
     });
   } else {
     input.addEventListener('focus',()=>{ input.select(); load(); });
@@ -319,22 +316,25 @@ function bindContact(input, mention = false) {
     if (!mention && list.hidden && e.key==='ArrowDown') show(false);
     if (list.hidden || !['Escape','Enter','ArrowDown','ArrowUp'].includes(e.key)) return;
     if (mention && !matches.length && e.key!=='Escape') return close();
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     e.preventDefault();
     if (e.key==='Escape') return close();
     if (!matches.length) return;
     if (e.key==='Enter') return choose(matches[Math.max(0,index)]);
     select(e.key==='ArrowDown' ? (index+1)%matches.length : index<=0 ? matches.length-1 : index-1);
-  });
+  },mention);
   if (!mention) input.validContact = value => people && (!people.length || people.some(p=>p.name===value));
 }
 
 function mdField(id, label, value, options = {}) {
-  const { kind = 'markdown', rows = 6, placeholder = '', required = false } = options;
+  const { kind = 'markdown', rows = 6, placeholder = '', required = false, ai = null } = options;
   const caption = `<label for="${id}">${label}${required ? ' <b class="req">*</b>' : ''}</label>`;
+  const head = ai ? `<div class="md-field-head">${caption}<span class="md-field-ai" role="group" aria-label="AI 优化${esc(label)}">
+      <button type="button" class="ai-wand" data-ai-tip="AI优化" data-ai-field="${esc(ai)}" data-ai-label="${esc(label)}" aria-label="AI 优化${esc(label)}"><span class="ai-label" hidden>优化中</span><span class="ai-spinner" aria-hidden="true" hidden></span></button>
+      <button type="button" class="btn tiny ghost" data-ai-restore="${esc(ai)}" hidden>恢复原文</button></span></div>` : caption;
   const attrs = `id="${id}" placeholder="${esc(placeholder)}"${required ? ' aria-required="true"' : ''}`;
   if (kind === 'title') {
-    return `<div class="field md-field" data-md-title>${caption}
+    return `<div class="field md-field" data-md-title>${head}
       <textarea class="title-input" ${attrs} rows="2">
 ${esc(value)}</textarea>
     </div>`;
@@ -348,23 +348,9 @@ ${esc(value)}</textarea>
     </div>`;
   }
   return `<div class="field md-field" data-md-field>
-    ${caption}
-    <div class="md-tools" role="group" aria-label="${label}的 Markdown 格式">
-      <button type="button" class="btn tiny ghost" data-mention-add title="提及联系人" aria-label="提及联系人">@</button>
-      <button type="button" class="btn tiny ghost" data-md="bold" title="加粗（Ctrl / ⌘ + B）" aria-label="加粗"><strong>B</strong></button>
-      <button type="button" class="btn tiny ghost" data-md="paragraph" title="另起一段">段落</button>
-      <select data-md-heading aria-label="标题级别">
-        <option value="">标题</option>
-        <option value="plain">普通文本</option>
-        ${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${n} 级标题</option>`).join('')}
-      </select>
-      <button type="button" class="btn tiny ghost" data-md="bullet" aria-label="项目符号列表">• 列表</button>
-      <button type="button" class="btn tiny ghost" data-md="ordered" aria-label="编号列表">1. 列表</button>
-      <button type="button" class="btn tiny ghost" data-md-preview aria-expanded="false" aria-controls="${id}-preview">预览</button>
-    </div>
+    ${head}
     <textarea ${attrs} rows="${rows}">
 ${esc(value)}</textarea>
-    <div class="md-content md-preview" id="${id}-preview" hidden></div>
   </div>`;
 }
 
@@ -373,116 +359,20 @@ function mdValue(id, scope) {
   return value.trim() ? value : '';
 }
 
-function formatMarkdown(value, start, end, action) {
-  if (action === 'bold') {
-    const selection = value.slice(start, end);
-    if (start !== end && selection.startsWith('**') && selection.endsWith('**') && selection.length > 4) {
-      return { from: start, to: end, text: selection.slice(2, -2), selected: 'select' };
-    }
-    if (start >= 2 && value.slice(start - 2, start) === '**' && value.slice(end, end + 2) === '**') {
-      return { from: start - 2, to: end + 2, text: selection, selected: 'select' };
-    }
-    return { from: start, to: end, text: '**' + selection + '**', range: [start + 2, end + 2] };
-  }
-  if (action === 'paragraph') {
-    return { from: end, to: end, text: '\n\n', selected: 'end' };
-  }
-  const from = start === 0 ? 0 : value.lastIndexOf('\n', start - 1) + 1;
-  const next = value.indexOf('\n', Math.max(start, end - 1));
-  const to = next === -1 ? value.length : next;
-  const lines = value.slice(from, to).split('\n');
-  const heading = /^h([1-6])$/.exec(action);
-  const headingPrefix = /^ {0,3}#{1,6}(?:[ \t]+|$)/;
-  const listPrefix = /^([ \t]*)(?:[-+*]|\d+[.)])[ \t]+/;
-  const matchingList = action === 'ordered' ? /^[ \t]*\d+[.)][ \t]+/ : /^[ \t]*[-+*][ \t]+/;
-  const contentLines = lines.filter(line => line.trim());
-  const removeList = contentLines.length > 0 && contentLines.every(line => matchingList.test(line));
-  let number = 0;
-  const text = lines.map(line => {
-    if (!line.trim() && lines.length > 1) return line;
-    if (action === 'plain') return line.replace(headingPrefix, '');
-    if (heading) return '#'.repeat(Number(heading[1])) + ' ' + line.replace(headingPrefix, '');
-    const content = line.replace(listPrefix, '$1');
-    if (removeList) return content;
-    const indent = /^[ \t]*/.exec(content)[0];
-    return indent + (action === 'ordered' ? (++number) + '. ' : '- ') + content.slice(indent.length);
-  }).join('\n');
-  return { from, to, text, selected: start === end ? 'end' : 'select' };
-}
-
 function mountMarkdown(scope) {
-  const mode = $('[data-md-mode]', scope);
-  $$('.md-field', scope).forEach(field => {
-    const ta = $('textarea', field);
-    if (!ta) return;
-    bindContact(ta,true);
-    field.addEventListener('focusin', () => {
-      $$('.md-field.md-tools-open', scope).forEach(other => { if (other !== field) other.classList.remove('md-tools-open'); });
-      field.classList.add('md-tools-open');
-    });
-  });
-  $$('[data-md-field]', scope).forEach(field => {
-    const input = $('textarea', field);
-    const panel = $('.md-preview', field);
-    const preview = $('[data-md-preview]', field);
-    const update = () => {
-      if (!panel.hidden) panel.innerHTML = input.value.trim() ? mdBlock(input.value) : '<p class="muted">暂无内容</p>';
+  for (const field of $$('.md-field',scope)) {
+    const source = $('textarea',field);
+    if (!source) continue;
+    const single = field.hasAttribute('data-md-title');
+    const {input} = BoardText.mount(source,{people:true,single,headingShortcuts:single});
+    bindContact(input,true);
+    const ensureMentions = ()=>{
+      if (!mentionNames && source.value.includes('@') && !directoryRequest) loadDirectory().catch(()=>{});
     };
-    const apply = action => {
-      const change = formatMarkdown(input.value, input.selectionStart, input.selectionEnd, action);
-      input.focus();
-      // 浏览器的编辑命令保留原生撤销；不支持时回退到 textarea 的范围替换。
-      input.setSelectionRange(change.from, change.to);
-      if (!document.execCommand?.('insertText', false, change.text)) {
-        input.setRangeText(change.text, change.from, change.to, change.selected || 'end');
-      } else if (change.selected === 'select') {
-        input.setSelectionRange(change.from, change.from + change.text.length);
-      }
-      if (change.range) input.setSelectionRange(...change.range);
-      update();
-    };
-    const mention = $('[data-mention-add]',field);
-    mention.onmousedown = event => event.preventDefault();
-    mention.onclick = () => {
-      input.focus();
-      const text = /[\w.+@/-]$/.test(input.value.slice(0,input.selectionStart)) ? ' @' : '@';
-      if (!document.execCommand?.('insertText',false,text)) {
-        input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
-        input.dispatchEvent(new Event('input',{bubbles:true}));
-      }
-    };
-    $$('[data-md]', field).forEach(button => {
-      button.onmousedown = event => event.preventDefault();
-      button.onclick = () => apply(button.dataset.md);
-    });
-    const heading = $('[data-md-heading]', field);
-    heading.onchange = () => {
-      if (heading.value) apply(heading.value === 'plain' ? 'plain' : 'h' + heading.value);
-      heading.value = '';
-    };
-    preview.onclick = () => {
-      panel.hidden = !panel.hidden;
-      preview.textContent = panel.hidden ? '预览' : '收起预览';
-      preview.setAttribute('aria-expanded', String(!panel.hidden));
-      field.classList.add('md-tools-open');
-      update();
-    };
-    input.addEventListener('input', update);
-    input.addEventListener('keydown', event => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        apply('bold');
-      }
-    });
-  });
-  if (mode) {
-    mode.textContent = '展开文字工具';
-    mode.onclick = () => {
-      $$('.md-field', scope).forEach(f => f.classList.toggle('md-tools-open'));
-    };
+    ensureMentions();
+    source.addEventListener('input',ensureMentions);
   }
 }
-
 
 /* ============ 当前快照与关系投影 ============ */
 let DB = null;
@@ -653,15 +543,10 @@ function boardMetrics() {
 }
 
 function renderStats() {
-  const {today, soon, planned, percent, metrics} = boardMetrics();
-  const hints = {
-    progress: planned.length ? '按有截止日的适用阶段计算完成占比' : '暂无有截止日的适用阶段',
-    complete: '查看已完成且有截止日的适用阶段',
-    warn: `查看 ${today} 至 ${soon} 到期的未完成阶段（含首尾两天）`
-  };
+  const {planned, percent, metrics} = boardMetrics();
   const current = document.activeElement?.dataset.metric;
   $('#stats').innerHTML = metrics.map(([label, list, tone, icon], i) =>
-    `<button class="stat ${tone}" aria-haspopup="dialog" data-metric="${i}" title="${hints[tone] || '查看' + label}">
+    `<button class="stat ${tone}" aria-haspopup="dialog" data-metric="${i}" title="查看${label}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>
       <span class="k">${label}</span>
       <span class="v">${i === 0 ? (planned.length ? percent + '<small>%</small>' : '—') : list.length}${i === 1 && planned.length ? '<small>/ ' + planned.length + '</small>' : ''}</span>
@@ -708,19 +593,13 @@ function listArrowKeys(list, event) {
 
 let metricOrigin = null;
 function openMetricDetails(index, back = null) {
-  const {today, soon, planned, done, metrics} = boardMetrics();
+  const {metrics} = boardMetrics();
   const [label, rows, tone] = metrics[index];
   const dlg = $('#metric-details'), list = $('#metric-list');
   const stage = tone !== 'risk', type = stage ? 'stage' : 'risk';
   const statuses = stage ? STATUS_TEXT : RISK_STATUS;
   if (tone === 'danger' || tone === 'warn') rows.sort((a,b) => a.planEnd.localeCompare(b.planEnd) || a.id - b.id);
-  $('#metric-title').textContent = tone === 'progress' ? '整体进度 · 适用阶段' : label;
-  const rule = stage
-    ? `有截止日的适用阶段 ${planned.length} 个，已完成 ${done.length} 个。不计无截止日及“不适用”阶段。`
-    : '只统计待解决风险，含未定期限；不计已解决、可忽略的风险。';
-  const detail = tone === 'danger' ? '未完成且截止日早于今天，按截止日升序。'
-    : tone === 'warn' ? `未完成且今天至 ${soon} 到期（含首尾两天），按截止日升序。` : '';
-  $('#metric-scope').textContent = `项目日期 ${today}（${repository.zone}）。${rule}${detail}`;
+  $('#metric-title').textContent = label;
   let selected = back ? rows.findIndex(row => row.id === back.id) : 0;
   const expired = selected < 0;
   if (expired) {
@@ -729,7 +608,7 @@ function openMetricDetails(index, back = null) {
     if (selected < 0) selected = Math.min(rows.length - 1, back.position);
   }
   const note = expired ? '原记录已不在此指标中。' + (rows.length ? '已定位到邻近记录。' : '') : '';
-  $('#metric-count').textContent = note + (rows.length ? `共 ${rows.length} 条 · ↑ ↓ 选择，回车打开` : '暂无记录');
+  $('#metric-count').textContent = note + (rows.length ? `共 ${rows.length} 条` : '暂无记录');
   let shown = 0;
   function more(size = 24) {
     const first = shown;
@@ -739,8 +618,11 @@ function openMetricDetails(index, back = null) {
     list.insertAdjacentHTML('beforeend', batch.map((row, n) => {
       const name = stage ? stageName(row) : riskTitle(row);
       const path = stage ? mdText(getModule(row.moduleId)?.name) : riskPath(row);
-      const meta = [path, row.owner, statuses[row.status], row.planEnd || row.due].filter(Boolean).join(' · ');
-      return `<button class="metric-row" data-hit="${first + n}" data-hit-id="${row.id}"><span class="tag ${type}">${stage ? '阶段' : '风险'}</span>
+      const overdue = stage && row.status !== 'done' && row.planEnd < todayIso();
+      const tagClass = stage ? `stage ${row.status === 'done' ? 'done' : overdue ? 'overdue' : row.status}` : type;
+      const tagText = stage ? (overdue ? '已逾期' : statuses[row.status]) : '风险';
+      const meta = [path, row.owner, !stage || overdue ? statuses[row.status] : '', row.planEnd || row.due].filter(Boolean).join(' · ');
+      return `<button class="metric-row" data-hit="${first + n}" data-hit-id="${row.id}"><span class="tag ${tagClass}">${tagText}</span>
         <span class="pk-main"><span class="pk-t">${esc(mdText(name))}</span><span class="pk-m">${esc(meta)}</span></span></button>`;
     }).join('') + (shown < rows.length ? '<button class="btn" id="metric-more">加载更多</button>' : ''));
     if (first) $(`[data-hit="${first}"]`, list)?.focus();
@@ -877,12 +759,19 @@ function bindAxisLabels(sc, root, label, rail, todayX) {
       }
     }
     const target = document.activeElement;
-    tip.hidden = true;
-    if (!root.contains(target) || !target.matches('.bar[data-compact]:focus-visible')) return;
+    if (!root.contains(target) || !target.matches('.bar[data-compact]:focus-visible')) {
+      tip.hidden = true;
+      return;
+    }
     const r = target.getBoundingClientRect(), pane = sc.getBoundingClientRect();
-    if (r.right < pane.left + label || r.left > pane.right || r.bottom < pane.top + 46 || r.top > pane.bottom) return;
-    tip.textContent = target.title;
-    tip.hidden = false;
+    if (r.right < pane.left + label || r.left > pane.right || r.bottom < pane.top + 46 || r.top > pane.bottom) {
+      tip.hidden = true;
+      return;
+    }
+    if (tip.hidden) {
+      tip.textContent = target.title;
+      tip.hidden = false;
+    }
     tip.style.left = Math.max(10, Math.min(r.left, innerWidth - tip.offsetWidth - 10)) + 'px';
     tip.style.top = (r.top > tip.offsetHeight + 10 ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
   }
@@ -935,6 +824,7 @@ function renderGantt(range = ganttRange()) {
   $('#jump-today').title = inRange ? '定位至项目今天 ' + today : '今天不在当前排期范围内';
   $('#jump-today').onclick = centerToday;
   $('#zoom-reset').textContent = Math.round(zoom * 100) + '%';
+  $('#gantt-toggle').title = zoom === 1 ? '项目排期工具和图例' : `项目排期工具和图例 · 当前缩放 ${Math.round(zoom * 100)}%`;
   $('#zoom-in').disabled = zoom >= 3;
   $('#zoom-out').disabled = zoom <= .6;
   if (focused.matches('#zoom-in:disabled, #zoom-out:disabled')) $('#zoom-reset').focus({preventScroll:true});
@@ -1153,6 +1043,7 @@ function homePath(row) {
 
 const initialPrefs = globalThis.BoardPreferences?.get();
 let keyPeriod = initialPrefs?.workScope || 'all', agendaByDue = initialPrefs?.agendaOrder === 'due';
+let riskPeriod = 'all';
 // 首页收起长描述；展开可阅读完整 Markdown 并使用其中的链接。
 function riskSummary(r) {
   const description = String(r.desc || '').trim();
@@ -1165,7 +1056,7 @@ function riskSummary(r) {
 }
 
 function renderInsights() {
-  const t = todayIso();
+  const t = todayIso(), weekEnd = addDays(t, 7);
   const until = nextWeekSunday(t);
   const work = DB.tasks
     .filter(x => x.status !== 'done' && x.dueDate && x.dueDate <= until && visibleOnHome(x))
@@ -1182,42 +1073,53 @@ function renderInsights() {
   const openRisks = (DB.risks || [])
     .filter(r => r.status === 'open' && visibleOnHome(r))
     .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  const riskBuckets = {
+    all: openRisks,
+    late: openRisks.filter(r => r.due && r.due < t),
+    soon: openRisks.filter(r => r.due && r.due >= t && r.due <= weekEnd)
+  };
+  for (const button of $$('#risk-period button')) {
+    const k = button.dataset.riskPeriod;
+    button.setAttribute('aria-pressed', String(k === riskPeriod));
+    $('b', button).textContent = riskBuckets[k].length;
+  }
 
   $('#kw-note').textContent = `截至 ${fmtMD(until)}`;
   $('#kw-period').title = `已逾期 / 本周 ${t} 至 ${sunday} / 下周 ${addDays(sunday,1)} 至 ${until}`;
-  $('#risk-note').textContent = openRisks.length ? `${openRisks.length} 项待解决` : '';
 
   renderPanel('#keywork-list', buckets[keyPeriod], x => {
     const late = taskAlerts(x, t).lateDays;
+    const flags = taskScheduleHtml(x, t) + taskAlertHtml(x, t);
     return `<div class="mini-row" data-task="${x.id}" title="点击编辑这条工作项">
-      <span class="mini-dot ${late ? 'late' : ''}"></span>
+      <span class="tag task ${esc(x.status)} mini-tag">${TASK_TEXT[x.status] || '待开始'}</span>
       <div class="mini-main">
         <button class="mini-title entry-heading">${mdInline(x.title)}</button>
-        <div class="mini-meta">${homePath(x)} ${taskScheduleHtml(x, t)} ${taskAlertHtml(x, t)}</div>
+        <div class="mini-meta">${homePath(x)}</div>
+        ${flags ? `<div class="mini-flags">${flags}</div>` : ''}
       </div>
-      <span class="mini-date ${late ? 'late' : ''}">${x.dueDate ? fmtFull(x.dueDate) : '未定'}</span>
+      <span class="mini-date ${late ? 'late' : 'plain'}">${x.dueDate ? fmtFull(x.dueDate) : '未定'}</span>
     </div>`;
-  }, '<div class="empty-mini">' + ({all:'截至下周末没有待办工作项。', late:'没有逾期工作项。', week:'本周没有即将到期的工作项。', next:'下周没有到期的工作项。'})[keyPeriod] + '</div>', keyPeriod);
+  }, `<div class="empty-mini"><span>${({all:'截至下周末没有待办工作项。', late:'没有逾期工作项。', week:'本周没有即将到期的工作项。', next:'下周没有到期的工作项。'})[keyPeriod]}</span><button type="button" class="btn tiny" data-empty-add="task">＋ 新增工作项</button></div>`, keyPeriod);
 
-  renderPanel('#risk-list', openRisks, r => {
+  renderPanel('#risk-list', riskBuckets[riskPeriod], r => {
     const late = r.due && r.due < t;
     return `<div class="mini-row" data-risk="${r.id}" title="点击编辑这个风险点">
-      <span class="pill st-open">风险</span>
+      <span class="pill st-open mini-tag">${RISK_STATUS.open}</span>
       <div class="mini-main">
         <button class="mini-title entry-heading">${mdInline(riskTitle(r))}</button>
         ${riskSummary(r)}
         <div class="mini-meta">${homePath(r)}</div>
       </div>
-      <span class="mini-date ${late ? 'late' : 'plain'}">${r.due ? fmtFull(r.due) : '无限期'}${late ? '<small>已逾期</small>' : ''}</span>
+      <span class="mini-date ${late ? 'late' : 'plain'}">${r.due ? fmtFull(r.due) : '未定'}${late ? '<small>已逾期</small>' : ''}</span>
     </div>`;
-  }, '<div class="empty-mini">没有待解决的风险点。点右上角「＋」新增，或在编辑工作项时增加风险点。</div>');
+  }, `<div class="empty-mini"><span>${riskPeriod === 'all' ? '没有待解决的风险点。' : '当前筛选下没有风险点。'}</span><button type="button" class="btn tiny" data-empty-add="risk">＋ 新增风险点</button></div>`, riskPeriod);
 
   // 待汇报 / 沟通 / 决策：只列待处理
   const pending = (DB.agenda || [])
     .filter(x => x.status !== 'done' && visibleOnHome(x))
     .sort((a, b) => (agendaByDue && String(a.dueDate || '9999~').localeCompare(String(b.dueDate || '9999~'))) || b.id - a.id);
   $('#agenda-priority').setAttribute('aria-pressed', String(agendaByDue));
-  $('#agenda-note').textContent = `${pending.length} 项待处理`;
+  $('#agenda-count').textContent = `${pending.length} 项待处理`;
   renderPanel('#agenda-list', pending, x => {
     const self = recordKey('agenda', x.id);
     const peers = new Set(edgesFor(self).map(edge => edge.from === self ? edge.to : edge.from));
@@ -1226,13 +1128,20 @@ function renderInsights() {
     const late = x.dueDate && x.dueDate < t;
     return `
     <div class="mini-row compact" data-agenda="${x.id}" title="点击编辑这条事项">
-      <span class="tag ${esc(x.type)}">${AGENDA_TYPE[x.type] || '事项'}</span>
+      <span class="tag ${esc(x.type)} mini-tag">${AGENDA_TYPE[x.type] || '事项'}</span>
       <div class="mini-main"><button class="mini-title entry-heading">${mdInline(x.title)}</button>${meta ? '<div class="mini-meta">' + meta + '</div>' : ''}</div>
-      ${x.dueDate ? '<span class="mini-date ' + (late ? 'late' : 'plain') + '">' + esc(fmtFull(x.dueDate)) + (late ? '<small>已逾期</small>' : '') + '</span>' : ''}
+      <span class="mini-date ${late ? 'late' : 'plain'}">${x.dueDate ? esc(fmtFull(x.dueDate)) : '未定'}${late ? '<small>已逾期</small>' : ''}</span>
     </div>`;
-  }, '<div class="empty-mini">没有待处理的事项。<button class="btn tiny" id="agenda-add-empty">＋ 添加第一条</button></div>', agendaByDue ? 'due' : 'new');
-  const agEmpty = $('#agenda-add-empty');
-  if (agEmpty) agEmpty.onclick = () => openAgendaDrawer(null, 1);
+  }, '<div class="empty-mini"><span>没有待处理的事项。</span><button type="button" class="btn tiny" data-empty-add="agenda">＋ 新增事项</button></div>', agendaByDue ? 'due' : 'new');
+
+  $$('[data-empty-add]').forEach(button => {
+    button.onclick = () => {
+      const kind = button.dataset.emptyAdd;
+      if (kind === 'task') openTaskDrawer(null, null, { level: 1 });
+      else if (kind === 'risk') openRiskDrawer(null, 1, {});
+      else openAgendaDrawer(null, 1);
+    };
+  });
 }
 
 /* ============ 单工作区与访问路径管理 ============ */
@@ -1241,7 +1150,7 @@ const OPEN_REFRESH = [];
 const DRAWER_BACK = [];
 let wsPageSeq = 0;
 let wsReturnFocus = null;
-let wsCloseTimer = null;
+let wsCancelHide = null;
 let wsHistoryPushed = false;
 let wsHistoryClosing = false;
 let lastMountedTop = null;
@@ -1429,7 +1338,8 @@ function mountWorkspace() {
   const root = NAV_PATH[0];
   const top = NAV_PATH[NAV_PATH.length - 1];
   const wasHidden = ws.hidden;
-  clearTimeout(wsCloseTimer);
+  wsCancelHide?.();
+  wsCancelHide = null;
   wsReturnFocus ||= document.activeElement;
   ws.hidden = false;
   requestAnimationFrame(() => { if (NAV_PATH.length) ws.classList.add('open'); });
@@ -1481,10 +1391,10 @@ function mountWorkspace() {
     const compact = top.compactHeader;
     bar.classList.toggle('ws-nav-compact', !!compact);
     bar.innerHTML = compact
-      ? `<button type="button" data-ws-back aria-label="返回${backLabel}">← 返回</button>
+      ? `<button type="button" data-ws-back aria-label="返回${backLabel}" title="返回${backLabel}">← 返回</button>
          <h2 id="ws-title" title="${esc(compact.record)}">${esc(compact.record)}</h2>
          <span class="ws-nav-action" id="ws-action">${esc(compact.action)}</span>`
-      : `<button type="button" data-ws-back aria-label="返回${backLabel}">← 返回${backLabel}</button>`;
+      : `<button type="button" data-ws-back aria-label="返回${backLabel}" title="返回${backLabel}">← 返回${backLabel}</button>`;
     $('[data-ws-back]', bar).onclick = () => requestBack();
   } else {
     top.host.classList.remove('is-child');
@@ -1585,10 +1495,15 @@ function requestBack() {
   doBack();
 }
 
+function discardDrawer(entry) {
+  for (const box of $$('board-text',entry.host)) box.dispose();
+  entry.host.remove();
+}
+
 function returnToLevel(level) {
   const opener = NAV_PATH[level + 1]?.opener;
   dismissSyncedToast();
-  NAV_PATH.splice(level + 1).forEach(entry => entry.host.remove());
+  NAV_PATH.splice(level + 1).forEach(discardDrawer);
   OPEN_REFRESH.length = DRAWER_BACK.length = NAV_PATH.length;
   lastMountedTop = null;
   mountWorkspace();
@@ -1612,16 +1527,18 @@ function closeLevel(n) {
 function doClose() {
   const ws = $('#workspace');
   dismissSyncedToast();
-  NAV_PATH.splice(0).forEach(e => e.host.remove());
+  NAV_PATH.splice(0).forEach(discardDrawer);
   OPEN_REFRESH.length = 0;
   DRAWER_BACK.length = 0;
   ws.classList.remove('open', 'has-source', 'graph-pair');
   $('#drawer-mask').classList.remove('show');
   $('main').inert = false;
   lastMountedTop = null;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  clearTimeout(wsCloseTimer);
-  wsCloseTimer = setTimeout(() => { if (!NAV_PATH.length) ws.hidden = true; }, reduce ? 0 : 140);
+  wsCancelHide?.();
+  wsCancelHide = BoardOverlay.afterTransition(ws, () => {
+    wsCancelHide = null;
+    if (!NAV_PATH.length) ws.hidden = true;
+  }, {duration:140, property:'opacity'});
   let target = wsReturnFocus;
   wsReturnFocus = null;
   // 保存或窗口变宽后甘特图与摘要会重绘，旧 DOM 已断开，按稳定的记录 ID 找回入口。
@@ -1839,7 +1756,11 @@ async function confirmDeletion(target, opts = {}) {
     if (preview.revision !== repository.revision) {
       return toast('数据已变更，请关闭编辑，待自动同步后重新预览。', true);
     }
-    if (plan.needsName) plan.title = preview.name || plan.title;
+    if (plan.needsName) {
+      plan.confirmedName = preview.name || plan.title;
+      plan.title = mdText(plan.confirmedName).trim() || plan.confirmedName;
+    }
+    plan.transferCount = preview.requirements?.length || 0;
     const sources = preview.unlinked?.sourceProgress?.length;
     if (sources) plan.unlinkLines.push(`${sources} 条记录将保留并解除来源进展`);
   } catch (err) { toast(serverErrorText(err),true); return false; }
@@ -1855,6 +1776,9 @@ async function confirmDeletion(target, opts = {}) {
     ${listHtml('将删除', plan.deleteLines)}
     ${listHtml('将解除关联 / 失去归属', plan.unlinkLines)}
     ${listHtml('将放弃的草稿', plan.draftLines)}
+    ${plan.transferCount ? `<label class="field"><span>将 ${plan.transferCount} 条需求及其进展、关联转移至</span>
+      <select data-transfer><option value="">请选择其他模块</option>${DB.modules.filter(m=>m.id!==plan.id).map(m=>`<option value="${m.id}">${esc(mdText(m.name))}${m.archived?'（已归档）':''}</option>`).join('')}</select></label>
+      ${DB.modules.length===1?'请先创建一个接收需求的模块。':''}` : ''}
     ${plan.needsName ? `
       <label class="field" style="margin-top:12px"><span>请输入上方完整名称以确认级联删除</span>
         <input type="text" data-delete-name-input data-expected-name="${esc(plan.title)}" aria-describedby="delete-target" autocomplete="off">
@@ -1867,7 +1791,12 @@ async function confirmDeletion(target, opts = {}) {
   const nameInput = $('[data-delete-name-input]', dialog);
   const confirmBtn = $('[data-delete-confirm]', dialog);
   if (nameInput) {
-    nameInput.oninput = () => { confirmBtn.disabled = nameInput.value.trim() !== plan.title; };
+    const transfer = dialog.querySelector('[data-transfer]');
+    nameInput.oninput = () => { confirmBtn.disabled = nameInput.value.trim() !== plan.title || !!(transfer && !transfer.value); };
+    if (transfer) {
+      transfer.onchange = nameInput.oninput;
+      confirmBtn.textContent = '转移需求并删除模块';
+    }
   }
   return new Promise(resolve => {
     const finish = ok => {
@@ -1878,11 +1807,12 @@ async function confirmDeletion(target, opts = {}) {
     $('[data-delete-cancel]', dialog).onclick = () => finish(false);
     dialog.oncancel = e => { e.preventDefault(); finish(false); };
     confirmBtn.onclick = async () => {
+      if (plan.needsName && nameInput.value.trim() !== plan.title) return;
       const next = clone(DB);
       applyDeletionToData(next, plan);
       const result = await commitCandidate(next, { skipRender:true, skipRefresh:true,
-        directOp: {op:'delete', type:target.kind, id:Number(target.id)},
-        acknowledgements: plan.needsName ? [{type:plan.kind, id:plan.id, name:nameInput.value.trim()}] : [] });
+        directOp: {op:'delete', type:target.kind, id:Number(target.id), ...(plan.transferCount ? {transferTo:Number(dialog.querySelector('[data-transfer]').value)} : {})},
+        acknowledgements: plan.needsName ? [{type:plan.kind, id:plan.id, name:plan.confirmedName}] : [] });
       if (!result.ok) return;
       clearDeletedState(plan);
       if (typeof opts.onDeleted === 'function') opts.onDeleted(plan);
@@ -1962,6 +1892,7 @@ function openModuleManager(focusId, focusAction) {
   OPEN_REFRESH[level] = null;
   $('.dr-scroll', inner).scrollTop = previousScroll;
 
+  BoardText.mount($('#module-name',inner));
   $('#module-name', inner).addEventListener('input', e => {
     moduleManagerState.name = e.target.value;
     if (moduleManagerState.name.trim()) {
@@ -2246,8 +2177,8 @@ function openAddStageDrawer(moduleId) {
       </div>
     </div>
     <footer class="dr-footer controls">
-      <button class="btn primary" id="ns-save" data-ws-save>创建阶段</button>
       <button class="btn ghost" id="ns-cancel">取消</button>
+      <button class="btn primary" id="ns-save" data-ws-save>创建阶段</button>
     </footer>`;
   setDw(0, DW.stage);
   setEntryMeta(0, { kind: 'stage', key: 'stage:new:' + moduleId, title: '新增阶段', isNew: true, width: DW.stage });
@@ -2422,7 +2353,7 @@ function taskDetails(v, fromAgenda, optional) {
     </div>
     <div class="small muted" data-task-schedule></div>
     ${mdField('tk-owner', '经办 / 联系人', v.owner, { kind:'contact', required:!optional })}
-    ${mdField('tk-detail', '工作项描述', v.detail, { required:true, placeholder:'说明具体工作、交付物和验收要求' })}
+    ${mdField('tk-detail', '工作项描述', v.detail, { required:true, placeholder:'说明具体工作、交付物和验收要求', ai:'detail' })}
     <div id="tk-done-wrap" class="record-outcome">
       ${recordDate('tk-actual', '实际完成日期', v.actualDate, true)}
       ${mdField('tk-result', '完成结果', v.result, { required:true, placeholder:'完成了什么、产出在哪里' })}
@@ -2435,8 +2366,8 @@ function riskDetails(v, locked) {
       ${recordDate('rk-due', '计划完成日期', v.due)}
       ${mdField('rk-owner', '经办 / 联系人', v.owner, { kind:'contact' })}
     </div>
-    ${mdField('rk-desc', '风险描述', v.desc, {required:true, placeholder:'可能影响什么，影响有多大'})}
-    ${mdField('rk-action', '避险举措', v.action, {placeholder:'如何规避或应对这个风险'})}
+    ${mdField('rk-desc', '风险描述', v.desc, {required:true, placeholder:'可能影响什么，影响有多大', ai:'desc'})}
+    ${mdField('rk-action', '避险举措', v.action, {placeholder:'如何规避或应对这个风险', ai:'action'})}
     <div id="rk-resolved-wrap" class="record-outcome">
       ${recordDate('rk-resolved','<span id="rk-date-label">解决日期</span>',v.resolvedAt)}
       ${mdField('rk-note','解决说明 / 忽略原因',v.note,{placeholder:'记录处理结果或忽略原因'})}
@@ -2451,13 +2382,15 @@ function riskDetails(v, locked) {
 }
 function agendaDetails(v, deferred) {
   return `
-    ${recordStatus('ag-type','事项类型',AGENDA_TYPE,v.type)}
-    ${recordStatus('ag-status','状态',AGENDA_STATUS,v.status)}
+    <div class="row2 agenda-status-row">
+      ${recordStatus('ag-type','事项类型',AGENDA_TYPE,v.type)}
+      ${recordStatus('ag-status','状态',AGENDA_STATUS,v.status)}
+    </div>
     <div class="row2">
       ${recordDate('ag-due','计划完成日期',v.dueDate)}
       ${mdField('ag-owner','经办 / 联系人',v.owner,{kind:'contact'})}
     </div>
-    ${mdField('ag-detail','事项描述',v.detail,{placeholder:'背景、诉求、需要谁参与'})}
+    ${mdField('ag-detail','事项描述',v.detail,{placeholder:'背景、诉求、需要谁参与', ai:'detail'})}
     <div id="ag-reopen-note" class="record-note" hidden>改回待处理将清空完成日期和处理结论，已补录的工作项会保留。</div>
     <div id="ag-done-wrap" class="record-outcome">
       ${recordDate('ag-date','完成日期',v.doneDate,true)}
@@ -2501,7 +2434,7 @@ function progressPanel(kind, prefix) {
       <form class="progress-form" data-rel-form hidden>
         <p class="small muted">保存${label}时会一并保存进展，无需先暂存。</p>
         <label class="field"><span>进展日期 <b class="req">*</b></span><input type="date" name="date" required value="${todayIso()}"></label>
-        ${mdField(prefix+'-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定'})}
+        ${mdField(prefix+'-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定', ai: kind==='task' ? 'progress' : null})}
         ${kind==='task'?'<label class="progress-start"><input type="checkbox" name="startNow"> 同时开始工作</label>':''}
         <div class="controls">
           <button type="submit" class="btn tiny primary">暂存本条</button>
@@ -2773,6 +2706,8 @@ function openRecordForm(kind,id,level,preset={}) {
   if (!initial) return;
   let v = initial;
   let key = recordKey(kind,id || 'new'), draft, progress, baseline, ownersOpen;
+  // 每个编辑器、每个 AI 字段独立保存：上次输入、上次输出、优化前内容。
+  const aiState = new Map();
   const read = () => {
     const value = name=>field(name)?.value || '';
     const data = {moduleId:Number(value('module'))||null, stageId:Number(value('stage'))||null,
@@ -2836,7 +2771,7 @@ function openRecordForm(kind,id,level,preset={}) {
     }
     const host=q('#tk-risk-list');
     host.innerHTML = risks.map(riskRowHtml).join('') + draft.ownerRisks.map(x=>`
-      <div class="fl-item"><span class="mini-title">${esc(x.payload.title)} · 待新建</span>
+      <div class="fl-item"><span class="mini-title">${mdInline(x.payload.title)} · 待新建</span>
       <button type="button" class="btn tiny" data-owner-edit="${x.tmp}">编辑</button>
       <button type="button" class="btn tiny" data-owner-remove="${x.tmp}">移除</button></div>`).join('');
     host.onclick=e=>{
@@ -2879,7 +2814,7 @@ function openRecordForm(kind,id,level,preset={}) {
       <div class="dr-scroll record-editor" ${!id?`data-new-title="新${label}"`:''}>
         <div class="dr-head">
           <div class="record-identity"><h3>${id?'':'新增'}${label}${from?' · 已完成事项补录':''}</h3>
-            <h2 id="ws-title">${mdInline(title)}</h2>
+            <h2 id="ws-title" title="${esc(mdText(title))}">${mdInline(title)}</h2>
             ${task?'<div class="task-alerts" data-task-alerts></div>':''}
           </div>
           <div class="head-actions">
@@ -2888,12 +2823,13 @@ function openRecordForm(kind,id,level,preset={}) {
             <button type="button" class="dr-x" aria-label="关闭">×</button>
           </div>
         </div>
+        <div class="ai-live" data-ai-live role="status" aria-live="polite"></div>
         ${defer?(linkActions
           ? '<p class="record-note">填完后，点击底部的关系类型确认。新记录会随主记录一起保存。</p>'
           : '<p class="record-note">加入草稿后返回选择页；保存主记录时才会一起创建。</p>'):''}
         ${v.sourceProgress ? sourceProgressHtml(v.sourceProgress) : ''}
         <section class="record-base">
-          ${mdField(prefix+'-title', label+'标题', v.title,{kind:'title',required:true,placeholder:task?'要做什么？':risk?'一句话说明风险':'要汇报、沟通或决策什么？'})}
+          ${mdField(prefix+'-title', label+'标题', v.title,{kind:'title',required:true,placeholder:task?'要做什么？':risk?'一句话说明风险':'要汇报、沟通或决策什么？', ai:'title'})}
           ${categoryFields(prefix,v,required,!!preset.deferSaveOwner)}
           ${task?'<p class="record-note" data-move-risks hidden></p>':''}
           ${task?taskDetails(v,from,optional):risk?riskDetails(v,preset.deferSaveOwner):agendaDetails(v,defer)}
@@ -2947,6 +2883,110 @@ function openRecordForm(kind,id,level,preset={}) {
       changed();
     };
     changed();
+  }
+  function bindAi() {
+    const live = q('[data-ai-live]');
+    const status = text => { if (live && live.isConnected) live.textContent = text; };
+    const domName = key => key === 'progress' ? 'progress-body' : key;
+    const relatedKeys = task ? ['detail','progress'] : risk ? ['desc','action'] : ['detail'];
+    const titleHint = task ? '请先填写工作项描述或进展内容，再优化标题'
+      : risk ? '请先填写风险描述或避险举措，再优化标题' : '请先填写事项描述，再优化标题';
+    for (const btn of $$('[data-ai-field]', inner)) {
+      const fieldKey = btn.dataset.aiField;
+      const ta = field(domName(fieldKey));
+      const restoreBtn = $(`[data-ai-restore="${fieldKey}"]`, btn.closest('.md-field'));
+      if (!ta || !restoreBtn) continue;
+      const st = aiState.get(fieldKey) || { lastInput:null, lastOutput:null, previous:null, busy:false };
+      aiState.set(fieldKey, st);
+      const fieldLabel = btn.dataset.aiLabel || '内容';
+      const labelSpan = $('.ai-label', btn), spinner = $('.ai-spinner', btn);
+      const sync = () => {
+        btn.disabled = st.busy;
+        restoreBtn.disabled = st.busy;
+        if (st.busy) btn.setAttribute('aria-busy','true'); else btn.removeAttribute('aria-busy');
+        if (labelSpan) labelSpan.hidden = !st.busy;
+        if (spinner) spinner.hidden = !st.busy;
+      };
+      ta.addEventListener('input', () => {
+        if (!st.busy) restoreBtn.hidden = !(st.lastOutput != null && ta.value === st.lastOutput);
+      });
+      restoreBtn.onclick = () => {
+        if (st.busy || st.previous == null || field(domName(fieldKey)) !== ta || !ta.isConnected) return;
+        ta.value = st.previous;
+        ta.dispatchEvent(new Event('input',{bubbles:true}));
+        restoreBtn.hidden = true;
+        status(`已恢复${fieldLabel}原文`);
+        toast('已恢复原文');
+      };
+      btn.onclick = async () => {
+        if (st.busy) return;
+        st.busy = true;
+        sync();
+        try {
+          if (fieldKey === 'title') {
+            const boxes = relatedKeys.map(k => field(domName(k))).filter(Boolean);
+            if (!boxes.some(el => el.value.trim())) {
+              toast(titleHint, true);
+              boxes[0].focus();
+              return;
+            }
+          } else if (fieldKey !== 'title' && !ta.value.trim()) {
+            toast(`请先在「${fieldLabel}」填写内容，再使用 AI 优化`, true);
+            ta.focus();
+            return;
+          }
+          const current = ta.value;
+          const repeated = (st.lastInput != null && current === st.lastInput) ||
+            (st.lastOutput != null && current === st.lastOutput);
+          if (repeated) {
+            status(`等待确认再次优化${fieldLabel}`);
+            const ok = await BoardOverlay.confirm({
+              title:'再次优化？',
+              message:`当前「${fieldLabel}」已优化过。再次调用会重新生成，并可能产生额外费用。`,
+              confirmText:'仍然优化', cancelText:'取消'
+            });
+            if (!ok) return;
+          }
+          // context 只含当前记录的标题与上述描述字段；不发送联系人、日期、关联记录或数据库快照。
+          const context = {};
+          const titleText = field('title').value.trim();
+          if (titleText) context.title = titleText;
+          for (const key of relatedKeys) {
+            const el = field(domName(key));
+            const val = el && el.value.trim();
+            if (val) context[key] = val;
+          }
+          const sentText = ta.value;
+          status(`正在优化${fieldLabel}…`);
+          let res;
+          try {
+            res = await repository.request('/deepseek/optimize', {
+              body: JSON.stringify({ record_type: kind, field: fieldKey, text: sentText, context }),
+              timeout: 30000
+            });
+          } catch (err) {
+            if (field(domName(fieldKey)) === ta && ta.isConnected) toast(serverErrorText(err), true);
+            return;
+          }
+          if (field(domName(fieldKey)) !== ta || !ta.isConnected) return;
+          if (ta.value !== sentText) {
+            toast('等待期间内容已被手动修改，未应用优化结果', true);
+            return;
+          }
+          st.previous = sentText;
+          st.lastInput = sentText;
+          st.lastOutput = res.text == null ? '' : String(res.text);
+          ta.value = st.lastOutput;
+          ta.dispatchEvent(new Event('input',{bubbles:true}));
+          restoreBtn.hidden = false;
+          status(`已应用${fieldLabel}的优化结果`);
+          toast('已应用优化结果');
+        } finally {
+          st.busy = false;
+          sync();
+        }
+      };
+    }
   }
   function bind() {
     const module=field('module'), stageSelect=field('stage');
@@ -3007,6 +3047,7 @@ function openRecordForm(kind,id,level,preset={}) {
     };
     if (q('#ag-resolve-add')) q('#ag-resolve-add').onclick=()=>save(true,true);
     if (q('#ag-create-task')) q('#ag-create-task').onclick=()=>dirty()?save(true,true):completeTask(v);
+    bindAi();
   }
   function completeTask(item) {
     openTaskDrawer(item.stageId || null,null,{level:NAV_PATH.length,sourceAgenda:item});
@@ -3076,7 +3117,7 @@ function openRecordForm(kind,id,level,preset={}) {
     if (errors.length) {
       const first=field(errors[0][0]);
       first.focus({preventScroll:true});
-      ensureFocusedFieldVisible(first);
+      ensureFocusedFieldVisible(first.rich?.input || first);
       return null;
     }
     if (!id) {
@@ -3280,6 +3321,7 @@ function openPicker(o) {
     OPEN_REFRESH[n] = null;
   }
 
+  if (o.create) BoardText.mount($('#pk-q',inner));
   const paintSelection = () => {
     $('#pk-n', inner).textContent = st.sel.size;
     $('#pk-foot-n', inner).textContent = st.sel.size;
@@ -3294,7 +3336,7 @@ function openPicker(o) {
       review.innerHTML = st.sel.size ? [...st.sel.values()].map(item => `
         <div class="fl-item" data-review-key="${esc(item.key)}">
           <span class="tag">${RECORDS[item.type].label}</span>
-          <span class="mini-title">${esc(item.title)}</span>
+          <span class="mini-title">${mdInline(item.title)}</span>
           ${item.pending ? '<span class="tag task todo">待新建</span>' : ''}
           <button type="button" class="btn tiny ghost" data-review-remove="${esc(item.key)}">移除</button>
         </div>`).join('') : '<div class="empty-mini">本次尚未选择记录。</div>';
@@ -3337,7 +3379,7 @@ function openPicker(o) {
 
   const paint = () => {
     const cs = curState();
-    const q = cs.q.trim().toLowerCase();
+    const q = mdText(cs.q).trim().toLowerCase();
     const list = (curConf().items || []).filter(it => {
       if (o.excludeKey && recordKey(st.tab, it.id) === o.excludeKey) return false;
       for (const f of curConf().filters || []) {
@@ -3385,12 +3427,12 @@ function openPicker(o) {
     const createRow = $('#pk-create-row', inner);
     if (o.create && cs.q.trim()) {
       const title = cs.q.trim();
-      createRow.innerHTML = `<button type="button" class="btn ghost" data-pk-create style="width:100%;justify-content:flex-start">＋ 新建「${esc(title)}」</button>
+      createRow.innerHTML = `<button type="button" class="btn ghost" data-pk-create style="width:100%;justify-content:flex-start">＋ 新建「${mdInline(title)}」</button>
         ${o.onCreate ? `<button type="button" class="btn tiny ghost" data-pk-full-form style="margin-top:4px">填写完整表单…</button>` : ''}`;
       $('[data-pk-create]', createRow).onclick = () => {
         if (st.tab === 'task' && !o.defaultStageId) {
           createRow.innerHTML = `<div class="quick-stage-gate">
-            <span class="small">先为「${esc(title)}」选择所属阶段：</span>
+            <span class="small">先为「${mdInline(title)}」选择所属阶段：</span>
             <div class="controls" style="margin-top:6px">
               <select data-pk-quick-stage style="flex:1"><option value="">请选择模块 / 阶段</option>${stageOptionList().map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>
               <button type="button" class="btn tiny primary" data-pk-quick-stage-confirm disabled>确定</button>
@@ -4167,7 +4209,6 @@ function openRelationGraph(level, opts = {}) {
               <button type="button" class="btn tiny" data-graph-next aria-label="下一个命中">下一个</button>
             </span>
           </div>` : ''}
-        ${draftPreview ? '<p class="small" style="color:#92400e;margin-top:8px">正在预览当前草稿中拟新增 / 拟解除的关系，保存前不影响首页图形。</p>' : ''}
         ${cycles.length && gs.mode === 'flow' ? `<details class="graph-cycle">
           <summary>循环关系 · ${cycles.length} 条</summary>
           <ol>${cycles.map(c=>`<li>${c.map(k=>esc(data.titles.get(k) || k)).join(' → ')}</li>`).join('')}</ol>
@@ -4505,7 +4546,7 @@ function openFromSource(sourceLevel, openFn) {
   const detail = NAV_PATH[sourceLevel + 1];
   const switchNow = () => {
     while (NAV_PATH.length > sourceLevel + 1) {
-      NAV_PATH.pop().host.remove();
+      discardDrawer(NAV_PATH.pop());
       OPEN_REFRESH.pop();
       DRAWER_BACK.pop();
     }
@@ -4553,7 +4594,7 @@ function openLeaveDialog(entry, intent, proceed, onCancel) {
     if (!ok) {
       dialog.close();
       if (entry.readOnlyFrom != null) {
-        while (NAV_PATH.length > entry.readOnlyFrom + 1) NAV_PATH.pop().host.remove();
+        while (NAV_PATH.length > entry.readOnlyFrom + 1) discardDrawer(NAV_PATH.pop());
         mountWorkspace();
       }
       // 原生模态窗内执行校验时，底层表单还处于 inert，关闭后才能真正聚焦。
@@ -4762,14 +4803,14 @@ function showRelationComposer(level, key, record, draft, onDone) {
       const total = state.selected.size;
       picked.hidden = !total;
       picked.innerHTML = [...state.selected.values()].map(item =>
-        `<button type="button" data-remove-picked="${esc(item.key)}" aria-label="移除${typeName(item.type)}：${esc(item.title)}" title="移除：${esc(item.title)}">
+        `<button type="button" data-remove-picked="${esc(item.key)}" aria-label="移除${typeName(item.type)}：${esc(mdText(item.title))}" title="移除：${esc(mdText(item.title))}">
           <span>${typeName(item.type)} · ${esc(item.title)}</span> ×</button>`).join('');
       const blocked = reasons();
       const conflicts = Object.values(blocked).filter(Boolean);
       const hint = find('[data-rel-hint]');
       hint.classList.toggle('has-conflict', conflicts.length>0);
       state.outsideCount = total - $$('[data-pk-check]:checked',list).length;
-      hint.textContent = !total ? '先勾选已有记录或新建，再选择关联方式。'
+      hint.textContent = !total ? ''
         : `已选 ${total} 条，当前列表外 ${state.outsideCount} 条。${RELATION_DIRECTION}` +
           (conflicts.length ? conflicts.join('，')+'。可移除重复项。' : '随主记录保存。');
       for (const btn of $$('[data-rel-kind]',inner)) {
@@ -4797,7 +4838,7 @@ function showRelationComposer(level, key, record, draft, onDone) {
         const labels = linked.get(item.key);
         return `<label class="pk-item" data-pk-key="${item.key}">
           <input type="checkbox" data-pk-check="${item.key}" ${complete(item.key)?'disabled':''} ${state.selected.has(item.key)?'checked':''}>
-          <span class="pk-main"><span class="pk-t" title="${esc(item.title)}">${esc(item.title)}</span>
+          <span class="pk-main"><span class="pk-t" title="${esc(mdText(item.title))}">${mdInline(item.title)}</span>
           <span class="pk-m" title="${esc(item.meta)}">${esc(item.meta)}</span></span>
           <span class="mini-note">${labels?'已关联 · '+esc(labels.join('、')):esc(item.status)}</span>
         </label>`;
@@ -5047,7 +5088,7 @@ function openBoardMessages() {
     inner.innerHTML = `
       <div class="dr-scroll">
       <div class="dr-head">
-        <div><h2 id="ws-title">工作项提醒 · ${items.length} 项</h2><p class="small muted">同一工作项命中多条提醒只计一次，不含风险与邮件。</p></div>
+        <div><h2 id="ws-title">工作项提醒 · ${items.length} 项</h2></div>
         <button class="dr-x" type="button" aria-label="关闭">×</button>
       </div>
       ${msgState.undo ? `<div class="undo-bar" role="status">已将「${esc(msgState.undo.title)}」标记为进行中 <button type="button" class="btn tiny" data-msg-undo>撤销</button></div>` : ''}
@@ -5261,7 +5302,7 @@ function editRecordRelation(key, edge, draft, self, name, onChange) {
 }
 
 function pendingTitleOf(pr) {
-  return (pr.title || '').trim() || (pr.type === 'risk' ? (mdText(pr.payload.desc) || '新风险点') : pr.type === 'agenda' ? '新事项' : '新工作项');
+  return mdText(pr.title).trim() || (pr.type === 'risk' ? (mdText(pr.payload.desc) || '新风险点') : pr.type === 'agenda' ? '新事项' : '新工作项');
 }
 
 function openPendingRecordEdit(level, pr, onDone) {
@@ -5448,7 +5489,7 @@ function renderAll() {
     $('#risk-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#agenda-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#kw-note').textContent = '';
-    $('#risk-note').textContent = $('#agenda-note').textContent = '';
+    $('#agenda-count').textContent = '';
     $('#gantt').style.width = '';
     $('#gantt-scroll')._timeAxis = $('#gantt-scroll').onscroll = null;
     $('#gantt-tip').hidden = true;
@@ -5477,16 +5518,16 @@ function bindToolMenus() {
     const { panel, toggle } = current;
     current = null;
     clicked = false;
-    panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
-    if (restore) toggle.focus({preventScroll:true});
+    if (restore || panel.contains(document.activeElement)) toggle.focus({preventScroll:true});
+    BoardOverlay.hidePanel(panel);
   }
   function open(g) {
     clearTimeout(timer);
     if (current === g) return;
     close();
     current = g;
-    g.panel.hidden = false;
+    BoardOverlay.showPanel(g.panel);
     g.toggle.setAttribute('aria-expanded', 'true');
   }
   for (const g of groups) {
@@ -5563,6 +5604,12 @@ function bind() {
     keyPeriod = period;
     renderInsights();
   };
+  $('#risk-period').onclick = e => {
+    const period = e.target.closest('button')?.dataset.riskPeriod;
+    if (!period || riskPeriod === period) return;
+    riskPeriod = period;
+    renderInsights();
+  };
   $('#agenda-priority').onclick = () => {
     agendaByDue = !agendaByDue;
     renderInsights();
@@ -5590,7 +5637,7 @@ function bind() {
 
   $('#drawer-mask').onclick = null;
   $('#workspace').addEventListener('focusin', e => {
-    if (e.target.matches('textarea, input:not([type=hidden]), select, [data-rel-entry], [data-progress-id]')) {
+    if (e.target.matches('.rich-input, textarea, input:not([type=hidden]), select, [data-rel-entry], [data-progress-id]')) {
       ensureFocusedFieldVisible(e.target);
     }
   });

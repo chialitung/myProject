@@ -23,7 +23,7 @@ export async function mount(panel, ctx) {
           <div class="ds-field">
             <label for="deepseek-key">API 密钥（API Key）</label>
             <strong hidden>API 密钥（API Key）</strong>
-            <div class="ds-source ds-row" hidden>
+            <div class="ds-source ds-row settings-readonly" hidden>
               <span></span><button id="deepseek-replace" class="btn tiny" type="button">更换密钥</button>
             </div>
             <input id="deepseek-key" type="password" placeholder="粘贴 DeepSeek API 密钥"
@@ -35,27 +35,20 @@ export async function mount(panel, ctx) {
           </div>
           <p id="deepseek-help" class="ds-help"></p>
         </div>
-        <div class="ds-row">
-          <div class="controls">
-            <button id="deepseek-save" class="btn primary" type="submit">保存配置</button>
-            <button id="deepseek-test" class="btn" type="button">测试连接</button>
-          </div>
-          <button id="deepseek-clear" class="btn ghost danger" type="button" hidden>清除密钥</button>
-        </div>
       </fieldset>
-      <div class="ds-row" data-feedback>
-        <p id="deepseek-status" role="status" aria-live="polite" aria-atomic="true"></p>
-        <button class="btn tiny" type="button" id="deepseek-reset" hidden>撤销修改</button>
+      <div class="form-actions">
+        <div class="actions-start">
+          <button id="deepseek-clear" class="btn danger" type="button" hidden>清除密钥</button>
+        </div>
+        <div class="actions-end">
+          <button class="btn ghost" type="button" id="deepseek-reset" hidden>撤销修改</button>
+          <button id="deepseek-test" class="btn" type="button">测试连接</button>
+          <button id="deepseek-save" class="btn primary" type="submit">保存配置</button>
+        </div>
       </div>
+      <p id="deepseek-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </form>
-    <section class="card stack ds-usage">
-      <div class="ds-row">
-        <h3>如何用于周报？</h3>
-        <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 <span aria-hidden="true">↗</span></a>
-      </div>
-      <p>启用并保存后，在周报中心选定汇报日期，点击「生成并下载周报」。</p>
-      <p class="ds-help">点击生成即授权本次向 DeepSeek 发送相关记录的标题、正文和关联，调用可能产生费用。关闭后暂停生成周报，仍可查看历史周报。</p>
-    </section>
+    <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 ↗</a>
     <dialog aria-labelledby="deepseek-question" aria-describedby="deepseek-effect">
       <h3 id="deepseek-question"></h3><p id="deepseek-effect"></p>
       <div class="controls">
@@ -87,13 +80,13 @@ export async function mount(panel, ctx) {
     $('#deepseek-state').textContent = unavailable() ? '配置不可用' : stale ? '请重新读取' :
       enabled.checked !== saved.enabled ? (enabled.checked ? '保存后启用' : '保存后关闭') :
       saved.enabled ? '当前已启用' : '当前未启用';
-    test.disabled = dirty || !saved.has_key || !known() || replacing;
-    save.disabled = !dirty;
+    test.disabled = busy || blocked || dirty || !saved.has_key || !known() || replacing;
+    save.disabled = busy || blocked || !dirty;
+    clear.disabled = busy || blocked;
     clear.hidden = !saved.has_key || dirty || replacing;
     reset.disabled = busy;
     reset.hidden = !dirty && !blocked && !replacing;
     reset.textContent = blocked ? (dirty ? '放弃修改并重新读取' : '重新读取') : '撤销修改';
-    $('[data-feedback]').hidden = !status.textContent && reset.hidden;
   }
 
   function render(data) {
@@ -110,7 +103,7 @@ export async function mount(panel, ctx) {
     if (!known()) model.add(new Option('请选择可用模型', '', true, true), 0);
     model.value = known() ? saved.model : '';
     $('#deepseek-help').textContent = saved.has_key
-      ? '关闭周报提炼会保留密钥。测试连接只查询官方模型列表，不生成周报。'
+      ? ''
       : '新密钥以明文保存在本机当前用户的私有配置文件中，不写入项目或导出文件。';
     notice();
     if (unavailable()) notice('无法读取本机配置，请检查当前用户的私有配置文件和目录权限。', 'error');

@@ -1,7 +1,7 @@
 // Board metadata and import tickets live only for the lifetime of this settings page.
 const labels = {
   modules:'模块', stages:'阶段', tasks:'工作项', risks:'风险', agenda:'事项',
-  recordLinks:'记录关联', links:'旧版关联', progress:'进展', metadata:'项目信息及其他'
+  requirements:'产品需求', requirementLinks:'需求关联', recordLinks:'记录关联', links:'旧版关联', progress:'进展', metadata:'项目信息及其他'
 };
 const summaryKeys = ['modules','stages','tasks','risks','agenda','recordLinks'];
 const actions = {added:'新增', modified:'修改', removed:'删除'};
@@ -79,24 +79,21 @@ export async function mount(panel, ctx) {
       <div class="data-row">
         <div>
           <div class="controls"><h3 id="data-source">当前看板</h3><span data-board-revision></span></div>
-          <p class="muted" data-storage></p>
         </div>
         <button type="button" class="btn primary" id="btn-export">导出 JSON</button>
       </div>
       <dl class="data-summary" aria-label="已保存的记录数量"></dl>
-      <p class="small muted">仅导出已保存的看板数据，不含未保存的草稿、邮件配置和历史周报。JSON 不能替代整库备份。</p>
-      <p data-sync-warning class="data-notice" role="status" hidden></p>
+      <p data-sync-warning class="data-notice" data-tone="warning" role="status" hidden></p>
     </section>
     <section class="card stack" aria-labelledby="data-load">
       <div class="data-row">
         <div>
           <h3 id="data-load">导入 JSON</h3>
-          <p class="muted">选择不超过 8 MiB 的文件，先预检再确认。预检不会写入数据库。</p>
         </div>
         <input type="file" id="file-input" aria-label="选择 JSON 文件" accept="application/json,.json" hidden>
         <button type="button" class="btn" id="btn-import">选择文件预检</button>
       </div>
-      <p data-import-progress role="status" hidden></p>
+      <p data-import-progress class="data-progress" role="status" hidden></p>
       <section id="service-dialog" class="stack" aria-labelledby="data-preview-title" hidden></section>
       <p data-import-error class="data-notice" role="alert" hidden></p>
       <div data-import-result role="status" hidden></div>
@@ -110,8 +107,6 @@ export async function mount(panel, ctx) {
   function summary(state) {
     const sqlite = state.capabilities?.storage === 'sqlite';
     $('[data-board-revision]').textContent = `${sqlite ? '本机 SQLite' : '本机服务'} · v${state.revision}`;
-    $('[data-storage]').textContent = state.capabilities?.bound_file === false
-      ? '以本机数据库为准，不绑定或回写原 JSON 文件。' : '以下数量来自服务端的已保存数据。';
     $('.data-summary').innerHTML = summaryKeys.map(k =>
       `<div><dt>${labels[k]}</dt><dd>${state.data[k].length}</dd></div>`).join('');
     $('[data-sync-warning]').hidden = true;
@@ -132,7 +127,17 @@ export async function mount(panel, ctx) {
     generation++;
     busy = !!message;
     input.disabled = picker.disabled = busy || !!ticket?.intent;
-    notice($('[data-import-progress]'), message);
+    const slot = $('[data-import-progress]');
+    slot.replaceChildren();
+    if (message) {
+      const spinner = document.createElement('span');
+      spinner.className = 'settings-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = message;
+      slot.append(spinner, text);
+    }
+    slot.hidden = !message;
   }
   function invalidate(message) {
     if (!ticket || ticket.invalid) return;
@@ -214,10 +219,14 @@ export async function mount(panel, ctx) {
           <p>不会改动原文件、发邮件或调用模型。导入后，已启用的邮件提醒将暂停，需重新核对并启用。</p>
           ${replace ? '<label><input type="checkbox" id="replace-ok">我已核对文件和备份，确认替换当前服务版数据。</label>' : ''}
         </div>`}
-        <div class="controls">
-          <button type="button" class="btn ${replace ? 'danger' : 'primary'}" data-import-commit
-            ${replace ? 'disabled' : ''} ${same ? 'hidden' : ''}>${replace ? '确认替换' : '确认导入'}</button>
-          <button type="button" class="btn" data-svc-cancel>${same ? '关闭' : '取消'}</button>
+        <div class="form-actions">
+          <div class="actions-start">
+            <button type="button" class="btn ghost" data-svc-cancel>${same ? '关闭' : '取消'}</button>
+          </div>
+          <div class="actions-end">
+            <button type="button" class="btn ${replace ? 'danger' : 'primary'}" data-import-commit
+              ${replace ? 'disabled' : ''} ${same ? 'hidden' : ''}>${replace ? '确认替换' : '确认导入'}</button>
+          </div>
         </div>`;
       warnings($('[data-import-warnings]'), p.warnings);
       picker.textContent = '重新选择文件';

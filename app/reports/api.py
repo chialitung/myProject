@@ -218,10 +218,17 @@ def _prepare_analysis(ledger, facts, data):
     analysis.prepare(facts, data, people, profile)
 
 
+def _report_view(view):
+    # Requirement descriptions and progress are outside the report and its archived source.
+    if "requirementPool" not in view["data"]:
+        return view
+    return {**view, "data": {k: v for k, v in view["data"].items() if k != "requirementPool"}}
+
+
 def _scope(ledger, report_date):
     if not 1900 <= report_date.year <= 9997:
         fail("请选择有效的汇报日期。", 422)
-    view = ledger.read_board()
+    view = _report_view(ledger.read_board())
     facts = build_facts(view, report_date.isoformat(), None)
     facts["source"] = {"kind": "sqlite", "label": "当前看板 SQLite"}
     _prepare_analysis(ledger, facts, view["data"])
@@ -339,6 +346,7 @@ def preview(request: Request, body: Preview):
         source_meta, imported_warnings = {"kind": "sqlite", "label": "当前看板 SQLite"}, []
         if body.source == "project_json":
             view, source_meta, imported_warnings = request.app.state.report_project.view(view)
+        view = _report_view(view)
         try:
             facts = build_facts(
                 view,

@@ -179,7 +179,7 @@ def create_app(db_path=None, timezone=None):
         with store.transaction() as c:
             ok = bool(
                 c.execute(
-                    "SELECT 1 FROM alembic_version,projects WHERE version_num='0001_board' AND projects.id=1"
+                    "SELECT 1 FROM alembic_version,projects WHERE version_num='0002_requirements' AND projects.id=1"
                 ).fetchone()
             )
         response = JSONResponse({"status": "ready" if ok else "not_ready"}, status_code=200 if ok else 503)
@@ -191,6 +191,10 @@ def create_app(db_path=None, timezone=None):
     @app.get("/")
     def index():
         return FileResponse(STATIC / "board.html")
+
+    @app.get("/requirements", include_in_schema=False)
+    def requirements_page():
+        return FileResponse(STATIC / "requirements.html")
 
     @app.get("/settings", include_in_schema=False)
     def settings_page():
@@ -252,6 +256,9 @@ def create_app(db_path=None, timezone=None):
         old = snap["data"]
         rev = snap["revision"]
 
+        if old.get("requirementPool") and not new.get("requirementPool"):
+            count = len(old["requirementPool"]["items"])
+            warnings.insert(0, f"此文件不含需求。确认替换将清除 {count} 条需求及其进展、关系，请先导出当前数据。")
         unchanged = json_equal(new, old)
         ticket = previews.put((rev, new, sha, exported))
         return {

@@ -1,10 +1,8 @@
 /* Settings mail panels only. The shell supplies shared card, button and form tokens. */
 [data-module="mail"]{container:mail / inline-size}
-.mail-head,.mail-schedule,.mail-actions,.mail-hit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.mail-state,.mail-help,.mail-actions p{font-size:13px;color:var(--text-2)}
-.mail-state strong{padding:3px 9px;border-radius:6px;background:var(--bg);font-weight:600;color:var(--text-2)}
-.mail-state strong[data-approved="true"]{color:var(--ok);background:#ecf7f0}
-.mail-warn,.mail-actions .mail-warn{color:var(--warn);font-weight:550}
+.mail-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.mail-help{font-size:13px;color:var(--text-2)}
+.mail-warn{color:var(--warn);font-weight:550}
 .mail-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;flex:1;max-width:600px}
 .mail-days label{position:relative}
 .mail-days input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0}
@@ -12,60 +10,31 @@
 .mail-days input:checked+span{color:var(--theme-primary-text);background:var(--tint);border-color:var(--primary);font-weight:650}
 .mail-days label:hover span{border-color:var(--primary)}
 .mail-days input:focus-visible+span{outline:3px solid var(--theme-focus);outline-offset:2px}
-.mail-intervals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.mail-intervals label{font-size:13px;color:var(--text-2)}
-.mail-intervals span{display:flex;align-items:center;gap:8px;margin-top:6px}
-.mail-intervals input{font-size:15px;width:100%;color:var(--text)}
-.mail-weekly,.mail-recipient label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:4px 0}
-.mail-recipient{display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;align-items:center;gap:16px}
-.mail-recipient+.mail-recipient{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
-.mail-address{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
-.mail-scope{display:flex;flex-wrap:wrap;gap:5px 12px}
-#mail-form [data-recipients]:empty{display:none}
-#mail-form :is(button,input){scroll-margin-bottom:124px}
-.mail-actions{position:sticky;bottom:10px;z-index:1;box-shadow:0 3px 15px rgba(var(--theme-ink-rgb),.07);padding:13px 17px}
-.mail-actions p{flex:1;min-width:min(270px,100%)}
-.mail-actions .controls,:is(.mail-confirm,.smtp-confirm) .controls{margin-left:auto;justify-content:flex-end}
-:is(.mail-confirm,.smtp-confirm){border:1px solid var(--line);width:min(455px,92%);max-height:90dvh;overflow:auto;padding:22px;border-radius:var(--radius);color:var(--text)}
-:is(.mail-confirm,.smtp-confirm)::backdrop{background:rgba(var(--theme-ink-rgb),.35)}
+.mail-icon{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mail-link{display:inline-flex;align-items:center;gap:4px}
+:is(.mail-confirm,.smtp-confirm) .controls{margin-left:auto;justify-content:flex-end}
+:is(.mail-confirm,.smtp-confirm){border:1px solid var(--theme-glass-border);width:min(455px,92%);max-height:90dvh;overflow:auto;padding:22px;border-radius:var(--radius);color:var(--text);background:var(--theme-glass-strong);box-shadow:var(--theme-shadow-lg);z-index:var(--theme-z-dialog);-webkit-backdrop-filter:blur(var(--theme-blur-lg));backdrop-filter:blur(var(--theme-blur-lg))}
+:is(.mail-confirm,.smtp-confirm)::backdrop{background:var(--theme-backdrop)}
 :is(.mail-confirm,.smtp-confirm) p{margin-top:12px;color:var(--text-2)}
 :is(.mail-confirm,.smtp-confirm) .controls{margin-top:22px}
 .mail-results details{border-top:1px solid var(--line-soft)}
-.mail-results h3+details{margin-top:10px}
 .mail-results summary{padding:12px 4px;color:var(--ink);font-weight:550}
 .mail-results summary::marker{color:var(--primary)}
 .mail-results summary:hover{background:var(--tint)}
 .mail-results details[open]{padding-bottom:12px}
-.mail-results pre{margin:0;background:var(--bg);color:var(--text);padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-.mail-results details pre,.mail-results details p+p{margin-top:6px}
-.mail-hit{padding:10px 0;gap:6px 15px}
-.mail-hit:first-child{padding-top:0}
-.mail-hit:last-child{padding-bottom:0}
-.mail-hit+.mail-hit{border-top:1px solid var(--line-soft)}
-.mail-hit .mail-help{margin-left:auto}
-@container mail (max-width:770px){
-  .mail-recipient{grid-template-columns:minmax(0,1fr) auto;gap:7px 12px}
-  .mail-recipient .mail-scope{grid-column:1/-1;grid-row:2}
-  .mail-recipient [data-remove]{grid-column:2;grid-row:1}
-  .mail-recipient>label{grid-column:1/-1}
-}
+.mail-results details p+p{margin-top:6px}
 @container mail (max-width:620px){
-  .mail-intervals{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .mail-schedule{display:grid;grid-template-columns:minmax(0,1fr)}
-  .mail-actions{bottom:4px;gap:8px;padding:11px 13px}
   .mail-days{gap:4px}
   .mail-days span{font-size:13px}
-  .mail-state{gap:6px}
-  .mail-state span{flex:1}
 }
 @container mail (max-width:365px){
-  .mail-intervals{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mail-days{gap:3px}
   .mail-days span{font-size:12px}
-  .mail-actions .btn{padding-inline:9px}
 }
-@media(max-height:550px){.mail-actions{position:static}}
-@media(forced-colors:active){.mail-days input:checked+span{outline:2px solid Highlight;outline-offset:-2px}}
+@media(forced-colors:active){
+  .mail-days input:checked+span{outline:2px solid Highlight;outline-offset:-2px}
+  :is(.mail-confirm,.smtp-confirm){-webkit-backdrop-filter:none;backdrop-filter:none;background:Canvas;border-color:ButtonText}
+}
 
 /* Seven selected days must not look like seven alerts. */
 :root[data-theme="cranberry"] .mail-days input:checked+span{
@@ -78,17 +47,18 @@
 :root[data-theme="cranberry"] .mail-results details:not([open]) summary::marker{color:var(--text-3)}
 
 .mail-smtp-grid{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:12px 16px;border:0;padding:0;margin:0;min-width:0}
-.mail-smtp-grid label{display:grid;gap:6px;color:var(--text-2);font-size:13px;min-width:0}
-.mail-smtp-grid :is(input,select){width:100%;min-width:0}
-#smtp-form .controls{justify-content:flex-end}
+.mail-smtp-grid label{display:grid;gap:6px;color:var(--text);font-size:13px;font-weight:550;min-width:0}
+.mail-smtp-grid :is(input,select){width:100%;min-width:0;font-weight:400;color:var(--text)}
 @container mail (max-width:620px){.mail-smtp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container mail (max-width:365px){.mail-smtp-grid{grid-template-columns:minmax(0,1fr)}}
 
 
 /* The report toggle is distinct from the reminder worker. */
-.weekly-mail-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0}
-.weekly-mail-fields label,.weekly-mail-fields textarea{min-width:0}
-.weekly-mail-pill{font-size:.86rem;padding:.22rem .65rem;border-radius:99px;background:var(--paper);border:1px solid var(--line)}
-.weekly-mail-pill[data-on=true]{color:var(--theme-primary);background:var(--theme-accent-soft)}
-.weekly-mail-setting p{margin:0}
+.weekly-mail-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;min-width:0}
+.weekly-mail-fields label{display:grid;gap:6px;min-width:0;font-size:13px;font-weight:550;color:var(--text)}
+.weekly-mail-fields textarea{min-width:0;font-weight:400;color:var(--text)}
+.weekly-mail-pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--theme-neutral);color:var(--text-2);border:1px solid var(--line)}
+.weekly-mail-pill[data-on=true]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+.weekly-mail-setting p{margin:0;color:var(--text-2);font-size:13px}
+.weekly-mail-setting p.mail-warn{color:var(--danger)}
 @media(max-width:550px){.weekly-mail-fields{grid-template-columns:1fr}}

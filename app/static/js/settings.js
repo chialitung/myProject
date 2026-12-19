@@ -7,14 +7,19 @@ const heading = byId('settings-title');
 const pages = new Map();
 const dirty = new Set();
 const projectId = 1;
-let project, initializing, current, toastTimer;
+let project, initializing, current, toastTimer, toastHideTimer, routeSeq = 0, leaveGuard = null;
 
 function toast(message, error = false) {
   const box = byId('settings-toast');
   clearTimeout(toastTimer);
+  clearTimeout(toastHideTimer);
   box.dataset.error = String(Boolean(error));
   box.textContent = message;
-  toastTimer = setTimeout(() => { box.textContent = ''; }, error ? 7000 : 3500);
+  box.classList.add('show');
+  toastTimer = setTimeout(() => {
+    box.classList.remove('show');
+    toastHideTimer = setTimeout(() => { box.textContent = ''; }, 160);
+  }, error ? 7000 : 3500);
 }
 
 async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
@@ -77,6 +82,8 @@ function setDirty(id, changed) {
   option.textContent = label + (changed ? ' · 未保存' : '');
   pending.hidden = !dirty.size;
   pending.textContent = dirty.size + ' 项未保存';
+  pending.setAttribute('aria-label', `查看未保存的栏目（${dirty.size} 项）`);
+  pending.title = '前往第一个未保存的栏目';
   if (dirty.size) window.addEventListener('beforeunload', protectDraft);
   else window.removeEventListener('beforeunload', protectDraft);
 }
@@ -91,7 +98,14 @@ async function activate(page) {
       if (typeof page.onReturn === 'function') await page.onReturn();
       return;
     }
-    panel.textContent = '正在载入…';
+    const loading = document.createElement('div');
+    loading.className = 'card settings-state';
+    loading.setAttribute('role', 'status');
+    const spinner = document.createElement('span');
+    spinner.className = 'settings-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    loading.append(spinner, document.createTextNode('正在载入…'));
+    panel.replaceChildren(loading);
     if (!project && id !== 'database') {
       initializing ??= api('/board').then(accept).finally(() => { initializing = null; });
       await initializing;
@@ -114,16 +128,18 @@ async function activate(page) {
       return;
     }
     const message = document.createElement('div');
-    message.className = 'card settings-error';
+    message.className = 'card settings-state settings-error';
+    message.dataset.tone = 'error';
     message.setAttribute('role', 'alert');
-    message.textContent = error.status !== undefined || project === undefined
+    const reason = document.createElement('span');
+    reason.textContent = error.status !== undefined || project === undefined
       ? error.message : '无法打开此栏目，请重试。';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'btn';
     retry.textContent = '重试';
     retry.onclick = () => { focusHeading(); activate(page); };
-    message.append(retry);
+    message.append(reason, retry);
     panel.replaceChildren(message);
   } finally {
     page.busy = false;
@@ -135,30 +151,38 @@ function focusHeading() {
   (select.offsetWidth ? select : heading).focus({preventScroll:true});
 }
 
-function route(focus = true) {
+async function route(focus = true) {
+  const seq = ++routeSeq;
   const page = pages.get(location.hash.slice(1)) || pages.get('mail-plans');
   if (location.hash !== '#' + page.id) history.replaceState(null, '', '#' + page.id);
   if (current === page) return;
   if (current) {
-    if (current.onReturn?.beforeLeave?.() === false) {
-      history.replaceState(null, '', '#' + current.id);
-      select.value = current.id;
+    const leaving = current;
+    leaveGuard ??= Promise.resolve().then(() => leaving.onReturn?.beforeLeave?.()).finally(() => { leaveGuard = null; });
+    const allowed = await leaveGuard;
+    if (seq !== routeSeq) return;
+    if (allowed === false) {
+      history.replaceState(null, '', '#' + leaving.id);
+      select.value = leaving.id;
       return;
     }
-    current.panel.querySelector('dialog[open]')?.close();
-    current.panel.hidden = true;
-    current.link.removeAttribute('aria-current');
+    leaving.panel.querySelector('dialog[open]')?.close();
+    leaving.panel.hidden = true;
+    leaving.link.removeAttribute('aria-current');
   }
   current = page;
   page.panel.hidden = false;
   page.link.setAttribute('aria-current', 'page');
   select.value = page.id;
   heading.textContent = page.label;
-  byId('settings-description').textContent = page.link.dataset.description;
+  const guide = byId('settings-guide');
+  guide.open = false;
+  guide.hidden = !page.link.dataset.description;
+  byId('settings-description').textContent = page.link.dataset.description || '';
   document.title = page.label + ' · 配置中心 · 项目进展看板';
   window.scrollTo(0, 0);
   if (focus) focusHeading();
-  activate(page);
+  await activate(page);
 }
 
 function navigate(id) {

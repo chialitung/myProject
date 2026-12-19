@@ -4,96 +4,122 @@
 <title>周报中心 · 项目进展看板</title>
 <script src="/static/js/theme.js"></script>
 <link rel="stylesheet" href="/static/css/theme.css">
-<style>
-:root{--ink:var(--theme-body-text);--muted:var(--theme-muted);--line:var(--theme-line);--accent:var(--theme-primary);--bg:var(--theme-bg);--paper:var(--theme-paper)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}
-main,header>div{width:min(820px,92vw);margin:auto}
-header{background:var(--paper);color:var(--ink);border-bottom:3px solid var(--theme-primary)}
-header>div,.row,form{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header>div{padding:15px 0}header a{color:var(--theme-secondary)}h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:19px}
-main{padding:clamp(20px,6vh,60px) 0;overflow-wrap:anywhere}
-section,main>details{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,4vw,30px);margin-bottom:18px}
-main>details{padding-block:15px}summary,a,button{color:var(--accent);cursor:pointer}summary{font-weight:600}
-a{font-size:15px;text-underline-offset:4px}
-#send-form{display:grid;grid-template-columns:minmax(0,1fr)}
-#send-form[hidden]{display:none}
-#send-form textarea{resize:vertical;font-weight:400}
-#send{justify-self:end}
-.weekly-delivery-info{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:12px 0}
-.weekly-delivery-info dt{color:var(--muted)}.weekly-delivery-info dd{margin:0;overflow-wrap:anywhere}
-.weekly-actions{margin-top:14px;justify-content:flex-start}
-.weekly-secondary{background:var(--paper);color:var(--accent);border-color:var(--line)}
-.weekly-secondary:enabled:hover{background:var(--bg)}
-.weekly-status{margin-top:10px;overflow-wrap:anywhere}
-.weekly-status[data-error=true]{color:var(--theme-danger,#a52e18)}
-#delivery-preview p{white-space:pre-wrap;margin-top:8px}
-#weekly-message-id{display:block;margin-top:4px;overflow-wrap:anywhere}
-form{align-items:end;margin:20px 0 12px}label{display:grid;gap:6px;flex:1;font-weight:600;min-width:0}
-input,textarea,button{font:inherit;border-radius:7px;min-height:46px;padding:9px 16px;border:1px solid var(--line)}
-input,textarea{background:var(--paper);color:var(--ink);width:100%;min-width:0}
-button{color:white;background:var(--accent);font-weight:650;border-color:transparent}
-button:enabled:hover{background:var(--theme-primary-hover)}button:disabled{cursor:default;opacity:.55}
-:focus-visible{outline:3px solid var(--theme-focus);outline-offset:3px}
-small,.muted,details{font-size:14px;color:var(--muted)}
-#range{display:flex;gap:10px 20px;flex-wrap:wrap}
-#mark{border-left:3px solid #ed7919;padding-left:9px}
-#notice,.separator,#mail{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}
-#message:not(:empty),section details,#mail p,#summary{margin-top:10px}
-#message{font-weight:600}#message.error{color:#a52e18}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:14px/1.6 system-ui;background:var(--bg);padding:12px}
-[hidden]{display:none!important}
-@media(max-width:580px){form{display:grid;grid-template-columns:100%}form button{width:100%}header a{font-size:14px}}
-</style>
+<link rel="stylesheet" href="/static/css/ui.css">
+<link rel="stylesheet" href="/static/css/reports.css">
+<script src="/static/js/overlay.js"></script>
 <script defer src="/reports/workspace.js"></script>
 </head><body>
-<header><div><h1>周报中心</h1><a href="/">返回项目看板</a></div></header>
+<header class="site-header"><div><h1>周报中心</h1><a href="/">返回项目看板</a></div></header>
 <main>
-<section>
-<div class="row"><h2 id="project">项目周报</h2><small>两页离线 HTML · 沿用当前看板主题</small></div>
+<ol class="workflow" aria-label="周报生成与投递流程">
+<li class="step">
+<section class="step-card" aria-labelledby="project">
+<header class="step-head">
+<span class="step-number" aria-hidden="true">1</span>
+<div class="step-heading">
+<h2 id="project">项目周报</h2>
+</div>
+<span class="step-badge" id="scope-state" data-state="busy">正在读取</span>
+</header>
 <form id="make">
-<label>汇报日期<input type="date" id="report-date" min="1900-01-01" max="9997-12-31" required disabled></label>
-<button id="generate" disabled aria-describedby="notice">生成并下载周报</button>
-</form>
+<label for="report-date">汇报日期<input type="date" id="report-date" min="1900-01-01" max="9997-12-31" required disabled></label>
 <div id="range" class="muted"><span id="week-range"></span><span id="mark" hidden></span></div>
-<p class="muted" id="notice"></p>
-<details id="scope" hidden><summary>查看本次发送给 DeepSeek 的内容</summary><pre id="payload"></pre></details>
-<p id="message" role="status" aria-live="polite">正在读取看板…</p>
+</form>
+<div class="scope-box" id="scope-box" data-active="false">
+<p id="notice"></p>
+<details id="scope" hidden><summary id="scope-label">DeepSeek 外发明细</summary><p id="scope-info"></p><pre id="payload"></pre></details>
+</div>
 </section>
-<section id="result" hidden>
-<div class="row"><h2 id="title"></h2><a id="view" target="_blank" rel="noopener">打开周报 ↗</a></div>
+</li>
+<li class="step">
+<section class="step-card" aria-labelledby="generate-step-title">
+<header class="step-head">
+<span class="step-number" aria-hidden="true">2</span>
+<div class="step-heading">
+<h2 id="generate-step-title">生成与下载</h2>
+</div>
+<span class="step-badge" id="generate-state" data-state="idle">待核对范围</span>
+</header>
+<div class="generate-bar">
+<button id="generate" type="submit" form="make" aria-describedby="notice scope-label" disabled>生成并下载周报</button>
+<p id="message" role="status" aria-live="polite">正在读取看板…</p>
+</div>
+<section id="result" class="result-panel" aria-labelledby="title" hidden>
+<div class="row result-head"><h3 id="title"></h3><a id="view" target="_blank" rel="noopener">打开周报 ↗</a></div>
 <p id="summary"></p>
 <p class="muted" id="origin"></p>
-<div class="row separator"><a id="download">下载独立 HTML</a></div>
+<div class="row separator result-actions"><a id="download" class="result-download">下载独立 HTML</a></div>
 <details id="audit"><summary>查看生成依据</summary><pre id="evidence"></pre></details>
 </section>
-<section id="delivery" aria-labelledby="delivery-title" hidden>
-<div class="row"><h2 id="delivery-title" tabindex="-1">周报邮件</h2><a href="/settings#report-mail">设置投递与名单</a></div>
+</section>
+</li>
+<li class="step">
+<section class="step-card" aria-labelledby="delivery-title">
+<header class="step-head">
+<span class="step-number" aria-hidden="true">3</span>
+<div class="step-heading">
+<h2 id="delivery-title" tabindex="-1">核对名单并投递</h2>
+</div>
+<span class="step-badge" id="delivery-state" data-state="idle">待生成周报</span>
+</header>
+<div class="step-tools"><a href="/settings#report-mail">设置投递与名单</a></div>
+<p id="delivery-empty" class="empty-hint">尚未选择周报。</p>
+<div id="delivery-body" hidden>
 <dl class="weekly-delivery-info">
 <dt>默认收件人</dt><dd id="weekly-to">正在核对</dd>
 <dt>默认抄送</dt><dd id="weekly-cc">正在核对</dd>
 <dt>主题</dt><dd id="subject"></dd>
 <dt>附件</dt><dd id="attachment"></dd>
 </dl>
+<p id="weekly-note">地址对所有收件人可见。</p>
 <div class="row weekly-actions">
 <button type="button" id="send-weekly" aria-describedby="weekly-note" disabled>发送周报邮件</button>
 <button type="button" class="weekly-secondary" id="compose" disabled>编辑邮件草稿</button>
 <button type="button" class="weekly-secondary" id="weekly-refresh">刷新投递状态</button>
 </div>
-<p id="weekly-note" class="muted">点击发送会立即向上述已保存名单投递完整周报。地址对所有收件人可见。</p>
+<div class="receipt-box" id="receipt-box" data-tone="info">
 <p class="weekly-status" id="weekly-status" role="status" aria-live="polite"></p>
 <small id="weekly-message-id" hidden></small>
+<small id="weekly-receipt-time" hidden></small>
+</div>
 <details id="delivery-preview"><summary>查看邮件正文</summary><p id="body"></p></details>
-<div id="mail" hidden>
-<h3>编辑邮件草稿</h3>
-<form id="send-form">
-<small>用逗号或换行分隔多个邮箱。这里的修改只用于草稿，不会在看板中投递。</small>
-<label>收件人<textarea required rows="2" id="to" maxlength="26000" placeholder="name@example.com" autocomplete="off" spellcheck="false"></textarea></label>
-<label>抄送人（选填）<textarea rows="2" id="cc" maxlength="26000" autocomplete="off" spellcheck="false"></textarea></label>
-<button id="send" type="submit">下载邮件草稿</button>
-</form>
-<p id="mail-status" role="status"></p>
 </div>
 </section>
+</li>
+</ol>
 <details id="recent" hidden><summary>历史周报</summary><div id="history"></div></details>
-</main></body></html>
+<details id="report-guide"><summary>周报说明</summary>
+<p>选择汇报日期后，可展开外发明细核对内容。生成的两页 HTML 可离线阅读，保留生成时的看板主题。</p>
+<p>直接发送使用已保存的默认名单。历史周报中可查看邮件状态。</p>
+</details>
+</main>
+<dialog id="mail" class="mp-drawer" aria-labelledby="mail-title">
+<header class="mp-head">
+<div class="mp-heading">
+<h2 id="mail-title" tabindex="-1">编辑邮件草稿</h2>
+<p class="muted">仅下载 .eml 草稿，不通过看板发送</p>
+</div>
+<button type="button" class="weekly-secondary drawer-x" id="mail-close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</header>
+<div class="mp-scroll">
+<form id="send-form">
+<p class="muted">多个邮箱用逗号或换行分隔。这里的修改只用于本次下载的草稿。</p>
+<dl class="draft-summary">
+<dt>主题</dt><dd id="draft-subject"></dd>
+<dt>附件</dt><dd id="draft-attachment"></dd>
+</dl>
+<label for="to">收件人</label>
+<textarea required rows="3" id="to" maxlength="26000" placeholder="name@example.com" autocomplete="off" spellcheck="false" aria-describedby="mail-status"></textarea>
+<label for="cc">抄送人（选填）</label>
+<textarea rows="2" id="cc" maxlength="26000" autocomplete="off" spellcheck="false" aria-describedby="mail-status"></textarea>
+</form>
+</div>
+<footer class="mp-foot">
+<p id="mail-status" role="status" aria-live="polite"></p>
+<div class="controls">
+<button type="button" class="weekly-secondary" id="mail-cancel">取消</button>
+<button id="send" type="submit" form="send-form">下载邮件草稿</button>
+</div>
+</footer>
+</dialog>
+</body></html>

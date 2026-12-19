@@ -46,6 +46,7 @@ def deletion(d, kind, uid):
     entity = rows(d, kind).get(uid)
     if not entity:
         raise BoardError("not_found", "目标记录不存在", 404)
+    requirements = [r["id"] for r in d.get("requirementPool", {}).get("items", []) if kind == "module" and r["moduleId"] == uid]
     removed = {k: set() for k in TABLES}
     removed[kind].add(uid)
     removed["stage"].update(s["id"] for s in d["stages"] if s.get("moduleId") in removed["module"])
@@ -83,6 +84,7 @@ def deletion(d, kind, uid):
         id=uid,
         name=label(entity, kind),
         deleted=deleted,
+        **({"requirements":requirements} if requirements else {}),
         unlinked=dict(
             tasks=tasks, risks=risks, agenda=agenda, recordLinks=links, sourceProgress=sources
         ),
@@ -346,7 +348,12 @@ def apply(before, body, next_ids, *, byte_bound=None, business_date=None):
                         raise BoardError(
                             "retired_id", "不能复用已删除的 ID；请使用最新快照分配新 ID。", 409
                         )
+            check(json_equal(data.get("requirementPool"), before.get("requirementPool")), "requirementPool", "请刷新后通过需求池修改需求")
             d = data
+        elif act == "save_requirement":
+            from app.domain.requirements import save
+            check(len(ops) == 1, path, "请单独提交需求")
+            save(d, data)
         elif act in ("link", "unlink"):
             for key in ("from", "to"):
                 data[key] = endpoint(data.get(key))
@@ -417,6 +424,19 @@ def apply(before, body, next_ids, *, byte_bound=None, business_date=None):
             else:
                 uid = ref(op.get("id"), kind)
                 if act == "delete":
+                    if kind == "module":
+                        affected = [
+                            r for r in d.get("requirementPool", {}).get("items", [])
+                            if r["moduleId"] == uid
+                        ]
+                        if affected:
+                            target = op.get("transferTo")
+                            check(
+                                ident(target) and target != uid and target in rows(d, "module"),
+                                "transferTo", "请先选择接收需求的其他模块",
+                            )
+                            for requirement in affected:
+                                requirement["moduleId"] = target
                     drop(d, kind, uid)
                     index.clear()
                 elif act in ("update", "resolve"):
