@@ -9,7 +9,7 @@ from itertools import count
 from . import context as reporting_context
 from .domain import STAGES, day, plain
 
-PROMPT_VERSION = "report-analysis-v11"
+PROMPT_VERSION = "report-analysis-v12"
 
 RULES = """你负责人才管理系统的产品设计和项目管理，代表本期汇报人向 CHRO 汇报。用业务负责人能直接理解的中文写两页周报。
 让读者看清本期取得了什么实质进展、对交付或业务有什么意义、下个阶段该防范或推动什么。只下证据支持的判断。

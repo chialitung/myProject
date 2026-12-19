@@ -18,6 +18,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, s =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[s]);
 const recipient = row => esc(row.recipient) + (row.recipient_tag ? ' · #' + esc(row.recipient_tag) : '');
 const checked = yes => yes ? ' checked' : '';
+const nextIcon = '<svg class="mail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
 const selected = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map(n => n.value);
 let rulesDirty = false;
 
@@ -48,7 +49,7 @@ function ruleForm(data) {
   const r = data.rules;
   return `<form id="mail-form" class="stack" autocomplete="off">
     <div class="mp-strip">
-      <a href="#mail-plans">使用新的发送计划 →</a>
+      <a class="mail-link" href="#mail-plans">使用新的发送计划 ${nextIcon}</a>
       <div class="controls"><a href="#smtp">SMTP 服务</a><a href="#mail-preview">旧版预览</a></div>
     </div>
     <section class="card stack">
@@ -87,7 +88,7 @@ function ruleForm(data) {
     <section class="card stack">
       <div class="mail-head">
         <h3>收件人 <span class="mail-help" data-count></span></h3>
-        <button type="button" class="btn tiny" data-add>＋ 添加收件人</button>
+        <button type="button" class="btn tiny" data-add><svg class="mail-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>添加收件人</button>
       </div>
       <div data-recipients>${data.recipients.map(addressRow).join('')}</div>
       <p data-empty class="muted">尚未添加收件人。可以先保存规则，再补充邮箱。</p>
@@ -208,7 +209,10 @@ function editor(panel, ctx) {
       changed();
     };
     find('[data-reset]').onclick = async () => {
-      if (rulesDirty && !window.confirm('放弃本页尚未保存的更改，载入最新规则？')) return;
+      if (rulesDirty && !await BoardOverlay.confirm({
+        title:'载入最新规则？', message:'放弃本页尚未保存的更改，载入最新规则？',
+        confirmText:'放弃并载入', danger:true, className:'mail-confirm', parent:panel
+      })) return;
       form.inert = true;
       try { await refresh(true); }
       catch (e) { hint(e.message, true); }
@@ -268,14 +272,15 @@ function previewMarkup(result) {
 function preview(panel, ctx) {
   panel.innerHTML = `<div class="stack">
     <form class="card stack">
-      <div class="controls">
-        <label for="preview-date">预览日期</label>
-        <input type="date" id="preview-date">
-        <button class="btn primary" type="submit" data-preview>生成预览</button>
-        <button class="btn" type="button" data-runs>投递记录</button>
+      <div class="mail-preview-bar">
+        <label for="preview-date">预览日期<input type="date" id="preview-date"></label>
+        <div class="controls">
+          <button class="btn" type="button" data-runs>投递记录</button>
+          <button class="btn primary" type="submit" data-preview>生成预览</button>
+        </div>
       </div>
       <p class="mail-help">默认预览北京时间（UTC+8）的今天。按已保存的规则计算，不扣除已投递的提醒。实际投递还受时段和去重限制。</p>
-      <p class="mail-warn" data-draft hidden>邮件规则有未保存的更改，本次预览不包含这些更改。</p>
+      <p class="settings-notice" data-tone="warning" data-draft hidden>邮件规则有未保存的更改，本次预览不包含这些更改。</p>
     </form>
     <div class="mail-results stack" role="status"></div>
   </div>`;
@@ -286,14 +291,14 @@ function preview(panel, ctx) {
     manualDate = Boolean(date.value);
     ++sequence;
     button.disabled = false;
-    pane.textContent = date.value ? '日期已变更，请生成新预览。' : '请选择预览日期。';
+    pane.innerHTML = `<p class="settings-empty">${date.value ? '日期已变更，请生成新预览。' : '请选择预览日期。'}</p>`;
   };
   async function generate() {
     panel.querySelector('[data-draft]').hidden = !rulesDirty;
     // The server owns "today". A manual date is already a Beijing calendar date.
     const key = ++sequence, requested = manualDate ? date.value : null;
     button.disabled = true;
-    pane.textContent = '正在生成预览…';
+    pane.innerHTML = '<div class="card settings-state"><span class="settings-spinner" aria-hidden="true"></span>正在生成预览…</div>';
     try {
       const result = await ctx.api('/reminders/preview', {body:requested ? {date:requested} : {}});
       if (sequence === key) {
@@ -301,7 +306,10 @@ function preview(panel, ctx) {
         pane.innerHTML = previewMarkup(result);
       }
     } catch (e) {
-      if (sequence === key) pane.textContent = e.message;
+      if (sequence === key) {
+        pane.innerHTML = '<div class="card settings-state" data-tone="error" role="alert"></div>';
+        pane.firstElementChild.textContent = e.message;
+      }
     } finally {
       if (sequence === key) button.disabled = false;
     }
@@ -353,8 +361,8 @@ function history(panel, ctx) {
         </select>
       </div>
       <p class="mail-help">发送计划与旧版规则各保留最近 100 条记录。邮件服务器接收不代表已到达收件箱。</p>
-      ${plans ? '' : '<p class="mail-warn">暂未读到计划投递记录，以下仅显示旧版结果。</p>'}
-      ${result.unknown ? `<p role="alert" class="mail-warn">有 ${esc(result.unknown)} 批投递结果待核实，请先核对邮件服务器记录，勿直接重发。</p>` : ''}
+      ${plans ? '' : '<p class="settings-notice" data-tone="warning">暂未读到计划投递记录，以下仅显示旧版结果。</p>'}
+      ${result.unknown ? `<p role="alert" class="settings-notice" data-tone="warning">有 ${esc(result.unknown)} 批投递结果待核实，请先核对邮件服务器记录，勿直接重发。</p>` : ''}
       <div class="mail-results" role="status"></div>
     </section>`;
     const select = panel.querySelector('select');
@@ -363,7 +371,7 @@ function history(panel, ctx) {
       filter = select.value;
       const visible = rows.filter(r => !filter || r.status === filter);
       panel.querySelector('.mail-results').innerHTML = visible.length
-        ? visible.map(row).join('') : '<p class="muted">还没有投递记录。</p>';
+        ? visible.map(row).join('') : '<p class="settings-empty">还没有投递记录。</p>';
     };
     select.onchange();
   };
@@ -391,12 +399,19 @@ function smtpEditor(panel, ctx) {
       if (!dirty || force) draw(data);
     } catch (e) {
       if (!current) {
+        const box = document.createElement('div');
+        box.className = 'card settings-state settings-error';
+        box.dataset.tone = 'error';
+        box.setAttribute('role', 'alert');
+        const reason = document.createElement('span');
+        reason.textContent = '无法读取 SMTP 配置：' + e.message;
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'btn';
         retry.textContent = '重新载入 SMTP 配置';
         retry.onclick = () => refresh(true);
-        panel.replaceChildren(retry);
+        box.append(reason, retry);
+        panel.replaceChildren(box);
       }
       ctx.toast(e.message, true);
     }
@@ -423,15 +438,19 @@ function smtpEditor(panel, ctx) {
         <p data-smtp-note class="mail-help" role="status">${ready
           ? '首次设置或更改连接信息时，需要输入密码或授权码。'
           : '无法读取本机配置。请核对私有目录和文件权限后重新载入。'}</p>
-        <div class="controls">
-          <button class="btn ghost" data-smtp-reset type="button"${ready ? ' disabled' : ''}>重新载入</button>
-          <button class="btn" data-smtp-disable type="button"${['local','environment'].includes(data.source) ? '' : ' disabled'}>停用 SMTP</button>
-          <button class="btn primary" type="submit" disabled>保存 SMTP</button>
+        <div class="form-actions">
+          <div class="actions-start">
+            <button class="btn danger" data-smtp-disable type="button"${['local','environment'].includes(data.source) ? '' : ' disabled'}>停用 SMTP</button>
+          </div>
+          <div class="actions-end">
+            <button class="btn ghost" data-smtp-reset type="button"${ready ? ' disabled' : ''}>重新载入</button>
+            <button class="btn primary" type="submit" disabled>保存 SMTP</button>
+          </div>
         </div>
       </form>
       <div class="mp-strip">
         <span>自动提醒与周报手动投递分别开启。</span>
-        <div class="controls"><a href="#report-mail">设置周报手动投递 →</a><a href="#mail-plans">查看发送计划 →</a></div>
+        <div class="controls"><a class="mail-link" href="#report-mail">设置周报手动投递 ${nextIcon}</a><a class="mail-link" href="#mail-plans">查看发送计划 ${nextIcon}</a></div>
       </div>
       <dialog class="smtp-confirm" aria-labelledby="smtp-confirm-title">
         <h3 id="smtp-confirm-title">确认 SMTP 更改</h3><p data-smtp-confirm-text></p>
@@ -465,8 +484,11 @@ function smtpEditor(panel, ctx) {
       }
       changed();
     };
-    reset.onclick = () => {
-      if (!dirty || window.confirm('放弃未保存的 SMTP 更改？')) refresh(true);
+    reset.onclick = async () => {
+      if (!dirty || await BoardOverlay.confirm({
+        title:'放弃 SMTP 更改？', message:'放弃未保存的 SMTP 更改？',
+        confirmText:'放弃修改', danger:true, className:'smtp-confirm', parent:panel
+      })) refresh(true);
     };
     function confirm(body, message) {
       pending = body;
@@ -530,9 +552,13 @@ function weeklyMailEditor(panel, ctx) {
           <label>收件人<textarea name="recipient" rows="3" maxlength="26000" spellcheck="false" placeholder="多个邮箱用逗号或换行分隔"></textarea></label>
           <label>抄送人（选填）<textarea name="cc" rows="3" maxlength="26000" spellcheck="false"></textarea></label>
         </div>
-        <div class="controls">
-          <button class="btn primary" type="submit" disabled>保存默认名单</button>
-          <button class="btn ghost" type="button" data-weekly-reload>重新载入</button>
+        <div class="form-actions">
+          <div class="actions-start">
+            <button class="btn ghost" type="button" data-weekly-reload>重新载入</button>
+          </div>
+          <div class="actions-end">
+            <button class="btn primary" type="submit" disabled>保存默认名单</button>
+          </div>
         </div>
       </form>
       <section class="card stack weekly-mail-setting" aria-labelledby="weekly-send-title">
@@ -541,11 +567,15 @@ function weeklyMailEditor(panel, ctx) {
           <span class="weekly-mail-pill" data-on="${snapshot.enabled}">${snapshot.enabled?'已开启':'已关闭'}</span>
         </div>
         <p data-weekly-status role="status"></p>
-        <div class="controls">
-          <button type="button" class="btn primary" role="switch" aria-label="周报手动投递" aria-checked="${snapshot.enabled}"></button>
-          <button type="button" class="btn ghost" data-weekly-off hidden>清除原启用设置</button>
-          <a class="btn" href="#smtp">SMTP 服务</a>
-          <a class="btn ghost" href="/reports">周报中心</a>
+        <div class="form-actions">
+          <div class="actions-start">
+            <button type="button" class="btn danger" data-weekly-off hidden>清除原启用设置</button>
+          </div>
+          <div class="actions-end">
+            <a class="btn ghost" href="#smtp">SMTP 服务</a>
+            <a class="btn" href="/reports">周报中心</a>
+            <button type="button" class="btn ${snapshot.enabled ? '' : 'primary'}" role="switch" aria-label="周报手动投递" aria-checked="${snapshot.enabled}"></button>
+          </div>
         </div>
       </section>`;
     const $ = (s) => panel.querySelector(s);
@@ -558,6 +588,7 @@ function weeklyMailEditor(panel, ctx) {
     const reapprove = data.requested && !data.enabled;
     toggle.textContent = data.enabled ? '关闭周报手动投递' : reapprove ? '重新开启周报手动投递' : '开启周报手动投递';
     off.hidden = !reapprove;
+    feedback.classList.remove('mail-warn');
     feedback.textContent = issues[data.setup_issue] || (reapprove
       ? 'SMTP 配置已变化。请核对发件账号和名单后重新开启。'
       : data.enabled ? '发件地址：' + data.sender + '。只在点击发送按钮时投递。' : '已配置发件地址：' + data.sender + '。当前仅可下载邮件草稿。');
@@ -609,8 +640,11 @@ function weeklyMailEditor(panel, ctx) {
     }
     toggle.onclick = () => { if (!toggle.disabled) change(!data.enabled); };
     off.onclick = () => change(false);
-    $('[data-weekly-reload]').onclick = () => {
-      if (dirty && !window.confirm('放弃未保存的名单更改？')) return;
+    $('[data-weekly-reload]').onclick = async () => {
+      if (dirty && !await BoardOverlay.confirm({
+        title:'放弃名单更改？', message:'放弃未保存的名单更改？',
+        confirmText:'放弃修改', danger:true, className:'mail-confirm', parent:panel
+      })) return;
       return refresh(true);
     };
     buttons();

@@ -85,7 +85,7 @@ export async function mount(panel, ctx) {
       </div>
       <dl class="data-summary" aria-label="已保存的记录数量"></dl>
       <p class="small muted">仅导出已保存的看板数据，不含未保存的草稿、邮件配置和历史周报。JSON 不能替代整库备份。</p>
-      <p data-sync-warning class="data-notice" role="status" hidden></p>
+      <p data-sync-warning class="data-notice" data-tone="warning" role="status" hidden></p>
     </section>
     <section class="card stack" aria-labelledby="data-load">
       <div class="data-row">
@@ -96,7 +96,7 @@ export async function mount(panel, ctx) {
         <input type="file" id="file-input" aria-label="选择 JSON 文件" accept="application/json,.json" hidden>
         <button type="button" class="btn" id="btn-import">选择文件预检</button>
       </div>
-      <p data-import-progress role="status" hidden></p>
+      <p data-import-progress class="data-progress" role="status" hidden></p>
       <section id="service-dialog" class="stack" aria-labelledby="data-preview-title" hidden></section>
       <p data-import-error class="data-notice" role="alert" hidden></p>
       <div data-import-result role="status" hidden></div>
@@ -132,7 +132,17 @@ export async function mount(panel, ctx) {
     generation++;
     busy = !!message;
     input.disabled = picker.disabled = busy || !!ticket?.intent;
-    notice($('[data-import-progress]'), message);
+    const slot = $('[data-import-progress]');
+    slot.replaceChildren();
+    if (message) {
+      const spinner = document.createElement('span');
+      spinner.className = 'settings-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = message;
+      slot.append(spinner, text);
+    }
+    slot.hidden = !message;
   }
   function invalidate(message) {
     if (!ticket || ticket.invalid) return;
@@ -214,10 +224,14 @@ export async function mount(panel, ctx) {
           <p>不会改动原文件、发邮件或调用模型。导入后，已启用的邮件提醒将暂停，需重新核对并启用。</p>
           ${replace ? '<label><input type="checkbox" id="replace-ok">我已核对文件和备份，确认替换当前服务版数据。</label>' : ''}
         </div>`}
-        <div class="controls">
-          <button type="button" class="btn ${replace ? 'danger' : 'primary'}" data-import-commit
-            ${replace ? 'disabled' : ''} ${same ? 'hidden' : ''}>${replace ? '确认替换' : '确认导入'}</button>
-          <button type="button" class="btn" data-svc-cancel>${same ? '关闭' : '取消'}</button>
+        <div class="form-actions">
+          <div class="actions-start">
+            <button type="button" class="btn ghost" data-svc-cancel>${same ? '关闭' : '取消'}</button>
+          </div>
+          <div class="actions-end">
+            <button type="button" class="btn ${replace ? 'danger' : 'primary'}" data-import-commit
+              ${replace ? 'disabled' : ''} ${same ? 'hidden' : ''}>${replace ? '确认替换' : '确认导入'}</button>
+          </div>
         </div>`;
       warnings($('[data-import-warnings]'), p.warnings);
       picker.textContent = '重新选择文件';

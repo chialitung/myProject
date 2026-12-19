@@ -21,7 +21,7 @@
 .db-link{display:inline-flex;align-items:center;gap:5px;color:var(--theme-primary-text);padding:4px 0;font-weight:550;text-align:left;overflow-wrap:anywhere}
 .db-link:hover{text-decoration:underline;text-underline-offset:3px}
 #database .db-link svg{width:15px}
-.db-empty{text-align:center;color:var(--text-2);padding:48px 16px}
+.db-empty{margin:16px;padding:32px 16px;border:1px dashed var(--line);border-radius:10px;background:var(--theme-accent-wash);text-align:center;color:var(--text-2);font-size:13px}
 #db-workspace{display:grid;grid-template-columns:minmax(224px,26%) minmax(0,1fr);align-items:start;gap:var(--gap)}
 .db-rail{position:sticky;top:18px;padding:13px}
 .db-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -32,11 +32,12 @@
 #db-mobile-table{width:100%;display:none}
 .db-counter{font-size:12px;margin:9px 4px 6px;gap:3px;min-height:25px}
 #db-list{position:relative;overflow-y:auto;scrollbar-width:thin;max-height:clamp(224px,calc(100dvh - 372px),690px);margin-inline:-5px}
-#db-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;text-align:left;padding:10px 9px;border-radius:7px}
+#db-list button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;text-align:left;padding:9px 9px;border:1px solid transparent;border-radius:7px}
 #db-list button+button{margin-top:2px}
 #db-list code{font-size:12px;display:block;color:var(--text-3);font-weight:400;margin-top:1px}
 #db-list button:hover,#db-filters button:not(:disabled):hover,.db-close:hover{background:var(--bg)}
-#db-list button[aria-pressed=true]{background:var(--tint);font-weight:600;color:var(--theme-primary-text);box-shadow:inset 3px 0 0 var(--primary)}
+#db-list button[aria-pressed=true]{background:var(--tint);border-color:var(--theme-accent-border);font-weight:600;color:var(--theme-primary-text)}
+#db-list button[aria-pressed=true] code{color:inherit}
 #db-list button:focus-visible{outline-offset:-3px}
 #db-list small{flex-shrink:0;max-width:40%}
 .db-detail{container:dbdetail / inline-size;padding:0;--inset:18px}
@@ -73,19 +74,22 @@
 
 :root:has(#db-health[open]){overflow:hidden}
 #db-health{position:fixed;inset:0;margin:0 0 0 auto;padding:0;--inset:24px;width:min(590px,100vw);height:100dvh;max-width:100vw;max-height:100dvh;
-  border:0;background:var(--card);color:var(--text);box-shadow:-10px 0 60px rgba(var(--theme-ink-rgb),.1);overflow:hidden;overflow-wrap:anywhere}
-#db-health::backdrop{background:rgba(var(--theme-ink-rgb),.36)}
+  z-index:var(--theme-z-drawer);border:0;background:var(--theme-glass-strong);color:var(--text);box-shadow:var(--theme-shadow-drawer);overflow:hidden;overflow-wrap:anywhere;
+  -webkit-backdrop-filter:blur(var(--theme-blur-lg));backdrop-filter:blur(var(--theme-blur-lg))}
+#db-health::backdrop{background:var(--theme-backdrop)}
 #db-health[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
-#db-health header,#db-health footer{padding:16px var(--inset)}
-#db-health header{border-bottom:1px solid var(--line)}
+#db-health header,#db-health footer{padding:16px var(--inset);background:var(--theme-glass-strong);
+  -webkit-backdrop-filter:blur(var(--theme-blur-sm));backdrop-filter:blur(var(--theme-blur-sm))}
+#db-health header{border-bottom:1px solid var(--theme-glass-line)}
 #db-health header>div{flex:1}
 #db-health h3{outline:0;font-size:18px;margin-bottom:3px}
 #db-health button{scroll-margin-block:10px}
 .db-close{width:36px;height:36px;display:grid;place-items:center;border-radius:8px}
 #db-health .db-close svg{width:20px;height:20px}
-.db-body{overflow:auto;overscroll-behavior:contain;padding:16px var(--inset);scrollbar-width:thin}
+.db-body{overflow:auto;overscroll-behavior:contain;padding:16px var(--inset);scrollbar-width:thin;scroll-padding-top:60px}
+#db-health-results .settings-state{min-height:180px}
 #db-health-summary{color:var(--text-2);font-size:13px}
-#db-filters{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-16px;background:var(--card);padding-block:12px}
+#db-filters{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-16px;z-index:var(--theme-z-sticky);background:var(--theme-glass-strong);padding-block:12px;-webkit-backdrop-filter:blur(var(--theme-blur-sm));backdrop-filter:blur(var(--theme-blur-sm))}
 #db-health-results button{scroll-margin-top:106px}
 #db-filters button{padding:6px 10px;font-size:13px;border-radius:7px;color:var(--text-2)}
 #db-filters button[aria-pressed=true]{background:var(--tint);color:var(--theme-primary-text);font-weight:600}
@@ -100,8 +104,10 @@
 #db-health article p{font-size:13px;margin-top:6px;color:var(--text-2)}
 #db-health article p.db-tip{color:var(--text)}
 #db-health article .db-link{margin-top:5px;font-size:13px}
-#db-health footer{border-top:1px solid var(--line);padding-bottom:max(16px,env(safe-area-inset-bottom))}
-#db-health footer small{flex:1;min-width:110px}
+#db-health footer{border-top:1px solid var(--theme-glass-line);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#db-health footer small{flex:1 1 auto;min-width:110px}
+#db-health footer .btn{margin-left:auto}
+:root[data-theme="cranberry"] #db-list button[aria-pressed=true]{background:var(--theme-neutral);border-color:var(--line);color:var(--ink)}
 
 @container db (max-width:690px){
   #db-workspace{grid-template-columns:minmax(0,1fr)}
@@ -144,5 +150,6 @@
 @media(forced-colors:active){
   #database button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
   #db-health{border-left:1px solid CanvasText}
+  #db-health,#db-health header,#db-health footer,#db-filters{-webkit-backdrop-filter:none;backdrop-filter:none;background:Canvas}
 }
 

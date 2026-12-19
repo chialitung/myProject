@@ -6,6 +6,7 @@
 <title>项目进展看板 · 服务版</title>
 <script src="/static/js/theme.js"></script>
 <link rel="stylesheet" href="/static/css/theme.css">
+<link rel="stylesheet" href="/static/css/ui.css">
 <link rel="stylesheet" href="/static/css/board.css">
 </head>
 <body>
@@ -44,22 +45,27 @@
     <div class="gantt-tools">
       <button id="gantt-toggle" type="button" aria-label="项目排期工具和图例" aria-expanded="false" aria-controls="gantt-actions">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+        <span class="gantt-toggle-text">图例与工具</span>
       </button>
       <div class="gantt-actions" id="gantt-actions" role="group" aria-labelledby="timeline-title" hidden>
-        <h2 id="timeline-title">项目排期</h2>
-        <div class="gantt-legend" aria-label="甘特图图例">
-          <span>已逾期</span><span>7 天内到期</span><span>推算排期</span>
+        <div class="gantt-actions-head">
+          <h2 id="timeline-title">项目排期</h2>
+          <div class="gantt-legend" aria-label="甘特图图例">
+            <span>已逾期</span><span>7 天内到期</span><span>推算排期</span>
+          </div>
         </div>
-        <div class="tool-group">
-          <button class="btn ghost" id="manage-modules">管理模块</button>
-          <button class="btn ghost" id="flow-open">工作顺序</button>
-          <button class="btn ghost" id="expand-all" aria-controls="gantt">展开全部</button>
-        </div>
-        <div class="tool-group">
-          <button class="btn ghost" id="jump-today">今天</button>
-          <button class="btn ghost" id="zoom-out" aria-label="缩小时间轴">−</button>
-          <button class="btn ghost" id="zoom-reset" aria-label="重置时间轴缩放" title="恢复默认比例">100%</button>
-          <button class="btn ghost" id="zoom-in" aria-label="放大时间轴">＋</button>
+        <div class="gantt-actions-body">
+          <div class="tool-group">
+            <button class="btn ghost" id="manage-modules">管理模块</button>
+            <button class="btn ghost" id="flow-open">工作顺序</button>
+            <button class="btn ghost" id="expand-all" aria-controls="gantt">展开全部</button>
+          </div>
+          <div class="tool-group">
+            <button class="btn ghost" id="jump-today">今天</button>
+            <button class="btn ghost" id="zoom-out" aria-label="缩小时间轴">−</button>
+            <button class="btn ghost" id="zoom-reset" aria-label="重置时间轴缩放" title="恢复默认比例">100%</button>
+            <button class="btn ghost" id="zoom-in" aria-label="放大时间轴">＋</button>
+          </div>
         </div>
       </div>
     </div>
@@ -70,41 +76,60 @@
   </section>
 
   <div class="below-grid">
-    <section class="card">
+    <section class="card" aria-labelledby="kw-title">
       <div class="panel-head">
-        <h2>下周关键工作</h2><span class="muted" id="kw-note"></span>
-        <div id="kw-period" role="group" aria-label="按工作项截止时间筛选">
-          <button type="button" data-period="all" aria-pressed="true">合计 <b></b></button>
-          <button type="button" data-period="late" aria-pressed="false">逾期 <b></b></button>
-          <button type="button" data-period="week" aria-pressed="false">本周 <b></b></button>
-          <button type="button" data-period="next" aria-pressed="false">下周 <b></b></button>
+        <div class="panel-head-top">
+          <h2 id="kw-title">下周关键工作</h2><span class="panel-note muted" id="kw-note"></span>
+          <span class="head-actions">
+            <button class="btn tiny" id="kw-all" aria-label="全部工作项">全部</button>
+            <button class="btn tiny primary" id="kw-add" title="新增工作项" aria-label="新增工作项">＋</button>
+          </span>
         </div>
-        <span class="head-actions">
-          <button class="btn tiny" id="kw-all" aria-label="全部工作项">全部</button>
-          <button class="btn tiny primary" id="kw-add" title="新增工作项" aria-label="新增工作项">＋</button>
-        </span>
+        <div class="panel-head-filter">
+          <div id="kw-period" role="group" aria-label="按工作项截止时间筛选">
+            <button type="button" data-period="all" aria-pressed="true">合计 <b></b></button>
+            <button type="button" data-period="late" aria-pressed="false">逾期 <b></b></button>
+            <button type="button" data-period="week" aria-pressed="false">本周 <b></b></button>
+            <button type="button" data-period="next" aria-pressed="false">下周 <b></b></button>
+          </div>
+        </div>
       </div>
       <div id="keywork-list" class="panel-list"></div>
     </section>
-    <section class="card">
+    <section class="card" aria-labelledby="risk-title">
       <div class="panel-head">
-        <h2>风险</h2>
-        <span class="head-actions">
-          <button class="btn tiny" id="risk-all" aria-label="全部风险">全部</button>
-          <button class="btn tiny primary" id="risk-add" title="新增风险点" aria-label="新增风险点">＋</button>
-        </span>
+        <div class="panel-head-top">
+          <h2 id="risk-title">风险</h2>
+          <span class="head-actions">
+            <button class="btn tiny" id="risk-all" aria-label="全部风险">全部</button>
+            <button class="btn tiny primary" id="risk-add" title="新增风险点" aria-label="新增风险点">＋</button>
+          </span>
+        </div>
+        <div class="panel-head-filter">
+          <div id="risk-period" role="group" aria-label="按风险到期时间筛选">
+            <button type="button" data-risk-period="all" aria-pressed="true">全部 <b></b></button>
+            <button type="button" data-risk-period="late" aria-pressed="false">逾期 <b></b></button>
+            <button type="button" data-risk-period="soon" aria-pressed="false">7 天内 <b></b></button>
+          </div>
+        </div>
       </div>
       <div id="risk-list" class="panel-list"></div>
     </section>
-    <section class="card">
+    <section class="card" aria-labelledby="agenda-title">
       <div class="panel-head">
-        <h2>待汇报 / 沟通 / 决策</h2><div class="agenda-sort">
-          <button id="agenda-priority" class="btn tiny" type="button" aria-pressed="false" aria-controls="agenda-list">到期优先</button>
+        <div class="panel-head-top">
+          <h2 id="agenda-title">汇报 / 沟通 / 决策</h2>
+          <span class="head-actions">
+            <button class="btn tiny" id="agenda-all" aria-label="全部事项">全部</button>
+            <button class="btn tiny primary" id="agenda-add" title="新增事项" aria-label="新增事项">＋</button>
+          </span>
         </div>
-        <span class="head-actions">
-          <button class="btn tiny" id="agenda-all" aria-label="全部事项">全部</button>
-          <button class="btn tiny primary" id="agenda-add" title="新增事项" aria-label="新增事项">＋</button>
-        </span>
+        <div class="panel-head-filter">
+          <div class="agenda-sort">
+            <button id="agenda-priority" class="btn tiny" type="button" aria-pressed="false" aria-controls="agenda-list">到期优先</button>
+          </div>
+          <span class="panel-count muted" id="agenda-count"></span>
+        </div>
       </div>
       <div id="agenda-list" class="panel-list"></div>
     </section>
@@ -137,6 +162,7 @@
 <dialog class="board-dialog" id="dep-dialog" aria-labelledby="dep-dialog-title"></dialog>
 <dialog class="board-dialog" id="service-dialog" aria-labelledby="service-heading"></dialog>
 <script src="/static/js/preferences.js"></script>
+<script src="/static/js/overlay.js"></script>
 <script src="/static/js/marked.js"></script>
 <script src="/static/js/repository.js"></script>
 <script src="/static/js/board.js"></script>

@@ -63,6 +63,7 @@
 !/app/stakeholders.py
 !/app/static/board.html
 !/app/static/css/board.css
+!/app/static/css/reports.css
 !/app/static/css/settings-data.css
 !/app/static/css/settings-database.css
 !/app/static/css/settings-deepseek.css
@@ -72,8 +73,10 @@
 !/app/static/css/settings-update.css
 !/app/static/css/settings.css
 !/app/static/css/theme.css
+!/app/static/css/ui.css
 !/app/static/js/board.js
 !/app/static/js/marked.js
+!/app/static/js/overlay.js
 !/app/static/js/preferences.js
 !/app/static/js/repository.js
 !/app/static/js/settings-data.js

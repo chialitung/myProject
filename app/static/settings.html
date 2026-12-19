@@ -6,6 +6,7 @@
   <title>配置中心 · 项目进展看板</title>
   <script src="/static/js/theme.js"></script>
   <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/ui.css">
   <link rel="stylesheet" href="/static/css/settings.css">
   <link rel="stylesheet" href="/static/css/settings-mail.css">
   <link rel="stylesheet" href="/static/css/settings-plans.css">
@@ -14,12 +15,18 @@
   <link rel="stylesheet" href="/static/css/settings-data.css">
   <link rel="stylesheet" href="/static/css/settings-database.css">
   <link rel="stylesheet" href="/static/css/settings-update.css">
+  <script src="/static/js/overlay.js"></script>
   <script type="module" src="/static/js/settings.js"></script>
 </head>
 <body>
 <header class="settings-header">
-  <div class="settings-width">
-    <h1>配置中心</h1>
+  <div class="settings-width settings-header-inner">
+    <div class="settings-brand">
+      <span class="settings-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 7h8m4 0h4M4 17h4m4 0h8"/><circle cx="14" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+      </span>
+      <h1>配置中心</h1>
+    </div>
     <bdi id="settings-project">项目进展看板</bdi>
     <a href="/" id="back-to-board">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
@@ -96,7 +103,10 @@
         </a>
       </div>
     </div>
-    <select id="settings-select" aria-label="选择配置栏目"></select>
+    <div class="settings-mobile-bar">
+      <span class="settings-nav-caption" id="settings-select-label">当前栏目</span>
+      <select id="settings-select" aria-labelledby="settings-select-label"></select>
+    </div>
     <button id="settings-pending" type="button" hidden></button>
   </nav>
   <main id="settings-main" aria-labelledby="settings-title">

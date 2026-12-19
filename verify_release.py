@@ -26,9 +26,9 @@ GROUPS = {
     "app/reports/": """__init__.py analysis.py api.py context.py domain.py ledger.py mail.py provider.py render.py slot_recovery.py source.py
                         weekly.html workspace.html workspace.js""",
     "app/static/": "board.html settings.html",
-    "app/static/css/": """board.css settings-data.css settings-database.css settings-deepseek.css settings-mail.css settings-plans.css settings-preferences.css
-                          settings-update.css settings.css theme.css""",
-    "app/static/js/": """board.js marked.js preferences.js repository.js settings-data.js
+    "app/static/css/": """board.css reports.css settings-data.css settings-database.css settings-deepseek.css settings-mail.css settings-plans.css settings-preferences.css
+                          settings-update.css settings.css theme.css ui.css""",
+    "app/static/js/": """board.js marked.js overlay.js preferences.js repository.js settings-data.js
                          settings-database.js settings-deepseek.js settings-mail.js settings-stakeholders.js settings-plans.js settings-preferences.js settings-report-context.js settings-update.js settings.js theme.js""",
     "migrations/": "env.py",
     "migrations/versions/": "v001_board.py",

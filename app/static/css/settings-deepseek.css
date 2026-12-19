@@ -1,25 +1,29 @@
 #deepseek .ds-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
-#deepseek .ds-switch{display:inline-flex;gap:10px;align-items:center;font-size:16px;font-weight:600;cursor:pointer}
-#deepseek .ds-state{font-size:13px;color:var(--text-2)}
-#deepseek .ds-fields{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;
-  padding:16px 0;border-block:1px solid var(--line-soft)}
-#deepseek .ds-field{display:grid;align-content:start;min-width:0;gap:7px}
-#deepseek .ds-field>label,#deepseek .ds-field>strong{font-weight:550}
-#deepseek :is(input[type=password],select,.ds-source){width:100%;min-height:40px}
-#deepseek .ds-source{background:var(--bg);border-radius:8px;padding:4px 8px 4px 12px}
-#deepseek .ds-help{font-size:13px;color:var(--text-2)}
-#deepseek .ds-usage{gap:7px}
-#deepseek .ds-usage a{font-weight:550;text-decoration:none}
+#deepseek .ds-switch{display:inline-flex;gap:10px;align-items:center;font-size:15px;font-weight:600;cursor:pointer}
+#deepseek .ds-state{font-size:12px;font-weight:550;color:var(--text-2);background:var(--theme-neutral);
+  border:1px solid var(--line-soft);border-radius:6px;padding:2px 8px}
+#deepseek .ds-fields{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px 16px;
+  padding:14px 0 0;border-top:1px solid var(--line-soft)}
+#deepseek .ds-field{display:grid;align-content:start;min-width:0;gap:6px}
+#deepseek .ds-field>label,#deepseek .ds-field>strong{font-size:13px;font-weight:550;color:var(--text)}
+#deepseek :is(input[type=password],select){width:100%}
+#deepseek .ds-source{width:100%;min-height:38px;padding:5px 6px 5px 11px;font-size:13px;color:var(--text-2)}
+#deepseek .ds-help{font-size:12px;color:var(--text-2);line-height:1.6}
+#deepseek .ds-usage{gap:10px}
+#deepseek .ds-usage a{font-weight:550;text-decoration:none;font-size:13px}
 #deepseek .ds-usage a:hover{text-decoration:underline}
-#deepseek [data-tone=ok]{color:var(--ok)}
-#deepseek [data-tone=error]{color:var(--danger)}
-#deepseek [data-tone=warning]{color:var(--warn)}
+#deepseek-status{margin:0;font-size:13px;line-height:1.6;border-radius:8px;overflow-wrap:anywhere}
 #deepseek-status:empty{display:none}
-#deepseek dialog{width:min(440px,92%);padding:22px;border:1px solid var(--line);border-radius:var(--radius);
-  color:var(--text);background:var(--card);box-shadow:0 12px 44px rgba(var(--theme-ink-rgb),.18)}
-#deepseek dialog::backdrop{background:rgba(var(--theme-ink-rgb),.37)}
+#deepseek-status:not([data-tone=""]){padding:10px 12px;border:1px solid var(--line-soft);background:var(--theme-accent-wash);color:var(--text)}
+#deepseek-status[data-tone=ok]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+#deepseek-status[data-tone=error]{color:var(--danger);background:var(--danger-bg);border-color:var(--danger-line)}
+#deepseek-status[data-tone=warning]{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
+#deepseek dialog{width:min(440px,92%);padding:22px;border:1px solid var(--theme-glass-border);border-radius:var(--radius);
+  color:var(--text);background:var(--theme-glass-strong);box-shadow:var(--theme-shadow-lg);z-index:var(--theme-z-dialog);
+  -webkit-backdrop-filter:blur(var(--theme-blur-lg));backdrop-filter:blur(var(--theme-blur-lg))}
+#deepseek dialog::backdrop{background:var(--theme-backdrop)}
 #deepseek dialog h3{font-size:18px}
-#deepseek dialog p{margin-top:10px}
+#deepseek dialog p{margin-top:10px;color:var(--text-2);line-height:1.65}
 #deepseek dialog .controls{margin-top:22px;justify-content:flex-end}
 @media(max-width:640px){
   #deepseek .ds-fields{grid-template-columns:minmax(0,1fr)}

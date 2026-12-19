@@ -14,7 +14,7 @@ export async function mount(panel, ctx) {
   panel.innerHTML = `
     <section class="card stack" aria-label="版本信息">
       <div class="up-line">
-        <dl class="up-versions">
+        <dl class="up-versions settings-readonly">
           <div><dt>当前版本</dt><dd data-current>读取中</dd></div>
           <div hidden><dt>目标版本</dt><dd data-target></dd></div>
         </dl>
@@ -28,11 +28,11 @@ export async function mount(panel, ctx) {
         <h3 tabindex="-1"></h3>
         <p class="muted"></p>
       </div>
-      <div class="up-line up-draft" hidden>
+      <div class="up-line up-draft settings-notice" data-tone="warning" hidden>
         <span>有未保存的配置。请先保存或撤销修改。</span>
         <button class="btn tiny" type="button">查看未保存项</button>
       </div>
-      <div class="up-restart" hidden>
+      <div class="up-restart settings-notice" data-tone="ok" hidden>
         <p>保存所有页面的编辑，在服务窗口按 <kbd>Ctrl + C</kbd> 停止服务。</p>
         <p>Linux 运行 <code>./start-linux.sh</code>，Windows 11 双击 <code>start-windows.bat</code>。服务启动后刷新页面，核对当前版本。</p>
       </div>

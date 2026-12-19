@@ -15,7 +15,7 @@ const STAGE_MAP = {};
 STAGE_DEF.forEach((s, i) => { STAGE_MAP[s.key] = Object.assign({ seq: i + 1 }, s); });
 
 const STATUS_TEXT = { not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '受阻', na: '不适用' };
-const AGENDA_TYPE = { report: '待汇报', communicate: '沟通', decide: '决策' };
+const AGENDA_TYPE = { report: '汇报', communicate: '沟通', decide: '决策' };
 const AGENDA_STATUS = { open: '待处理', done: '已完成' };
 const TASK_TEXT = { todo: '待开始', doing: '进行中', done: '已完成' };
 const RISK_STATUS = { open: '待解决', resolved: '已解决', ignored: '可忽略' };
@@ -869,12 +869,19 @@ function bindAxisLabels(sc, root, label, rail, todayX) {
       }
     }
     const target = document.activeElement;
-    tip.hidden = true;
-    if (!root.contains(target) || !target.matches('.bar[data-compact]:focus-visible')) return;
+    if (!root.contains(target) || !target.matches('.bar[data-compact]:focus-visible')) {
+      tip.hidden = true;
+      return;
+    }
     const r = target.getBoundingClientRect(), pane = sc.getBoundingClientRect();
-    if (r.right < pane.left + label || r.left > pane.right || r.bottom < pane.top + 46 || r.top > pane.bottom) return;
-    tip.textContent = target.title;
-    tip.hidden = false;
+    if (r.right < pane.left + label || r.left > pane.right || r.bottom < pane.top + 46 || r.top > pane.bottom) {
+      tip.hidden = true;
+      return;
+    }
+    if (tip.hidden) {
+      tip.textContent = target.title;
+      tip.hidden = false;
+    }
     tip.style.left = Math.max(10, Math.min(r.left, innerWidth - tip.offsetWidth - 10)) + 'px';
     tip.style.top = (r.top > tip.offsetHeight + 10 ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px';
   }
@@ -927,6 +934,7 @@ function renderGantt(range = ganttRange()) {
   $('#jump-today').title = inRange ? '定位至项目今天 ' + today : '今天不在当前排期范围内';
   $('#jump-today').onclick = centerToday;
   $('#zoom-reset').textContent = Math.round(zoom * 100) + '%';
+  $('#gantt-toggle').title = zoom === 1 ? '项目排期工具和图例' : `项目排期工具和图例 · 当前缩放 ${Math.round(zoom * 100)}%`;
   $('#zoom-in').disabled = zoom >= 3;
   $('#zoom-out').disabled = zoom <= .6;
   if (focused.matches('#zoom-in:disabled, #zoom-out:disabled')) $('#zoom-reset').focus({preventScroll:true});
@@ -1145,6 +1153,7 @@ function homePath(row) {
 
 const initialPrefs = globalThis.BoardPreferences?.get();
 let keyPeriod = initialPrefs?.workScope || 'all', agendaByDue = initialPrefs?.agendaOrder === 'due';
+let riskPeriod = 'all';
 // 首页收起长描述；展开可阅读完整 Markdown 并使用其中的链接。
 function riskSummary(r) {
   const description = String(r.desc || '').trim();
@@ -1157,7 +1166,7 @@ function riskSummary(r) {
 }
 
 function renderInsights() {
-  const t = todayIso();
+  const t = todayIso(), weekEnd = addDays(t, 7);
   const until = nextWeekSunday(t);
   const work = DB.tasks
     .filter(x => x.status !== 'done' && x.dueDate && x.dueDate <= until && visibleOnHome(x))
@@ -1174,40 +1183,53 @@ function renderInsights() {
   const openRisks = (DB.risks || [])
     .filter(r => r.status === 'open' && visibleOnHome(r))
     .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  const riskBuckets = {
+    all: openRisks,
+    late: openRisks.filter(r => r.due && r.due < t),
+    soon: openRisks.filter(r => r.due && r.due >= t && r.due <= weekEnd)
+  };
+  for (const button of $$('#risk-period button')) {
+    const k = button.dataset.riskPeriod;
+    button.setAttribute('aria-pressed', String(k === riskPeriod));
+    $('b', button).textContent = riskBuckets[k].length;
+  }
 
   $('#kw-note').textContent = `截至 ${fmtMD(until)}`;
   $('#kw-period').title = `已逾期 / 本周 ${t} 至 ${sunday} / 下周 ${addDays(sunday,1)} 至 ${until}`;
 
   renderPanel('#keywork-list', buckets[keyPeriod], x => {
     const late = taskAlerts(x, t).lateDays;
+    const flags = taskScheduleHtml(x, t) + taskAlertHtml(x, t);
     return `<div class="mini-row" data-task="${x.id}" title="点击编辑这条工作项">
-      <span class="mini-dot ${late ? 'late' : ''}"></span>
+      <span class="tag task ${esc(x.status)} mini-tag">${TASK_TEXT[x.status] || '待开始'}</span>
       <div class="mini-main">
         <button class="mini-title entry-heading">${mdInline(x.title)}</button>
-        <div class="mini-meta">${homePath(x)} ${taskScheduleHtml(x, t)} ${taskAlertHtml(x, t)}</div>
+        <div class="mini-meta">${homePath(x)}</div>
+        ${flags ? `<div class="mini-flags">${flags}</div>` : ''}
       </div>
-      <span class="mini-date ${late ? 'late' : ''}">${x.dueDate ? fmtFull(x.dueDate) : '未定'}</span>
+      <span class="mini-date ${late ? 'late' : 'plain'}">${x.dueDate ? fmtFull(x.dueDate) : '未定'}</span>
     </div>`;
-  }, '<div class="empty-mini">' + ({all:'截至下周末没有待办工作项。', late:'没有逾期工作项。', week:'本周没有即将到期的工作项。', next:'下周没有到期的工作项。'})[keyPeriod] + '</div>', keyPeriod);
+  }, `<div class="empty-mini"><span>${({all:'截至下周末没有待办工作项。', late:'没有逾期工作项。', week:'本周没有即将到期的工作项。', next:'下周没有到期的工作项。'})[keyPeriod]}</span><button type="button" class="btn tiny" data-empty-add="task">＋ 新增工作项</button></div>`, keyPeriod);
 
-  renderPanel('#risk-list', openRisks, r => {
+  renderPanel('#risk-list', riskBuckets[riskPeriod], r => {
     const late = r.due && r.due < t;
     return `<div class="mini-row" data-risk="${r.id}" title="点击编辑这个风险点">
-      <span class="pill st-open">风险</span>
+      <span class="pill st-open mini-tag">${RISK_STATUS.open}</span>
       <div class="mini-main">
         <button class="mini-title entry-heading">${mdInline(riskTitle(r))}</button>
         ${riskSummary(r)}
         <div class="mini-meta">${homePath(r)}</div>
       </div>
-      <span class="mini-date ${late ? 'late' : 'plain'}">${r.due ? fmtFull(r.due) : '无限期'}${late ? '<small>已逾期</small>' : ''}</span>
+      <span class="mini-date ${late ? 'late' : 'plain'}">${r.due ? fmtFull(r.due) : '未定'}${late ? '<small>已逾期</small>' : ''}</span>
     </div>`;
-  }, '<div class="empty-mini">没有待解决的风险点。</div>');
+  }, `<div class="empty-mini"><span>${riskPeriod === 'all' ? '没有待解决的风险点。' : '当前筛选下没有风险点。'}</span><button type="button" class="btn tiny" data-empty-add="risk">＋ 新增风险点</button></div>`, riskPeriod);
 
   // 待汇报 / 沟通 / 决策：只列待处理
   const pending = (DB.agenda || [])
     .filter(x => x.status !== 'done' && visibleOnHome(x))
     .sort((a, b) => (agendaByDue && String(a.dueDate || '9999~').localeCompare(String(b.dueDate || '9999~'))) || b.id - a.id);
   $('#agenda-priority').setAttribute('aria-pressed', String(agendaByDue));
+  $('#agenda-count').textContent = `${pending.length} 项待处理`;
   renderPanel('#agenda-list', pending, x => {
     const self = recordKey('agenda', x.id);
     const peers = new Set(edgesFor(self).map(edge => edge.from === self ? edge.to : edge.from));
@@ -1216,13 +1238,20 @@ function renderInsights() {
     const late = x.dueDate && x.dueDate < t;
     return `
     <div class="mini-row compact" data-agenda="${x.id}" title="点击编辑这条事项">
-      <span class="tag ${esc(x.type)}">${AGENDA_TYPE[x.type] || '事项'}</span>
+      <span class="tag ${esc(x.type)} mini-tag">${AGENDA_TYPE[x.type] || '事项'}</span>
       <div class="mini-main"><button class="mini-title entry-heading">${mdInline(x.title)}</button>${meta ? '<div class="mini-meta">' + meta + '</div>' : ''}</div>
-      ${x.dueDate ? '<span class="mini-date ' + (late ? 'late' : 'plain') + '">' + esc(fmtFull(x.dueDate)) + (late ? '<small>已逾期</small>' : '') + '</span>' : ''}
+      <span class="mini-date ${late ? 'late' : 'plain'}">${x.dueDate ? esc(fmtFull(x.dueDate)) : '未定'}${late ? '<small>已逾期</small>' : ''}</span>
     </div>`;
-  }, '<div class="empty-mini">没有待处理的事项。<button class="btn tiny" id="agenda-add-empty">＋ 添加第一条</button></div>', agendaByDue ? 'due' : 'new');
-  const agEmpty = $('#agenda-add-empty');
-  if (agEmpty) agEmpty.onclick = () => openAgendaDrawer(null, 1);
+  }, '<div class="empty-mini"><span>没有待处理的事项。</span><button type="button" class="btn tiny" data-empty-add="agenda">＋ 新增事项</button></div>', agendaByDue ? 'due' : 'new');
+
+  $$('[data-empty-add]').forEach(button => {
+    button.onclick = () => {
+      const kind = button.dataset.emptyAdd;
+      if (kind === 'task') openTaskDrawer(null, null, { level: 1 });
+      else if (kind === 'risk') openRiskDrawer(null, 1, {});
+      else openAgendaDrawer(null, 1);
+    };
+  });
 }
 
 /* ============ 单工作区与访问路径管理 ============ */
@@ -1231,7 +1260,7 @@ const OPEN_REFRESH = [];
 const DRAWER_BACK = [];
 let wsPageSeq = 0;
 let wsReturnFocus = null;
-let wsCloseTimer = null;
+let wsCancelHide = null;
 let wsHistoryPushed = false;
 let wsHistoryClosing = false;
 let lastMountedTop = null;
@@ -1419,7 +1448,8 @@ function mountWorkspace() {
   const root = NAV_PATH[0];
   const top = NAV_PATH[NAV_PATH.length - 1];
   const wasHidden = ws.hidden;
-  clearTimeout(wsCloseTimer);
+  wsCancelHide?.();
+  wsCancelHide = null;
   wsReturnFocus ||= document.activeElement;
   ws.hidden = false;
   requestAnimationFrame(() => { if (NAV_PATH.length) ws.classList.add('open'); });
@@ -1471,10 +1501,10 @@ function mountWorkspace() {
     const compact = top.compactHeader;
     bar.classList.toggle('ws-nav-compact', !!compact);
     bar.innerHTML = compact
-      ? `<button type="button" data-ws-back aria-label="返回${backLabel}">← 返回</button>
+      ? `<button type="button" data-ws-back aria-label="返回${backLabel}" title="返回${backLabel}">← 返回</button>
          <h2 id="ws-title" title="${esc(compact.record)}">${esc(compact.record)}</h2>
          <span class="ws-nav-action" id="ws-action">${esc(compact.action)}</span>`
-      : `<button type="button" data-ws-back aria-label="返回${backLabel}">← 返回${backLabel}</button>`;
+      : `<button type="button" data-ws-back aria-label="返回${backLabel}" title="返回${backLabel}">← 返回${backLabel}</button>`;
     $('[data-ws-back]', bar).onclick = () => requestBack();
   } else {
     top.host.classList.remove('is-child');
@@ -1609,9 +1639,11 @@ function doClose() {
   $('#drawer-mask').classList.remove('show');
   $('main').inert = false;
   lastMountedTop = null;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  clearTimeout(wsCloseTimer);
-  wsCloseTimer = setTimeout(() => { if (!NAV_PATH.length) ws.hidden = true; }, reduce ? 0 : 140);
+  wsCancelHide?.();
+  wsCancelHide = BoardOverlay.afterTransition(ws, () => {
+    wsCancelHide = null;
+    if (!NAV_PATH.length) ws.hidden = true;
+  }, {duration:140, property:'opacity'});
   let target = wsReturnFocus;
   wsReturnFocus = null;
   // 保存或窗口变宽后甘特图与摘要会重绘，旧 DOM 已断开，按稳定的记录 ID 找回入口。
@@ -2236,8 +2268,8 @@ function openAddStageDrawer(moduleId) {
       </div>
     </div>
     <footer class="dr-footer controls">
-      <button class="btn primary" id="ns-save" data-ws-save>创建阶段</button>
       <button class="btn ghost" id="ns-cancel">取消</button>
+      <button class="btn primary" id="ns-save" data-ws-save>创建阶段</button>
     </footer>`;
   setDw(0, DW.stage);
   setEntryMeta(0, { kind: 'stage', key: 'stage:new:' + moduleId, title: '新增阶段', isNew: true, width: DW.stage });
@@ -2441,8 +2473,10 @@ function riskDetails(v, locked) {
 }
 function agendaDetails(v, deferred) {
   return `
-    ${recordStatus('ag-type','事项类型',AGENDA_TYPE,v.type)}
-    ${recordStatus('ag-status','状态',AGENDA_STATUS,v.status)}
+    <div class="row2 agenda-status-row">
+      ${recordStatus('ag-type','事项类型',AGENDA_TYPE,v.type)}
+      ${recordStatus('ag-status','状态',AGENDA_STATUS,v.status)}
+    </div>
     <div class="row2">
       ${recordDate('ag-due','计划完成日期',v.dueDate)}
       ${mdField('ag-owner','经办 / 联系人',v.owner,{kind:'contact'})}
@@ -2869,7 +2903,7 @@ function openRecordForm(kind,id,level,preset={}) {
       <div class="dr-scroll record-editor" ${!id?`data-new-title="新${label}"`:''}>
         <div class="dr-head">
           <div class="record-identity"><h3>${id?'':'新增'}${label}${from?' · 已完成事项补录':''}</h3>
-            <h2 id="ws-title">${mdInline(title)}</h2>
+            <h2 id="ws-title" title="${esc(mdText(title))}">${mdInline(title)}</h2>
             ${task?'<div class="task-alerts" data-task-alerts></div>':''}
           </div>
           <div class="head-actions">
@@ -5437,6 +5471,7 @@ function renderAll() {
     $('#risk-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#agenda-list').innerHTML = '<div class="empty-mini">—</div>';
     $('#kw-note').textContent = '';
+    $('#agenda-count').textContent = '';
     $('#gantt').style.width = '';
     $('#gantt-scroll')._timeAxis = $('#gantt-scroll').onscroll = null;
     $('#gantt-tip').hidden = true;
@@ -5465,16 +5500,16 @@ function bindToolMenus() {
     const { panel, toggle } = current;
     current = null;
     clicked = false;
-    panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
-    if (restore) toggle.focus({preventScroll:true});
+    if (restore || panel.contains(document.activeElement)) toggle.focus({preventScroll:true});
+    BoardOverlay.hidePanel(panel);
   }
   function open(g) {
     clearTimeout(timer);
     if (current === g) return;
     close();
     current = g;
-    g.panel.hidden = false;
+    BoardOverlay.showPanel(g.panel);
     g.toggle.setAttribute('aria-expanded', 'true');
   }
   for (const g of groups) {
@@ -5549,6 +5584,12 @@ function bind() {
     const period = e.target.closest('button')?.dataset.period;
     if (!period || keyPeriod === period) return;
     keyPeriod = period;
+    renderInsights();
+  };
+  $('#risk-period').onclick = e => {
+    const period = e.target.closest('button')?.dataset.riskPeriod;
+    if (!period || riskPeriod === period) return;
+    riskPeriod = period;
     renderInsights();
   };
   $('#agenda-priority').onclick = () => {
