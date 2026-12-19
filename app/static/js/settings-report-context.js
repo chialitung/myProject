@@ -14,10 +14,7 @@ export async function mount(panel, apiContext) {
   intro.className='rc-intro';
   const title=document.createElement('h3');
   title.textContent='背景与汇报重点';
-  const help=document.createElement('p');
-  help.className='small muted';
-  help.textContent='内容只用于理解项目。下一次生成时可先核对外发范围。请勿填写人员名单、联系方式或敏感内容。';
-  intro.append(title,help);
+  intro.append(title);
   const grid=document.createElement('div');
   grid.className='rc-fields';
   form.append(intro,grid);
@@ -73,6 +70,7 @@ export async function mount(panel, apiContext) {
     update();
   }
   await load();
+  for(const input of Object.values(fields)) BoardText.mount(input);
   form.oninput=()=>{feedback();update();};
   refresh.onclick=async()=>{
     if(dirty&&!await BoardOverlay.confirm({
@@ -85,7 +83,7 @@ export async function mount(panel, apiContext) {
     finally {busy=false;update();}
   };
   form.onsubmit=async e=>{
-    e.preventDefault();if(!dirty||busy)return;
+    e.preventDefault();if(!dirty||busy||!form.reportValidity())return;
     busy=true;form.setAttribute('aria-busy','true');feedback('正在保存…');
     for(const input of Object.values(fields)) input.disabled=true;
     update();

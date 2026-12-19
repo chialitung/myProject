@@ -87,7 +87,7 @@ def _secure_path(path, *, create=True):
 def migrated(c):
     if c.execute("SELECT 1 FROM sqlite_master WHERE name='alembic_version' AND type='table'").fetchone():
         v = c.execute("SELECT version_num FROM alembic_version").fetchone()
-        if v and v[0] == "0001_board":
+        if v and v[0] in ("0001_board", "0002_requirements"):
             return True
         if v:
             raise ValueError("不支持的数据库版本，请先备份并检查升级路径")
@@ -108,15 +108,23 @@ def initialize(path, zone, *, create=True):
     with MIGRATION_LOCK, engine.connect() as sa:
         sa.exec_driver_sql("BEGIN IMMEDIATE" if create else "BEGIN")
         raw = sa.connection.driver_connection
-        if not migrated(raw):
+        existing = migrated(raw)
+        upgrade = (
+            existing
+            and raw.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0001_board"
+        )
+        if upgrade and create:
+            backup_database(path)
+        if not existing or (upgrade and create):
             if not create:
                 raise ValueError("未找到已初始化的项目数据库")
             cfg = Config()
             cfg.set_main_option("script_location", str(MIGRATIONS))
             cfg.attributes["connection"] = sa
             command.upgrade(cfg, "head")
-            persist(raw, empty(), 0, zone or "UTC", now())
-        else:
+            if not existing:
+                persist(raw, empty(), 0, zone or "UTC", now())
+        if existing:
             current = raw.execute("SELECT timezone FROM projects WHERE id=1").fetchone()
             if not current:
                 raise ValueError("数据库缺少项目记录，请使用已验证的备份。")
@@ -279,29 +287,7 @@ class Store:
         return {**self.read()["data"], "exportedAt": now()}
 
     def backup(self, target=None):
-        if target is None:
-            target = (
-                self.path.parent
-                / "backups"
-                / ("board-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + ".sqlite3")
-            )
-        target = Path(target).absolute()
-        if target.exists() or target.is_symlink():
-            raise FileExistsError("目标已存在，备份不会覆盖历史文件")
-        if (
-            target.suffix not in (".sqlite3", ".sqlite", ".db")
-            or target.parent.is_symlink()
-            or target.resolve().is_relative_to(PROTECTED_TREE)
-        ):
-            raise ValueError("请在私有数据目录中指定新的 .sqlite3 备份")
-        reject_windows_links(target)
-        target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-        require_private(target.parent, directory=True)
-        os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        require_private(target, directory=False)
-        with closing(_connect(self.path, readonly=True)) as src, closing(_connect(target)) as dest:
-            src.backup(dest)
-        return dict(path=str(target), **restore_check(target))
+        return backup_database(self.path, target)
 
     def mutate(self, body, revision, key, *, board_key=None):
         return self._change(
@@ -444,3 +430,29 @@ class Store:
                 replayed=False,
                 committed_revision=new_rev,
             )
+
+
+def backup_database(path, target=None):
+    if target is None:
+        target = (
+            path.parent
+            / "backups"
+            / ("board-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + ".sqlite3")
+        )
+    target = Path(target).absolute()
+    if target.exists() or target.is_symlink():
+        raise FileExistsError("目标已存在，备份不会覆盖历史文件")
+    if (
+        target.suffix not in (".sqlite3", ".sqlite", ".db")
+        or target.parent.is_symlink()
+        or target.resolve().is_relative_to(PROTECTED_TREE)
+    ):
+        raise ValueError("请在私有数据目录中指定新的 .sqlite3 备份")
+    reject_windows_links(target)
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    require_private(target.parent, directory=True)
+    os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    require_private(target, directory=False)
+    with closing(_connect(path, readonly=True)) as src, closing(_connect(target)) as dest:
+        src.backup(dest)
+    return dict(path=str(target), **restore_check(target))

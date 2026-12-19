@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="/static/css/theme.css">
 <link rel="stylesheet" href="/static/css/ui.css">
 <link rel="stylesheet" href="/static/css/board.css">
+<link rel="stylesheet" href="/static/css/rich-text.css">
+<script src="/static/js/tiptap.js"></script>
+<script src="/static/js/rich-text.js"></script>
 </head>
 <body>
 <main>
@@ -23,6 +26,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20a3 3 0 0 0 4 0"/></svg>
           工作项提醒<b id="board-message-count"></b>
         </button>
+        <a class="action-toggle action-direct" id="requirements-link" href="/requirements">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          需求池
+        </a>
         <div class="action-group">
           <button id="menu-insights" class="action-toggle" type="button" aria-expanded="false" aria-controls="insights-panel">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M9 15v-5m5 5V5m5 10V8"/></svg>

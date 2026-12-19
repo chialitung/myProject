@@ -80,7 +80,11 @@ def import_changes(old, new):
     """ID or relationship identity, never title matching. No double count for legacy link projections."""
 
     def metadata(board):
-        return {k: v for k, v in board.items() if k not in (*TABLES.values(), "links", "recordLinks")}
+        return {
+            k: v
+            for k, v in board.items()
+            if k not in (*TABLES.values(), "links", "recordLinks", "requirementPool")
+        }
 
     result = {
         table: _compare(old[table], new[table], lambda row: row["id"], numeric_id=True)
@@ -88,5 +92,14 @@ def import_changes(old, new):
     }
     result["recordLinks"] = _compare(old["recordLinks"], new["recordLinks"], signature)
     result["progress"] = _compare(_progress(old), _progress(new), lambda row: row["id"])
+    for name, field, key in [
+        ("requirements", "items", lambda r: r["id"]),
+        ("requirementLinks", "links", signature),
+    ]:
+        result[name] = _compare(
+            old.get("requirementPool", {}).get(field, []),
+            new.get("requirementPool", {}).get(field, []),
+            key,
+        )
     result["metadata"] = _compare([metadata(old)], [metadata(new)], lambda _: 1)
     return {k: g for k, g in result.items() if g["samples"] or g["reordered"]}

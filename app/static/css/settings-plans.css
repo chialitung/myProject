@@ -1,8 +1,4 @@
 /* The plans workspace follows the settings palette; call attention to content, not chrome. */
-#settings-nav .mp-legacy-nav a{display:inline-flex;gap:8px;padding:6px 11px;min-height:34px;font-size:13px;color:var(--text-2)}
-#settings-nav .mp-legacy-nav svg{display:none}
-#settings-nav .mp-legacy-nav small{padding:1px 5px}
-#settings-nav .mp-legacy-nav h2{font-size:12px;padding-bottom:4px}
 @media(min-width:840px){.settings-links{max-height:calc(100dvh - 102px);overflow:auto;scrollbar-width:thin}}
 .mp-board{display:grid;gap:var(--gap);min-width:0;container:workspace / inline-size;grid-template-columns:minmax(0,1fr)}
 .mp-tools,.mp-spread,.mp-strip,.mp-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px}
@@ -136,7 +132,7 @@ li.mp-plan:hover{background:var(--theme-accent-wash)}
 .mp-view-primary{margin-left:auto}
 .mp-summary p{margin-top:4px}
 .mp-letter{border:1px solid var(--line);border-radius:10px;padding:18px}
-.mp-letter pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.7;margin:12px 0 0}
+.mp-letter .rich-display{overflow-wrap:anywhere;font:inherit;line-height:1.7;margin:12px 0 0}
 .mp-letter h3{margin-top:15px}
 .mp-addressee{padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
 .mp-confirm{width:min(450px,94vw);padding:24px;border-radius:var(--radius);z-index:var(--theme-z-dialog)}

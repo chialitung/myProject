@@ -48,13 +48,7 @@ export async function mount(panel, ctx) {
       </div>
       <p id="deepseek-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </form>
-    <section class="card stack ds-usage">
-      <div class="ds-row">
-        <h3>如何用于周报？</h3>
-        <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 <span aria-hidden="true">↗</span></a>
-      </div>
-      <p class="settings-notice" data-tone="warning">点击生成即授权本次向 DeepSeek 发送相关记录的标题、正文和关联，调用可能产生费用。</p>
-    </section>
+    <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 ↗</a>
     <dialog aria-labelledby="deepseek-question" aria-describedby="deepseek-effect">
       <h3 id="deepseek-question"></h3><p id="deepseek-effect"></p>
       <div class="controls">
@@ -109,7 +103,7 @@ export async function mount(panel, ctx) {
     if (!known()) model.add(new Option('请选择可用模型', '', true, true), 0);
     model.value = known() ? saved.model : '';
     $('#deepseek-help').textContent = saved.has_key
-      ? '关闭周报提炼会保留密钥。测试连接只查询官方模型列表，不生成周报。'
+      ? ''
       : '新密钥以明文保存在本机当前用户的私有配置文件中，不写入项目或导出文件。';
     notice();
     if (unavailable()) notice('无法读取本机配置，请检查当前用户的私有配置文件和目录权限。', 'error');

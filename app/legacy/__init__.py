@@ -31,9 +31,12 @@ def empty():
 
 
 def counts(board):
-    return {k: len(board[k]) for k in (*TABLES.values(), "recordLinks", "links")} | {
-        "progress": sum(len(r.get("progress", ())) for kind in REC for r in board[TABLES[kind]])
-    }
+    pool = board.get("requirementPool", {})
+    return (
+        ({"requirements": len(pool["items"]), "requirementLinks": len(pool["links"])} if pool else {})
+        | {k: len(board[k]) for k in (*TABLES.values(), "recordLinks", "links")}
+        | {"progress": sum(len(r.get("progress", ())) for kind in REC for r in board[TABLES[kind]])}
+    )
 
 
 def signature(edge):
@@ -141,6 +144,12 @@ def normalize(raw, *, importing=True, prior=None, owned=False):
         d.setdefault(key, [])
         check(isinstance(d[key], list), key, "须为数组")
     ids = {kind: unique_ids(d.get(table), table) for kind, table in TABLES.items()}
+    if "requirementPool" in d:
+        from app.domain.requirements import validate
+
+        validate(d["requirementPool"], ids["module"])
+        if not d["requirementPool"]["items"]:
+            del d["requirementPool"]
     validate_row(d["project"], "project", "project", ids)
     for a in d["agenda"]:
         a.setdefault("taskIds", [])

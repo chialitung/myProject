@@ -112,7 +112,12 @@ def _storage(check):
         raise sqlite3.OperationalError("SQLite 3.37+ required for safe table discovery")
     tables = {r[1] for r in schema if r[0] == "main" and r[2] == "table"}
     ready = set()
-    for group, (title, names) in {"core": ("看板", _CORE), **_OPTIONAL}.items():
+    core = _CORE
+    if "alembic_version" in tables and c.execute(
+        "SELECT 1 FROM alembic_version WHERE version_num='0001_board'"
+    ).fetchone():
+        core = core - {"requirements", "requirement_links", "requirement_progress"}
+    for group, (title, names) in {"core": ("看板", core), **_OPTIONAL}.items():
         key = "schema." + group
         if group != "core" and not names.intersection(tables):
             check.add(
@@ -201,7 +206,7 @@ def _business(check):
         "migration",
         "迁移标记",
         "数据库迁移版本应与当前服务匹配。",
-        int([r[0] for r in c.execute("SELECT version_num FROM main.alembic_version")] != ["0001_board"]),
+        int([r[0] for r in c.execute("SELECT version_num FROM main.alembic_version")] not in (["0001_board"], ["0002_requirements"])),
         table="alembic_version",
     )
     root = c.execute("SELECT timezone FROM main.projects WHERE id=1").fetchone()

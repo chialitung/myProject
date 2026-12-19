@@ -11,7 +11,7 @@ from . import plans
 from .rules import MAIL_TIMEZONE, ReminderError, digest, mail_clock, mask, recipient_tag
 from .smtp import Cancelled, DeliveryError, SmtpTransport
 from .runner import _mail_day_bounds
-from .storage import connect, installed as legacy_installed, read_policy, stamp
+from .storage import connect, installed as legacy_installed, stamp
 
 # Never duplicate an address, body or credential in a run record. Plan names are
 # looked up only for display; deleted plans never release old delivery reservations.
@@ -213,7 +213,6 @@ def _valid(c, plan, target, transport, day, now):
         current and current["revision"] == plan["revision"]
         and _due(current, local) and local.date() == day
         and os.getenv("TM_BOARD_MAIL_SEND") == "1"
-        and not read_policy(c)["enabled"]
         and plans.approved(c, current, transport)
         and target in plans.destinations(c, current)
     )
@@ -338,8 +337,6 @@ def tick_plans(db_path, load_board, *, dry_run=True, now=None, transport=None):
     if not dry_run and os.getenv("TM_BOARD_MAIL_SEND") != "1":
         return dict(result, status="disarmed")
     with connect(db_path, write=not dry_run) as c:
-        if read_policy(c)["enabled"]:
-            return dict(result, status="legacy_active")
         if not dry_run:
             ensure(c)
             _sweep(c, instant, day)

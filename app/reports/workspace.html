@@ -18,7 +18,6 @@
 <span class="step-number" aria-hidden="true">1</span>
 <div class="step-heading">
 <h2 id="project">项目周报</h2>
-<p class="step-caption">选择汇报日期并核对 DeepSeek 外发范围</p>
 </div>
 <span class="step-badge" id="scope-state" data-state="busy">正在读取</span>
 </header>
@@ -28,7 +27,7 @@
 </form>
 <div class="scope-box" id="scope-box" data-active="false">
 <p id="notice"></p>
-<details id="scope" hidden><summary>查看本次发送给 DeepSeek 的内容</summary><pre id="payload"></pre></details>
+<details id="scope" hidden><summary id="scope-label">DeepSeek 外发明细</summary><p id="scope-info"></p><pre id="payload"></pre></details>
 </div>
 </section>
 </li>
@@ -38,12 +37,11 @@
 <span class="step-number" aria-hidden="true">2</span>
 <div class="step-heading">
 <h2 id="generate-step-title">生成与下载</h2>
-<p class="step-caption">两页离线 HTML · 沿用当前看板主题</p>
 </div>
 <span class="step-badge" id="generate-state" data-state="idle">待核对范围</span>
 </header>
 <div class="generate-bar">
-<button id="generate" type="submit" form="make" aria-describedby="notice" disabled>生成并下载周报</button>
+<button id="generate" type="submit" form="make" aria-describedby="notice scope-label" disabled>生成并下载周报</button>
 <p id="message" role="status" aria-live="polite">正在读取看板…</p>
 </div>
 <section id="result" class="result-panel" aria-labelledby="title" hidden>
@@ -61,12 +59,11 @@
 <span class="step-number" aria-hidden="true">3</span>
 <div class="step-heading">
 <h2 id="delivery-title" tabindex="-1">核对名单并投递</h2>
-<p class="step-caption">一键发送仅投递到已保存的默认名单</p>
 </div>
 <span class="step-badge" id="delivery-state" data-state="idle">待生成周报</span>
 </header>
 <div class="step-tools"><a href="/settings#report-mail">设置投递与名单</a></div>
-<p id="delivery-empty" class="empty-hint">尚未选择周报。可在下方历史周报中查看已生成周报的邮件状态。</p>
+<p id="delivery-empty" class="empty-hint">尚未选择周报。</p>
 <div id="delivery-body" hidden>
 <dl class="weekly-delivery-info">
 <dt>默认收件人</dt><dd id="weekly-to">正在核对</dd>
@@ -91,6 +88,10 @@
 </li>
 </ol>
 <details id="recent" hidden><summary>历史周报</summary><div id="history"></div></details>
+<details id="report-guide"><summary>周报说明</summary>
+<p>选择汇报日期后，可展开外发明细核对内容。生成的两页 HTML 可离线阅读，保留生成时的看板主题。</p>
+<p>直接发送使用已保存的默认名单。历史周报中可查看邮件状态。</p>
+</details>
 </main>
 <dialog id="mail" class="mp-drawer" aria-labelledby="mail-title">
 <header class="mp-head">

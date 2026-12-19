@@ -113,7 +113,6 @@ main {
 .step-heading { flex:1 1 200px; min-width:0; }
 .step-heading h2 { font-size:18px; line-height:1.4; font-weight:650; color:var(--theme-ink); }
 .step-heading h2:focus-visible { outline-offset:4px; border-radius:4px; }
-.step-caption { margin-top:2px; font-size:13px; color:var(--muted); }
 .step-badge {
   flex:none;
   margin-left:auto;
@@ -161,7 +160,8 @@ main {
 }
 #notice { color:var(--theme-secondary); line-height:1.65; }
 .scope-box[data-active="true"] #notice { color:var(--ink); }
-#scope { margin-top:8px; }
+#scope-info, #report-guide p { margin-top:8px; color:var(--theme-secondary); line-height:1.65; }
+#notice:empty { display:none; }
 pre {
   max-width:100%;
   max-height:300px;

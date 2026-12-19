@@ -3,7 +3,6 @@ const byId = id => document.getElementById(id);
 const api = '/api/v1/projects/1/reports';
 const date = byId('report-date');
 const mailDialog = byId('mail');
-const mailMode = new URLSearchParams(location.search).get('mail') === '1';
 let csrf, scope, busy = false, epoch = 0, report, mail, capabilities, mailId='', mailEpoch=0;
 let mailOpener = null, draftDirty = false, draftBase = {recipient:'', cc:''}, closeSeq = 0;
 const theme = () => (globalThis.BoardTheme?.get() ?? document.documentElement.dataset.theme)==='cranberry'?'cranberry':'default';
@@ -109,6 +108,7 @@ async function prepare() {
   if(busy) return;
   const seq=++epoch;
   scope=null;
+  byId('scope').open=false;
   byId('notice').textContent='';
   byId('week-range').textContent='';
   byId('payload').textContent='';
@@ -131,15 +131,18 @@ async function prepare() {
     byId('week-range').textContent='汇报周 '+week.start+' 至 '+week.end;
     byId('mark').hidden=false;
     byId('mark').textContent='橙线 '+date.value;
-    byId('notice').textContent=data.model?
-      '点击生成即同意向 DeepSeek 提交 '+data.count+' 条相关记录（含标题、正文、关联）、周报背景、甘特计划及相关联系人的编号与职责，用于生成和复核（最多 '+data.max_analysis_calls+' 次调用）。请展开核对实际外发范围；复核使用同一份快照，可能产生费用。':
+    byId('notice').textContent=data.model?'':
       data.count?'请在配置中心配置并启用 DeepSeek 后再生成。':'本期没有可分析的记录，请调整汇报日期。';
     byId('scope').hidden=!data.model;
     byId('scope-box').dataset.active=String(!!data.model);
-    if(data.model) byId('payload').textContent=JSON.stringify(data.analysis,null,2);
+    if(data.model) {
+      byId('scope-label').textContent=`DeepSeek 外发明细 · ${data.count} 条记录 · 可能产生费用`;
+      byId('scope-info').textContent=`点击生成即授权将以下记录的标题、正文、关联、周报背景、甘特计划及相关联系人的编号和职责提交给 DeepSeek。生成和复核使用同一份快照，最多调用 ${data.max_analysis_calls} 次。`;
+      byId('payload').textContent=JSON.stringify(data.analysis,null,2);
+    }
     setBadge('scope-state',data.model?'范围已核对':data.count?'待启用 DeepSeek':'本期无记录',data.model?'ready':'warn');
     setBadge('generate-state',data.model?'可生成':'待核对范围',data.model?'ready':'idle');
-    message(mailMode?'生成后可核对附件并手动发送。':'');
+    message('');
     lock(false);
   } catch(err) {
     if(seq===epoch) {

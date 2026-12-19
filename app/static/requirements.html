@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求池 · 项目进展看板</title>
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/theme.css">
+<link rel="stylesheet" href="/static/css/ui.css">
+<link rel="stylesheet" href="/static/css/rich-text.css">
+<link rel="stylesheet" href="/static/css/requirements.css">
+<script defer src="/static/js/tiptap.js"></script>
+<script defer src="/static/js/rich-text.js"></script>
+<script defer src="/static/js/repository.js"></script>
+<script defer src="/static/js/requirements.js"></script>
+</head>
+<body>
+<main>
+<header><a href="/" class="back">‹ 返回项目看板</a><span id="sync" role="status">正在加载…</span></header>
+<div class="heading"><h1>需求池</h1><span id="count"></span><button class="btn primary" id="add" disabled>＋ 新增需求</button></div>
+<section class="panel">
+<nav aria-label="按状态筛选" id="tabs"></nav>
+<div class="filters" id="filters">
+<input type="search" placeholder="搜索需求标题或描述" aria-label="搜索需求" id="search">
+<select id="module" aria-label="筛选模块"></select>
+<select id="person" aria-label="筛选提出人"></select>
+<select id="version" aria-label="筛选目标版本"></select>
+<select id="order" aria-label="排序"><option value="desc">提出时间 ↓</option><option value="asc">提出时间 ↑</option><option value="title">标题排序</option></select>
+<button class="btn" id="group" aria-pressed="false">按模块分组</button>
+<button class="link" id="reset">重置</button></div>
+<div id="results"></div>
+</section>
+</main>
+<dialog id="drawer" aria-labelledby="dt">
+<form id="edit" novalidate>
+<header><h2 id="dt"></h2><button type="button" class="link close" aria-label="关闭详情">×</button></header>
+<div class="scroll">
+<label>需求标题<input id="title" placeholder="输入功能名称" required autofocus></label>
+<div class="pair">
+<label>所属模块<select id="moduleId" required></select></label>
+<label>需求状态<select id="status"></select></label>
+<label>提出人<input id="requester" list="people" placeholder="姓名" required></label><datalist id="people"></datalist>
+<label>提出时间<input type="datetime-local" id="proposedAt" required></label>
+</div>
+<label id="targetBox">目标版本<input id="target" placeholder="版本号或名称"></label>
+<label id="reasonBox">废弃原因<textarea rows="2" id="reason"></textarea></label>
+<div class="section"><h3>最新需求描述</h3><button type="button" class="ai-wand" id="organize" data-ai-tip="AI整理" aria-label="AI 整理描述"></button></div>
+<textarea rows="5" id="description" aria-label="最新需求描述" placeholder="记录使用场景、功能和业务规则"></textarea>
+<section id="history"><div class="section"><h3>需求进展</h3><button type="button" class="link" id="append">＋ 新增进展</button></div><div id="entries"></div></section>
+<div class="section"><h3>关联需求</h3><button type="button" class="link" id="connect">＋ 关联需求</button></div><div id="links"></div>
+</div>
+<div class="error" id="editError" role="alert"></div>
+<footer><button type="button" class="btn close">取消</button><button class="btn primary" id="save">保存需求</button></footer>
+</form>
+</dialog>
+<dialog id="entry" aria-labelledby="entryTitle">
+<h2 id="entryTitle">编辑进展</h2>
+<label>记录日期<input id="day" type="date"></label>
+<textarea id="body" rows="5" aria-label="进展内容" placeholder="填写需求或业务规则的变化"></textarea>
+<div class="error" role="alert"></div>
+<footer><button class="btn close">取消</button><button class="btn primary" id="keep">确定</button></footer>
+</dialog>
+<dialog id="picker" aria-labelledby="pickTitle">
+<h2 id="pickTitle">关联需求</h2>
+<label>当前需求与目标的关系<select id="kind"></select></label>
+<div class="section"><strong id="range"></strong><button class="link" id="cross">跨模块查找</button></div>
+<input type="search" id="query" placeholder="搜索需求标题" aria-label="查找关联需求">
+<div id="matches"></div>
+<footer><button class="btn close">取消</button></footer>
+</dialog>
+<dialog id="preview" aria-labelledby="aiTitle">
+<h2 id="aiTitle">AI 融合</h2>
+<p id="notice"></p>
+<div class="compare"><div><strong>当前描述</strong><div id="before"></div></div>
+<div id="delta" aria-live="polite"></div>
+<label>候选稿 · 可编辑<textarea id="after" rows="10" disabled></textarea></label></div>
+<div class="error" role="alert"></div>
+<footer><button class="btn close">取消</button><button class="btn" id="generate">生成预览</button><button class="btn primary" disabled id="apply">确认更新</button></footer>
+</dialog>
+</body></html>

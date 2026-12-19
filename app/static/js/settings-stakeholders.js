@@ -30,6 +30,7 @@ export async function mount(panel, ctx) {
   const find = selector => panel.querySelector(selector);
   const search = find('[type=search]'), form = find('form'), list = find('[data-people]');
   const name = form.elements.person, role = form.elements.role, error = find('.sh-error');
+  BoardText.mount(role);
   function render() {
     find('[data-add]').disabled = busy || !form.hidden;
     find('fieldset').disabled = busy;
@@ -56,9 +57,9 @@ export async function mount(panel, ctx) {
         badge.textContent = p.reporter ? '周报汇报人' : '已停用';
         title.append(badge);
       }
-      const desc = document.createElement('p');
-      desc.className = 'sh-role';
-      desc.textContent = p.role;
+      const desc = document.createElement('div');
+      desc.className = 'sh-role rich-display';
+      desc.innerHTML = BoardText.render(p.role);
       info.append(title, desc);
       const actions = document.createElement('div');
       actions.className = 'sh-actions';
