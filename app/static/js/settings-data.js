@@ -56,7 +56,7 @@ function warnings(slot, items = []) {
 async function download(button, ctx) {
   button.disabled = true;
   try {
-    const response = await fetch(`/api/v1/projects/${ctx.projectId}/exports/legacy.json`, {
+    const response = await (globalThis.BoardFetch || fetch)(`/api/v1/projects/${ctx.projectId}/exports/legacy.json`, {
       cache:'no-store', mode:'same-origin', redirect:'error', signal:AbortSignal.timeout(20000)
     });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error();
@@ -97,6 +97,25 @@ export async function mount(panel, ctx) {
       <section id="service-dialog" class="stack" aria-labelledby="data-preview-title" hidden></section>
       <p data-import-error class="data-notice" role="alert" hidden></p>
       <div data-import-result role="status" hidden></div>
+    </section>
+    <section class="card stack" aria-labelledby="data-knowledge">
+      <div class="data-row">
+        <div>
+          <div class="controls"><h3 id="data-knowledge">知识索引</h3><span data-knowledge-state class="knowledge-badge"></span></div>
+          <p class="small muted" data-knowledge-meta></p>
+        </div>
+        <div class="controls" data-knowledge-actions></div>
+      </div>
+      <dl class="knowledge-stats" aria-label="知识索引统计"></dl>
+      <p data-knowledge-notice class="data-notice" role="alert" hidden></p>
+    </section>
+    <section class="card stack" aria-labelledby="data-diagnostics">
+      <div class="data-row">
+        <h3 id="data-diagnostics">运行诊断</h3>
+        <button type="button" class="btn" id="btn-diagnostics">刷新</button>
+      </div>
+      <dl class="diagnostics-grid" data-diagnostics aria-label="运行诊断状态"></dl>
+      <p data-diagnostics-note class="data-notice" role="alert" hidden></p>
     </section>
   </div>`;
   const $ = selector => panel.querySelector(selector);
@@ -290,6 +309,165 @@ export async function mount(panel, ctx) {
     } finally { progress(''); tick(); sync(); }
   }
 
+  const knowledgeLabels = {
+    missing:'不可用 · 未建立', unavailable:'不可用', disabled:'已停用',
+    building:'更新中', paused:'已暂停', partial:'部分', complete:'完整'
+  };
+  const knowledgeActions = $('[data-knowledge-actions]');
+  const knowledgeNotice = $('[data-knowledge-notice]');
+  let knowledgeState = null, knowledgeTimer = null;
+  const bytes = n => {
+    if (!Number.isFinite(n)) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  };
+  const timeText = value => value ? String(value).slice(0, 19).replace('T', ' ') : '—';
+  function knowledgeButtons(st) {
+    const buttons = [];
+    const add = (action, label, primary = false) => buttons.push(
+      `<button type="button" class="btn ${primary ? 'primary' : ''}" data-knowledge-action="${action}"` +
+      `${st.busy && action !== 'pause' && action !== 'cancel' ? ' disabled' : ''}>${label}</button>`);
+    if (st.state === 'missing') add('build', '建立索引', true);
+    else if (st.state === 'unavailable') add('rebuild', '重建索引', true);
+    else if (st.state === 'complete') {
+      add('rebuild', '重建');
+      if (st.capability?.semantic) add('vectors', st.vector?.complete ? '更新语义向量' : '构建语义向量');
+    }
+    else if (st.state === 'partial') { add('retry', '重试', true); add('rebuild', '重建'); }
+    else if (st.state === 'building') {
+      if (st.busy) add('pause', '暂停');
+      else { add('resume', '继续', true); add('rebuild', '重建'); }
+    }
+    else if (st.state === 'paused') { add('resume', '继续', true); add('rebuild', '重建'); }
+    else if (st.state === 'disabled') { add('enable', '启用', true); add('rebuild', '重建'); }
+    if (['complete', 'partial', 'disabled', 'paused'].includes(st.state)) add('disable', '停用');
+    if (st.busy && st.action === 'vectors') add('cancel', '取消向量构建');
+    if (st.state !== 'missing') add('clear', '清理');
+    return buttons.join('');
+  }
+  function renderKnowledge(st) {
+    knowledgeState = st;
+    $('[data-knowledge-state]').textContent = knowledgeLabels[st.state] || st.state;
+    const environment = st.environment === 'test' ? '测试环境' : '生产环境';
+    $('[data-knowledge-meta]').textContent =
+      `${environment} · 当前库 ${st.db_name || '—'} · ${st.library_id || '—'}`;
+    const stats = [
+      ['有效片段', st.fragments], ['对象', st.objects], ['待更新', st.pending],
+      ['失败', st.failed], ['最近成功', timeText(st.last_success_at)], ['占用', bytes(st.size_bytes)]
+    ];
+    if (st.state === 'building' || st.state === 'paused') {
+      stats[4] = ['进度', `${st.build_progress || 0} / ${st.build_total || 0}`];
+    }
+    $('.knowledge-stats').innerHTML = stats.map(([label, value]) =>
+      `<div><dt>${label}</dt><dd>${esc(value ?? '—')}</dd></div>`).join('');
+    knowledgeActions.innerHTML = knowledgeButtons(st);
+    const vector = st.vector || {};
+    const vectorState = vector.state === 'complete' && vector.matches_generation
+      ? '语义向量完整' : vector.state === 'complete' ? '语义向量待更新' :
+      vector.state === 'missing' ? '语义向量未构建' : vector.state ? '语义向量' + vector.state : '';
+    const capabilityNote = [
+      st.capability?.fts === false ? st.capability.note : '',
+      st.capability?.semantic === false ? st.capability.semantic_note : '',
+      st.capability?.semantic && vectorState && !(vector.state === 'complete' && vector.matches_generation)
+        ? vectorState : ''
+    ].filter(Boolean).join(' ');
+    const scope = (st.failure_scope || []).filter(Boolean).join('；');
+    const notice = [st.last_error, st.reason, st.build_error, scope, capabilityNote].filter(Boolean).join(' · ');
+    knowledgeNotice.textContent = notice || '';
+    knowledgeNotice.hidden = !notice;
+  }
+  function scheduleKnowledge(st) {
+    if (knowledgeTimer) { clearTimeout(knowledgeTimer); knowledgeTimer = null; }
+    if (st && st.busy && ctx.isActive() && !document.hidden) {
+      knowledgeTimer = setTimeout(async () => {
+        knowledgeTimer = null;
+        await loadKnowledge();
+      }, 800);
+    }
+  }
+  async function loadKnowledge() {
+    try {
+      const st = await ctx.api('/knowledge/status');
+      if (!ctx.isActive() && !knowledgeState) return;
+      renderKnowledge(st);
+      scheduleKnowledge(st);
+    } catch (e) {
+      knowledgeNotice.textContent = e.message || '无法读取索引状态。';
+      knowledgeNotice.hidden = false;
+    }
+  }
+  knowledgeActions.onclick = async event => {
+    const button = event.target.closest('[data-knowledge-action]');
+    if (!button || button.disabled || !knowledgeState) return;
+    const action = button.dataset.knowledgeAction;
+    let body = {};
+    if (action === 'clear') {
+      const st = knowledgeState;
+      const environment = st.environment === 'test' ? '测试环境' : '生产环境';
+      const confirmed = globalThis.BoardOverlay?.confirm
+        ? await BoardOverlay.confirm({
+            title: '清理当前环境的索引？',
+            message: `环境：${environment}\n当前库：${st.db_name || '—'}（${st.library_id}）\n删除本环境的 ${st.fragments} 条索引片段。业务数据和保存回执不受影响，其他环境索引不变。`,
+            confirmText: '清理索引', danger: true
+          })
+        : confirm(`清理${environment}当前库索引？业务数据不受影响。`);
+      if (!confirmed) return;
+      body = {confirm: true, library_id: st.library_id};
+    }
+    button.disabled = true;
+    knowledgeNotice.textContent = '';
+    knowledgeNotice.hidden = true;
+    try {
+      const next = await ctx.api('/knowledge/' + action, {body});
+      renderKnowledge(next);
+      scheduleKnowledge(next);
+      ctx.toast(action === 'clear' ? '已清理当前环境索引。' : action === 'vectors' ? '语义向量任务已提交。' : '索引操作已提交。');
+    } catch (e) {
+      knowledgeNotice.textContent = e.message || '索引操作失败。';
+      knowledgeNotice.hidden = false;
+      button.disabled = false;
+    }
+  };
+  const diagnosticsNote = $('[data-diagnostics-note]');
+  function renderDiagnostics(d) {
+    const service = d.service || {}, database = d.database || {}, disk = d.disk || {};
+    const knowledge = d.knowledge || {}, semantic = d.semantic || {}, worker = semantic.worker || {};
+    const ai = d.ai || {}, usage = ai.usage || {}, background = d.background || {};
+    const semanticText = !semantic.enabled ? '已停用' : semantic.available ? '可用' : '不可用';
+    const workerText = worker.state ? ` · 工作进程 ${worker.state}` : '';
+    const restartText = worker.restarts ? ` · 重启 ${worker.restarts}` : '';
+    const circuitText = worker.circuit_open ? ' · 已熔断' : '';
+    const usageText = `${usage.state || '未知'}${usage.inflight ? ` · 在途 ${usage.inflight}` : ''}${usage.unsettled ? ` · 未结清 ${usage.unsettled}` : ''}`;
+    const errors = [
+      worker.last_error, usage.last_error,
+      ...(background.recent_errors || []).map(item => item.category),
+      ...(ai.recent_errors || []).map(item => item.category)
+    ].filter(Boolean);
+    const rows = [
+      ['服务', `${service.version || '—'} · ${service.environment || '—'} · 启动 ${timeText(service.started_at)}`],
+      ['数据库', `${database.ok ? '正常' : '异常'} · ${database.name || '—'} · ${bytes(database.size_bytes)} · 备份 ${database.backup_count ?? 0}`],
+      ['磁盘', `剩余 ${bytes(disk.free_bytes)}${disk.ok === false ? ' · 空间不足' : ''}`],
+      ['知识索引', `${knowledgeLabels[knowledge.state] || knowledge.state || '—'} · 待更新 ${knowledge.pending ?? 0}`],
+      ['语义组件', `${semanticText}${workerText}${restartText}${circuitText}`],
+      ['AI', `${ai.enabled ? (ai.model || '已启用') : '未启用'} · 用量账本 ${usageText}`],
+      ['后台任务', `运行 ${background.active ?? 0}${background.report_generating ? ` · 周报生成中 ${background.report_generating}` : ''}`],
+      ['最近错误', errors.length ? errors.slice(0, 3).join('、') : '无']
+    ];
+    $('[data-diagnostics]').innerHTML = rows.map(([label, value]) =>
+      `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('');
+  }
+  async function loadDiagnostics() {
+    try {
+      const d = await ctx.api('/system/diagnostics');
+      renderDiagnostics(d);
+      diagnosticsNote.hidden = true;
+    } catch (e) {
+      diagnosticsNote.textContent = e.message || '无法读取运行诊断。';
+      diagnosticsNote.hidden = false;
+    }
+  }
+  $('#btn-diagnostics').onclick = loadDiagnostics;
   summary(ctx.project);
   $('#btn-export').onclick = event => download(event.currentTarget, ctx);
   picker.onclick = () => input.click();
@@ -298,11 +476,13 @@ export async function mount(panel, ctx) {
     input.value = '';
     select(file);
   };
-  const activate = () => { tick(); sync(); };
+  const activate = () => { tick(); sync(); loadKnowledge(); loadDiagnostics(); };
   setInterval(() => { if (ctx.isActive() && !document.hidden) tick(); }, 1000);
   setInterval(sync, 5000);
   window.addEventListener('focus', activate);
   window.addEventListener('online', activate);
   document.addEventListener('visibilitychange', activate);
+  loadKnowledge();
+  loadDiagnostics();
   return activate;
 }

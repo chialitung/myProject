@@ -4,11 +4,12 @@
 
 ## 交付范围
 
-- **运行所需**：`app/` 和 `migrations/` 内清单列明的程序、页面、模板和迁移文件，加上 `start-linux.sh`、`start-windows.bat`、`start_board.py`、`requirements.lock`、`update_core.py`，以及与这些文件相符的 `release-update.json`。保留第三方文件自带的许可声明。
+- **运行所需**：`app/` 和 `migrations/` 内清单列明的程序、页面、模板和迁移文件，加上 `start-linux.sh`、`start-windows.bat`、`start_board.py`、`requirements.lock`、`requirements-vector.lock`、`update_core.py`，以及与这些文件相符的 `release-update.json`。保留第三方文件自带的许可声明。
+- `requirements-vector.lock` 只锁定可选的本地语义向量工作进程依赖；主程序默认不安装这些组件。模型文件、向量环境和离线 wheelhouse 不进入交付包。
 - **仓库另附**：`README.md`、`交付清单.md`、本规则、`verify_release.py`、`make_update_manifest.py`、`.gitignore`、`.gitattributes` 和远程原有的 `LICENSE`。
 - **仅留本机**：历史版本、`.archive/`、`.tm-board-update/`、签名私钥、业务文档及指引、真实 JSON、数据库及其旁文件、备份、报表、邮件、收件人、环境变量文件、密钥、运维配置、日志、开发测试目录和缓存。不要上传整个目录、压缩包或真实界面截图，也不要把业务细节写进提交说明。
 
-`python3 -I -B verify_release.py --list` 打印完整的 97 个路径。新增一个程序文件也要先审查用途和内容，再同步修改脚本内的 `GROUPS`、`.gitignore` 和本文计数。禁止用通配符放行整棵目录或强制添加文件。普通运行不需要 Git 或核验脚本。
+`python3 -I -B verify_release.py --list` 打印完整的 128 个路径。新增一个程序文件也要先审查用途和内容，再同步修改脚本内的 `GROUPS`、`.gitignore` 和本文计数。禁止用通配符放行整棵目录或强制添加文件。普通运行不需要 Git 或核验脚本。
 
 ## 签名基线与增量发布
 
@@ -16,7 +17,7 @@
 
 - **按文件增量**：检查时只取签名清单，确认后复核清单并下载新增或内容变化的完整文件，逐个核验 SHA-256 和字节数。只变动 `app/static/` 下的 HTML、CSS、JS 可热更新；同批出现可增量安装的其他 `app/` 程序变更则整批暂存，用启动脚本重启后生效。
 - **完整换包**：依赖锁、数据库迁移、启动器（含 `app/__main__.py`）或 `update_core.py` 有变化，移除原文件（含重命名），或缺少可信本地签名基线。发现签名不匹配时先核实来源，不能改用未签名增量。Git 开发树仅能检查，禁止原位自更新。
-- **范围**：本版对 88 个运行文件签名，不含说明、发布工具、Git 元文件和签名清单本身。清单中的 `files` 按相对路径记录 `sha256` 和 `size`；仅 Windows BAT 的 CRLF 规范成 LF 后计算，其他运行文件必须使用 LF。文档或工具单独变动时不提高程序版本，也不必重签。
+- **范围**：本版对 119 个运行文件签名，不含说明、发布工具、Git 元文件和签名清单本身。清单中的 `files` 按相对路径记录 `sha256` 和 `size`；仅 Windows BAT 的 CRLF 规范成 LF 后计算，其他运行文件必须使用 LF。文档或工具单独变动时不提高程序版本，也不必重签。
 - **信任根**：从独立、可信来源取得首包及核对发布者；首包内置公钥不能替代对首包来源的验证。私钥须由发布者在项目目录之外保管、限制为本人可读（Linux 权限 0600），不写入仓库、包、命令正文、日志或聊天。工具只调用本机 OpenSSL 签名，不生成、复制或上传私钥。更换信任根必须另行安全分发完整包。
 
 ### 生成与复核
@@ -47,7 +48,7 @@ set -euo pipefail
 src=$PWD
 python3 -I -B verify_release.py --files
 mapfile -t files < <(python3 -I -B verify_release.py --list)
-test "${#files[@]}" -eq 97
+test "${#files[@]}" -eq 128
 dst=$(mktemp -d)
 printf '独立发布目录：%s\n' "$dst"
 git clone --no-tags --single-branch --branch main -- "$REPO_URL" "$dst"

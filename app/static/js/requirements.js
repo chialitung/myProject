@@ -28,9 +28,9 @@
     loading = false;
   const drawer = el('drawer');
   const moduleName = id => modules.get(+id) || '';
-  const currentTime = () => {
+  const today = () => {
     const now = new Date();
-    return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   };
 
   function choices(id, label, values) {
@@ -42,7 +42,9 @@
   function accept(snapshot) {
     const data = repository.accept(snapshot);
     modules = new Map(data.modules.map(m => [m.id, BoardText.plain(m.name) + (m.archived ? '（已归档）' : '')]));
-    items = data.requirementPool?.items || [];
+    items = (data.requirementPool?.items || []).map(item => ({
+      ...item, proposedAt: item.proposedAt.slice(0, 10)
+    }));
     links = data.requirementPool?.links || [];
     choices('module', '全部模块', [...modules]);
     for (const [id, key, label] of [
@@ -75,11 +77,70 @@
     (!el('version').value || r.version === el('version').value) &&
     (r.title + ' ' + r.description).toLowerCase().includes(el('search').value.trim().toLowerCase()));
 
+  const selected = new Set();
+  let visible = [], downloading = false;
+
+  function syncSelection() {
+    const all = el('selectAll');
+    all.disabled = !visible.length;
+    all.checked = visible.length > 0 && selected.size === visible.length;
+    all.indeterminate = selected.size > 0 && !all.checked;
+    el('selectedCount').textContent = '已选 ' + selected.size + ' 条';
+    el('download').disabled = downloading || !selected.size;
+    for (const group of el('results').querySelectorAll('[data-group]')) {
+      const boxes = group.closest('h3').nextElementSibling.querySelectorAll('[data-select]');
+      const count = Array.from(boxes).filter(box => box.checked).length;
+      group.checked = count === boxes.length;
+      group.indeterminate = count > 0 && !group.checked;
+    }
+  }
+
+  function selectRows(container, checked) {
+    for (const box of container.querySelectorAll('[data-select]')) {
+      box.checked = checked;
+      if (checked) selected.add(box.dataset.select);
+      else selected.delete(box.dataset.select);
+    }
+    syncSelection();
+  }
+
+  el('selectAll').onchange = e => selectRows(el('results'), e.target.checked);
+  el('results').onchange = e => {
+    const box = e.target;
+    if (box.hasAttribute('data-group')) selectRows(box.closest('h3').nextElementSibling, box.checked);
+    else if (box.hasAttribute('data-select')) selectRows(box.closest('tr'), box.checked);
+  };
+  el('download').onclick = async () => {
+    const ids = visible.filter(id => selected.has(id));
+    if (!ids.length || downloading) return;
+    downloading = true;
+    syncSelection();
+    el('downloadError').textContent = '';
+    el('download').textContent = '正在生成…';
+    try {
+      const blob = await repository.request('/requirements/export', {
+        body: JSON.stringify({ids, boardKey: repository.boardKey}), binary: true, timeout: 60000
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `需求清单_${today()}_${ids.length}条.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch (err) {
+      el('downloadError').textContent = err.status === 404
+        ? '当前服务未加载 Excel 导出功能，请重启看板服务后刷新页面。' : err.message;
+    } finally {
+      downloading = false;
+      el('download').textContent = '下载 Excel';
+      syncSelection();
+    }
+  };
+
   function table(rows) {
-    return `<table><thead><tr>${['需求标题','所属模块','状态','目标版本','提出人','提出时间'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>` +
-      rows.map(r => `<tr data-id="${r.id}"><td><button>${esc(r.title)}</button></td><td>${esc(moduleName(r.moduleId))}</td>
+    return `<table><thead><tr>${['需求标题','所属模块','状态','目标版本','提出人','提出日期'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>` +
+      rows.map(r => `<tr data-id="${r.id}"><td><div class="item-title"><input type="checkbox" data-select="${r.id}" aria-label="选择需求 ${esc(r.title)}" ${selected.has(r.id)?'checked':''}><button>${esc(r.title)}</button></div></td><td>${esc(moduleName(r.moduleId))}</td>
       <td><span class="badge ${r.status}">${states[r.status]}</span></td><td>${esc(r.version||'—')}</td>
-      <td>${esc(r.requester)}</td><td>${esc(r.proposedAt.replace('T',' ').slice(0,16))}</td></tr>`).join('') +
+      <td>${esc(r.requester)}</td><td>${esc(r.proposedAt)}</td></tr>`).join('') +
       '</tbody></table>';
   }
 
@@ -106,10 +167,14 @@
         if (!groups.has(r.moduleId)) groups.set(r.moduleId, []);
         groups.get(r.moduleId).push(r);
       }
-      for (const [m, list] of groups) html += `<h3 class="group">${esc(moduleName(m))} · ${list.length}</h3>` +
+      for (const [m, list] of groups) html += `<h3 class="group"><label><input type="checkbox" data-group aria-label="全选模块 ${esc(moduleName(m))}">${esc(moduleName(m))} · ${list.length}</label></h3>` +
         table(list);
     } else html = table(rows);
     el('results').innerHTML = html;
+    visible = Array.from(el('results').querySelectorAll('[data-select]'), box => box.dataset.select);
+    const inScope = new Set(visible);
+    for (const id of selected) if (!inScope.has(id)) selected.delete(id);
+    syncSelection();
   }
   el('filters').oninput = render;
   el('tabs').onclick = e => {
@@ -132,6 +197,7 @@
     render();
   };
   el('results').onclick = e => {
+    if (e.target.matches('[data-select]')) return;
     const tr = e.target.closest('[data-id]');
     if (tr) openItem(tr.dataset.id)
   };
@@ -172,14 +238,14 @@
 
   }
 
-  function openItem(id) {
+  function openItem(id, prefill) {
     if (dirty() && !confirm('放弃尚未保存的修改？')) return;
     creating = !id;
     draft = creating ? {
       id: crypto.randomUUID(),
       moduleId: el('module').value || '',
       status: 'review',
-      proposedAt: currentTime()
+      proposedAt: today()
     } : structuredClone(items.find(r => r.id === id));
     edges = links.filter(e => e.from === id || e.to === id);
     el('dt').textContent = creating ? '新增需求' : '需求详情';
@@ -188,8 +254,16 @@
     el('moduleId').value = draft.moduleId;
     for (const k of fields) el(k).value = draft[k] || '';
     el('target').value = draft.version || '';
+    if (prefill) {
+      for (const [key, domId] of [['title','title'],['requester','requester'],['description','description'],['version','target']]) {
+        if (prefill[key]) el(domId).value = String(prefill[key]);
+      }
+      if (prefill.proposedAt) el('proposedAt').value = String(prefill.proposedAt).slice(0, 10);
+      if (prefill.moduleId && modules.has(+prefill.moduleId)) el('moduleId').value = String(prefill.moduleId);
+    }
     el('history').hidden = !id;
-    el('organize').hidden = !creating;
+    aiState.clear();
+    updateRestore();
     showFields();
     paintEntries();
     paintLinks();
@@ -222,29 +296,79 @@
       e.returnValue = ''
     }
   });
+  function applySuggestedField(name, value) {
+    const map = {title:'title', moduleId:'moduleId', requester:'requester', proposedAt:'proposedAt', description:'description', version:'target', reason:'reason', status:'status'};
+    const input = map[name] && el(map[name]);
+    if (!input) throw new Error('找不到可填写的字段');
+    if (name === 'moduleId') {
+      if (![...input.options].some(o => o.value === String(value))) throw new Error('所属模块不存在');
+      input.value = String(value);
+    } else {
+      input.value = String(value);
+    }
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+    input.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  function displaySuggestedField(name, value) {
+    if (name === 'moduleId') return modules.get(+value) || '';
+    return value;
+  }
+  function buildRequirementCheckRecord(item) {
+    return {
+      title:item.title || '', description:item.description || '', requester:item.requester || '',
+      proposedAt:item.proposedAt || '', moduleId:Number(item.moduleId) || null,
+      status:item.status || 'review', version:item.version || '', reason:item.reason || '',
+    };
+  }
   el('edit').onsubmit = async e => {
     e.preventDefault();
     if (saving) return;
-    const data = read(),
+    let data = read(),
       item = data.item;
     item.title = item.title.trim();
     item.requester = item.requester.trim();
     item.reason = item.reason.trim();
     const error = el('editError');
-    for (const [id, name] of [
-        ['title', '需求标题'],
-        ['moduleId', '所属模块'],
-        ['requester', '提出人'],
-        ['proposedAt', '提出时间'],
-        ['target', '目标版本'],
-        ['reason', '废弃原因'],
-        ['description', '需求描述']
-      ]) {
-      if ((id === 'description' || !el(id).closest('[hidden]')) && !el(id).value.trim()) {
-        error.textContent = '请填写' + name;
-        el(id).focus();
-        return;
+    const validate = () => {
+      for (const [id, name] of [
+          ['title', '需求标题'],
+          ['moduleId', '所属模块'],
+          ['requester', '提出人'],
+          ['proposedAt', '提出日期'],
+          ['target', '目标版本'],
+          ['reason', '废弃原因'],
+          ['description', '需求描述']
+        ]) {
+        if ((id === 'description' || !el(id).closest('[hidden]')) && !el(id).value.trim()) {
+          error.textContent = '请填写' + name;
+          el(id).focus();
+          return false;
+        }
       }
+      return true;
+    };
+    if (!validate()) return;
+    if (creating && typeof BoardRecordCheck !== 'undefined') {
+      const answer = await BoardRecordCheck.open({
+        kind: 'requirement',
+        record: buildRequirementCheckRecord(item),
+        adapters: {apply: applySuggestedField, display: displaySuggestedField},
+      });
+      if (answer.action !== 'confirm') return;
+      data = read();
+      item = data.item;
+      item.title = item.title.trim();
+      item.requester = item.requester.trim();
+      item.reason = item.reason.trim();
+      for (const rel of answer.relations || []) {
+        const target = String(rel.key || '').replace(/^requirement:/, '');
+        if (!target || target === item.id || !types[rel.type]) continue;
+        const from = rel.direction === 'old_to_new' ? target : item.id;
+        const to = rel.direction === 'old_to_new' ? item.id : target;
+        if (!edges.some(x => x.from === from && x.to === to && x.type === rel.type)) edges.push({from, to, type:rel.type});
+      }
+      paintLinks();
+      if (!validate()) return;
     }
     const key = JSON.stringify(data);
     if (pending?.key !== key) pending = {
@@ -290,7 +414,7 @@
 
   function paintEntries() {
     el('entries').innerHTML = (draft.progress || []).map((p, i) => `<article data-index="${i}"><div class="row">
-    <small>${i?'':'初版 · '}${esc(p.date)}</small><button type="button" class="ai-wand" data-act="merge" data-ai-tip="AI融合" aria-label="AI 融合进展"></button>
+    <small>${i?'':'初版 · '}${esc(p.date)}</small><button type="button" class="ai-wand" data-act="merge" data-ai-tip="AI融合" aria-label="AI 融合进展，发送描述、进展及关联需求至 DeepSeek，按量计费"></button>
     <button type="button" class="link" data-act="edit">编辑</button>${i?'<button type="button" class="link" data-act="delete">删除</button>':''}</div>
     <div class="rich-display">${BoardText.render(p.body)}</div></article>`).reverse().join('');
   }
@@ -299,8 +423,10 @@
     editing = i;
     el('entryTitle').textContent = i < 0 ? '新增进展' : '编辑进展';
     el('entry').querySelector('.error').textContent = '';
-    el('day').value = draft.progress[i]?.date || currentTime().slice(0, 10);
+    el('day').value = draft.progress[i]?.date || today();
     el('body').value = draft.progress[i]?.body || '';
+    aiState.delete('body');
+    updateEntryRestore();
     el('entry').showModal();
     el('body').focus();
   }
@@ -310,18 +436,42 @@
     if (!act) return;
     const i = +e.target.closest('article').dataset.index;
     if (act === 'edit') editEntry(i);
-    if (act === 'merge') preview(draft.progress[i]);
+    if (act === 'merge') previewFusion(draft.progress[i]);
     if (act === 'delete' && i && confirm('删除这条进展？最新需求描述保持不变。')) {
       draft.progress.splice(i, 1);
       paintEntries();
     }
   };
-  el('keep').onclick = () => {
-    const date = el('day').value,
+  el('keep').onclick = async () => {
+    let date = el('day').value,
       body = el('body').value;
     if (!date || !body.trim()) {
       el('entry').querySelector('.error').textContent = '请填写记录日期和进展内容';
       return
+    }
+    if (editing < 0 && typeof BoardRecordCheck !== 'undefined') {
+      const answer = await BoardRecordCheck.open({
+        kind: 'progress',
+        record: {date, body:body.trim()},
+        owner: {kind:'requirement', id:draft.id},
+        previous: (draft.progress || []).map(p => p.body),
+        adapters: {
+          apply(name, value) {
+            if (name === 'date') {
+              el('day').value = value;
+              el('day').dispatchEvent(new Event('input', {bubbles:true}));
+            }
+          },
+        },
+        allowRelations: false,
+      });
+      if (answer.action !== 'confirm') return;
+      date = el('day').value;
+      body = el('body').value;
+      if (!date || !body.trim()) {
+        el('entry').querySelector('.error').textContent = '请填写记录日期和进展内容';
+        return
+      }
     }
     if (editing < 0) draft.progress.push({
       date,
@@ -404,84 +554,50 @@
     paintLinks();
     el('picker').close();
   };
-  // Highlight the changed span without injecting any model-generated markup.
-  function difference(original, result) {
-    let start = 0,
-      end = 0;
-    while (start < Math.min(original.length, result.length) && original[start] === result[start]) start++;
-    while (end < Math.min(original.length, result.length) - start && original.at(-end - 1) === result.at(-end -
-        1)) end++;
-    const paint = (text, tag) => esc(text.slice(0, start)) + '<' + tag + '>' + esc(text.slice(start, text
-      .length - end)) + '</' + tag + '>' + esc(text.slice(text.length - end));
-    el('before').innerHTML = paint(original, 'mark');
-    el('delta').innerHTML = original === result ? '内容无变化' : '新内容 · ' + paint(result, 'ins');
-    el('apply').disabled = !result.trim() || original === result;
-  }
-  let requestId = 0;
+  const aiState = new Map();
+  const updateRestore = BoardAnalysis.bindRestore(drawer.querySelector('[data-ai-restore]'), el('description'), aiState);
 
-  function preview(progress) {
-    const dialog = el('preview'),
-      error = dialog.querySelector('.error');
+  const entry = el('entry');
+  const updateEntryRestore = BoardAnalysis.bindRestore(entry.querySelector('[data-ai-restore]'), el('body'), aiState);
+
+  function optimize(field, dialog, error, label) {
+    const original = field.value, current = draft, index = editing;
+    if (!original.trim()) {
+      error.textContent = '请先填写' + label;
+      field.focus();
+      return;
+    }
+    error.textContent = '';
+    // 需求正文使用通用审查，不依赖服务端的看板记录字段列表。
+    BoardAnalysis.open({mode:'review', text:original}, output => {
+      if (!dialog.open || draft !== current || field.value !== original ||
+          (dialog === entry && editing !== index)) throw Error('内容已变化，请重新核对');
+      aiState.set(field.id, {original, output});
+      field.value = output;
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+  }
+  el('organize').onclick = () => optimize(el('description'), drawer, el('editError'), '需求描述');
+  el('optimize-entry').onclick = () => optimize(el('body'), entry, entry.querySelector('.error'), '进展内容');
+  el('body').oninput = () => { entry.querySelector('.error').textContent = ''; };
+
+  function previewFusion(progress) {
     const description = el('description').value;
     if (!description.trim()) {
       el('editError').textContent = '请先填写需求描述';
-      return
+      return;
     }
-    const body = progress ? {
-      description,
-      progress: progress.body
-    } : {
-      description
-    };
-    const same = () => el('description').value === description && (!progress || draft.progress.some(p => p.id ===
-      progress.id && p.body === body.progress));
-    el('aiTitle').textContent = progress ? 'AI 融合进展' : 'AI 整理描述';
-    el('notice').textContent = '生成时将向 DeepSeek 发送当前描述' + (progress ? '和本条进展。' : '。') + '确认后请保存需求。';
-    el('before').textContent = description;
-    el('after').value = '';
-    el('delta').textContent = '';
-    el('generate').disabled = false;
-    el('generate').textContent = '生成预览';
-    el('apply').disabled = el('after').disabled = true;
-    error.textContent = '';
-    el('after').oninput = () => difference(description, el('after').value);
-    el('generate').onclick = async () => {
-      const id = ++requestId;
-      el('generate').disabled = el('apply').disabled = el('after').disabled = true;
-      el('generate').textContent = '生成中…';
-      error.textContent = '';
-      try {
-        const r = await repository.request('/requirements/ai/preview', {
-          body: JSON.stringify(body),
-          timeout: 35000
-        });
-        if (!dialog.open || id !== requestId) return;
-        if (!same()) throw Error('原内容已变化，请重新打开预览。');
-        el('after').value = r.text;
-        el('after').disabled = false;
-        difference(description, r.text);
-      } catch (e) {
-        if (id === requestId) error.textContent = e.message
-      } finally {
-        if (id === requestId) {
-          el('generate').disabled = false;
-          el('generate').textContent = '重新生成'
-        }
-      }
-    };
-    el('apply').onclick = () => {
-      if (!same()) {
-        error.textContent = '原内容已变化，请重新打开预览。';
-        return
-      }
-      el('description').value = el('after').value;
-      dialog.close();
-      el('description').focus();
-    };
-    dialog.showModal();
+    const current = draft, revision = repository.revision, body = progress.body;
+    BoardAnalysis.open({mode:'fusion', root:'requirement:'+draft.id, text:description, progress:body}, async text => {
+      const snapshot = await repository.load();
+      if (!drawer.open || draft !== current || el('description').value !== description ||
+          snapshot.revision !== revision || repository.revision !== revision ||
+          !draft.progress.some(p => p.id === progress.id && p.body === body)) throw Error('内容已变化，请重新核对');
+      aiState.set('description', {original:description, output:text});
+      el('description').value = text;
+      el('description').dispatchEvent(new Event('input', {bubbles:true}));
+    }, {directFusion:true});
   }
-  el('preview').onclose = () => requestId++;
-  el('organize').onclick = () => preview();
   for (const id of ['description', 'body']) BoardText.mount(el(id));
   repository.request('/stakeholders').then(({
     people
@@ -489,7 +605,66 @@
     el('people').innerHTML = people.filter(p => p.active).map(p => option(p.name, p.name)).join('');
   }).catch(() => {
     /* Free text remains available. */ });
+  function openQuickItem(item) {
+    const f = item.fields || {};
+    if (item.kind === 'requirement') {
+      openItem(null, f);
+      return true;
+    }
+    if (item.kind === 'progress') {
+      const target = String(f.targetKey || '');
+      if (!target.startsWith('requirement:')) return false;
+      const id = target.slice('requirement:'.length);
+      if (!items.some(r => r.id === id)) return false;
+      openItem(id);
+      editEntry(-1);
+      if (f.date) el('day').value = f.date;
+      if (f.body) el('body').value = f.body;
+      el('day').focus();
+      return true;
+    }
+    if (['task','risk','agenda'].includes(item.kind)) {
+      sessionStorage.setItem('tm-board-quick-prefill', JSON.stringify({kind:item.kind, fields:f}));
+      location.href = '/';
+      return true;
+    }
+    return false;
+  }
+  function consumeQuickPrefill() {
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem('tm-board-quick-prefill') || 'null');
+      sessionStorage.removeItem('tm-board-quick-prefill');
+    } catch (_err) { return; }
+    if (!saved?.fields) return;
+    if (saved.kind === 'requirement') {
+      openItem(null, saved.fields);
+      return;
+    }
+    if (saved.kind === 'requirement-progress') {
+      const id = String(saved.targetKey || '').replace(/^requirement:/, '');
+      if (!items.some(r => r.id === id)) return;
+      openItem(id);
+      editEntry(-1);
+      if (saved.fields.date) el('day').value = saved.fields.date;
+      if (saved.fields.body) el('body').value = saved.fields.body;
+      el('day').focus();
+    }
+  }
+  const quickButton = document.getElementById('quick-create');
+  if (quickButton) quickButton.onclick = () => BoardAnalysis.open({
+    mode: 'material',
+    quickCreate: {
+      resolveModule: id => moduleName(id),
+      resolveStage: () => '',
+      openItem: openQuickItem,
+    },
+  });
   window.addEventListener('focus', load);
   drawer.addEventListener('close', load);
-  load();
+  load().then(()=>{
+    const id=new URLSearchParams(location.search).get('item');
+    if(items.some(r=>r.id===id))openItem(id);
+    consumeQuickPrefill();
+  });
 })();

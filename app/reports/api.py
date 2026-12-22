@@ -77,15 +77,38 @@ class Approval(Body):
 
 
 def _bind_sources(state, db_path, read_board):
-    state.report_project = ProjectSource(project_directory())
-    state.report_ledger = Ledger(db_path, read_board, state.report_project.checksum)
+    testing = getattr(getattr(state, "store", None), "testing", False)
+    state.report_project = ProjectSource(None if testing else project_directory())
+
+    def changed():
+        store_obj = getattr(state, "store", None)
+        if store_obj is None:
+            return
+        try:
+            from app import knowledge_index
+
+            knowledge_index.notify_sources(store_obj, "reports")
+        except Exception:  # noqa: BLE001 - index bookkeeping never blocks reports
+            pass
+
+    state.report_ledger = Ledger(
+        db_path, read_board, state.report_project.checksum, on_change=changed
+    )
     project = state.report_project
-    state.report_publisher = Publisher(project.report_dir, history_dir=project.dir)
+    state.report_publisher = Publisher(project.report_dir, history_dir=project.dir, browser_only=testing)
 
 
 def install(app: FastAPI, db_path, read_board):
     _bind_sources(app.state, db_path, read_board)
     app.include_router(router)
+
+    def recover_stale():
+        try:
+            app.state.report_ledger.recover_stale()
+        except Exception:  # noqa: BLE001 - startup recovery never blocks the board
+            pass
+
+    app.router.add_event_handler("startup", recover_stale)
 
 
 def store(request):
@@ -208,7 +231,14 @@ def save_report_profile(request: Request, body: ReportContextSettings):
             con.execute("""INSERT INTO report_context VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
                 revision=excluded.revision,purpose=excluded.purpose,scope=excluded.scope,focus=excluded.focus""",
                 (body.revision + 1, values["purpose"], values["scope"], values["focus"]))
-        return _report_profile(con)
+        profile = _report_profile(con)
+    try:
+        from app import knowledge_index
+
+        knowledge_index.notify_sources(request.app.state.store, "context")
+    except Exception:  # noqa: BLE001 - index maintenance never blocks saves
+        pass
+    return profile
 
 
 def _prepare_analysis(ledger, facts, data):

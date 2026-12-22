@@ -66,10 +66,11 @@ def fail(reason, status=409):
 
 
 class Ledger:
-    def __init__(self, filename, read_board=None, project_checksum=None):
+    def __init__(self, filename, read_board=None, project_checksum=None, on_change=None):
         self.path = Path(filename)
         self.read_board = read_board
         self.project_checksum = project_checksum
+        self.on_change = on_change
         # Standalone report tests can start a new ledger. Once bound, never
         # recreate a missing file or continue on a different mounted database.
         if not self.path.exists():
@@ -120,6 +121,13 @@ class Ledger:
             label = "项目原 JSON" if source and source.get("kind") == "project_json" else "看板"
             fail(label + "已更新或不可读取，请重新读取数据或明确沿用旧快照。")
 
+    def _changed(self):
+        if self.on_change is not None:
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - index bookkeeping never blocks reports
+                pass
+
     def snapshot(self, facts, data):
         sid, captured = uuid4().hex, now()
         encoded, source = canonical(facts), canonical(data)
@@ -138,6 +146,7 @@ class Ledger:
                     source,
                 ),
             )
+        self._changed()
         return sid, captured, checksum
 
     def get_snapshot(self, sid):
@@ -185,6 +194,30 @@ class Ledger:
                 (canonical(audit), "failed:" + rid, rid),
             )
 
+    def recover_stale(self):
+        # Startup has no in-memory generation workers; release stale generating rows.
+        # Do not create report tables in a database that never used reports.
+        try:
+            check = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
+            try:
+                exists = check.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='report_runs'"
+                ).fetchone()
+            finally:
+                check.close()
+        except sqlite3.Error:
+            return 0
+        if not exists:
+            return 0
+        with self.db(True) as con:
+            cursor = con.execute(
+                """UPDATE report_runs SET status='failed', audit_json=?,
+                   fingerprint='failed:'||report_id
+                   WHERE status='generating' AND version=0""",
+                (canonical({"provider": "failed", "error": "生成中断，请重新生成。"}),),
+            )
+            return int(cursor.rowcount or 0)
+
     def new_version(self, rid, version, narrative, audit=None, *, selected=None):
         with self.db(True) as con:
             current = self.row(con, rid)
@@ -208,6 +241,7 @@ class Ledger:
                 "UPDATE report_runs SET version=?, status='draft', audit_json=? WHERE report_id=?",
                 (v, canonical(audit) if audit is not None else current["audit_json"], rid),
             )
+        self._changed()
 
     @staticmethod
     def row(con, rid):

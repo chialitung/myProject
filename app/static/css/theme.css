@@ -100,3 +100,13 @@
   --theme-ease-in:cubic-bezier(.4,0,1,1);
   --theme-transition:var(--theme-duration-base) var(--theme-ease-standard);
 }
+
+/* Keep the active test database visible on every working surface. */
+html[data-environment=test] :is(.board-state,.site-header h1,.heading h1)::before {
+  content:"测试环境";display:inline-block;margin-right:6px;padding:2px 7px;border-radius:5px;
+  font:600 12px/1.5 system-ui;background:var(--theme-accent-strong);color:var(--theme-primary-text);
+}
+#environment-warning {
+  position:sticky;top:0;z-index:10000;padding:9px 14px;background:var(--theme-primary);
+  color:white;font-size:14px;text-align:center;
+}

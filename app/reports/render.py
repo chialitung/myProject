@@ -14,7 +14,7 @@ ENV = Environment(
     autoescape=True,
     undefined=StrictUndefined,
 )
-TEMPLATE_VERSION = "weekly-9"
+TEMPLATE_VERSION = "weekly-16"
 # The template sets the same track width in the 1600 × 900 design coordinate system.
 TRACK = 1265
 
@@ -150,6 +150,12 @@ def render(facts, selected, narrative, *, theme="default"):
     risks = {}
     for c in selected:
         item = {**c, **entries[c["ref"]]}
+        if not item.get("module"):
+            parts = [part.strip() for part in str(c.get("source") or "").split(" · ") if part.strip()]
+            if parts:
+                item["module"] = parts[0]
+        item["module"] = item.get("module") or "未关联模块"
+        item["stage"] = item.get("stage") or "—"
         if c["kind"] == "risk":
             risks[c["group"]] = item
         else:

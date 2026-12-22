@@ -10,9 +10,11 @@ RULES = """为 CHRO 填写周报的固定文案。只返回一个扁平 JSON 对
 不要输出 slots 外层、字段说明、对象、数组、引用、编号、Markdown 或任何额外字段。problem_to_avoid 提醒上次的问题，不要重复。
 每项只依据其 refs 指定的 records 记录撰写，按 purpose 区分标题与详情、风险与措施。group 0、1、2 分别对应 weeks 中上周、本周、下周。
 按周二一次定稿口径写，周三至周五均能宣读。上周写已取得的结果，本周写进展及交付意义，仅有计划时写目标而不猜结果；下周写具体交付和已知前提。open 写问题及影响，resolved 写已解决的依据与结果。
-用具体业务对象与动作，标题和点评互补，详情不复述标题。仅 g 按第一页摘要口径以动词开头、省略主语，用日常中文讲清具体行动和目的，不能替他人承诺。计划、进展与交付要区分，只有 done 或 resolved 且没有 review 冲突才能写完成或解决。
+用具体业务对象与动作，标题和点评互补，详情不复述标题。仅 g 按第一页摘要口径以动词开头、省略主语，写明相关模块名称，用日常中文讲清具体行动和目的，不能替他人承诺。计划、进展与交付要区分，只有 done 或 resolved 且没有 review 冲突才能写完成或解决。
 不编造结果、原因、依赖、影响或承诺；只有 decide 且无冲突才可写待决策。可能的后果用条件表述，风险措施栏可用“建议”标明新提议，不把计划、未采纳措施写成事实。不要求事后补录。
-不写日期、数字、姓名、联系方式或记录编号。提交前核对键名和数量与 slots 完全一致，每个值都是简短字符串。"""
+不写日期、数字、姓名、联系方式或记录编号。提交前核对键名和数量与 slots 完全一致，每个值都是简短字符串。
+文字按【把话写顺】写短、写顺，不为了改顺增删事实。
+Go-Live 等里程碑必须体现：三周内的里程碑占对应周条目，标题写明模块和 Go-Live；缺少实际完成日期时按计划完成日期写已完成，不写待确认或缺日期说明。"""
 
 
 def plan(evidence, preferred=()):
@@ -24,8 +26,10 @@ def plan(evidence, preferred=()):
 
     def priority(ref):
         row = rows[ref]
+        urgent = row.get("status") == "decide" and not row.get("review")
         return (
-            not (row.get("status") == "decide" and not row.get("review")),
+            not (row.get("milestone") or urgent),
+            not urgent,
             not (row.get("overdue") or row.get("status") == "blocked" or row.get("isRisk")),
             row["kind"] not in ("task", "stage"),
             row.get("date") or "9999-12-31",
@@ -57,7 +61,7 @@ def plan(evidence, preferred=()):
         overview("2", "1", "open", "0", "resolved"),
         "all",
         100,
-        "第一页甘特摘要：动词开头，说明可推动的安排和目的，不写主语或技术行话",
+        "第一页甘特摘要：动词开头，写明相关模块名称，说明可推动的安排和目的，不写主语或技术行话",
     )
     work = risk = 0
     for group, refs in groups.items():

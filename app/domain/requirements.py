@@ -25,9 +25,9 @@ def valid_id(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value)
 
 
-def valid_date(value, day=False):
+def valid_date(value, *, allow_time=False):
     try:
-        if day:
+        if not allow_time or len(value) == 10:
             return date.fromisoformat(value).isoformat() == value
         return len(value) >= 16 and value[10] == "T" and datetime.fromisoformat(value)
     except (ValueError, TypeError):
@@ -54,7 +54,7 @@ def validate(pool, modules):
             check(isinstance(r[k], str), k, "需求字段须为文本")
         check(r["title"].strip(), "title", "请填写需求标题")
         check(r["requester"].strip(), "requester", "请填写提出人")
-        check(valid_date(r["proposedAt"]), "proposedAt", "请填写有效的提出时间")
+        check(valid_date(r["proposedAt"], allow_time=True), "proposedAt", "请填写有效的提出日期")
         check(r["description"].strip(), "description", "请填写需求描述")
         check(r["status"] in ("review", "scheduled", "deferred", "discarded"), "status", "需求状态无效")
         for key, status, message in [
@@ -80,7 +80,7 @@ def validate(pool, modules):
             )
             seen.add(p["id"])
             check(
-                valid_date(p["date"], True) and isinstance(p["body"], str) and p["body"].strip(),
+                valid_date(p["date"]) and isinstance(p["body"], str) and p["body"].strip(),
                 "progress",
                 "请填写有效的进展日期和内容",
             )
@@ -117,14 +117,16 @@ def save(board, data):
     uid = item.get("id")
     old = next((r for r in pool["items"] if r["id"] == uid), None)
     check(data["create"] is (old is None), "id", "需求已变更，请重新加载")
+    proposed = item.get("proposedAt")
+    check(isinstance(proposed, str) and valid_date(proposed, allow_time=True),
+          "proposedAt", "请填写有效的提出日期")
+    # Keep the original calendar day for older clients that send a timestamp.
+    if old is None or proposed != old.get("proposedAt"):
+        item["proposedAt"] = proposed[:10]
     if old is None:
-        check(
-            isinstance(item.get("proposedAt"), str) and "progress" not in item,
-            "progress",
-            "初版由系统创建",
-        )
+        check("progress" not in item, "progress", "初版由系统创建")
         item["progress"] = [
-            {"id": "initial", "date": item["proposedAt"][:10], "body": item.get("description")}
+            {"id": "initial", "date": item["proposedAt"], "body": item.get("description")}
         ]
         pool["items"].append(item)
     else:

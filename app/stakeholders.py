@@ -68,4 +68,11 @@ def install(app, prefix, store):
                 con.execute(
                     "INSERT INTO stakeholders(name,role,active) VALUES (?,?,1)", (name, person.role)
                 )
-            return {"people": directory(con)}
+            result = {"people": directory(con)}
+        try:
+            from app import knowledge_index
+
+            knowledge_index.notify_sources(store, "people")
+        except Exception:  # noqa: BLE001 - index maintenance never blocks saves
+            pass
+        return result

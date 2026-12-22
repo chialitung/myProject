@@ -27,7 +27,7 @@ async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
   const options = new Headers(headers);
   options.set('Accept', 'application/json');
   if (method !== 'GET') {
-    const session = path === '/database/check' ? await api('/database/session') : project;
+    const session = path === '/database/check' || path === '/environment' ? await api('/database/session') : project;
     options.set('X-CSRF-Token', session.csrf_token);
     options.set('Content-Type', 'application/json');
     if (typeof body !== 'string' && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body)) {
@@ -36,7 +36,7 @@ async function api(path, {body, method = body === undefined ? 'GET' : 'POST',
   }
   let response;
   try {
-    response = await fetch('/api/v1/projects/' + projectId + path, {
+    response = await (globalThis.BoardFetch || fetch)('/api/v1/projects/' + projectId + path, {
       method, body, headers:options, mode:'same-origin', credentials:'same-origin',
       redirect:'error', cache:'no-store', signal:AbortSignal.timeout(timeout)
     });
@@ -233,3 +233,33 @@ history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => route());
 window.addEventListener('hashchange', () => route());
 route(false);
+
+const environmentSwitch = byId('environment-switch');
+environmentSwitch.onclick = async event => {
+  const button = event.target.closest('button');
+  if (!button || button.getAttribute('aria-pressed') === 'true' || environmentSwitch.inert) return;
+  if (dirty.size) {
+    toast('请先保存或取消当前配置修改，再切换环境。', true);
+    return;
+  }
+  const target = button.dataset.environment;
+  const testing = target === 'test';
+  const confirmed = await BoardOverlay.confirm({
+    title:'切换到' + button.textContent + '？',
+    message:(testing
+      ? '首次使用会复制生产库，工作项、风险项和事项标题加 T 前缀。以后使用原测试库，测试环境禁止发信。'
+      : '切换后将读写生产库。测试数据会保留，不会合并到生产库。') +
+      '\n本机看板将切换数据库，未暂存的分析会结束。请先保存其他页面的草稿，切换后刷新。',
+    confirmText:'切换到' + button.textContent, danger:!testing
+  });
+  if (!confirmed || dirty.size) return;
+  document.body.inert = true;
+  try {
+    await api('/environment', {body:{environment:target}, timeout:60000});
+    try { localStorage.setItem('tm-board-environment', target); } catch { /* Server also guards stale pages. */ }
+    location.reload();
+  } catch (error) {
+    document.body.inert = false;
+    toast(error.message, true);
+  }
+};

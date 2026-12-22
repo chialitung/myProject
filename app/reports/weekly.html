@@ -13,7 +13,7 @@ h1,h2,h3,p,dl,dd{margin:0}
 .report-header span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:70%}
 .slide{position:absolute;inset:93px 64px 94px}
 .slide h1{width:1472px;font-size:36px;line-height:45px;margin-bottom:19px}
-.slide .summary-title{font-size:35px;text-wrap:balance}
+.slide .summary-title{font-size:32px;line-height:40px;text-wrap:balance}
 .slide-content{display:flow-root;width:1472px;transform:scale(var(--content-scale,1));transform-origin:top center}
 .slide.inspect{overflow:auto;right:34px}
 .inspect .slide-content{transform:none}
@@ -46,52 +46,68 @@ h1,h2,h3,p,dl,dd{margin:0}
 .track .missing{position:relative;z-index:2;background:#fff;padding:3px 8px;margin-left:12px}
 .empty{font-size:19px;color:#596d79;padding:14px 18px}
 .takeaway{margin-top:16px;border-left:5px solid #2563eb;background:#e9effb;padding:12px 16px;font-size:22px;line-height:1.35}
-.weeks,.risks{display:grid;gap:19px}
-.weeks{grid-template-columns:repeat(3,minmax(0,1fr))}
+@keyframes report-fade{from{opacity:0}to{opacity:1}}
+.weeks,.risks{display:grid;gap:calc(18px * var(--density,1))}
+.weeks{grid-template-columns:minmax(0,1fr) minmax(0,1.06fr) minmax(0,1fr);align-items:stretch}
 .risks{grid-template-columns:repeat(2,minmax(0,1fr))}
-.work{padding:13px 17px 9px;border-color:#dde6ea}
-.work:nth-child(2){background:#f8fcfa;border-color:#c9e1d9;border-top:3px solid #167b69;padding-top:11px}
-.work h2{display:flex;justify-content:space-between;align-items:center;font-size:26px;margin-bottom:8px;line-height:1.2}
-.work h2 span{font-size:18px;font-weight:500;color:#49606c;font-variant-numeric:tabular-nums}
-.work-items{list-style:none;margin:0;padding:0}
-.work-items li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid #e1e9ed}
-.work-items li.empty{display:block}
-.work-meta{display:grid;align-content:start;justify-items:start;gap:4px;font-size:17px;line-height:1.2}
-.status{background:#e9f3ef;color:#185f57;font-weight:700;border-radius:5px;padding:3px 5px}
+.work{position:relative;padding:calc(15px * var(--density,1)) calc(18px * var(--density,1)) calc(11px * var(--density,1));border:1px solid var(--theme-line);border-radius:calc(14px * var(--density,1));background:var(--theme-paper);box-shadow:0 calc(12px * var(--density,1)) calc(28px * var(--density,1)) calc(-24px * var(--density,1)) rgba(var(--theme-ink-rgb),.42);transition:border-color .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1);animation:report-fade .35s ease-out both}
+.work:nth-child(2){background:var(--theme-accent-wash);border-top:3px solid var(--theme-primary);padding-top:calc(12px * var(--density,1));animation-delay:.05s}
+.work:nth-child(3){animation-delay:.1s}
+.work:hover{border-color:var(--theme-accent-border);box-shadow:0 calc(16px * var(--density,1)) calc(32px * var(--density,1)) calc(-24px * var(--density,1)) rgba(var(--theme-ink-rgb),.5)}
+.work h2{display:flex;justify-content:space-between;align-items:center;gap:calc(8px * var(--density,1));font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:calc(23px * var(--density,1));font-weight:750;letter-spacing:.01em;margin-bottom:calc(4px * var(--density,1));padding-bottom:calc(8px * var(--density,1));border-bottom:1px solid var(--theme-line-soft);line-height:1.2}
+.work h2 span{flex:none;font-family:inherit;font-size:calc(14px * var(--density,1));font-weight:600;color:var(--theme-muted);font-variant-numeric:tabular-nums}
+.work-items{list-style:none;margin:calc(3px * var(--density,1)) 0 0;padding:0}
+.work-items li{display:grid;grid-template-columns:calc(104px * var(--density,1)) minmax(0,1fr);gap:calc(10px * var(--density,1));margin-inline:calc(-4px * var(--density,1));padding:calc(10px * var(--density,1)) calc(4px * var(--density,1));border-top:1px solid var(--theme-line-soft);border-radius:calc(6px * var(--density,1));transition:background-color .2s cubic-bezier(.16,1,.3,1)}
+.work-items li:first-child{border-top:0}
+.work-items li:hover{background:var(--theme-accent-wash)}
+.work-items li.empty{display:block;border-top:0;background:var(--theme-neutral);text-align:center}
+.work-meta{display:grid;align-content:start;justify-items:start;gap:calc(5px * var(--density,1));font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:calc(16px * var(--density,1));line-height:1.2}
+.status{display:inline-flex;align-items:center;background:#e9f3ef;color:#185f57;font-weight:700;border-radius:5px;padding:calc(3px * var(--density,1)) calc(5px * var(--density,1));letter-spacing:.02em;cursor:help}
 .future{background:#e7efff;color:#194c91}
 .late{background:#fff0d7;color:#75370a}
-.work-date{padding-left:5px;color:#49606c;font-variant-numeric:tabular-nums;white-space:nowrap}
-.work-date.original{padding-left:0;font-size:16px;color:#864612}
-.work-title{display:block;font-size:21px;line-height:1.18}
-.work-detail{display:block;color:#38515f;font-size:19px;line-height:1.26;margin-top:4px}
+.work-tags{display:grid;justify-items:start;gap:calc(4px * var(--density,1));margin-top:calc(1px * var(--density,1))}
+.work-title{display:block;font-size:calc(20px * var(--density,1));font-weight:700;letter-spacing:.005em;line-height:1.3}
+.tag{display:inline-block;flex:none;padding:calc(2px * var(--density,1)) calc(6px * var(--density,1));border:1px solid var(--theme-line);border-radius:5px;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:max(13px,calc(14px * var(--density,1)));font-weight:650;line-height:calc(17px * var(--density,1));letter-spacing:.02em;white-space:nowrap}
+.tag.module{background:var(--theme-neutral);border-color:var(--theme-line-soft);color:var(--theme-secondary);white-space:normal;overflow-wrap:anywhere}
+.tag.stage{background:var(--theme-paper);border-color:var(--theme-accent-border);color:var(--theme-primary-text);font-size:max(13px,calc(13px * var(--density,1)));letter-spacing:.04em}
+.work-detail{display:block;color:#38515f;font-size:calc(18px * var(--density,1));line-height:1.44;margin-top:calc(5px * var(--density,1))}
 .work-detail em{font-style:normal;color:#75400f}
-.potential{margin-top:10px;padding:9px 16px;border-left:4px solid #B7791F;background:#fff6e5;color:#623d08;font-size:20px;line-height:1.35}
-.risk-heading{font-size:24px;margin:17px 0 8px}
-.risk{padding:11px 17px 13px;background:#e7f3ee;border-color:#bfd9d1}
+.risk-heading{display:flex;align-items:center;gap:calc(12px * var(--density,1));font-size:calc(24px * var(--density,1));margin:calc(18px * var(--density,1)) 0 calc(9px * var(--density,1));color:var(--theme-ink);animation:report-fade .35s .1s ease-out both}
+.risk-heading::after{content:"";height:1px;flex:1;background:var(--theme-line)}
+.risk{position:relative;overflow:hidden;padding:calc(14px * var(--density,1)) calc(18px * var(--density,1)) calc(16px * var(--density,1));border:1px solid #bfd9d1;border-radius:calc(14px * var(--density,1));background:#e7f3ee;box-shadow:0 calc(12px * var(--density,1)) calc(28px * var(--density,1)) calc(-24px * var(--density,1)) rgba(var(--theme-ink-rgb),.34);transition:border-color .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1);animation:report-fade .35s .14s ease-out both}
+.risk::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#4f927f}
+.risk:hover{border-color:#8fb9ab;box-shadow:0 calc(16px * var(--density,1)) calc(32px * var(--density,1)) calc(-24px * var(--density,1)) rgba(var(--theme-ink-rgb),.42)}
 .risk.open{background:#fff3e4;border-color:#e8c79e}
-.risk h3{display:flex;align-items:center;gap:12px;font-size:23px;margin-bottom:5px;line-height:1.18}
-.risk h3 span{color:#185f57;flex:none}
-.risk.open h3 span{color:#79420f}
-.risk-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:16px;margin:0 0 8px;color:#435a67;font-size:17px;line-height:1.2}
-.risk-meta span+span{border-left:1px solid #9fb4b8;padding-left:16px}
+.risk.open::before{background:#c08a4a}
+.risk.open:hover{border-color:#d8ab75}
+.risk h3{display:flex;align-items:flex-start;gap:calc(12px * var(--density,1));min-height:2.54em;font-size:calc(22px * var(--density,1));margin-bottom:calc(6px * var(--density,1));line-height:1.27}
+.risk h3 span{flex:none;margin-top:calc(1px * var(--density,1));padding:calc(2px * var(--density,1)) calc(6px * var(--density,1));border-radius:4px;background:#f4faf7;color:#185f57;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:.78em}
+.risk.open h3 span{background:#fff8ed;color:#79420f}
+.risk-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:calc(16px * var(--density,1));margin:0 0 calc(9px * var(--density,1));color:#435a67;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:calc(16px * var(--density,1));line-height:1.2}
+.risk-meta span+span{border-left:1px solid #9fb4b8;padding-left:calc(16px * var(--density,1))}
 .risk-meta b{color:#79420f}
-dl{display:grid;grid-template-columns:83px minmax(0,1fr);gap:5px 10px;font-size:19px;line-height:1.25}
-dt{font-weight:700;color:#49606c}
+dl{display:grid;grid-template-columns:calc(83px * var(--density,1)) minmax(0,1fr);gap:calc(6px * var(--density,1)) calc(10px * var(--density,1));font-size:calc(18px * var(--density,1));line-height:1.4}
+dt{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:.88em;font-weight:650;color:#49606c}
+dd{min-width:0}
 .compact h1{margin-bottom:11px}
 .compact .takeaway{margin-top:10px;padding-block:8px}
-.compact .work-items li{padding-block:6px}
-.compact .work,.compact .risk{padding-block:8px}
-.compact .risk-heading{margin:10px 0 5px}
+.compact .work-items li{padding-block:calc(6px * var(--density,1))}
+.compact .work-title{font-size:calc(19px * var(--density,1))}
+.compact .work-detail{font-size:calc(18px * var(--density,1))}
+.compact .tag{font-size:13px;line-height:16px;padding:calc(1px * var(--density,1)) calc(5px * var(--density,1))}
+.compact .work,.compact .risk{padding-block:calc(8px * var(--density,1))}
+.compact .risk-heading{margin:calc(10px * var(--density,1)) 0 calc(5px * var(--density,1))}
 footer{position:absolute;inset:auto 0 0;height:82px;padding:0 64px 22px;display:flex;align-items:center;justify-content:flex-end;gap:20px;color:#49606c;font-size:18px}
 #projection{margin-right:auto;line-height:1.45;font:17px/1.45 system-ui,sans-serif;color:#385663}
 nav{display:flex;align-items:center;gap:12px;white-space:nowrap}
-button{font:inherit;font-weight:700;padding:8px 16px;border:1px solid #acbec7;border-radius:8px;background:white;color:#173647;cursor:pointer}
+button{font:inherit;font-weight:700;padding:8px 16px;border:1px solid #acbec7;border-radius:8px;background:white;color:#173647;cursor:pointer;transition:transform .18s cubic-bezier(.16,1,.3,1),background-color .18s,border-color .18s,color .18s}
+button:enabled:active{transform:translateY(1px)}
 button.main{background:#163748;color:white}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible{outline:3px solid #188a75;outline-offset:3px}
 @media (hover:hover){footer nav{opacity:0;pointer-events:none;transition:opacity .15s ease}
 footer:hover nav,footer:focus-within nav{opacity:1;pointer-events:auto}}
-@media (prefers-reduced-motion:reduce){footer nav{transition:none}}
+@media (prefers-reduced-motion:reduce){.work,.risk,.risk-heading{animation:none}footer nav,button{transition:none}}
 {# Embed the shared board palette. The exported preset is fixed, even offline. #}
 {% include "theme.css" %}
 body,.deck{background:var(--theme-bg);color:var(--theme-body-text)}
@@ -118,7 +134,7 @@ body,.deck{background:var(--theme-bg);color:var(--theme-body-text)}
 .work:nth-child(2){background:var(--theme-accent-wash);border-color:var(--theme-line);border-top-color:var(--theme-primary)}
 .work:nth-child(2) h2{color:var(--theme-primary-text)}
 .risk-meta span+span{border-color:var(--theme-control)}
-.work-detail,.risk-meta,dt,.work-date:not(.original),.work h2 span,.empty,footer,#projection{color:var(--theme-secondary)}
+.work-detail,.risk-meta,dt,.work h2 span,.empty,footer,#projection{color:var(--theme-secondary)}
 #page{color:var(--theme-ink)}
 button{border-color:var(--theme-control);color:var(--theme-ink);background:var(--theme-paper)}
 button:enabled:hover,button[aria-pressed=true]{background:var(--theme-accent-wash);color:var(--theme-primary-text);border-color:var(--theme-accent-border)}
@@ -145,10 +161,11 @@ html:not(.presenting) :is(.row,.chart-head){min-width:1472px}
 html:not(.presenting) footer{display:none}
 @media(max-width:1200px){
   html:not(.presenting) :is(.weeks,.risks,.risk-meta){grid-template-columns:1fr}
+  html:not(.presenting) .risk h3{min-height:0}
 }
 </style></head>
 <body><main class="deck">
-<header class="report-header"><span title="{{ facts.project }}">{{ facts.project }}{% if facts.get("reporter") %} · 汇报人 {{ facts.reporter }}{% endif %}{% if facts.retrospective %} · 基于当前数据回看{% endif %}</span><span>{{ week_label }}</span></header>
+<header class="report-header"><span title="{{ facts.project }}">{{ facts.project }}{% if facts.retrospective %} · 基于当前数据回看{% endif %}</span><span>{{ week_label }}</span></header>
 <section class="slide" aria-labelledby="title1">
 <h1 id="title1">模块进展与交付排期</h1>
 <div class="slide-content">
@@ -156,14 +173,14 @@ html:not(.presenting) footer{display:none}
 <div class="chart-head"><strong>项目模块</strong><div class="axis">
 {% for m in chart.months %}{% if m.get('quarter') %}<b style="left:{{ m.quarter_x|round(4) }}px">{{ m.quarter }}</b>{% endif %}
 {% if m.month %}<span style="left:{{ m.center|round(4) }}px">{{ m.month }}</span>{% endif %}{% endfor %}
-<em>汇报日 {{ facts.marker_date[5:]|replace('-', '.') }}</em>
+<em>{{ facts.marker_date[5:]|replace('-', '.') }}</em>
 </div></div>
 {% for row in chart.rows %}
 <div class="row" style="min-height:{{ row.height }}px"><div class="module"><strong>{{ row.name }}</strong>
 {% if row.missing and row.bars %}<span class="missing">{{ row.missing|join('、') }} 待补排期</span>{% endif %}</div>
 <div class="track">
 {% for m in chart.months %}<i class="{{ 'quarter' if m.get('quarter') else '' }}" style="left:{{ m.left|round(4) }}px"></i>{% endfor %}
-<i class="cut" title="汇报日 {{ facts.marker_date }}"></i>
+<i class="cut" title="{{ facts.marker_date }}"></i>
 {% for bar in row.bars %}
 {% set tip = bar.abbr ~ " / " ~ bar.start ~ " / " ~ bar.end ~ " / " ~ bar.duration ~ " 天" ~ ("（估算）" if bar.estimated else "") %}
 <span role="img" tabindex="0" aria-label="{{ tip }}" title="{{ tip }}"
@@ -186,8 +203,8 @@ style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{
 <ul class="work-items">
 {% for item in weeks.get(loop.index0, []) %}
 {% set late = item.get('overdue') %}
-<li><div class="work-meta"><span class="status {{ 'late' if late else 'future' if item.status != 'done' else '' }}">{{ item.label }}</span>
-<span class="work-date{{ ' original' if late else '' }}" title="{{ item.date or '日期待确认' }}">{% if late %}原定 {% endif %}{{ item.date[5:]|replace('-', '.') if item.date else '—' }}</span></div>
+<li><div class="work-meta"><span class="status {{ 'late' if late else 'future' if item.status != 'done' else '' }}" title="{{ item.get('target_label') or ('完成日期' if item.status == 'done' else '计划完成日期') }} {{ item.get('target_date') or item.date or '待确认' }}">{{ item.label }}</span>
+<div class="work-tags"><span class="tag module">{{ item.module }}</span><span class="tag stage">{{ item.stage }}</span></div></div>
 <div><strong class="work-title">{{ item.title }}</strong><span class="work-detail">{% if item.context %}<em>{{ item.context }}</em>{{ ' · ' if item.detail else '' }}{% endif %}{{ item.detail or ('' if item.context else '—') }}</span></div></li>
 {% else %}<li class="empty">数据中暂无记录</li>{% endfor %}
 </ul></article>
@@ -203,7 +220,6 @@ style="left:{{ bar.label_x|round(4) }}px;top:{{ 11 + bar.get('lift', 0) }}px">{{
 </article>
 {% endfor %}
 </div>
-{% if narrative.get("potential") %}<p class="potential"><strong>潜在风险（待核实）</strong>　{{ narrative.potential }}</p>{% endif %}
 </div></section>
 <footer><p id="projection" role="status" hidden></p><nav aria-label="演示控制"><button id="inspect" type="button" aria-pressed="false" hidden>放大阅读 (Z)</button><button id="full" type="button">全屏</button><button id="prev" type="button" aria-label="上一页">← 上一页</button><span id="page" aria-live="polite"></span><button id="next" class="main" type="button" aria-label="下一页">下一页 →</button></nav></footer>
 </main>
@@ -251,7 +267,7 @@ document.addEventListener('scroll', hideTip, true);
 function explainScale(content, fitScale) {
   if (projection.hidden) return;
   const text = ['.bar-label','.axis span','.axis em','.missing','.empty','.row strong','.takeaway',
-    '.work h2 span','.work-date','.work-date.original','.work-meta','.work-title','.work-detail','.risk-meta','dl'];
+    '.work h2 span','.work-meta','.work-title','.work-detail','.risk-meta','dl'];
   const sizes = text.map(selector => content.querySelector(selector)).filter(node => node && node.textContent.trim())
     .map(node => parseFloat(getComputedStyle(node).fontSize)*fitScale);
   const deckScale = Math.min(innerWidth/1600,innerHeight/900);
@@ -264,10 +280,26 @@ function fitContent() {
   const content = contentAreas[index], slide = slides[index];
   const enlarged = slide.classList.contains('inspect');
   slide.classList.remove('compact');
+  content.style.removeProperty('--density');
+  content.style.removeProperty('--content-scale');
   if (!content.offsetHeight) return;
   if (!enlarged && content.offsetTop+content.offsetHeight>slide.clientHeight) slide.classList.add('compact');
+  if (!enlarged && index === 1) {
+    const available = slide.clientHeight - content.offsetTop;
+    if (content.offsetHeight > available) {
+      let low = 0.68, high = 1;
+      for (let step = 0; step < 10; step += 1) {
+        const mid = (low + high) / 2;
+        content.style.setProperty('--density', String(mid));
+        if (content.offsetHeight <= available) low = mid;
+        else high = mid;
+      }
+      content.style.setProperty('--density', String(low));
+    }
+  }
   const scale = Math.min(1,(slide.clientHeight-content.offsetTop)/content.offsetHeight);
   content.style.setProperty('--content-scale', scale);
+  content.dataset.fitState = content.offsetHeight + ':' + content.style.getPropertyValue('--density') + ':' + scale;
   inspect.hidden = !enlarged && scale >= 1;
   inspect.setAttribute('aria-pressed', String(enlarged));
   inspect.textContent = enlarged ? '恢复整页 (Z)' : '放大阅读 (Z)';
@@ -322,7 +354,11 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', fit);
 if (typeof ResizeObserver !== 'undefined') {
-  const observer = new ResizeObserver(fitContent);
+  const observer = new ResizeObserver(() => {
+    const content = contentAreas[index];
+    const state = content.offsetHeight + ':' + content.style.getPropertyValue('--density') + ':' + content.style.getPropertyValue('--content-scale');
+    if (content.dataset.fitState !== state) fitContent();
+  });
   contentAreas.forEach(content => observer.observe(content));
 }
 document.documentElement.classList.add('presenting');
