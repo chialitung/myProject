@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -22,14 +23,9 @@ from app.db.mapper import extract, persist, task_text
 from app.domain.checks import BoardError, digest, dump, json_equal
 from app.domain.commands import apply
 from app.legacy import counts, empty, normalize
-from app.platform_fs import WINDOWS, reject_windows_links, require_private
+from app.platform_fs import PROTECTED_TREE, WINDOWS, reject_windows_links, require_private
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
-PROTECTED_TREE = (
-    MIGRATIONS.parent.parent
-    if (MIGRATIONS.parent.parent / "项目进展看板.html").is_file()
-    else MIGRATIONS.parent
-)
 MIGRATION_LOCK = threading.Lock()
 
 
@@ -196,6 +192,7 @@ class Store:
             ZoneInfo(zone)
         self.path = _secure_path(path or default_path(), create=create)
         initialize(self.path, zone, create=create)
+        self.testing = False
         self._cache = self._reader = None
         self._reader_lock = threading.Lock()
 
@@ -318,7 +315,7 @@ class Store:
             board_key=board_key,
         )
 
-    def _change(self, expected, key, request_hash, *, body=None, importing=None, board_key=None):
+    def _change(self, expected, key, request_hash, *, body=None, importing=None, board_key=None, review=None):
         with self.transaction(write=True) as c:
             prior = c.execute(
                 "SELECT * FROM idempotency_keys WHERE project_id=1 AND request_key=?", (key,)
@@ -379,6 +376,13 @@ class Store:
                 )
                 action = "import"
             else:
+                if review is not None:
+                    body = review.commands(c, old)
+                if self.testing:
+                    from app.environments import prefix_commands
+                    from copy import deepcopy
+                    body = deepcopy(body)
+                    prefix_commands(body)
                 next_ids = dict(c.execute("SELECT kind,next_id FROM sequences").fetchall())
                 cached = self._cache
                 bound = len(cached[2]) if cached and cached[0] == version else None
@@ -394,6 +398,8 @@ class Store:
                 )
                 action = "mutation"
             new_rev = rev + 1
+            if review is not None:
+                aliases["review"] = review.receipt(aliases, new_rev)
             if (
                 changes.get("text_patch")
                 and not c.execute("SELECT 1 FROM sqlite_master WHERE type='trigger'").fetchone()
@@ -424,12 +430,30 @@ class Store:
                 "INSERT INTO idempotency_keys VALUES(1,?,?,?,?,?)",
                 (key, request_hash, new_rev, dump(aliases), ts),
             )
-            return dict(
+            result = dict(
                 _snapshot(c, data, new_rev, zone),
                 id_map=aliases,
                 replayed=False,
                 committed_revision=new_rev,
             )
+            notification = (old, data, None if importing else changes, "import" if importing else "mutation", bool(importing))
+        if notification is not None:
+            old_board, new_board, change_map, action, was_import = notification
+            try:
+                from app import knowledge_index
+
+                knowledge_index.after_commit(
+                    self,
+                    old_board,
+                    new_board,
+                    change_map,
+                    action=action,
+                    imported=was_import,
+                    revision=new_rev,
+                )
+            except Exception:  # noqa: BLE001 - index bookkeeping never fails business writes
+                logging.getLogger(__name__).warning("知识索引变更登记失败，将在下次核对时补齐")
+        return result
 
 
 def backup_database(path, target=None):

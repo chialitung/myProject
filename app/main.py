@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import secrets
 import sqlite3
 import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -17,9 +19,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from app.db import Store
+from app.background import BackgroundRunner
 from app.domain.checks import MAX_BYTES, BoardError, check, decode, digest, export_bytes, json_equal
 from app.domain.commands import deletion
+from app.domain.requirement_export import export_requirements
+from app.environments import Dispatch, Environments, prefix_titles
 from app.legacy import counts, normalize
 from app.legacy.diff import import_changes
 
@@ -127,10 +131,18 @@ async def read_body(request):
 
 
 def create_app(db_path=None, timezone=None):
-    store = Store(db_path, timezone)
+    env = Environments(db_path, timezone)
+    app = env.root = env.build(env.name, initial=True)
+    app.add_middleware(Dispatch, environments=env, prefix=PREFIX)
+    return app
+
+
+def _create_app(store, env, name):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, debug=False)
     app.state.db_path = store.path
     app.state.store = store
+    app.state.started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    app.state.background = BackgroundRunner()
     token = secrets.token_urlsafe(32)
     previews = app.state.previews = PreviewCache()
 
@@ -222,6 +234,21 @@ def create_app(db_path=None, timezone=None):
             return Response(status_code=304, headers={"ETag": etag, "X-CSRF-Token": token})
         return Response(payload, media_type="application/json", headers={"ETag": etag})
 
+    @app.post(PREFIX + "/requirements/export")
+    async def requirements_export(request: Request):
+        raw = await read_body(request)
+
+        def build():
+            selection = decode(raw)
+            _, payload = store.board_bytes(token)
+            return export_requirements(json.loads(payload), selection)
+
+        return Response(
+            await run_in_threadpool(build),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": 'attachment; filename="requirements.xlsx"'},
+        )
+
     @app.post(PREFIX + "/mutations")
     async def mutate(request: Request):
         rev, key = headers_for_write(request)
@@ -251,6 +278,8 @@ def create_app(db_path=None, timezone=None):
         check(isinstance(source, dict), "$", "根须为对象")
         exported = source.get("exportedAt")
         new, warnings = normalize(source, owned=True)
+        if store.testing:
+            prefix_titles(new)
         sha = digest(raw)
         snap = store.read()
         old = snap["data"]
@@ -317,9 +346,51 @@ def create_app(db_path=None, timezone=None):
     install_stakeholders(app, PREFIX, store)
     register(app, store.path, lambda p: store.read() if p == 1 else None)
     install(app, store.path, store.read)
+    env.register(app, PREFIX, read_body, name)
     register_updates(app, PREFIX, read_body)
     register_deepseek(app, PREFIX, read_body)
+    from app.ai_api import install as install_analysis
+    install_analysis(app, PREFIX, store, read_body)
+    from app.knowledge_api import install as install_knowledge
+    install_knowledge(app, PREFIX, store, read_body)
+    from app.record_check_api import install as install_record_check
+    install_record_check(app, PREFIX, store, read_body)
     from app.db_inspector import install as install_database_inspector
 
     install_database_inspector(app, PREFIX, store.path, token, read_body)
+    from app.diagnostics import install as install_diagnostics
+
+    install_diagnostics(app, PREFIX, store, name)
+
+    def on_startup():
+        try:
+            from app.deepseek_usage import reconcile_inflight
+
+            reconcile_inflight()
+        except Exception:  # noqa: BLE001 - startup accounting check never blocks the board
+            pass
+
+    def on_shutdown():
+        for name_ in ("cancel_analysis", "cancel_knowledge"):
+            callback = getattr(app.state, name_, None)
+            if callable(callback):
+                try:
+                    callback()
+                except Exception:  # noqa: BLE001
+                    pass
+        runner = getattr(app.state, "background", None)
+        if runner is not None and hasattr(runner, "shutdown"):
+            try:
+                runner.shutdown(timeout=2.0)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            from app import vector_client
+
+            vector_client.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+
+    app.router.add_event_handler("startup", on_startup)
+    app.router.add_event_handler("shutdown", on_shutdown)
     return app

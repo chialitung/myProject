@@ -110,6 +110,7 @@ function safeMarkdownUrl(raw) {
 }
 
 const markdown = new marked.Marked({
+  tokenizer: {...BoardText.labelTokenizer},
   gfm: true,
   breaks: true,
   renderer: {
@@ -126,7 +127,7 @@ const markdown = new marked.Marked({
 // 正文只保存 @姓名。旧姓名仍可识别，停用的人员不进入新提及的候选列表。
 let directoryRequest, mentionNames;
 function loadDirectory() {
-  return directoryRequest ??= fetch('/api/v1/projects/1/stakeholders',{cache:'no-store'})
+  return directoryRequest ??= (globalThis.BoardFetch || fetch)('/api/v1/projects/1/stakeholders',{cache:'no-store'})
     .then(res => {
       if (!res.ok) throw Error();
       return res.json();
@@ -323,15 +324,15 @@ function bindContact(input, mention = false) {
     if (e.key==='Enter') return choose(matches[Math.max(0,index)]);
     select(e.key==='ArrowDown' ? (index+1)%matches.length : index<=0 ? matches.length-1 : index-1);
   },mention);
-  if (!mention) input.validContact = value => people && (!people.length || people.some(p=>p.name===value));
+  if (!mention) input.validContact = value => !people || !people.length || people.some(p=>p.name===value);
 }
 
 function mdField(id, label, value, options = {}) {
   const { kind = 'markdown', rows = 6, placeholder = '', required = false, ai = null } = options;
   const caption = `<label for="${id}">${label}${required ? ' <b class="req">*</b>' : ''}</label>`;
-  const head = ai ? `<div class="md-field-head">${caption}<span class="md-field-ai" role="group" aria-label="AI 优化${esc(label)}">
-      <button type="button" class="ai-wand" data-ai-tip="AI优化" data-ai-field="${esc(ai)}" data-ai-label="${esc(label)}" aria-label="AI 优化${esc(label)}"><span class="ai-label" hidden>优化中</span><span class="ai-spinner" aria-hidden="true" hidden></span></button>
-      <button type="button" class="btn tiny ghost" data-ai-restore="${esc(ai)}" hidden>恢复原文</button></span></div>` : caption;
+  const head = ai ? `<div class="md-field-head">${caption}<span class="md-field-ai">
+      <button type="button" class="ai-wand" data-ai-tip="AI优化与审查" data-ai-field="${esc(ai)}" data-ai-label="${esc(label)}" aria-label="AI优化与审查${esc(label)}，发送至 DeepSeek，按量计费"></button>
+      <button type="button" data-ai-restore="${esc(ai)}" hidden></button></span></div>` : caption;
   const attrs = `id="${id}" placeholder="${esc(placeholder)}"${required ? ' aria-required="true"' : ''}`;
   if (kind === 'title') {
     return `<div class="field md-field" data-md-title>${head}
@@ -1498,6 +1499,7 @@ function requestBack() {
 function discardDrawer(entry) {
   for (const box of $$('board-text',entry.host)) box.dispose();
   entry.host.remove();
+  entry.onDiscard?.();
 }
 
 function returnToLevel(level) {
@@ -2304,6 +2306,56 @@ function riskRowHtml(r) {
 
 
 
+function openQuickItem(item) {
+  const f = item.fields || {};
+  if (item.kind === 'task') {
+    openTaskDrawer(f.stageId ?? null, null, {level:1, prefill:f, quickCreate:true});
+    return true;
+  }
+  if (item.kind === 'risk') {
+    openRiskDrawer(null, 1, {prefill:f});
+    return true;
+  }
+  if (item.kind === 'agenda') {
+    openAgendaDrawer(null, 1, {prefill:f});
+    return true;
+  }
+  if (item.kind === 'requirement') {
+    sessionStorage.setItem('tm-board-quick-prefill', JSON.stringify({kind:'requirement', fields:f}));
+    location.href = '/requirements';
+    return true;
+  }
+  if (item.kind === 'progress') {
+    const target = f.targetKey;
+    const rec = recordByKey(target);
+    if (!rec) { toast('请选择有效的所属记录',true); return false; }
+    if (target.startsWith('requirement:')) {
+      sessionStorage.setItem('tm-board-quick-prefill', JSON.stringify({
+        kind:'requirement-progress', targetKey:target, fields:{date:f.date || '', body:f.body || ''}
+      }));
+      location.href = '/requirements';
+      return true;
+    }
+    const type = target.split(':')[0];
+    const prefill = {date:f.date || '', body:f.body || ''};
+    if (type === 'task') openTaskDrawer(rec.stageId ?? null, rec, {level:1, progressPrefill:prefill});
+    else if (type === 'risk') openRiskDrawer(rec.id, 1, {progressPrefill:prefill});
+    else if (type === 'agenda') openAgendaDrawer(rec.id, 1, {progressPrefill:prefill});
+    return true;
+  }
+  return false;
+}
+function consumeQuickPrefill() {
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem('tm-board-quick-prefill') || 'null');
+    sessionStorage.removeItem('tm-board-quick-prefill');
+  } catch (_err) { return; }
+  if (!saved?.fields) return;
+  if (saved.kind === 'task') openTaskDrawer(saved.fields.stageId ?? null, null, {level:1, prefill:saved.fields, quickCreate:true});
+  else if (saved.kind === 'risk') openRiskDrawer(null, 1, {prefill:saved.fields});
+  else if (saved.kind === 'agenda') openAgendaDrawer(null, 1, {prefill:saved.fields});
+}
 function openTaskDrawer(stageId, task, opt = {}) {
   openRecordForm('task', task?.id, opt.level, { ...opt, stageId });
 }
@@ -2356,7 +2408,7 @@ function taskDetails(v, fromAgenda, optional) {
     ${mdField('tk-detail', '工作项描述', v.detail, { required:true, placeholder:'说明具体工作、交付物和验收要求', ai:'detail' })}
     <div id="tk-done-wrap" class="record-outcome">
       ${recordDate('tk-actual', '实际完成日期', v.actualDate, true)}
-      ${mdField('tk-result', '完成结果', v.result, { required:true, placeholder:'完成了什么、产出在哪里' })}
+      ${mdField('tk-result', '完成结果', v.result, { required:true, placeholder:'完成了什么、产出在哪里', ai:'result' })}
     </div>`;
 }
 function riskDetails(v, locked) {
@@ -2370,7 +2422,7 @@ function riskDetails(v, locked) {
     ${mdField('rk-action', '避险举措', v.action, {placeholder:'如何规避或应对这个风险', ai:'action'})}
     <div id="rk-resolved-wrap" class="record-outcome">
       ${recordDate('rk-resolved','<span id="rk-date-label">解决日期</span>',v.resolvedAt)}
-      ${mdField('rk-note','解决说明 / 忽略原因',v.note,{placeholder:'记录处理结果或忽略原因'})}
+      ${mdField('rk-note','解决说明 / 忽略原因',v.note,{placeholder:'记录处理结果或忽略原因', ai:'note'})}
     </div>
     ${locked ? '<div class="small muted">归属当前工作项，随工作项一起保存。</div>' : `
       <details class="record-owner" ${v.taskId ? 'open' : ''}>
@@ -2394,7 +2446,7 @@ function agendaDetails(v, deferred) {
     <div id="ag-reopen-note" class="record-note" hidden>改回待处理将清空完成日期和处理结论，已补录的工作项会保留。</div>
     <div id="ag-done-wrap" class="record-outcome">
       ${recordDate('ag-date','完成日期',v.doneDate,true)}
-      ${mdField('ag-conclusion','处理结论',v.conclusion,{required:true, placeholder:'明确了什么、谁来跟进'})}
+      ${mdField('ag-conclusion','处理结论',v.conclusion,{required:true, placeholder:'明确了什么、谁来跟进', ai:'conclusion'})}
       ${deferred || v.completionTaskId ? '' : `<div class="controls">
         ${v.completionTaskPending
           ? '<button type="button" class="btn tiny" id="ag-create-task">补录已完成工作项</button>'
@@ -2434,10 +2486,11 @@ function progressPanel(kind, prefix) {
       <form class="progress-form" data-rel-form hidden>
         <p class="small muted">保存${label}时会一并保存进展，无需先暂存。</p>
         <label class="field"><span>进展日期 <b class="req">*</b></span><input type="date" name="date" required value="${todayIso()}"></label>
-        ${mdField(prefix+'-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定', ai: kind==='task' ? 'progress' : null})}
+        ${mdField(prefix+'-progress-body','进展内容','',{rows:3,required:true,placeholder:'记录最新进展、反馈或决定', ai:'progress'})}
         ${kind==='task'?'<label class="progress-start"><input type="checkbox" name="startNow"> 同时开始工作</label>':''}
         <div class="controls">
           <button type="submit" class="btn tiny primary">暂存本条</button>
+          ${kind==='task'?'<button type="button" class="btn tiny" data-collect-ai>暂存并提取建议</button>':''}
           <button type="button" class="btn tiny" data-progress-another>再记一条</button>
           <button type="button" class="btn tiny ghost" data-rel-form-cancel>放弃本条</button>
         </div>
@@ -2472,10 +2525,29 @@ function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
     fields.date.value = todayIso();
     show(false);
   };
-  function collect(keep = false) {
+  async function collect(keep = false) {
     if (!form.reportValidity()) return false;
     if (!body.value.trim()) { toast('请填写进展内容',true); body.focus(); return false; }
-    const p = {tmp:++draft.seq, date:fields.date.value, body:body.value.trim(), links:[]};
+    let relations = [];
+    if (typeof BoardRecordCheck !== 'undefined') {
+      const answer = await BoardRecordCheck.open({
+        kind: 'progress',
+        record: {date:fields.date.value, body:body.value.trim()},
+        owner: {kind, id: v.id ?? null},
+        previous: draft.progress.map(x => x.body),
+        adapters: {
+          apply(name, value) {
+            if (name === 'date') {
+              fields.date.value = value;
+              fields.date.dispatchEvent(new Event('input',{bubbles:true}));
+            }
+          },
+        },
+      });
+      if (answer.action !== 'confirm') return false;
+      relations = answer.relations || [];
+    }
+    const p = {tmp:++draft.seq, date:fields.date.value, body:body.value.trim(), links:relations.map(r => ({key:r.key}))};
     draft.progress.push(p);
     if (fields.startNow?.checked && read().status === 'todo') $('[data-seg=tk-status] [data-val=doing]',inner)?.click();
     clear();
@@ -2520,7 +2592,10 @@ function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
     if (last.row) $(`[data-rel-draft="${last.row.tmp}"]`,list)?.focus();
   };
   form.onsubmit = event => {event.preventDefault();collect();};
-  $('[data-progress-another]',form).onclick = () => collect(true);
+  if(kind==='task') $('[data-collect-ai]',form).onclick=async()=>{
+    if(await collect()) $('[data-rel-draft] [data-extract]',list)?.click();
+  };
+  $('[data-progress-another]',form).onclick = () => {collect(true);};
   const pending = tmp => draft.pendingRecords.find(x=>x.tmp===tmp);
   function openProgressTask(add) {
     const sid = read().stageId;
@@ -2569,6 +2644,7 @@ function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
       el.innerHTML = `<time>${esc(fmtFull(p.date))}${isDraft ? ' · 待保存' : ''}</time>
         <div class="md-content">${mdBlock(p.body)}</div><div class="rel-links"></div>
         <div class="progress-generate controls">
+          ${kind==='task'?'<button class="btn tiny ghost" type="button" data-extract>提取建议</button>':''}
           <button class="btn tiny ghost" type="button" data-ref-task>关联工作项</button>
           ${isDraft ? `<button class="btn tiny ghost" type="button" data-draft-remove="${p.tmp}">移除本条</button>` : `
             <select aria-label="从此进展新建">
@@ -2594,15 +2670,38 @@ function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
       const staged = isDraft ? [] : (draft.progressSourceLinks || []).filter(l=>l.sourceProgress.progressId===p.id);
       [...links,...staged].forEach(l=>{
         const pr = pending(l.pendingId ?? l.tmp);
-        const target = pr ? null : recordKey('task',l.taskId);
+        const target = pr ? null : l.key || recordKey('task',l.taskId);
         if (!pr && !recordByKey(target)) return;
-        chip(pr ? '待新建 · '+pendingTitleOf(pr) : mdText(recordTitle(target)),
+        chip(pr ? '待新建 · '+pendingTitleOf(pr) : (l.append?'待追加 · ':'')+mdText(recordTitle(target)),
           ()=> pr ? openPendingRecordEdit(level,pr,changed) : recordChild(level,n=>openBoardRecord(target,n)),
           ()=> {
             if (staged.includes(l)) draft.progressSourceLinks.splice(draft.progressSourceLinks.indexOf(l),1);
             else links.splice(links.indexOf(l),1);
             if (pr) draft.pendingRecords = draft.pendingRecords.filter(x=>x!==pr);
           });
+      });
+      if(kind==='task')$('[data-extract]',el).onclick=()=>BoardAnalysis.open({
+        mode:'progress',root:v.id?key:'',text:p.body,day:p.date||''
+      },choice=>{
+        if(!list.isConnected)throw Error('工作项已关闭，请重新打开。');
+        if(choice.action==='append'){
+          const target=recordByKey(choice.target);
+          if(!target || choice.target===key || !p.date || !choice.body.trim())throw Error('请核对另一条目标记录、日期和进展内容');
+          if(links.some(l=>l.key===choice.target&&l.append===choice.body)||(target.progress||[]).some(item=>item.body.trim()===choice.body.trim()))throw Error('相同进展已存在');
+          links.push({key:choice.target,append:choice.body,date:p.date});
+          changed();
+          return true;
+        }
+        return new Promise(resolve=>{
+          let added=false;
+          openPendingFromProgress(level,isDraft?null:key,p,choice.kind,draft,()=>{
+            added=true;
+            changed();
+          },choice);
+          const child=NAV_PATH[level+1];
+          if(child)child.onDiscard=()=>resolve(added);
+          else resolve(false);
+        });
       });
       $('[data-ref-task]',el).onclick = ()=>openProgressTask(l=>{
         if (l.taskId && (refs.some(e=>e.to===recordKey('task',l.taskId)) || links.some(other=>other.taskId===l.taskId))) return;
@@ -2662,7 +2761,13 @@ function bindRecordProgress(inner, level, kind, key, v, draft, read, changed) {
     const target=Math.floor((index-previewSize)/pageSize);
     if (target!==page) { page=target; render(); }
   });
-  return {render, dirty:()=>!!body.value.trim(), collect:()=>!body.value.trim() || collect()};
+  function prefill(p) {
+    fields.date.value = p.date || todayIso();
+    body.value = p.body || '';
+    body.dispatchEvent(new Event('input',{bubbles:true}));
+    show(true);
+  }
+  return {render, dirty:()=>!!body.value.trim(), collect:()=>!body.value.trim() || collect(), prefill};
 }
 
 function bindRecordMenus() {
@@ -2705,7 +2810,7 @@ function openRecordForm(kind,id,level,preset={}) {
   const initial = id ? byId(list,id) : {...defaults,...preset.prefill};
   if (!initial) return;
   let v = initial;
-  let key = recordKey(kind,id || 'new'), draft, progress, baseline, ownersOpen;
+  let key = recordKey(kind,id || 'new'), draft, progress, baseline, ownersOpen, progressPrefilled = false;
   // 每个编辑器、每个 AI 字段独立保存：上次输入、上次输出、优化前内容。
   const aiState = new Map();
   const read = () => {
@@ -2829,7 +2934,9 @@ function openRecordForm(kind,id,level,preset={}) {
           : '<p class="record-note">加入草稿后返回选择页；保存主记录时才会一起创建。</p>'):''}
         ${v.sourceProgress ? sourceProgressHtml(v.sourceProgress) : ''}
         <section class="record-base">
+          <small class="ai-disclosure">点击 AI 会发送本字段至 DeepSeek，按量计费。空标题使用${task?"描述和进展":risk?"风险描述和避险举措":"事项描述"}。</small>
           ${mdField(prefix+'-title', label+'标题', v.title,{kind:'title',required:true,placeholder:task?'要做什么？':risk?'一句话说明风险':'要汇报、沟通或决策什么？', ai:'title'})}
+          ${!id && !defer ? `<div class="local-check"><button type="button" class="btn tiny" id="${prefix}-local-check">本地查重</button><div class="small muted" role="status" data-local-check-result></div></div>` : ''}
           ${categoryFields(prefix,v,required,!!preset.deferSaveOwner)}
           ${task?'<p class="record-note" data-move-risks hidden></p>':''}
           ${task?taskDetails(v,from,optional):risk?riskDetails(v,preset.deferSaveOwner):agendaDetails(v,defer)}
@@ -2889,102 +2996,42 @@ function openRecordForm(kind,id,level,preset={}) {
     const status = text => { if (live && live.isConnected) live.textContent = text; };
     const domName = key => key === 'progress' ? 'progress-body' : key;
     const relatedKeys = task ? ['detail','progress'] : risk ? ['desc','action'] : ['detail'];
-    const titleHint = task ? '请先填写工作项描述或进展内容，再优化标题'
-      : risk ? '请先填写风险描述或避险举措，再优化标题' : '请先填写事项描述，再优化标题';
-    for (const btn of $$('[data-ai-field]', inner)) {
-      const fieldKey = btn.dataset.aiField;
-      const ta = field(domName(fieldKey));
-      const restoreBtn = $(`[data-ai-restore="${fieldKey}"]`, btn.closest('.md-field'));
-      if (!ta || !restoreBtn) continue;
-      const st = aiState.get(fieldKey) || { lastInput:null, lastOutput:null, previous:null, busy:false };
-      aiState.set(fieldKey, st);
-      const fieldLabel = btn.dataset.aiLabel || '内容';
-      const labelSpan = $('.ai-label', btn), spinner = $('.ai-spinner', btn);
-      const sync = () => {
-        btn.disabled = st.busy;
-        restoreBtn.disabled = st.busy;
-        if (st.busy) btn.setAttribute('aria-busy','true'); else btn.removeAttribute('aria-busy');
-        if (labelSpan) labelSpan.hidden = !st.busy;
-        if (spinner) spinner.hidden = !st.busy;
-      };
-      ta.addEventListener('input', () => {
-        if (!st.busy) restoreBtn.hidden = !(st.lastOutput != null && ta.value === st.lastOutput);
-      });
-      restoreBtn.onclick = () => {
-        if (st.busy || st.previous == null || field(domName(fieldKey)) !== ta || !ta.isConnected) return;
-        ta.value = st.previous;
-        ta.dispatchEvent(new Event('input',{bubbles:true}));
-        restoreBtn.hidden = true;
-        status(`已恢复${fieldLabel}原文`);
+    for (const btn of $$('[data-ai-field]',inner)) {
+      const key=btn.dataset.aiField;
+      const ta=field(domName(key));
+      const restore=$('[data-ai-restore]',btn.closest('.md-field'));
+      BoardAnalysis.bindRestore(restore,ta,aiState,()=>{
+        status('已恢复原文');
         toast('已恢复原文');
-      };
-      btn.onclick = async () => {
-        if (st.busy) return;
-        st.busy = true;
-        sync();
-        try {
-          if (fieldKey === 'title') {
-            const boxes = relatedKeys.map(k => field(domName(k))).filter(Boolean);
-            if (!boxes.some(el => el.value.trim())) {
-              toast(titleHint, true);
-              boxes[0].focus();
-              return;
-            }
-          } else if (fieldKey !== 'title' && !ta.value.trim()) {
-            toast(`请先在「${fieldLabel}」填写内容，再使用 AI 优化`, true);
+      });
+      btn.onclick=()=>{
+        const text=ta.value,context={};
+        if(!text.trim()){
+          if(key!=='title'){
+            toast('请先填写'+btn.dataset.aiLabel,true);
             ta.focus();
             return;
           }
-          const current = ta.value;
-          const repeated = (st.lastInput != null && current === st.lastInput) ||
-            (st.lastOutput != null && current === st.lastOutput);
-          if (repeated) {
-            status(`等待确认再次优化${fieldLabel}`);
-            const ok = await BoardOverlay.confirm({
-              title:'再次优化？',
-              message:`当前「${fieldLabel}」已优化过。再次调用会重新生成，并可能产生额外费用。`,
-              confirmText:'仍然优化', cancelText:'取消'
-            });
-            if (!ok) return;
+          for(const k of relatedKeys){
+            const value=field(domName(k))?.value.trim();
+            if(value)context[k]=value;
           }
-          // context 只含当前记录的标题与上述描述字段；不发送联系人、日期、关联记录或数据库快照。
-          const context = {};
-          const titleText = field('title').value.trim();
-          if (titleText) context.title = titleText;
-          for (const key of relatedKeys) {
-            const el = field(domName(key));
-            const val = el && el.value.trim();
-            if (val) context[key] = val;
-          }
-          const sentText = ta.value;
-          status(`正在优化${fieldLabel}…`);
-          let res;
-          try {
-            res = await repository.request('/deepseek/optimize', {
-              body: JSON.stringify({ record_type: kind, field: fieldKey, text: sentText, context }),
-              timeout: 30000
-            });
-          } catch (err) {
-            if (field(domName(fieldKey)) === ta && ta.isConnected) toast(serverErrorText(err), true);
+          if(!Object.keys(context).length){
+            toast('请先填写标题、描述或相关内容',true);
+            field(domName(relatedKeys[0]))?.focus();
             return;
           }
-          if (field(domName(fieldKey)) !== ta || !ta.isConnected) return;
-          if (ta.value !== sentText) {
-            toast('等待期间内容已被手动修改，未应用优化结果', true);
-            return;
-          }
-          st.previous = sentText;
-          st.lastInput = sentText;
-          st.lastOutput = res.text == null ? '' : String(res.text);
-          ta.value = st.lastOutput;
-          ta.dispatchEvent(new Event('input',{bubbles:true}));
-          restoreBtn.hidden = false;
-          status(`已应用${fieldLabel}的优化结果`);
-          toast('已应用优化结果');
-        } finally {
-          st.busy = false;
-          sync();
         }
+        const current=()=>ta.isConnected&&field(domName(key))===ta&&ta.value===text&&
+          (!Object.keys(context).length||relatedKeys.every(k=>(field(domName(k))?.value.trim()||'')===(context[k]||'')));
+        BoardAnalysis.open({mode:'review',kind,field:key,text:text.trim()?text:'',context},value=>{
+          if(!current())throw Error('原文或参考内容已变化，未覆盖你的编辑，请重新分析。');
+          aiState.set(key,{original:text,output:value});
+          ta.value=value;
+          ta.dispatchEvent(new Event('input',{bubbles:true}));
+          status('已更新'+btn.dataset.aiLabel);
+          toast('已回填'+btn.dataset.aiLabel+'，保存记录后生效');
+        });
       };
     }
   }
@@ -3026,6 +3073,10 @@ function openRecordForm(kind,id,level,preset={}) {
     if (!defer) {
       q('[data-add-related]').onclick=()=>openDraftRelationPicker(level,key,current(),draft,changed);
       progress=bindRecordProgress(inner,level,kind,key,v,draft,read,changed);
+      if (preset.progressPrefill && !progressPrefilled) {
+        progressPrefilled = true;
+        progress.prefill(preset.progressPrefill);
+      }
     }
     if (q('[data-progress-source]')) q('[data-progress-source]').onclick=()=>recordChild(level,n=>openBoardRecord(v.sourceProgress.record,n,v.sourceProgress.progressId));
     field('title').oninput=e=>{q('.dr-head h2').innerHTML=mdInline(e.target.value)||'新'+label;};
@@ -3033,6 +3084,8 @@ function openRecordForm(kind,id,level,preset={}) {
     updateOutcome();
     if (task) for(const name of ['plan-start','due','owner']) field(name).oninput=()=>updateOutcome();
     q('.record-editor').oninput=q('.record-editor').onchange=()=>{
+      const lc=q('[data-local-check-result]');
+      if(lc && lc.textContent && !lc.textContent.startsWith('正在'))lc.textContent='';
       footer();
       if (q('[data-record-error]')) reconcileErrors(inspectFields().errors,false);
     };
@@ -3047,6 +3100,28 @@ function openRecordForm(kind,id,level,preset={}) {
     };
     if (q('#ag-resolve-add')) q('#ag-resolve-add').onclick=()=>save(true,true);
     if (q('#ag-create-task')) q('#ag-create-task').onclick=()=>dirty()?save(true,true):completeTask(v);
+    const localCheck=q('#'+prefix+'-local-check');
+    if (localCheck) localCheck.onclick=async()=>{
+      const box=q('[data-local-check-result]');
+      const f=read();
+      const query=[f.title,f.detail||f.desc||'',f.action||''].map(x=>String(x||'').trim()).filter(Boolean).join(' ').trim();
+      if(!query){box.textContent='请先填写标题或描述';toast('请先填写标题或描述',true);field('title').focus();return;}
+      if(query.length>500){box.textContent='查重内容请控制在 500 字内';return;}
+      box.textContent='正在本机查重…';
+      try{
+        const res=await repository.request('/knowledge/check?q='+encodeURIComponent(query));
+        if(res.state!=='complete'){
+          box.textContent=res.warning||'本地索引不可用，暂时无法查重';
+          return;
+        }
+        if(!res.hits||!res.hits.length){
+          box.textContent='本地未发现可能相关的旧记录（仅本地只读检索，不代表最终判断）';
+          return;
+        }
+        box.innerHTML=`<strong>本地只读查重 · 可能相关旧记录 ${res.hits.length} 条（不阻断保存）</strong>`+
+          res.hits.map(h=>`<div class="local-hit"><span>${esc(h.object_key||'')}</span> ${esc(h.title||'')}${h.date?' · '+esc(h.date):''}<div class="small muted">${esc((h.text||'').slice(0,160))}</div></div>`).join('');
+      }catch(err){box.textContent=err.message||'本地查重暂不可用';}
+    };
     bindAi();
   }
   function completeTask(item) {
@@ -3126,10 +3201,103 @@ function openRecordForm(kind,id,level,preset={}) {
     }
     return f;
   }
+  function applySuggestedField(name, value) {
+    const domName = {planStart:'plan-start', dueDate:'due', moduleId:'module', stageId:'stage'}[name] || name;
+    if (name === 'moduleId') {
+      const select = field('module');
+      select.value = String(value);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      changed();
+      return;
+    }
+    if (name === 'stageId') {
+      const stage = getStage(Number(value));
+      if (!stage) throw new Error('阶段不存在');
+      const moduleSelect = field('module');
+      if (moduleSelect && String(moduleSelect.value) !== String(stage.moduleId)) {
+        moduleSelect.value = String(stage.moduleId);
+        moduleSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      const select = field('stage');
+      select.value = String(value);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      changed();
+      return;
+    }
+    if (name === 'type' && agenda) {
+      const hidden = field('type');
+      const seg = hidden?.closest('.seg');
+      const button = seg ? [...seg.querySelectorAll('.seg-btn')].find(b => b.dataset.val === String(value)) : null;
+      if (button) { button.click(); return; }
+    }
+    const target = field(domName);
+    if (!target) throw new Error('找不到可填写的字段');
+    target.value = String(value);
+    target.dispatchEvent(new Event('input',{bubbles:true}));
+    target.dispatchEvent(new Event('change',{bubbles:true}));
+    changed();
+  }
+  function displaySuggestedField(name, value) {
+    if (name === 'moduleId') return mdText(getModule(Number(value))?.name || '');
+    if (name === 'stageId') return stageName(getStage(Number(value)));
+    if (name === 'type') return AGENDA_TYPE[value] || '';
+    return value;
+  }
+  function buildCheckRecord(f) {
+    if (task) return {
+      title:f.title || '', detail:f.detail || '', owner:f.owner || '',
+      planStart:f.planStart || '', dueDate:f.dueDate || '',
+      stageId:f.stageId ?? null, moduleId:f.moduleId ?? getStage(f.stageId)?.moduleId ?? null,
+      status:f.status || 'todo',
+    };
+    if (risk) return {
+      title:f.title || '', desc:f.desc || '', action:f.action || '', owner:f.owner || '',
+      due:f.due || '', stageId:f.stageId ?? null, moduleId:f.moduleId ?? null,
+      status:f.status || 'open',
+    };
+    return {
+      title:f.title || '', detail:f.detail || '', type:f.type || 'report',
+      owner:f.owner || '', dueDate:f.dueDate || '', status:f.status || 'open',
+    };
+  }
+  function applySuggestedRelations(relations) {
+    if (!relations?.length) return;
+    for (const rel of relations) {
+      if (!rel?.key || rel.key === key || !recordByKey(rel.key)) continue;
+      if (!['depends','next','related'].includes(rel.type)) continue;
+      const from = rel.direction === 'old_to_new' ? rel.key : key;
+      const to = rel.direction === 'old_to_new' ? key : rel.key;
+      if (draft.edges.some(e => !e.removed && e.from === from && e.to === to && e.type === rel.type)) continue;
+      draft.edges.push({ref:null, from, to, type:rel.type, removed:false, pendingId:null, notes:[]});
+    }
+    changed();
+  }
   async function save(close=true,thenComplete=false,relation=null) {
     if (linkActions && (!linkTypes.includes(relation) || preset.linkDisabled[relation])) return null;
-    const payload=validated();
-    if (!payload || (progress && !progress.collect())) return null;
+    let payload=validated();
+    if (!payload || (progress && !(await progress.collect()))) return null;
+    if (!id && typeof BoardRecordCheck !== 'undefined') {
+      const linkedKeys = new Set();
+      for (const e of draft.edges || []) {
+        if (e.removed) continue;
+        linkedKeys.add(e.from);
+        linkedKeys.add(e.to);
+      }
+      if (preset.linkSourceKey) linkedKeys.add(preset.linkSourceKey);
+      if (from) linkedKeys.add('agenda:' + from.id);
+      if (risk && payload.taskId) linkedKeys.add('task:' + payload.taskId);
+      if (payload.sourceProgress?.record) linkedKeys.add(payload.sourceProgress.record);
+      const answer = await BoardRecordCheck.open({
+        kind,
+        record: buildCheckRecord(payload),
+        linkedKeys: [...linkedKeys],
+        adapters: {apply: applySuggestedField, display: displaySuggestedField},
+      });
+      if (answer.action !== 'confirm') return null;
+      applySuggestedRelations(answer.relations);
+      payload = validated();
+      if (!payload) return null;
+    }
     if (defer) {
       if (linkActions) return defer(payload,relation) ? -1 : null;
       NAV_PATH[level].draftApi=null;
@@ -3625,10 +3793,21 @@ function applyRecordRelDraft(next, selfKey, d, pendingKeys) {
 
   const rec = recordByKey(selfKey, next);
   if (rec) {
+    function appendRelated(l) {
+      if(!l.append)return;
+      const target=recordByKey(l.key,next);
+      if(!target || (target.progress||[]).some(item=>item.body.trim()===l.append.trim()))throw Error('目标不存在或已有相同进展');
+      (target.progress||=[]).push({id:uid(),date:l.date,body:l.append,createdSeq:Date.now()});
+    }
     d.progress.forEach(p => {
+      (p.links||[]).forEach(appendRelated);
       if (!p.body || !p.body.trim()) return;
       const entry = { id: uid(), date: p.date || todayIso(), body: p.body.trim(), createdSeq: Date.now() + p.tmp };
       (rec.progress ||= []).push(entry);
+      for(const l of p.links||[]) if(l.derived){
+        const target=recordByKey(resolveProgLink(l),next);
+        if(target)target.sourceProgress={record:selfKey,progressId:entry.id};
+      }
       (p.links || []).forEach(l => upsertRelation(links, { from: selfKey, to: resolveProgLink(l), type: 'progress', progressId: entry.id }));
     });
     d.progLinks.forEach((x, pid) => {
@@ -3636,6 +3815,7 @@ function applyRecordRelDraft(next, selfKey, d, pendingKeys) {
         const i = links.findIndex(l => relationSignature(l) === relationSignature(edge));
         if (i >= 0) links.splice(i, 1);
       });
+      x.adds.forEach(appendRelated);
       x.adds.forEach(l => upsertRelation(links, { from: selfKey, to: resolveProgLink(l), type: 'progress', progressId: pid }));
     });
   }
@@ -4691,7 +4871,8 @@ function sourceProgressHtml(source) {
 
 
 
-function openPendingFromProgress(level, sourceKey, entry, type, draft, onDone) {
+function openPendingFromProgress(level, sourceKey, entry, type, draft, onDone, suggestion) {
+  const prefill=suggestion?{title:suggestion.title,[type==='risk'?'desc':'detail']:suggestion.body}:{};
   const record = sourceKey ? recordByKey(sourceKey) : null;
   const stage = record ? getStage(record.stageId) : null;
   const sourceProgress = sourceKey ? { record: sourceKey, progressId: entry.id } : null;
@@ -4699,12 +4880,13 @@ function openPendingFromProgress(level, sourceKey, entry, type, draft, onDone) {
     const deferSave = payload => {
       const tmp = ++draft.seq;
       draft.pendingRecords.push({ tmp, type: ['report','communicate','decide'].includes(type) ? 'agenda' : type, title: payload.title || '', payload });
+      if (!sourceKey) entry.links.push({pendingId:tmp,derived:true});
       if (sourceProgress) draft.progressSourceLinks = [...(draft.progressSourceLinks || []), { tmp, sourceProgress }];
       onDone?.();
     };
-    if (type === 'task') openTaskDrawer(stage?.id ?? null, null, { level: next, deferSave, sourceProgress, detail: entry.body });
-    else if (type === 'risk') openRiskDrawer(null, next, { deferSave, sourceProgress, desc: entry.body, stageId: stage?.id, moduleId: stage?.moduleId });
-    else openAgendaDrawer(null, next, { deferSave, sourceProgress, detail: entry.body, type, stageId:stage?.id, moduleId:stage?.moduleId });
+    if (type === 'task') openTaskDrawer(stage?.id ?? null, null, { level: next, deferSave, sourceProgress, prefill, detail: entry.body });
+    else if (type === 'risk') openRiskDrawer(null, next, { deferSave, sourceProgress, prefill, desc: entry.body, stageId: stage?.id, moduleId: stage?.moduleId });
+    else openAgendaDrawer(null, next, { deferSave, sourceProgress, prefill, detail: entry.body, type, stageId:stage?.id, moduleId:stage?.moduleId });
   });
 }
 
@@ -4924,7 +5106,7 @@ function showRelationComposer(level, key, record, draft, onDone) {
           state.selected.delete(tmp);
           return false;
         };
-        const options = {deferSave,prefill,linkDisabled:reasons(),linkSelectedCount:state.selected.size,linkOutsideCount:state.outsideCount};
+        const options = {deferSave,prefill,linkSourceKey:key,linkDisabled:reasons(),linkSelectedCount:state.selected.size,linkOutsideCount:state.outsideCount};
         if (type==='task') openTaskDrawer(sid||null,null,{level:sub,...options});
         else if (type==='risk') openRiskDrawer(null,sub,options);
         else openAgendaDrawer(null,sub,options);
@@ -5618,6 +5800,15 @@ function bind() {
   $('#agenda-add').onclick = () => openAgendaDrawer(null, 1);
   $('#kw-all').onclick = () => openTaskList({ reset: true });
   $('#kw-add').onclick = () => openTaskDrawer(null, null, { level: 1 });
+  $('#ai-material').addEventListener('click', () => BoardAnalysis.open({
+    mode: 'material',
+    quickCreate: {
+      resolveModule: id => mdText(getModule(id)?.name || ''),
+      resolveStage: id => stageName(getStage(id)),
+      openItem: openQuickItem,
+    },
+  }));
+  consumeQuickPrefill();
   $('#risk-all').onclick = () => openRiskList({ reset: true });
   $('#risk-add').onclick = () => openRiskDrawer(null, 1, {});
   $('#manage-modules').onclick = () => openModuleManager();

@@ -37,8 +37,23 @@ window.BoardText = (() => {
   ];
   const extensions = [kit,...extraExtensions];
   const manager = new MarkdownManager({extensions,markedOptions:{breaks:true,gfm:true}});
+  // Marked normally treats punctuation before ** followed by a word as literal text.
+  // Chinese labels commonly run straight into their value, e.g. **可能影响：**延期.
+  function strongLabel(lexer, match) {
+    if (!match) return false;
+    return {type:'strong',raw:match[0],text:match[1],tokens:lexer.inlineTokens(match[1])};
+  }
+  const labelTokenizer = {
+    emStrong(src) {
+      return strongLabel(this.lexer, /^\*\*([^\s*`\\][^*`\\\n]*?\p{P})\*\*(?=[\p{L}\p{N}])/u.exec(src));
+    },
+    // Older drafts may have escaped both pairs of stars. Only recover colon labels.
+    escape(src) {
+      return strongLabel(this.lexer, /^\\\*\\\*([^\s*`\\][^*`\\\n]*?[：:])\\\*\\\*/u.exec(src));
+    }
+  };
   // Board Markdown treats embedded HTML as text, including HTML pasted from untrusted sources.
-  manager.instance.use({tokenizer:{html(){},tag(){}}});
+  manager.instance.use({tokenizer:{...labelTokenizer,html(){},tag(){}}});
   function parse(text) {
     const doc = manager.parse(String(text ?? ''));
     if (!doc.content.length) doc.content.push({type:'paragraph'});
@@ -287,5 +302,5 @@ window.BoardText = (() => {
     };
     return source.rich={editor,input,insert,selectText,requireValue};
   }
-  return {mount,render,plain,setContacts};
+  return {mount,render,plain,setContacts,labelTokenizer};
 })();

@@ -58,6 +58,12 @@ def plain(text):
     return " ".join(text.split())
 
 
+def is_milestone_stage(stage):
+    return stage.get("stageKey") == "deploy" or bool(
+        re.search(r"go-?live|上线|发布|里程碑", plain(stage.get("name")), re.I)
+    )
+
+
 def week_start(d):
     return d - timedelta(days=d.weekday())
 
@@ -156,6 +162,17 @@ def build_facts(view: dict, report_date: str | None, marker_date: str | None) ->
     def source(rec):
         return stage_names.get(rec.get("stageId")) or module_names.get(rec.get("moduleId"), "")
 
+    stage_by_id = {s["id"]: s for s in stages}
+
+    def location(kind, rec):
+        stage = rec if kind == "stage" else stage_by_id.get(rec.get("stageId"), {})
+        stage = stage or {}
+        module_id = stage.get("moduleId") or rec.get("moduleId")
+        return {
+            "module": module_names.get(module_id, "") if module_id is not None else "",
+            "stage": STAGES.get(stage.get("stageKey"), ("", ""))[0],
+        }
+
     def add(ref, kind, rec, state, dt, group, title, detail, *, review="", **extra):
         overdue = bool(dt and dt < today and state not in ("done", "resolved"))
         carry = (overdue and state in ("todo", "doing", "not_started", "in_progress")) or (
@@ -178,6 +195,9 @@ def build_facts(view: dict, report_date: str | None, marker_date: str | None) ->
             "title": plain(title) or "未命名",
             "detail": "；".join(filter(None, (review, plain(detail)))),
             "source": source(rec),
+            **location(kind, rec),
+            "target_date": str(dt) if dt else "",
+            "target_label": "完成日期" if state in ("done", "resolved") else "计划完成日期",
             "review": review,
             "overdue": overdue,
             **extra,
@@ -189,25 +209,67 @@ def build_facts(view: dict, report_date: str | None, marker_date: str | None) ->
     for i, s in enumerate(stages, 1):
         a, b = day(s.get("planStart")), day(s.get("planEnd"))
         state = s.get("status")
-        if not a or not b or a > b or state not in ("not_started", "in_progress", "blocked"):
+        if not a or not b or a > b:
             continue
-        group = pending_group(b)
-        if group is None and state != "blocked":
-            continue
-        estimated = bool(s.get("isEstimated"))
-        detail = "预计阶段结束" if estimated else "计划阶段结束"
-        add(
-            f"S{i:02d}",
-            "stage",
-            s,
-            state,
-            b,
-            group if group is not None else 1,
-            stage_names.get(s["id"], s.get("name")),
-            detail,
-            estimated=estimated,
-            review="实际结束日与状态不符，按计划展示" if s.get("actualEnd") else "",
-        )
+        milestone = is_milestone_stage(s)
+        if state in ("not_started", "in_progress", "blocked"):
+            group = pending_group(b)
+            if group is None and state != "blocked":
+                continue
+            estimated = bool(s.get("isEstimated"))
+            detail = "预计阶段结束" if estimated else "计划阶段结束"
+            add(
+                f"S{i:02d}",
+                "stage",
+                s,
+                state,
+                b,
+                group if group is not None else 1,
+                stage_names.get(s["id"], s.get("name")),
+                detail,
+                estimated=estimated,
+                review="实际结束日与状态不符，按计划展示" if s.get("actualEnd") else "",
+                **({"milestone": True} if milestone else {}),
+            )
+        elif milestone and state == "done":
+            actual = day(s.get("actualEnd"))
+            verified = (
+                actual is not None
+                and actual <= today
+                and s.get("actualEndSource") != "plan_substitute"
+            )
+            if verified:
+                group = group_for(actual)
+                if group is None:
+                    continue
+                add(
+                    f"S{i:02d}",
+                    "stage",
+                    s,
+                    state,
+                    actual,
+                    group,
+                    stage_names.get(s["id"], s.get("name")),
+                    plain(s.get("note")) or "阶段已完成",
+                    estimated=bool(s.get("isEstimated")),
+                    milestone=True,
+                )
+                continue
+            group = group_for(b)
+            if group is None:
+                continue
+            add(
+                f"S{i:02d}",
+                "stage",
+                s,
+                state,
+                b,
+                group,
+                stage_names.get(s["id"], s.get("name")),
+                plain(s.get("note")) or "按计划节点完成",
+                estimated=bool(s.get("isEstimated")),
+                milestone=True,
+            )
 
     # A generic link is not evidence that two records describe one outcome.
     tasks = {t["id"]: t for t in data.get("tasks", [])}
@@ -442,7 +504,9 @@ def _dependencies(candidates, links):
 
 
 def _milestone(c):
-    return bool(re.search(r"评审|交付|验收|上线|发布|定稿|里程碑|联调|原型", c["title"]))
+    return bool(c.get("milestone")) or bool(
+        re.search(r"评审|交付|验收|上线|发布|定稿|里程碑|联调|原型|go-?live", c["title"], re.I)
+    )
 
 
 def priority(c):
@@ -459,6 +523,7 @@ def priority(c):
     dt = day(c["date"])
     newest = c.get("overdue") or c["status"] == "done"
     return (
+        not c.get("milestone"),
         bool(c.get("review")),
         c["status"] not in ("decide", "blocked"),
         not c.get("delivery_dependency"),
@@ -475,6 +540,7 @@ def _work_selection(records):
     # Keep a dated deliverable, a pending decision and a carry-over visible when present.
     chosen = []
     for bucket in (
+        (c for c in records if c.get("milestone")),
         (c for c in records if c["status"] == "decide"),
         (
             c
@@ -626,6 +692,9 @@ def _gantt_comment(selected, facts):
             basis = "预计" if target.get("estimated") else "计划"
             parts.append(f"{title}{basis}于 {when} 结束")
         else:
+            module = target.get("module") or str(target.get("source") or "").split(" · ")[0]
+            if module and module not in title:
+                title = clipped(module + "：" + title, 30)
             parts.append(f"关注 {when} 的计划节点：{title}")
     elif modules:
         start = max(facts["week_start"], facts["business_date"])

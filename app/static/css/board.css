@@ -632,9 +632,9 @@ textarea{resize:vertical;min-height:58px}
 
 /* Markdown 编辑与正文 */
 .md-field > label { font-size: 12px; font-weight: 600; }
-.md-field > .md-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.md-field > .md-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap:wrap; }
 .md-field > .md-field-head > label { font-size: 12px; font-weight: 600; }
-.md-field-ai { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.md-field-ai { display: inline-flex; align-items: center; gap: 4px; flex: none; flex-wrap:wrap; max-width:100%; }
 .ai-spinner { display: inline-block; width: 12px; height: 12px; flex: none; border: 2px solid var(--theme-accent-border, #a8c7c7); border-top-color: var(--primary); border-radius: 50%; animation: ai-spin .8s linear infinite; }
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 .ai-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1134,3 +1134,9 @@ a.btn{text-decoration:none}
   .board-actions{display:grid;grid-template-columns:auto auto auto auto}
   .board-actions .action-toggle{padding-inline:1px;gap:2px}
 }
+.ai-disclosure {display:block;color:var(--text-2);font-size:12px;line-height:1.6;margin-bottom:10px}
+
+.local-check {display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:4px 0 8px}
+.local-check [data-local-check-result] {flex:1 1 220px;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.local-check .local-hit {padding:4px 0;border-top:1px solid var(--theme-line)}
+.local-check .local-hit:first-of-type {border-top:0}

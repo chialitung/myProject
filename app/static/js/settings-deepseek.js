@@ -49,6 +49,28 @@ export async function mount(panel, ctx) {
       <p id="deepseek-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </form>
     <a href="/reports" target="_blank" rel="noopener" title="在新标签页打开周报中心">打开周报中心 ↗</a>
+    <section class="card stack ds-usage" aria-labelledby="ds-usage-title">
+      <div class="ds-row">
+        <h3 id="ds-usage-title">每日用量与费用</h3>
+        <button type="button" class="btn tiny" id="ds-refresh">刷新用量</button>
+      </div>
+      <p class="ds-help" id="ds-zone"></p>
+      <div id="ds-summary"></div>
+      <p role="status" class="ds-help" id="ds-message"></p>
+      <div class="ds-history" hidden>
+        <table aria-label="每日 DeepSeek 用量">
+          <thead><tr><th>本机日期</th><th>调用次数</th><th>Token</th><th>预估费用</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <details class="ds-help">
+        <summary>统计范围与计费规则</summary>
+        <p>仅累计启用统计后本应用收到的用量，测试与生产环境合并，包含重试。其他应用的调用不计入。</p>
+        <p>按北京时间周一至周五 09:00–12:00、14:00–18:00 计高峰价，其余时段及中国节假日按半价估算。
+          <span id="ds-calendar"></span>按调用时的模型、缓存命中和未命中输入、输出分别计价。实际费用以 DeepSeek 账单为准。
+          <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer">官方价格 ↗</a></p>
+      </details>
+    </section>
     <dialog aria-labelledby="deepseek-question" aria-describedby="deepseek-effect">
       <h3 id="deepseek-question"></h3><p id="deepseek-effect"></p>
       <div class="controls">
@@ -212,8 +234,58 @@ export async function mount(panel, ctx) {
   window.addEventListener('pagehide', () => {
     if (key.value) { key.value = ''; edited(); }
   });
+  const refresh = $('#ds-refresh');
+  const count = n => n.toLocaleString('zh-CN');
+  function money(row) {
+    if (row.calls && row.unpriced === row.calls) return '待定';
+    const amount = row.cost > 0 && row.cost < 10000 ? '< ¥0.0001' : '¥' + (row.cost / 1e8).toFixed(4);
+    return amount + (row.unpriced ? ' *' : '');
+  }
+
+  async function loadUsage() {
+    if (refresh.disabled) return;
+    refresh.disabled = true;
+    const message = $('#ds-message'), summary = $('#ds-summary'), history = $('.ds-history');
+    message.textContent = '正在读取用量…';
+    try {
+      const {today, zone, days, calendar_end} = await ctx.api('/deepseek/usage');
+      $('#ds-zone').textContent = '测试与生产合计 · 本机 ' + zone + ' · 按北京时间计价';
+      $('#ds-calendar').textContent = '节假日已更新至 ' + calendar_end + ' 年。';
+      const current = days.find(row => row.day === today) || {calls:0, tokens:0, cost:0, unpriced:0};
+      summary.replaceChildren();
+      for (const [label, value] of [['今日 Token', count(current.tokens)], ['今日预估费用', money(current)],
+                                    ['今日调用', count(current.calls) + ' 次']]) {
+        const item = document.createElement('div'), number = document.createElement('strong');
+        number.textContent = value;
+        item.append(label, number);
+        summary.append(item);
+      }
+      const rows = $('tbody');
+      rows.replaceChildren();
+      let unknown = 0;
+      for (const day of days) {
+        unknown += day.unpriced;
+        const tr = rows.insertRow();
+        for (const value of [day.day, count(day.calls), count(day.tokens), money(day)]) {
+          tr.insertCell().textContent = value;
+        }
+      }
+      history.hidden = !days.length;
+      message.textContent = !days.length ? '暂无记录。首次收到 DeepSeek 用量后，这里会显示每日明细。'
+        : unknown ? '* 有 ' + unknown + ' 次调用缺少计费信息，费用仅汇总可估算部分。' : '';
+    } catch {
+      summary.replaceChildren();
+      history.hidden = true;
+      message.textContent = '无法读取用量，请检查本机服务和目录权限后刷新。';
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.onclick = loadUsage;
   render(saved);
+  loadUsage();
   return () => {
+    loadUsage();
     if (!busy && !changed() && !replacing) return request('load');
   };
 }

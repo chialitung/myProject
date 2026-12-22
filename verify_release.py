@@ -15,20 +15,20 @@ ROOT = Path(__file__).resolve().parent
 # Deliberately exact: a new file, even under app/, is not automatically public.
 GROUPS = {
     "": """.gitattributes .gitignore LICENSE README.md RELEASE.md 交付清单.md
-           requirements.lock start-linux.sh start-windows.bat start_board.py update_core.py
+           requirements.lock requirements-vector.lock start-linux.sh start-windows.bat start_board.py update_core.py
            release-update.json make_update_manifest.py verify_release.py""",
-    "app/": "__init__.py __main__.py db_catalog.py db_health.py db_inspector.py deepseek_api.py deepseek_config.py layout.py main.py stakeholders.py platform_fs.py update_api.py",
+    "app/": "__init__.py __main__.py ai_api.py ai_sources.py ai_analysis.py ai_material.py ai_material_fields.py ai_retrieval.py ai_save.py background.py db_catalog.py db_health.py db_inspector.py deepseek_api.py deepseek_config.py deepseek_usage.py diagnostics.py environments.py http_policy.py knowledge_api.py knowledge_assets.py knowledge_chunking.py knowledge_index.py knowledge_models.py knowledge_retrieval.py knowledge_vector.py layout.py main.py platform_fs.py record_check.py record_check_api.py stakeholders.py update_api.py vector_client.py vector_worker.py",
     "app/api/": "__init__.py",
-    "app/db/": "__init__.py mapper.py",
-    "app/domain/": "__init__.py checks.py commands.py requirements.py",
+    "app/db/": "__init__.py daily.py mapper.py",
+    "app/domain/": "__init__.py checks.py commands.py requirement_export.py requirements.py",
     "app/legacy/": "__init__.py diff.py",
     "app/reminders/": "__init__.py __main__.py editor.py plans.py plan_runner.py rules.py runner.py smtp.py storage.py",
     "app/reports/": """__init__.py analysis.py api.py context.py domain.py ledger.py mail.py provider.py render.py slot_recovery.py source.py
                         weekly.html workspace.html workspace.js""",
     "app/static/": "board.html requirements.html settings.html",
-    "app/static/css/": """board.css requirements.css reports.css rich-text.css settings-data.css settings-database.css settings-deepseek.css settings-mail.css settings-plans.css settings-preferences.css
+    "app/static/css/": """analysis.css board.css record-check.css requirements.css reports.css rich-text.css settings-data.css settings-database.css settings-deepseek.css settings-mail.css settings-plans.css settings-preferences.css
                           settings-update.css settings.css theme.css ui.css""",
-    "app/static/js/": """board.js marked.js overlay.js preferences.js repository.js requirements.js rich-text.js tiptap.js settings-data.js
+    "app/static/js/": """analysis.js board.js marked.js overlay.js preferences.js quick_create.js record_check.js repository.js requirements.js rich-text.js tiptap.js settings-data.js
                          settings-database.js settings-deepseek.js settings-mail.js settings-stakeholders.js settings-plans.js settings-preferences.js settings-report-context.js settings-update.js settings.js theme.js""",
     "migrations/": "env.py",
     "migrations/versions/": "v001_board.py v002_requirements.py",
@@ -36,7 +36,8 @@ GROUPS = {
 FILES = {directory + name for directory, names in GROUPS.items() for name in names.split()}
 MANIFEST = "release-update.json"
 RUNTIME = {name for name in FILES if name.startswith(("app/", "migrations/"))} | {
-    "requirements.lock", "start-linux.sh", "start-windows.bat", "start_board.py", "update_core.py",
+    "requirements.lock", "requirements-vector.lock", "start-linux.sh", "start-windows.bat",
+    "start_board.py", "update_core.py",
 }
 IGNORE = "\n".join([
     "# Deny by default. Keep exact paths in sync with verify_release.py.",

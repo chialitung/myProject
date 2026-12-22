@@ -11,7 +11,7 @@ async function request(url, body, headers={}, raw=false) {
   const opts = {cache:'no-store',mode:'same-origin',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(120000)};
   if (body) Object.assign(opts,{method:'POST',body:JSON.stringify(body),
     headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,...headers}});
-  const response=await fetch(url,opts);
+  const response=await (globalThis.BoardFetch || fetch)(url,opts);
   if(!response.ok) {
     const error=await response.json().catch(()=>({}));
     const detail=error.error?.message || error.detail;

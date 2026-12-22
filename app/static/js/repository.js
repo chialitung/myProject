@@ -20,10 +20,10 @@ class BoardRepository {
     this.zone = '';
     this.nextIds = {};
   }
-  async request(path, { body, writeKey, baseRevision, boardKey, conditional, timeout = 20000 } = {}) {
+  async request(path, { body, writeKey, baseRevision, boardKey, conditional, binary = false, timeout = 20000 } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
-    const headers = {Accept: 'application/json'};
+    const headers = {Accept: binary ? '*/*' : 'application/json'};
     const method = body === undefined ? 'GET' : 'POST';
     if (method === 'POST') {
       headers['Content-Type'] = 'application/json';
@@ -40,13 +40,14 @@ class BoardRepository {
       headers['Idempotency-Key'] = writeKey;
     }
     try {
-      const res = await fetch(this.base + path, {
+      const res = await (globalThis.BoardFetch || fetch)(this.base + path, {
         method, headers, body, credentials: 'same-origin', mode:'same-origin',
         cache: 'no-store', redirect: 'error', signal:controller.signal
       });
       if (conditional && res.status === 304) {
         return {unchanged:true, csrf_token:res.headers.get('X-CSRF-Token')};
       }
+      if (binary && res.ok) return await res.blob();
       const payload = await res.json().catch(() => null);
       if (!res.ok) {
         const error = payload?.error || {};
@@ -361,6 +362,9 @@ function startBoard() {
         bind();
         $('main').inert = false;
         ready = true;
+        const params=new URLSearchParams(location.search);
+        const key=params.get('record');
+        if (/^(task|agenda|risk):[1-9]\d*$/.test(key)) openBoardRecord(key,0,params.get('progress'));
       }
       renderSyncStatus();
     } catch (err) {

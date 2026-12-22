@@ -11,6 +11,10 @@ from pathlib import Path
 
 WINDOWS = sys.platform == "win32"
 _REPARSE_POINT = 0x400
+ROOT = Path(__file__).resolve().parents[1]
+PROTECTED_TREE = (
+    ROOT.parent if (ROOT.parent / "项目进展看板.html").is_file() else ROOT
+)
 
 # Windows ACLs cannot be inferred from chmod, st_mode, or a directory name.
 # Use the system Windows PowerShell and the actual SID rather than localized names.

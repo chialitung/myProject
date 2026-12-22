@@ -7,9 +7,9 @@ from datetime import date
 from itertools import count
 
 from . import context as reporting_context
-from .domain import STAGES, day, plain
+from .domain import STAGES, day, is_milestone_stage, plain
 
-PROMPT_VERSION = "report-analysis-v12"
+PROMPT_VERSION = "report-analysis-v18"
 
 RULES = """你负责人才管理系统的产品设计和项目管理，代表本期汇报人向 CHRO 汇报。用业务负责人能直接理解的中文写两页周报。
 让读者看清本期取得了什么实质进展、对交付或业务有什么意义、下个阶段该防范或推动什么。只下证据支持的判断。
@@ -36,33 +36,33 @@ related 仅表明相关，progress 表明进展引用。completion 用于核对�
 按 sections 给出的可选主引用分组，先在每组内按重要性降序排序，再截取规定条数。只把直接依据放入 refs。
 items 最多9项，risks 最多2项。严禁用背景记录作主引用。每个非空组都必须覆盖，勿重复主引用。
 headline 是第二页主标题，限60字。先说最重要的管理判断；有明确依据且影响重大的决策、阻塞或交付风险优先，否则讲关键进展及价值，必要时带出下周最重要的交付。
-gantt_comment 是第一页甘特图摘要，限100字。省略主语，用动词写汇报者能推动的安排，并用不懂 IT 的业务负责人也能理解的话说清目的或后续条件。只写有依据的节点、偏差或依赖，不写泛建议、不复述标题或逐项念日期。
+gantt_comment 是第一页甘特图摘要，限100字。省略主语，用动词写汇报者能推动的安排，必须写明相关模块名称，并用不懂 IT 的业务负责人也能理解的话说清目的或后续条件。只写有依据的节点、偏差或依赖，不写泛建议、不复述标题或逐项念日期。
 两句互相补充。只有局部证据就写具体节点，不笼统宣布项目正常或延期。
 items 按业务成果归纳，优先保留影响业务使用、验收、上线或关键决策的变化。按 group 0上周、1本周、2下周排列。
-每周按独立成果数选择：无成果留空，只有一项只写一项，有两项以上选两至三项，重要的在前。不为凑数重复或编造。
+每周按独立成果数选择：无成果留空，只有一项只写一项，有两项选两项，有三项及以上选三项，重要的在前。不为凑数重复或编造。
 同一周内，parent 相同的进展及其主记录、completion 关联的事项与补录工作，分别只算一项成果。跨周可分别写各周变化。
 上周保留对本周有意义的结果、未解决的影响。本周写已确认的变化及意义，只有计划就写交付目标或判断条件。下周写具体成果、验收或决策目标、已知前置条件及避险措施，只写有依据的内容。
 title 用具体业务对象和动作组成短语，限24字。detail 限80字，不复述标题、日期和状态。不要求每项都写完整叙事；证据只支持部分结论时，写具体可确认的内容。
 risks 只选已登记风险，group 为 open、resolved 的每个非空组各选最重要的1项。summary 写问题和影响，action 写措施或建议。
 已解决项写可确认的解决依据和影响，不能把原计划措施写成结果。两字段各限80字。
-potential 只写最值得提前干预的1条未登记风险，限80字。写清信号、受影响的节点和针对性的预防建议，用“可能”或“若”限定推断。
-不得重复任何已登记风险，包括未入选的风险。没有额外证据则填 null。
+potential 固定为 null，不在周报中写潜在风险或待核实推断。
 
 【交付前核对】
-用短句和具体动词，把技术现象转为有依据的业务影响。删去会议过程、术语堆叠和“持续推进”“整体可控”等空话。
+用短句和具体动词，把技术现象转为有依据的业务影响。删去会议过程、术语堆叠和“持续推进”“整体可控”等空话。按【把话写顺】自查：删去对举句、公文套话、空泛意义和多余的句尾目的，长句拆短，读一遍确认每句都能一口气读懂。
+三周内的 Go-Live 等里程碑必须写入对应周 items；三周外里程碑已在甘特图展示，不强制写入正文。
 例如仅记录“测评结果回传失败，正在查”，可写“本期记录显示测评结果回传异常”。无依据时不得扩写为上线延期。
 事实、计划和建议分别表述。甘特摘要用具体的动作开头；风险等其他栏目提出建议时用“建议”引出。不补造业务收益、原因、数字、时限、承诺或结论。
-只有主记录状态为 done 或 resolved、归组有效且无 review 冲突，才可写相应工作已完成或风险已解决。
-进展、计划、测试启动都不能证明交付。冲突处写待确认。正文不得含姓名、联系方式、具体日期、人员编号或记录编号。
+只有主记录状态为 done 或 resolved、归组有效且无 review 冲突，才可写相应工作已完成或风险已解决。已标记完成或解决的记录缺少实际完成日期时，按计划完成日期归周和表述，不写待确认或缺少实际完成日。
+进展、计划、测试启动都不能证明交付。其他状态或日期冲突处写待确认。正文不得含姓名、联系方式、具体日期、人员编号或记录编号。
 每段 refs 至少列一条直接支持该段的 records.ref，完整且去重。items 和 risks 的 ref 是主依据，必须在本条 refs 内，不能重复入选。
 group=null 只能作背景。人员编号不得作为证据。无对应条目时数组留空。严格沿用以下结构，所有示例文字和编号都必须按本次输入替换。
 {"headline":{"text":"验收口径已明确，业务验收仍需核对接口返回结果","refs":["T01","T02","T03"]},
-"gantt_comment":{"text":"核对数据传递过程中出现的问题，确认需要重新检查的内容，为业务验收做好准备。","refs":["T02","T03"]},
+"gantt_comment":{"text":"核对数据返回的差异，确认接口模块需要重查的内容，再验证业务流程。","refs":["T02","T03"]},
 "items":[{"ref":"T01","refs":["T01","A01"],"title":"明确验收范围","detail":"评审确定了业务验收口径"},
 {"ref":"T02","refs":["T02"],"title":"核对接口数据","detail":"联调返回结果仍有差异，原因待确认"},
 {"ref":"T03","refs":["T03","T02"],"title":"验证业务流程","detail":"计划在接口复测后，按评审口径核对业务数据"}],
 "risks":[{"ref":"R01","refs":["R01"],"summary":"联调环境尚未就绪","action":"计划试用备用环境"}],
-"potential":{"text":"接口返回差异可能影响业务验收，建议由测试人员复核异常样本","refs":["T02","T03"]}}"""
+"potential":null}"""
 
 DECISION_REQUEST = re.compile(r"(?:待|需要?|请)\s*由?\s*(?:CHRO|管理层)?\s*决策|拍板", re.I)
 CONTACT = re.compile(
@@ -102,13 +102,37 @@ def prepare(facts, data, people=(), profile=None):
     cutoff = min(today, day(facts["report_date"]))
     candidates = {c["ref"]: c for c in facts["candidates"]}
     modules = {m["id"]: m["name"] for m in data.get("modules", [])}
+    module_names = {m["id"]: plain(m.get("name")) or "未命名模块" for m in data.get("modules", [])}
     stages = sorted(data.get("stages", []), key=lambda r: (r.get("seq") or 0, r["id"]))
+    stage_by_id = {s["id"]: s for s in stages}
     stage_refs = {s["id"]: f"S{i:02d}" for i, s in enumerate(stages, 1)}
     stage_names = {
         s["id"]: " · ".join(filter(None, (modules.get(s.get("moduleId")),
             s.get("name") or STAGES.get(s.get("stageKey"), ("", ""))[0])))
         for s in stages
     }
+
+    def location(rec):
+        stage = rec if "stageKey" in rec else stage_by_id.get(rec.get("stageId"), {})
+        stage = stage or {}
+        module_id = stage.get("moduleId") or rec.get("moduleId")
+        return {
+            "module": module_names.get(module_id, "") if module_id is not None else "",
+            "stage": STAGES.get(stage.get("stageKey"), ("", ""))[0],
+        }
+
+    def target(rec, dates):
+        complete = rec.get("status") in ("done", "resolved")
+        keys = (
+            ("actualDate", "actualEnd", "doneDate", "resolvedAt", "planEnd", "dueDate", "due")
+            if complete else ("dueDate", "planEnd", "due", "planStart")
+        )
+        dt = next((dates[key] for key in keys if dates.get(key)), None)
+        return {
+            "target_date": str(dt) if dt else "",
+            "target_label": "完成日期" if complete else "计划完成日期",
+        }
+
     groups = (
         ("stage", stages),
         ("task", data.get("tasks", [])),
@@ -157,6 +181,8 @@ def prepare(facts, data, people=(), profile=None):
                 "group": group,
                 "overdue": False,
                 "review": "",
+                **location(r),
+                **target(r, dates),
             }
         )
         return ref, group
@@ -185,7 +211,11 @@ def prepare(facts, data, people=(), profile=None):
             progress.sort(key=lambda item: item[:2])
             finish = dates.get("planEnd") or dates.get("dueDate")
             spans = dates.get("planStart", end) < start and finish and finish > end
-            if not (c or in_range or progress or spans):
+            milestone = kind == "stage" and is_milestone_stage(r)
+            if not (
+                c or in_range or progress or spans
+                or (milestone and dates.get("planEnd") and dates["planEnd"] >= start)
+            ):
                 continue
             source = stage_names.get(r.get("stageId")) or modules.get(r.get("moduleId"), "")
             title = (stage_names[r["id"]] if kind == "stage" else r.get("title")) or "未命名"
@@ -220,6 +250,8 @@ def prepare(facts, data, people=(), profile=None):
                 row["isRisk"] = True
             if kind == "stage":
                 row.update(estimated=bool(r.get("isEstimated")), percent=r.get("progress"))
+                if milestone:
+                    row["milestone"] = True
             if kind == "agenda":
                 row["type"] = r.get("type")
             records.append(row)
@@ -247,6 +279,8 @@ def prepare(facts, data, people=(), profile=None):
                         "group": row["group"],
                         "overdue": False,
                         "review": "",
+                        **location(r),
+                        **target(r, dates),
                     }
                 )
             elif (
@@ -356,7 +390,10 @@ def timing_metadata(evidence, refs=None):
         if refs is not None and ref not in refs:
             continue
         kind, group, status = record["kind"], record["group"], record.get("status")
-        actual = day((record.get("dates") or {}).get(ACTUAL_DATE.get(kind, "")))
+        dates = record.get("dates") or {}
+        actual = day(dates.get(ACTUAL_DATE.get(kind, "")))
+        if actual is None and kind == "stage" and status == "done" and not record.get("review"):
+            actual = day(dates.get("planEnd"))
         expected = "resolved" if kind == "risk" else "done"
         correct_group = group == "resolved" if kind == "risk" else group in (0, 1, 2)
         if type(group) is int and 0 <= group < len(weeks) and actual:
@@ -406,7 +443,7 @@ def quantity_plan(evidence):
         outcomes[ref] = (key, root)  # Separate weeks may describe separate advances.
     limits = {}
     for key, roots in buckets.items():
-        low, high = (1, 1) if key in ("open", "resolved") else (2, 3)
+        low, high = (1, 1) if key in ("open", "resolved") else (3, 3)
         limits[key] = {"min": min(low, len(roots)), "max": min(high, len(roots))}
     return limits, outcomes
 
@@ -574,15 +611,28 @@ def accept(raw, evidence, unique, *, strict=False, partial=False, for_selection=
             counts[group] += 1
             draft[name].append({"ref": ref, **validate(part, ref, limits, entry=True, path=path)})
     if strict:
+        required_milestones = {}
+        for row in rows.values():
+            if row.get("milestone") and row["kind"] == "stage" and row.get("group") in (0, 1, 2):
+                required_milestones.setdefault(str(row["group"]), set()).add(row["ref"])
+        for group, milestone_refs in required_milestones.items():
+            cited_refs = set()
+            for entry in draft["items"]:
+                if str(rows[entry["ref"]]["group"]) == group:
+                    cited_refs.update(cited.get(entry["ref"], ()))
+            if not milestone_refs & cited_refs:
+                raise ValueError("missing milestone")
         if any(counts[key] < quota["min"] for key, quota in quotas.items()):
             raise ValueError("under quota")
     elif not partial:
         for group in {r["group"] for r in rows.values()} - {None}:
             if not counts[group]:
                 raise ValueError("missing section")
-    if answer["potential"] is not None:
+    if answer["potential"] is not None and not strict:
         text = validate(answer["potential"], "potential", {"text": 80})["text"]
         if not re.search("可能|若|或将|恐|或影响|待核实", text):
             raise ValueError("unqualified inference")
+        if any(rows[ref]["kind"] == "risk" for ref in cited["potential"]):
+            raise ValueError("potential risk")
         draft["potential"] = text
     return draft, cited

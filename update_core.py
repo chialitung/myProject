@@ -37,7 +37,7 @@ MAX_MANIFEST = 256 * 1024
 MAX_FILE = 8 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
 PROTECTED = {"start_board.py", "start-windows.bat", "start-linux.sh", "requirements.lock",
-             "update_core.py", "app/__main__.py"}
+             "requirements-vector.lock", "update_core.py", "app/__main__.py"}
 VERSION = re.compile(r"(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}", re.ASCII)
 DEVICE = re.compile(r"(?i:con|prn|aux|nul|com[0-9]|lpt[0-9])")
 PART = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_-]{0,79}")

@@ -31,6 +31,10 @@
       <h1>配置中心</h1>
     </div>
     <bdi id="settings-project">项目进展看板</bdi>
+    <div id="environment-switch" role="group" aria-label="数据库环境">
+      <button type="button" data-environment="production" aria-pressed="false" disabled>生产环境</button>
+      <button type="button" data-environment="test" aria-pressed="false" disabled>测试环境</button>
+    </div>
     <a href="/" id="back-to-board">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       返回看板
@@ -81,7 +85,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm8-2v6m-3-3h6m-2 11v5m-2.5-2.5h5"/></svg>
           <span>DeepSeek</span>
         </a>
-        <a href="#data" data-description="看板使用本机数据库，不回写原 JSON。导出仅包含已保存的看板数据，邮件配置和历史周报不在其中。JSON 无法替代整库备份。导入文件上限为 8 MiB，预检只读取文件，确认后才写入数据库。">
+        <a href="#data" data-description="看板使用本机数据库，不回写原 JSON。导出仅包含已保存的看板数据，邮件配置和历史周报不在其中。JSON 无法替代整库备份。导入文件上限为 8 MiB，预检只读取文件，确认后才写入数据库。知识索引保存在本机私有目录，清理索引不影响业务数据。">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14c0 4 17 4 17 0V5M3.5 12c0 4 17 4 17 0"/></svg>
           <span>数据管理</span>
         </a>

@@ -31,3 +31,23 @@
   #deepseek dialog{padding:16px}
 }
 #deepseek .ds-fields>p{grid-column:1/-1}
+#ds-usage-title{font-size:16px;margin:0}
+#ds-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;
+  background:var(--theme-accent-wash);border-radius:8px;color:var(--text-2);font-size:12px}
+#ds-summary:empty,#ds-message:empty{display:none}
+#ds-summary strong{display:block;margin-top:4px;color:var(--text);font-size:20px;overflow-wrap:anywhere}
+#ds-summary,#deepseek table{font-variant-numeric:tabular-nums}
+#deepseek .ds-history{max-height:288px;overflow:auto}
+#deepseek table{width:100%;border-spacing:0;font-size:13px;white-space:nowrap}
+#deepseek :is(th,td){padding:9px 6px;text-align:right;border-bottom:1px solid var(--line-soft)}
+#deepseek th{position:sticky;top:0;background:var(--card);color:var(--text-2);font-weight:550}
+#deepseek :is(th,td):first-child{text-align:left}
+#deepseek summary{cursor:pointer}
+#deepseek details p{margin:6px 0 0}
+@media(max-width:540px){
+  #ds-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
+  #ds-summary strong{font-size:16px}
+  #ds-summary div:last-child{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+  #ds-summary div:last-child strong{margin:0;font-size:13px}
+  #deepseek :is(th,td){padding:8px 3px;font-size:12px}
+}
