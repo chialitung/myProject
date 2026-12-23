@@ -1,0 +1,21 @@
+{
+  "precheck_polish_ok": {
+    "purpose": "precheck_deep",
+    "user_payload": {
+      "kind": "task",
+      "candidate": {
+        "title": "优化列表页加载速度",
+        "detail": "优化首页列表加载速度"
+      },
+      "local_issues": [],
+      "similar_records": []
+    },
+    "response": {
+      "verdict": "ok",
+      "findings": []
+    }
+  },
+  "_meta": {
+    "note": "key=d92f088284df42231d41ca16b4e43f55498c9759e8cda35fff89cad87c68d33e"
+  }
+}

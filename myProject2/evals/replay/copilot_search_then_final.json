@@ -1,0 +1,27 @@
+{
+  "copilot_search_then_final": {
+    "purpose": "copilot_chat",
+    "user_payload": {
+      "message": "查询支付风险",
+      "history": [],
+      "tool_history": [],
+      "round": 1,
+      "max_rounds": 5
+    },
+    "response": {
+      "tool_calls": [
+        {
+          "tool": "search_records",
+          "args": {
+            "query": "支付",
+            "kind": "risk",
+            "limit": 5
+          }
+        }
+      ]
+    }
+  },
+  "_meta": {
+    "note": "key=04ae59fec4212eb7bf9bf4069cda385ed15c7b5a875a8a96e783934ef4c11c00"
+  }
+}

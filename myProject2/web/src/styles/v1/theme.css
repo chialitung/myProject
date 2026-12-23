@@ -1,0 +1,112 @@
+/* Shared chrome, not business status. Default is the board's original teal.
+   Opt in to these tokens in each surface; no blanket repaint of archived documents. */
+:root {
+  --theme-primary:#006D68;
+  --theme-primary-hover:#005653;
+  --theme-primary-text:#005653;
+  --theme-accent-soft:#ECF7F5;
+  --theme-accent-strong:#D8EFEB;
+  --theme-accent-wash:#F6FBFA;
+  --theme-accent-border:#A8C7C7;
+  --theme-focus:#1782AC;
+  --theme-ink:#103D46;
+  --theme-body-text:#162E37;
+  --theme-secondary:#485F69;
+  --theme-muted:#546B74;
+  --theme-bg:#F1F5F6;
+  --theme-paper:#FFFFFF;
+  --theme-neutral:#F2F6F6;
+  --theme-line:#DBE4E6;
+  --theme-line-soft:#EAF0F1;
+  --theme-control:#A8C7C7;
+  --theme-rgb:0,109,104;
+  --theme-ink-rgb:16,61,70;
+  --theme-on-dark:#D3E8E7;
+  --theme-focus-on-dark:#83E4D1;
+  --theme-rule:#47B496;
+}
+/* Ink on warm paper. Reserve the brand for actions & position, not data severity. */
+:root[data-theme="cranberry"] {
+  --theme-primary:#D31145;
+  --theme-primary-hover:#B20E3C;
+  --theme-primary-text:#AF103B;
+  --theme-accent-soft:#FCF1F3;
+  --theme-accent-strong:#F7DDE4;
+  --theme-accent-wash:#FAFAF8;
+  --theme-accent-border:#E8BCC7;
+  --theme-focus:#B31140;
+  --theme-ink:#20262E;
+  --theme-body-text:var(--theme-ink);
+  --theme-secondary:#515B66;
+  --theme-muted:#626B75;
+  --theme-bg:#F6F6F4;
+  --theme-paper:#FFFFFF;
+  --theme-neutral:#F2F3F3;
+  --theme-line:#E3E4E3;
+  --theme-line-soft:#EEEFEF;
+  --theme-control:#CCD0D4;
+  --theme-rgb:211,17,69;
+  --theme-ink-rgb:32,38,46;
+  --theme-on-dark:#E4E7EC;
+  --theme-focus-on-dark:#FFC6D4;
+  --theme-rule:var(--theme-primary);
+  /* Muted minerals: each solid swatch and its translucent stripes carry white text. */
+  --theme-stage-product:#486287;
+  --theme-stage-ui:#6C5987;
+  --theme-stage-fs:#80566F;
+  --theme-stage-dev:#286966;
+  --theme-stage-st:#805F35;
+  --theme-stage-uat:#364354;
+  --theme-stage-deploy:#496B4C;
+}
+:root[data-theme="cranberry"] { accent-color:var(--theme-primary) }
+@media (forced-colors:none) {
+  :root[data-theme="cranberry"] ::selection { color:white; background:var(--theme-primary) }
+}
+/* Shared acrylic chrome: 88%–94% light surfaces and 12–16px blur. Ink-derived borders,
+   shadows and backdrops follow each theme's --theme-ink-rgb; status colors stay fixed. */
+:root {
+  --theme-glass-bg:rgba(255,255,255,.90);
+  --theme-glass-strong:rgba(255,255,255,.94);
+  --theme-glass-subtle:rgba(255,255,255,.88);
+  --theme-glass-solid:#FFFFFF;
+  --theme-glass-border:rgba(var(--theme-ink-rgb),.10);
+  --theme-glass-line:rgba(var(--theme-ink-rgb),.08);
+  --theme-glass-highlight:rgba(255,255,255,.75);
+  --theme-glass-tint:rgba(var(--theme-rgb),.05);
+  --theme-blur-sm:12px;
+  --theme-blur-md:14px;
+  --theme-blur-lg:16px;
+  --theme-blur:var(--theme-blur-md);
+  --theme-shadow-sm:0 1px 3px rgba(var(--theme-ink-rgb),.06);
+  --theme-shadow-md:0 6px 20px rgba(var(--theme-ink-rgb),.09);
+  --theme-shadow-lg:0 18px 48px rgba(var(--theme-ink-rgb),.14);
+  --theme-shadow-drawer:-8px 0 32px rgba(var(--theme-ink-rgb),.12);
+  --theme-backdrop:rgba(var(--theme-ink-rgb),.30);
+  --theme-z-sticky:10;
+  --theme-z-popover:30;
+  --theme-z-tooltip:50;
+  --theme-z-backdrop:60;
+  --theme-z-drawer:61;
+  --theme-z-dialog:80;
+  --theme-z-toast:1000;
+  --theme-duration-fast:120ms;
+  --theme-duration-base:180ms;
+  --theme-duration-exit:140ms;
+  --theme-duration-toast:160ms;
+  --theme-duration-slow:260ms;
+  --theme-ease-standard:cubic-bezier(.2,.7,.2,1);
+  --theme-ease-out:cubic-bezier(.16,1,.3,1);
+  --theme-ease-in:cubic-bezier(.4,0,1,1);
+  --theme-transition:var(--theme-duration-base) var(--theme-ease-standard);
+}
+
+/* Keep the active test database visible on every working surface. */
+html[data-environment=test] :is(.board-state,.site-header h1,.heading h1)::before {
+  content:"测试环境";display:inline-block;margin-right:6px;padding:2px 7px;border-radius:5px;
+  font:600 12px/1.5 system-ui;background:var(--theme-accent-strong);color:var(--theme-primary-text);
+}
+#environment-warning {
+  position:sticky;top:0;z-index:10000;padding:9px 14px;background:var(--theme-primary);
+  color:white;font-size:14px;text-align:center;
+}

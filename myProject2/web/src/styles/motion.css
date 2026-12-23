@@ -1,0 +1,93 @@
+:root {
+  --motion-instant: 80ms;
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+  --motion-slide: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes skeleton-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+@keyframes highlight-fade {
+  from { background-color: var(--accent-soft); }
+  to { background-color: transparent; }
+}
+
+.drawer-overlay-enter-active {
+  transition: opacity 160ms var(--ease-standard);
+}
+
+.drawer-overlay-leave-active {
+  transition: opacity 160ms var(--ease-exit);
+}
+
+.drawer-overlay-enter-from,
+.drawer-overlay-leave-to {
+  opacity: 0;
+}
+
+.drawer-panel-enter-active {
+  transition: transform var(--motion-base) var(--ease-enter), opacity var(--motion-base) var(--ease-enter);
+}
+
+.drawer-panel-leave-active {
+  transition: transform 160ms var(--ease-exit), opacity 160ms var(--ease-exit);
+}
+
+.drawer-panel-enter-from {
+  transform: translateX(16px);
+  opacity: 0;
+}
+
+.drawer-panel-leave-to {
+  transform: translateX(12px);
+  opacity: 0;
+}
+
+.drawer-panel--stacked-under {
+  transform: translateX(-8px) scale(0.985);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.flip-move {
+  transition: transform 180ms var(--ease-standard);
+}
+
+.flash-new {
+  animation: highlight-fade 600ms var(--ease-standard);
+}
+
+.skeleton-breathe {
+  animation: skeleton-breathe 1.4s var(--ease-standard) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .drawer-panel-enter-from,
+  .drawer-panel-leave-to,
+  .drawer-panel--stacked-under,
+  .flip-move {
+    transform: none !important;
+  }
+
+  .skeleton-breathe {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+}

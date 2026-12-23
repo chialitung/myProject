@@ -1,0 +1,39 @@
+{
+  "name": "tm-board2-web",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build",
+    "build:vite": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@floating-ui/vue": "^1.1.6",
+    "@tanstack/vue-virtual": "^3.13.0",
+    "@tiptap/extension-link": "^2.11.5",
+    "@tiptap/starter-kit": "^2.11.5",
+    "@tiptap/vue-3": "^2.11.5",
+    "@vueuse/core": "^13.1.0",
+    "d3-force": "^3.0.0",
+    "dompurify": "^3.2.5",
+    "marked": "^15.0.7",
+    "pinia": "^2.3.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/d3-force": "^3.0.10",
+    "@types/dompurify": "^3.0.5",
+    "@types/node": "^22.13.0",
+    "@vitejs/plugin-vue": "^5.2.3",
+    "@vue/test-utils": "^2.4.6",
+    "axe-core": "^4.10.3",
+    "happy-dom": "^17.6.3",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.5",
+    "vitest": "^3.1.1",
+    "vue-tsc": "^2.2.8"
+  }
+}

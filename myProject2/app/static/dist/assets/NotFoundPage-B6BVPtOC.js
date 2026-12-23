@@ -1,0 +1,1 @@
+import{d as n,k as s,u as o,_ as a,l as r,o as u}from"./index-p6lO7uWT.js";const l=n({__name:"NotFoundPage",setup(_){const t=r();return(c,e)=>(u(),s(o(a),{title:"页面不存在","action-label":"返回工作台",onAction:e[0]||(e[0]=p=>o(t).push("/"))}))}});export{l as default};

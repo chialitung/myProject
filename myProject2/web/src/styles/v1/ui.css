@@ -1,0 +1,254 @@
+/* Shared base components and frosted-acrylic utilities.
+   Load after theme.css and before surface CSS: :where() defaults yield to business rules.
+   Glass belongs to floating chrome (masks, dialogs, drawers, toasts, toolbars), never dense content areas. */
+
+/* Opt-in acrylic utilities. */
+.ui-glass {
+  background:var(--theme-glass-bg);
+  border:1px solid var(--theme-glass-border);
+  box-shadow:var(--theme-shadow-md),inset 0 1px 0 var(--theme-glass-highlight);
+}
+.ui-glass-strong {
+  background:var(--theme-glass-strong);
+  border:1px solid var(--theme-glass-border);
+  box-shadow:var(--theme-shadow-lg),inset 0 1px 0 var(--theme-glass-highlight);
+}
+.ui-glass-subtle {
+  background:var(--theme-glass-subtle);
+  border:1px solid var(--theme-glass-border);
+  box-shadow:var(--theme-shadow-sm),inset 0 1px 0 var(--theme-glass-highlight);
+}
+.ui-backdrop { background:var(--theme-backdrop); }
+
+/* Buttons: shared interaction timing and variants without fixing business sizes. */
+:where(button,.btn) {
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color var(--theme-duration-fast) var(--theme-ease-standard),
+    border-color var(--theme-duration-fast) var(--theme-ease-standard),
+    color var(--theme-duration-fast) var(--theme-ease-standard),
+    box-shadow var(--theme-duration-fast) var(--theme-ease-standard),
+    opacity var(--theme-duration-fast) var(--theme-ease-standard);
+}
+:where(.btn) {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:7px 14px;border:1px solid var(--theme-line);border-radius:8px;
+  background:var(--theme-paper);color:var(--theme-body-text);
+  font:inherit;font-size:13px;font-weight:550;line-height:1.45;
+  text-decoration:none;text-align:center;cursor:pointer;
+}
+:where(.btn:hover:not(:disabled)) {
+  border-color:var(--theme-accent-border);background:var(--theme-accent-soft);color:var(--theme-primary-text);
+}
+:where(.btn.primary) { background:var(--theme-primary);border-color:var(--theme-primary);color:#fff; }
+:where(.btn.primary:hover:not(:disabled)) {
+  background:var(--theme-primary-hover);border-color:var(--theme-primary-hover);color:#fff;
+}
+:where(.btn.ghost) { background:transparent; }
+:where(.btn.danger) { color:var(--danger,#b12f39); }
+:where(button:disabled,.btn:disabled) { cursor:not-allowed;opacity:.55; }
+
+/* Shared SVG mask keeps the wand in the active palette, including offline builds. */
+button.ai-wand[data-ai-tip] {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-width:32px;min-height:32px;padding:0;border:0;border-radius:8px;
+  background:transparent;color:var(--theme-primary);font-size:13px;white-space:nowrap;
+}
+.ai-wand:not([aria-busy=true])::before {
+  content:"";width:20px;height:20px;background:currentColor;pointer-events:none;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M2 18.45 16.65 3.8Q17.35 3.1 18.05 3.8L20.2 5.95Q20.9 6.65 20.2 7.35L5.55 22Q4.85 22.7 4.15 22L2 19.85Q1.3 19.15 2 18.45ZM14.1 8.7l1.2 1.2 3.25-3.25-1.2-1.2Z M8 3.65 8.8 6 11.15 6.8 8.8 7.6 8 9.95 7.2 7.6 4.85 6.8 7.2 6Z M4.05 2.6 4.53 4.04 5.97 4.52 4.53 5 4.05 6.44 3.57 5 2.13 4.52 3.57 4.04Z M11.95 2.6 12.43 4.04 13.87 4.52 12.43 5 11.95 6.44 11.47 5 10.03 4.52 11.47 4.04Z M20.2 10.55 20.9 12.65 23 13.35 20.9 14.05 20.2 16.15 19.5 14.05 17.4 13.35 19.5 12.65Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+button.ai-wand:enabled:is(:hover,:focus-visible) {
+  background:var(--theme-accent-soft);color:var(--theme-primary-hover);
+}
+.ai-wand:enabled:is(:hover,:focus-visible)::after {
+  content:attr(data-ai-tip);position:absolute;right:calc(100% + 6px);z-index:var(--theme-z-tooltip);
+  background:var(--theme-ink);color:var(--theme-paper);border-radius:6px;padding:4px 8px;
+  font:500 12px/1.5 system-ui,sans-serif;white-space:nowrap;pointer-events:none;
+}
+@media (max-width:767px),(pointer:coarse) {
+  button.ai-wand[data-ai-tip]{min-width:44px;min-height:44px}
+}
+@media (forced-colors:active) {
+  .ai-wand::before{forced-color-adjust:none;background:ButtonText}
+}
+
+/* Inputs: shared control surface and accent; business CSS owns density and sizing. */
+:where(input,select,textarea) {
+  font:inherit;color:var(--theme-body-text);
+  transition:border-color var(--theme-duration-fast) var(--theme-ease-standard),
+    box-shadow var(--theme-duration-fast) var(--theme-ease-standard),
+    background-color var(--theme-duration-fast) var(--theme-ease-standard);
+}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),select,textarea) {
+  background:var(--theme-paper);border:1px solid var(--theme-control);border-radius:8px;
+}
+:where(textarea) { resize:vertical; }
+:where(input:is([type=checkbox],[type=radio])) { accent-color:var(--theme-primary); }
+
+/* Focus ring: visible in both palettes, never conveyed by color alone. */
+:where(:focus-visible) { outline:3px solid var(--theme-focus);outline-offset:2px; }
+
+/* Cards: glass by default for unstyled surfaces; board/settings keep their pinned card tokens. */
+:where(.card,.ui-card) {
+  min-width:0;background:var(--theme-glass-bg);
+  border:1px solid var(--theme-glass-border);border-radius:14px;box-shadow:var(--theme-shadow-sm);
+}
+
+/* Toasts: transient status chrome above drawers and dialogs. */
+:where(.toast,#settings-toast,.ui-toast) {
+  border:1px solid var(--theme-glass-border);border-radius:10px;
+  background:var(--theme-glass-strong);color:var(--theme-body-text);
+  box-shadow:var(--theme-shadow-lg),inset 0 1px 0 var(--theme-glass-highlight);overflow-wrap:anywhere;
+  opacity:0;
+  transition:opacity var(--theme-duration-exit) var(--theme-ease-in),
+    transform var(--theme-duration-exit) var(--theme-ease-in),
+    background-color var(--theme-duration-fast) var(--theme-ease-standard);
+}
+:where(.toast.show,#settings-toast.show,.ui-toast.show) {
+  opacity:1;
+  transition-duration:var(--theme-duration-toast);
+  transition-timing-function:var(--theme-ease-out);
+}
+@starting-style {
+  :where(.toast.show,#settings-toast.show,.ui-toast.show) { opacity:0; }
+}
+
+/* Backdrops and masks: dim and softly blur the page behind modal layers. */
+:where(.drawer-mask,.ui-backdrop) { background:var(--theme-backdrop); }
+:where(dialog)::backdrop {
+  background:var(--theme-backdrop);opacity:1;
+  transition:opacity var(--theme-duration-exit) var(--theme-ease-in);
+  transition:opacity var(--theme-duration-exit) var(--theme-ease-in),
+    overlay var(--theme-duration-exit) allow-discrete,
+    display var(--theme-duration-exit) allow-discrete;
+}
+:where(dialog[open])::backdrop {
+  transition-duration:var(--theme-duration-base);
+  transition-timing-function:var(--theme-ease-out);
+}
+:where(dialog:not([open]))::backdrop { opacity:0; }
+@starting-style {
+  :where(dialog[open])::backdrop { opacity:0; }
+}
+
+/* Drawer headers and footers: pinned chrome around an unblurred scrolling body. */
+:where(.dr-head,.mp-head,#db-health>header,.ui-drawer-head),
+:where(.dr-footer,.mp-foot,#db-health>footer,.ui-drawer-foot) {
+  flex-shrink:0;border-color:var(--theme-glass-line);
+}
+:where(#workspace .dr-scroll>.dr-head,.ws-nav-bar,.mp-head,#db-health>header,
+  .dr-footer,.mp-foot,#db-health>footer,.ui-drawer-head,.ui-drawer-foot) {
+  background:var(--theme-glass-strong);
+}
+
+/* Dialogs: elevated acrylic surface; native close() animates out without delaying state or focus. */
+:where(dialog,.board-dialog,.ui-dialog) {
+  color:var(--theme-body-text);background:var(--theme-glass-strong);
+  border:1px solid var(--theme-glass-border);border-radius:12px;
+  box-shadow:var(--theme-shadow-lg),inset 0 1px 0 var(--theme-glass-highlight);
+}
+:where(dialog) {
+  opacity:1;transform:none;
+  transition:opacity var(--theme-duration-exit) var(--theme-ease-in),
+    transform var(--theme-duration-exit) var(--theme-ease-in);
+  transition:opacity var(--theme-duration-exit) var(--theme-ease-in),
+    transform var(--theme-duration-exit) var(--theme-ease-in),
+    overlay var(--theme-duration-exit) allow-discrete,
+    display var(--theme-duration-exit) allow-discrete;
+}
+:where(dialog[open]) {
+  transition-duration:var(--theme-duration-base);
+  transition-timing-function:var(--theme-ease-out);
+}
+:where(dialog:not([open])) { opacity:0;pointer-events:none; }
+:where(dialog.mp-drawer:not([open]),dialog#db-health:not([open])) { transform:translateX(20px); }
+:where(dialog:not(.mp-drawer):not(#db-health):not([open])) { transform:translateY(6px) scale(.99); }
+@starting-style {
+  :where(dialog[open]) { opacity:0; }
+  :where(dialog.mp-drawer[open],dialog#db-health[open]) { transform:translateX(20px); }
+  :where(dialog:not(.mp-drawer):not(#db-health)[open]) { transform:translateY(8px) scale(.985); }
+}
+
+/* Tool menus and popovers. */
+:where(.action-panel,.gantt-actions,.more-pop,.mp-task p,.ui-menu) {
+  background:var(--theme-glass-strong);border-color:var(--theme-glass-border);
+  box-shadow:var(--theme-shadow-md),inset 0 1px 0 var(--theme-glass-highlight);
+}
+:where(.action-panel:not([hidden]),.gantt-actions:not([hidden]),.more-menu[open]>.more-pop) {
+  animation:ui-menu-in var(--theme-duration-base) var(--theme-ease-out);
+}
+.action-panel.is-exiting,.gantt-actions.is-exiting {
+  pointer-events:none;
+  animation:ui-menu-out var(--theme-duration-exit) var(--theme-ease-in) forwards;
+}
+@keyframes ui-menu-in {
+  from { opacity:0;transform:translateY(-4px) scale(.985); }
+  to { opacity:1;transform:none; }
+}
+@keyframes ui-menu-out {
+  from { opacity:1;transform:none; }
+  to { opacity:0;transform:translateY(-4px) scale(.985); }
+}
+@keyframes ui-tip-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .ui-glass { -webkit-backdrop-filter:blur(var(--theme-blur));backdrop-filter:blur(var(--theme-blur)); }
+  .ui-glass-strong { -webkit-backdrop-filter:blur(var(--theme-blur-lg));backdrop-filter:blur(var(--theme-blur-lg)); }
+  .ui-glass-subtle { -webkit-backdrop-filter:blur(var(--theme-blur-sm));backdrop-filter:blur(var(--theme-blur-sm)); }
+  :where(.drawer-mask.show,.ui-backdrop),
+  :where(dialog[open])::backdrop,
+  :where(.toast.show,#settings-toast.show,.ui-toast.show),
+  :where(#workspace .dr-scroll>.dr-head,.ws-nav-bar,.mp-head,#db-health>header,
+    .dr-footer,.mp-foot,#db-health>footer,.ui-drawer-head,.ui-drawer-foot),
+  :where(.action-panel,.gantt-actions,.more-pop,.contact-options,.mp-task p,.ui-menu),
+  :where(.board-actions) {
+    -webkit-backdrop-filter:blur(var(--theme-blur-sm));
+    backdrop-filter:blur(var(--theme-blur-sm));
+  }
+  :where(dialog[open],.ui-dialog[open]) {
+    -webkit-backdrop-filter:blur(var(--theme-blur-lg));
+    backdrop-filter:blur(var(--theme-blur-lg));
+  }
+}
+
+/* Without backdrop-filter, use fully opaque paper so foreground text never sits on visual noise. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .ui-glass,.ui-glass-strong,.ui-glass-subtle,
+  :where(.card,.ui-card,dialog,.board-dialog,.ui-dialog),
+  :where(#ws-source,#ws-current,#workspace .dr-scroll>.dr-head,.ws-nav-bar,.mp-head,#db-health>header,
+    .dr-footer,.mp-foot,#db-health>footer,.ui-drawer-head,.ui-drawer-foot),
+  :where(.action-panel,.gantt-actions,.more-pop,.contact-options,.mp-task p,.ui-menu),
+  :where(.toast,#settings-toast,.ui-toast,.board-actions,#gantt-tip) {
+    background:var(--theme-glass-solid) !important;
+  }
+}
+
+@media (forced-colors:active) {
+  .ui-glass,.ui-glass-strong,.ui-glass-subtle,.ui-backdrop,
+  :where(.card,.ui-card,dialog,.board-dialog,.ui-dialog),
+  :where(.toast,#settings-toast,.ui-toast),
+  :where(#ws-source,#ws-current,#workspace .dr-scroll>.dr-head,.ws-nav-bar,.mp-head,#db-health>header,
+    .dr-footer,.mp-foot,#db-health>footer,.ui-drawer-head,.ui-drawer-foot),
+  :where(.action-panel,.gantt-actions,.more-pop,.contact-options,.mp-task p,.ui-menu),
+  :where(.board-actions,#gantt-tip) {
+    -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+    background:Canvas !important;color:CanvasText;border-color:ButtonText;box-shadow:none;
+  }
+  :where(.drawer-mask.show,.ui-backdrop),:where(dialog[open])::backdrop {
+    -webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:Canvas !important;
+  }
+  :where(:focus-visible) { outline-color:Highlight; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ui-glass,.ui-glass-strong,.ui-glass-subtle,.ui-backdrop,
+  :where(button,.btn,input,select,textarea,dialog,.toast,#settings-toast,.drawer-mask,.ui-toast,
+    .ui-drawer-head,.ui-drawer-foot,.action-panel,.gantt-actions,.more-pop,#gantt-tip),
+  :where(dialog)::backdrop {
+    animation:none !important;transition:none !important;scroll-behavior:auto !important;
+  }
+}

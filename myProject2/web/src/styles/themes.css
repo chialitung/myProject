@@ -1,0 +1,164 @@
+:root,
+[data-theme="jade"] {
+  color-scheme: light;
+  --primary: #006D68;
+  --primary-hover: #005653;
+  --on-primary: #FFFFFF;
+  --on-danger: #FFFFFF;
+  --accent-soft: #ECF7F5;
+  --bg: #F1F5F6;
+  --surface: #FFFFFF;
+  --surface-subtle: #F6F9FA;
+  --ink: #103D46;
+  --text: #162E37;
+  --secondary: #485F69;
+  --muted: #546B74;
+  --line: #DBE4E6;
+  --line-strong: #6B7F87;
+  --focus: #1782AC;
+  --focus-ring: #0F5E7C;
+
+  --ok: #157246;
+  --ok-soft: #E8F5EE;
+  --warn: #8A4B06;
+  --warn-soft: #FDF3E3;
+  --danger: #B12F39;
+  --danger-soft: #FBECEE;
+  --info: #1D5FBF;
+  --info-soft: #EAF1FC;
+  --neutral: #485F69;
+  --neutral-soft: #EEF3F4;
+
+  --glass-bg: rgba(255, 255, 255, 0.90);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(16, 61, 70, 0.12);
+  --glass-blur: blur(14px) saturate(1.15);
+  --shadow-pop: 0 12px 32px -12px rgba(16, 61, 70, 0.18), 0 2px 8px rgba(16, 61, 70, 0.06);
+  --shadow-card: 0 1px 2px rgba(16, 61, 70, 0.04);
+  --overlay-backdrop: rgba(16, 32, 38, 0.32);
+  --skeleton-base: #E6EEF0;
+  --skeleton-shine: #F4F8F9;
+}
+
+[data-theme="cranberry"] {
+  color-scheme: light;
+  --primary: #D31145;
+  --primary-hover: #B20E3C;
+  --on-primary: #FFFFFF;
+  --on-danger: #FFFFFF;
+  --accent-soft: #FCF1F3;
+  --bg: #F6F6F4;
+  --surface: #FFFFFF;
+  --surface-subtle: #FAF9F7;
+  --ink: #20262E;
+  --text: #1F252D;
+  --secondary: #515B66;
+  --muted: #626B75;
+  --line: #E3E4E3;
+  --line-strong: #6D747D;
+  --focus: #B31140;
+  --focus-ring: #B31140;
+
+  --ok: #157246;
+  --ok-soft: #E8F5EE;
+  --warn: #8A4B06;
+  --warn-soft: #FDF3E3;
+  --danger: #B12F39;
+  --danger-soft: #FBECEE;
+  --info: #1D5FBF;
+  --info-soft: #EAF1FC;
+  --neutral: #485F69;
+  --neutral-soft: #EEF3F4;
+
+  --glass-bg: rgba(255, 255, 255, 0.90);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(32, 38, 46, 0.12);
+  --glass-blur: blur(14px) saturate(1.15);
+  --shadow-pop: 0 12px 32px -12px rgba(32, 38, 46, 0.18), 0 2px 8px rgba(32, 38, 46, 0.06);
+  --shadow-card: 0 1px 2px rgba(32, 38, 46, 0.04);
+  --overlay-backdrop: rgba(24, 26, 30, 0.32);
+  --skeleton-base: #EBECEA;
+  --skeleton-shine: #F6F6F4;
+}
+
+[data-theme="jade-dark"] {
+  color-scheme: dark;
+  --primary: #3AB7AE;
+  --primary-hover: #55C9C0;
+  --on-primary: #0B2427;
+  --on-danger: #FFFFFF;
+  --accent-soft: #153234;
+  --bg: #141B1E;
+  --surface: #1D262A;
+  --surface-subtle: #232F34;
+  --ink: #E8F0F1;
+  --text: #E8F0F1;
+  --secondary: #B3C4C9;
+  --muted: #9FB3B9;
+  --line: #34464E;
+  --line-strong: #5E7A82;
+  --focus: #3AB7AE;
+  --focus-ring: #4CCBC2;
+
+  --ok: #55D696;
+  --ok-soft: #172C22;
+  --warn: #E9B55C;
+  --warn-soft: #2E2516;
+  --danger: #F48A91;
+  --danger-soft: #331E22;
+  --info: #84B9F8;
+  --info-soft: #1B2A3D;
+  --neutral: #B3C4C9;
+  --neutral-soft: #28353B;
+
+  --glass-bg: rgba(29, 38, 42, 0.90);
+  --glass-strong: rgba(29, 38, 42, 0.95);
+  --glass-border: rgba(232, 240, 241, 0.14);
+  --glass-blur: blur(14px) saturate(1.15);
+  --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --overlay-backdrop: rgba(0, 0, 0, 0.52);
+  --skeleton-base: #28353B;
+  --skeleton-shine: #314047;
+}
+
+[data-theme="cranberry-dark"] {
+  color-scheme: dark;
+  --primary: #F0608B;
+  --primary-hover: #F77DA2;
+  --on-primary: #2A0B14;
+  --on-danger: #FFFFFF;
+  --accent-soft: #331B25;
+  --bg: #141B1E;
+  --surface: #1D262A;
+  --surface-subtle: #232F34;
+  --ink: #E8F0F1;
+  --text: #E8F0F1;
+  --secondary: #B3C4C9;
+  --muted: #9FB3B9;
+  --line: #34464E;
+  --line-strong: #5E7A82;
+  --focus: #F0608B;
+  --focus-ring: #F77DA2;
+
+  --ok: #55D696;
+  --ok-soft: #172C22;
+  --warn: #E9B55C;
+  --warn-soft: #2E2516;
+  --danger: #F48A91;
+  --danger-soft: #331E22;
+  --info: #84B9F8;
+  --info-soft: #1B2A3D;
+  --neutral: #B3C4C9;
+  --neutral-soft: #28353B;
+
+  --glass-bg: rgba(29, 38, 42, 0.90);
+  --glass-strong: rgba(29, 38, 42, 0.95);
+  --glass-border: rgba(232, 240, 241, 0.14);
+  --glass-blur: blur(14px) saturate(1.15);
+  --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --overlay-backdrop: rgba(0, 0, 0, 0.52);
+  --skeleton-base: #28353B;
+  --skeleton-shine: #314047;
+}
