@@ -1,0 +1,77 @@
+/* Minimal integration fixes only. The four v1 files stay byte-for-byte identical to 1.0. */
+#workspace textarea.rich-input {
+  min-height: calc(var(--editor-rows, 5) * 1.55em + 18px);
+  border-color: var(--theme-control, #a8c7c7);
+}
+
+#workspace [data-md-title] textarea.rich-input {
+  resize: none;
+}
+
+#workspace textarea.rich-input:focus {
+  border-color: var(--primary);
+}
+
+body:not(.v1-home-body) #app main.app-main {
+  display: block;
+  padding: 0;
+  height: auto;
+  max-height: none;
+  grid-template-columns: none;
+  grid-template-rows: none;
+  gap: 0;
+}
+
+body:not(.v1-home-body) h1 { font-size: 24px; }
+body:not(.v1-home-body) h2 { font-size: 18px; }
+body:not(.v1-home-body) h3 { font-size: 15px; }
+
+/* Ensure v1 native dialogs stay above non-top-layer workspace overlays and M5 toast. */
+.board-dialog { z-index: var(--theme-z-dialog); }
+
+/* 首页允许纵向滚动；桌面端三栏总高度等于一屏可视高度，滑到底部恰好完整展示 */
+body.v1-home-page main:not(:has(#stats:empty)) {
+  height: auto;
+  min-height: 100dvh;
+  grid-template-rows: auto auto auto;
+}
+@media (min-width: 1080px) {
+  body.v1-home-page main:not(:has(#stats:empty)) {
+    padding-bottom: 16px;
+  }
+  .below-grid {
+    height: calc(100dvh - 32px);
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .below-grid > .card {
+    height: 100%;
+    align-self: stretch;
+  }
+  .below-grid .panel-head {
+    flex: none;
+  }
+  .below-grid .panel-list {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    max-height: none;
+  }
+}
+
+/* AI 优化与审查图标统一莓红色，与工作项按钮一致且不被页面通用按钮色覆盖 */
+body button.ai-wand[data-ai-tip] {
+  color: #d31145;
+}
+body button.ai-wand:enabled:is(:hover, :focus-visible) {
+  background: #fcf1f3;
+  color: #b20e3c;
+}
+
+/* 首页三栏记录标题文字按钮不显示焦点边框 */
+.mini-row .mini-title:focus,
+.mini-row .mini-title:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

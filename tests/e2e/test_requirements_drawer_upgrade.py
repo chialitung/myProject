@@ -1,0 +1,246 @@
+"""2.0 需求抽屉升级（隐藏编号、Markdown+@ 描述与进展、草稿式关联需求）真实后端 E2E。"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+import httpx
+import pytest
+from playwright.sync_api import expect
+
+
+class DrawerUpgradeApi:
+    def __init__(self, base_url: str) -> None:
+        self.base = base_url
+        self.client = httpx.Client(base_url=base_url, trust_env=False, timeout=20.0)
+        sess = self.client.get("/api/v2/session").json()["data"]
+        self.csrf = sess["csrf_token"]
+        self.rev = int(sess.get("revision") or 0)
+        self.client.headers.update({
+            "X-CSRF-Token": self.csrf, "X-Requested-With": "XMLHttpRequest", "Origin": self.base,
+        })
+
+    def post(self, path: str, body: dict, match: bool = False, ok: tuple[int, ...] = (200, 201)) -> dict:
+        headers = {"Idempotency-Key": uuid.uuid4().hex}
+        if match:
+            headers["If-Match"] = f'"rev-{self.rev}"'
+        r = self.client.post(path, json=body, headers=headers)
+        payload = r.json()
+        if isinstance(payload.get("revision"), int) and payload["revision"] > 0:
+            self.rev = payload["revision"]
+        assert r.status_code in ok, f"{path} -> {r.status_code}: {payload}"
+        return payload["data"]
+
+    def pool(self) -> dict:
+        r = self.client.get("/api/v2/requirements")
+        assert r.status_code == 200, f"GET /requirements -> {r.status_code}: {r.text[:200]}"
+        return r.json()["data"]
+
+
+@pytest.fixture
+def drawer_seed(server):
+    api = DrawerUpgradeApi(server["base_url"])
+    people = api.client.get("/api/v2/stakeholders").json()["data"]
+    active = [p for p in people if p.get("enabled") and p.get("active") is not False]
+    created_person_id = None
+    if active:
+        person_name = active[0]["name"]
+    else:
+        person_name = f"林测{uuid.uuid4().hex[:4]}"
+        created = api.post("/api/v2/stakeholders", {
+            "name": person_name, "role": "研发负责人",
+            "email": f"{uuid.uuid4().hex[:8]}@example.com", "note": "", "enabled": True,
+        }, ok=(200, 201))
+        created_person_id = created.get("id")
+    mod = api.post("/api/v2/modules", {"name": f"抽屉升级模块{uuid.uuid4().hex[:5]}"})
+    items = []
+    try:
+        for title in (f"移动扫码入口{uuid.uuid4().hex[:4]}", f"报表权限收口{uuid.uuid4().hex[:4]}"):
+            item = {
+                "id": "R" + uuid.uuid4().hex[:10].upper(), "title": title, "requester": "产品部",
+                "proposed_at": date.today().isoformat(), "description": f"{title}的使用场景说明",
+                "status": "review", "version": "", "reason": "", "module_id": mod["id"],
+            }
+            links = list(api.pool()["links"])
+            if items:
+                links.append({"from": items[0]["id"], "to": item["id"], "type": "depends"})
+            api.post("/api/v2/requirements/save", {"item": item, "links": links, "create": True}, match=True)
+            items.append(item)
+        yield {"api": api, "module": mod, "items": items, "person_name": person_name}
+    finally:
+        if created_person_id is not None:
+            sess = api.client.get("/api/v2/session").json()
+            rev = sess.get("revision") or 0
+            r = api.client.post(
+                f"/api/v2/stakeholders/{created_person_id}/delete",
+                headers={"If-Match": f'"rev-{rev}"', "Idempotency-Key": uuid.uuid4().hex},
+            )
+            assert r.status_code == 200, f"cleanup stakeholder failed: {r.text}"
+
+
+@pytest.fixture
+def drawer_page(browser):
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        yield page
+    finally:
+        context.close()
+        assert errors == [], f"pageerror: {errors}"
+
+
+def open_new_drawer(page, base_url: str):
+    page.goto(f"{base_url}/requirements")
+    page.get_by_test_id("req-new-btn").click()
+    drawer = page.get_by_test_id("req-drawer")
+    expect(drawer).to_be_visible()
+    expect(page.locator("#req-description.ProseMirror")).to_be_visible(timeout=15000)
+    expect(page.locator("#req-progress-body.ProseMirror")).to_be_visible(timeout=15000)
+    return drawer
+
+
+def test_drawer_hides_requirement_id(drawer_seed, drawer_page) -> None:
+    drawer = open_new_drawer(drawer_page, drawer_seed["api"].base)
+    expect(drawer.get_by_text("需求编号")).to_have_count(0)
+    expect(drawer_page.locator('[data-testid="req-id"]')).to_have_count(0)
+    expect(drawer_page.locator("textarea[data-testid='req-description']")).to_have_count(0)
+
+
+def test_drawer_markdown_mention_and_staged_progress(drawer_seed, drawer_page) -> None:
+    page = drawer_page
+    api: DrawerUpgradeApi = drawer_seed["api"]
+    person_name = drawer_seed["person_name"]
+    title = f"抽屉Markdown验收{uuid.uuid4().hex[:5]}"
+    drawer = open_new_drawer(page, api.base)
+
+    expect(drawer.get_by_text("需求编号")).to_have_count(0)
+    desc = page.locator("#req-description.ProseMirror")
+    prog = page.locator("#req-progress-body.ProseMirror")
+    desc_box = page.locator("[data-md-field]").filter(has=page.locator("#req-description"))
+    prog_box = page.locator("[data-md-field]").filter(has=page.locator("#req-progress-body"))
+    expect(desc_box.locator("[data-mention-add]")).to_be_visible()
+    expect(prog_box.locator("[data-mention-add]")).to_be_visible()
+    expect(desc_box.locator('[data-md="bold"]')).to_be_visible()
+
+    desc.click()
+    page.keyboard.insert_text("**加粗场景**")
+    expect(desc.locator("strong")).to_have_text("加粗场景")
+    page.keyboard.press("Enter")
+    desc_box.locator("[data-mention-add]").click()
+    list_box = page.locator("#req-description-mentions")
+    expect(list_box).to_be_visible()
+    option = list_box.locator('[role="option"]').filter(has_text=person_name).first
+    expect(option).to_be_visible(timeout=10000)
+    option.click()
+    expect(desc.locator(".stakeholder-mention")).to_have_text(f"@{person_name}")
+
+    prog.click()
+    page.keyboard.insert_text("本周完成 **重点** 验证")
+    expect(prog.locator("strong")).to_have_text("重点")
+    page.get_by_test_id("req-progress-add").click()
+    expect(page.locator("#entries .progress-entry-card")).to_have_count(1)
+    expect(page.locator("#entries .progress-entry-card").first).to_contain_text("待保存")
+    expect(page.locator("#entries .progress-entry-card .md-content strong")).to_have_text("重点")
+
+    page.get_by_test_id("req-title").fill(title)
+    page.get_by_test_id("req-requester").fill("验收负责人")
+    page.get_by_test_id("req-save-btn").click()
+    expect(page.get_by_test_id("req-saved-notice")).to_have_text("需求已保存", timeout=20000)
+
+    pool = api.pool()
+    saved = next((it for it in pool["items"] if it["title"] == title), None)
+    assert saved is not None, f"未找到已保存需求 {title}"
+    assert "**加粗场景**" in saved["description"]
+    assert f"@{person_name}" in saved["description"]
+    assert "<strong>" not in saved["description"] and "<p>" not in saved["description"]
+    assert saved["progress"][0]["id"] == "initial"
+    assert saved["progress"][0]["body"] == saved["description"]
+    assert any("**重点**" in p["body"] and "<strong>" not in p["body"] for p in saved["progress"])
+
+    cards = page.locator("#entries .progress-entry-card")
+    expect(cards).to_have_count(len(saved["progress"]))
+    expect(cards.nth(1).locator(".md-content strong")).to_have_text("重点")
+    expect(cards.nth(0).locator(".stakeholder-mention")).to_have_text(f"@{person_name}")
+    expect(page.locator('[data-testid="req-id"]')).to_have_count(0)
+
+
+def test_drawer_draft_links_existing_and_new_child(drawer_seed, drawer_page) -> None:
+    page = drawer_page
+    api: DrawerUpgradeApi = drawer_seed["api"]
+    before = api.pool()
+    before_count = len(before["items"])
+    before_links = len(before["links"])
+    target = drawer_seed["items"][0]
+    other = drawer_seed["items"][1]
+    parent_title = f"父需求草稿联动{uuid.uuid4().hex[:5]}"
+    child_title = f"子功能联动新建{uuid.uuid4().hex[:5]}"
+
+    drawer = open_new_drawer(page, api.base)
+    page.get_by_test_id("req-requester").fill("测试负责人")
+
+    expect(page.get_by_test_id("req-link-target")).to_have_count(0)
+    page.get_by_test_id("req-link-open").click()
+    picker = page.get_by_test_id("req-link-picker")
+    expect(picker).to_be_visible()
+    page.get_by_test_id("req-link-spec").select_option("depends:1")
+    page.get_by_test_id("req-link-search").fill(target["title"])
+    checkbox = picker.locator(f'input[data-pk-req="{target["id"]}"]')
+    expect(checkbox).to_be_visible()
+    checkbox.check()
+    expect(picker).to_contain_text("已选 1 条")
+    page.get_by_test_id("req-link-apply").click()
+    expect(page.get_by_test_id("req-link-picker")).to_have_count(0)
+    expect(page.locator("#links .req-link-row")).to_have_count(1)
+    expect(page.locator("#links .req-link-row").first).to_contain_text("被依赖")
+    expect(page.locator("#links .req-link-row").first).to_contain_text(target["title"])
+
+    page.get_by_test_id("req-link-open").click()
+    expect(checkbox).to_be_disabled()
+    expect(picker.locator(".req-link-check-row").filter(has_text=target["title"])).to_contain_text("已关联")
+    page.get_by_test_id("req-link-search").fill(child_title)
+    page.get_by_test_id("req-link-open").click()
+    expect(page.get_by_test_id("req-link-picker")).to_have_count(0)
+
+    page.get_by_test_id("req-link-new-open").click()
+    child_dialog = page.get_by_role("dialog", name="新建需求并关联")
+    expect(child_dialog).to_be_visible()
+    expect(page.get_by_test_id("req-new-link-title")).to_have_value(child_title)
+    expect(page.get_by_test_id("req-new-link-requester")).to_have_value("测试负责人")
+    expect(page.locator("#req-link-child-desc.ProseMirror")).to_be_visible(timeout=15000)
+    page.get_by_test_id("req-new-link-spec").select_option("contains:0")
+    page.locator("#req-link-child-desc").click()
+    page.keyboard.insert_text("子需求 Markdown 描述")
+    page.get_by_test_id("req-link-new-confirm").click()
+    expect(child_dialog).to_have_count(0)
+
+    expect(page.locator("#links .req-link-row")).to_have_count(2)
+    pending_row = page.locator("#links .req-link-row").filter(has_text=child_title)
+    expect(pending_row).to_contain_text("待新建")
+    expect(pending_row).to_contain_text("包含子功能")
+
+    page.get_by_test_id("req-title").fill(parent_title)
+    page.locator("#req-description").click()
+    page.keyboard.insert_text("父需求场景描述")
+    expect(page.locator('[data-testid="req-id"]')).to_have_count(0)
+    page.get_by_test_id("req-save-btn").click()
+    expect(page.get_by_test_id("req-saved-notice")).to_have_text("需求已保存", timeout=20000)
+
+    pool = api.pool()
+    assert len(pool["items"]) == before_count + 2
+    parent = next(it for it in pool["items"] if it["title"] == parent_title)
+    child = next(it for it in pool["items"] if it["title"] == child_title)
+    assert child["description"] == "子需求 Markdown 描述"
+    assert child["module_id"] == parent["module_id"]
+
+    links = pool["links"]
+    assert len(links) == before_links + 2
+    assert any(l["from"] == target["id"] and l["to"] == parent["id"] and l["type"] == "depends" for l in links)
+    assert any(l["from"] == parent["id"] and l["to"] == child["id"] and l["type"] == "contains" for l in links)
+    assert any(l["from"] == target["id"] and l["to"] == other["id"] and l["type"] == "depends" for l in links)
+
+    expect(drawer.locator("#dt")).to_have_text(parent_title)
+    expect(drawer.get_by_text("需求编号")).to_have_count(0)
+    expect(drawer.locator('[data-testid="req-pending-badge"]')).to_have_count(0)

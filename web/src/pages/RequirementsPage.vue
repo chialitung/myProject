@@ -1,0 +1,979 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { ApiError } from '../api/client';
+import { freshWorkspaceRevision } from '../api/ai';
+import { deleteRequirement, fetchRequirements, saveRequirement } from '../api/requirements';
+import type { RequirementItem, RequirementLink } from '../api/requirements';
+import { useWorkspaceStore } from '../stores/workspace';
+import { useHomeBoardStore } from '../stores/homeBoard';
+import { UiButton, UiDialog } from '../components/ui';
+import ReqTable from '../components/requirements/ReqTable.vue';
+import V1MdField from '../features/home-v1/V1MdField.vue';
+import FieldAiReviewDialog from '../features/ai/FieldAiReviewDialog.vue';
+import { useFieldAiReview } from '../features/ai/useFieldAiReview';
+import { mdBlock } from '../features/home-v1/v1Utils';
+import {
+  REQ_LINK_TYPE_LABELS,
+  REQ_STATUS_LABELS,
+  applyRequirementStatusChange,
+  buildRequirementSavePayload,
+  generateRequirementId,
+  requirementFieldRules,
+  todayIso,
+  validateRequirementForm,
+} from '../features/requirements/requirementLogic';
+import type { RequirementFormState } from '../features/requirements/requirementLogic';
+import '../styles/v1/requirements.css';
+
+const route = useRoute();
+const workspace = useWorkspaceStore();
+const homeBoard = useHomeBoardStore();
+
+const items = ref<RequirementItem[]>([]);
+const allLinks = ref<RequirementLink[]>([]);
+const linksDraft = ref<RequirementLink[]>([]);
+const progress = ref<Array<{ id: string; date: string; body: string }>>([]);
+const selectedId = ref('');
+const isCreate = ref(false);
+const drawerOpen = ref(false);
+const loading = ref(true);
+const saving = ref(false);
+
+const filterStatus = ref('');
+const filterModule = ref('');
+const filterPerson = ref('');
+const filterVersion = ref('');
+const sortOrder = ref('desc');
+const grouped = ref(false);
+const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '');
+const selectedIds = reactive(new Set<string>());
+let userOpenedDrawer = false;
+
+const form = reactive<RequirementFormState>({
+  id: '', title: '', requester: '', proposed_at: todayIso(), description: '', status: 'review', version: '', reason: '', module_id: null,
+});
+const fieldErrors = reactive<Record<string, string>>({});
+const bannerError = ref('');
+const lastWas412 = ref(false);
+const noticeMsg = ref('');
+
+interface PendingRequirement {
+  form: RequirementFormState;
+  spec: string;
+}
+
+const reqLinkSpec = ref('depends:0');
+const reqPickerOpen = ref(false);
+const reqLinkQuery = ref('');
+const reqLinkModule = ref('');
+const reqSelectedIds = ref<string[]>([]);
+const pendingReqs = ref<PendingRequirement[]>([]);
+const reqNewOpen = ref(false);
+const childForm = reactive<RequirementFormState>({
+  id: '', title: '', requester: '', proposed_at: todayIso(), description: '', status: 'review', version: '', reason: '', module_id: null,
+});
+const childLinkSpec = ref('depends:0');
+const childError = ref('');
+const deleteOpen = ref(false);
+const deleting = ref(false);
+const progressDate = ref(todayIso());
+const progressBody = ref('');
+
+const { reviewOpen, reviewProps, openReview, applyReview, canRestore, restore, clearSnapshots } =
+  useFieldAiReview((msg, isErr) => {
+    if (isErr) bannerError.value = msg;
+    else {
+      noticeMsg.value = msg;
+      bannerError.value = '';
+    }
+  });
+
+const modules = computed(() => workspace.modules);
+const rules = computed(() => requirementFieldRules(form.status));
+const statusTabs = [
+  { key: '', label: '全部' },
+  { key: 'review', label: '待评估' },
+  { key: 'deferred', label: '暂缓' },
+  { key: 'scheduled', label: '已进版' },
+  { key: 'discarded', label: '已废弃' },
+];
+
+function statusLabel(s: string): string {
+  return REQ_STATUS_LABELS[s] || s || '待评估';
+}
+
+function moduleName(id?: number | null): string {
+  if (id == null) return '未指定';
+  return modules.value.find((m) => Number(m.id) === Number(id))?.name || `模块 ${id}`;
+}
+
+const personOptions = computed(() =>
+  [...new Set(items.value.map((it) => (it.requester || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')),
+);
+const versionOptions = computed(() =>
+  [...new Set(items.value.map((it) => (it.version || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')),
+);
+
+const baseFiltered = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return items.value.filter((it) => {
+    if (filterModule.value && String(it.module_id) !== String(filterModule.value)) return false;
+    if (filterPerson.value && it.requester !== filterPerson.value) return false;
+    if (filterVersion.value && (it.version || '') !== filterVersion.value) return false;
+    if (q && !`${it.title} ${it.id} ${it.requester} ${it.description || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+});
+
+const filteredItems = computed(() =>
+  filterStatus.value ? baseFiltered.value.filter((it) => it.status === filterStatus.value) : baseFiltered.value,
+);
+
+const sortedItems = computed(() => {
+  const rows = [...filteredItems.value];
+  if (sortOrder.value === 'title') return rows.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+  const dir = sortOrder.value === 'asc' ? 1 : -1;
+  return rows.sort((a, b) => (a.proposed_at || '').localeCompare(b.proposed_at || '') * dir);
+});
+
+const groupedRows = computed(() => {
+  const map = new Map<number, RequirementItem[]>();
+  for (const it of sortedItems.value) {
+    const mid = Number(it.module_id) || 0;
+    const list = map.get(mid) || [];
+    list.push(it);
+    map.set(mid, list);
+  }
+  return [...map.entries()].map(([mid, list]) => ({ moduleId: mid, name: moduleName(mid), items: list }));
+});
+
+const emptyText = computed(() => {
+  if (!modules.value.length) return '请先在项目看板的「管理模块」中创建模块。';
+  return items.value.length ? '没有匹配的需求，请调整筛选条件。' : '暂无需求，点击「新增需求」记录第一条需求。';
+});
+
+const syncText = computed(() => (loading.value ? '正在加载…' : saving.value ? '保存中…' : '已同步'));
+
+const visibleLinks = computed(() => linksDraft.value.filter((l) => l.from === form.id || l.to === form.id));
+
+const LINK_REVERSE_LABELS: Record<string, string> = {
+  contains: '隶属于',
+  depends: '被依赖',
+  evolves: '后续演进',
+  replaces: '被取代',
+  duplicate: '有重复提报',
+};
+
+const linkSpecOptions = Object.keys(REQ_LINK_TYPE_LABELS).flatMap((type) => [
+  { value: `${type}:0`, label: REQ_LINK_TYPE_LABELS[type] },
+  { value: `${type}:1`, label: LINK_REVERSE_LABELS[type] || REQ_LINK_TYPE_LABELS[type] },
+]);
+
+const reqPickerItems = computed(() => {
+  const q = reqLinkQuery.value.trim().toLowerCase();
+  return items.value.filter((it) => {
+    if (it.id === form.id) return false;
+    if (reqLinkModule.value && String(it.module_id) !== String(reqLinkModule.value)) return false;
+    if (q && !`${it.title} ${it.description || ''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+});
+
+const allSelected = computed(() => filteredItems.value.length > 0 && filteredItems.value.every((it) => selectedIds.has(it.id)));
+const someSelected = computed(() => !allSelected.value && filteredItems.value.some((it) => selectedIds.has(it.id)));
+
+function statusCount(key: string): number {
+  return key ? baseFiltered.value.filter((it) => it.status === key).length : baseFiltered.value.length;
+}
+
+function clearErrors() {
+  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  bannerError.value = '';
+  lastWas412.value = false;
+}
+
+function assignFormFromItem(it: RequirementItem) {
+  form.id = it.id;
+  form.title = it.title;
+  form.requester = it.requester;
+  form.proposed_at = (it.proposed_at || '').slice(0, 10);
+  form.description = it.description;
+  form.status = it.status;
+  form.version = it.version || '';
+  form.reason = it.reason || '';
+  form.module_id = Number(it.module_id);
+  progress.value = Array.isArray(it.progress) ? it.progress.map((p) => ({ ...p })) : [];
+  linksDraft.value = allLinks.value.map((l) => ({ ...l }));
+  resetLinkDraftState();
+}
+
+const linksBaseline = ref<RequirementLink[]>([]);
+const linksDirty = ref(false);
+
+function resetLinkDraftState() {
+  clearSnapshots();
+  linksBaseline.value = linksDraft.value.map((l) => ({ ...l }));
+  linksDirty.value = false;
+  pendingReqs.value = [];
+  reqPickerOpen.value = false;
+  reqSelectedIds.value = [];
+  reqNewOpen.value = false;
+  reqLinkQuery.value = '';
+  reqLinkModule.value = '';
+  reqLinkSpec.value = 'depends:0';
+  progressBody.value = '';
+  progressDate.value = todayIso();
+}
+
+function selectRequirement(it: RequirementItem) {
+  clearErrors();
+  noticeMsg.value = '';
+  selectedId.value = it.id;
+  isCreate.value = false;
+  assignFormFromItem(it);
+  drawerOpen.value = true;
+}
+
+function startCreate() {
+  clearErrors();
+  noticeMsg.value = '';
+  isCreate.value = true;
+  selectedId.value = '';
+  Object.assign(form, {
+    id: generateRequirementId(),
+    title: '',
+    requester: '',
+    proposed_at: todayIso(),
+    description: '',
+    status: 'review',
+    version: '',
+    reason: '',
+    module_id: modules.value[0]?.id ?? null,
+  });
+  progress.value = [];
+  linksDraft.value = allLinks.value.map((l) => ({ ...l }));
+  resetLinkDraftState();
+}
+
+function startCreateAndOpen() {
+  userOpenedDrawer = true;
+  startCreate();
+  drawerOpen.value = true;
+}
+
+function onRowOpen(it: RequirementItem) {
+  userOpenedDrawer = true;
+  selectRequirement(it);
+}
+
+function closeDrawer() {
+  drawerOpen.value = false;
+  reqPickerOpen.value = false;
+  reqNewOpen.value = false;
+  clearErrors();
+}
+
+function onEsc() {
+  if (reqNewOpen.value) {
+    reqNewOpen.value = false;
+    return;
+  }
+  if (deleteOpen.value) {
+    deleteOpen.value = false;
+    return;
+  }
+  if (drawerOpen.value) closeDrawer();
+}
+
+function onStatusChange(next: string) {
+  const updated = applyRequirementStatusChange({ ...form }, next);
+  form.status = updated.status;
+  form.version = updated.version;
+  form.reason = updated.reason;
+  delete fieldErrors.version;
+  delete fieldErrors.reason;
+}
+
+function toggleSelect(id: string) {
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+}
+
+function toggleSelectAll() {
+  if (allSelected.value) filteredItems.value.forEach((it) => selectedIds.delete(it.id));
+  else filteredItems.value.forEach((it) => selectedIds.add(it.id));
+}
+
+function groupAllSelected(rows: RequirementItem[]): boolean {
+  return rows.length > 0 && rows.every((it) => selectedIds.has(it.id));
+}
+
+function toggleGroup(rows: RequirementItem[]) {
+  if (groupAllSelected(rows)) rows.forEach((it) => selectedIds.delete(it.id));
+  else rows.forEach((it) => selectedIds.add(it.id));
+}
+
+function resetFilters() {
+  searchQuery.value = '';
+  filterModule.value = '';
+  filterPerson.value = '';
+  filterVersion.value = '';
+  filterStatus.value = '';
+  sortOrder.value = 'desc';
+  grouped.value = false;
+}
+
+function csvCell(v: unknown): string {
+  const s = String(v ?? '');
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function downloadSelected() {
+  const rows = sortedItems.value.filter((it) => selectedIds.has(it.id));
+  if (!rows.length) return;
+  const header = ['需求标题', '所属模块', '状态', '目标版本', '提出人', '提出日期', '需求描述'];
+  const lines = rows.map((it) => [
+    it.title, moduleName(it.module_id), statusLabel(it.status), it.version || '', it.requester, (it.proposed_at || '').slice(0, 10), it.description || '',
+  ].map(csvCell).join(','));
+  const blob = new Blob(['﻿' + [header.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `需求池-${todayIso()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function linkLabel(edge: RequirementLink): string {
+  const outgoing = edge.from === form.id;
+  if (outgoing) return REQ_LINK_TYPE_LABELS[edge.type] || edge.type;
+  return LINK_REVERSE_LABELS[edge.type] || (REQ_LINK_TYPE_LABELS[edge.type] || edge.type);
+}
+
+function linkPeerId(edge: RequirementLink): string {
+  return edge.from === form.id ? edge.to : edge.from;
+}
+
+function linkPeerTitle(edge: RequirementLink): string {
+  const peerId = linkPeerId(edge);
+  const found = items.value.find((it) => it.id === peerId);
+  if (found) return found.title;
+  const pending = pendingReqs.value.find((p) => p.form.id === peerId);
+  return pending ? pending.form.title : peerId;
+}
+
+function isPendingPeer(edge: RequirementLink): boolean {
+  const peerId = linkPeerId(edge);
+  return pendingReqs.value.some((p) => p.form.id === peerId);
+}
+
+function edgeFromSpec(spec: string, peerId: string): RequirementLink {
+  const [type, dir] = spec.split(':');
+  return dir === '1'
+    ? { from: peerId, to: form.id, type }
+    : { from: form.id, to: peerId, type };
+}
+
+function hasLinkEdge(edge: RequirementLink): boolean {
+  return linksDraft.value.some((l) => l.from === edge.from && l.to === edge.to && l.type === edge.type);
+}
+
+function isLinkPickedLinked(id: string): boolean {
+  return hasLinkEdge(edgeFromSpec(reqLinkSpec.value, id));
+}
+
+function toggleReqPicker() {
+  reqPickerOpen.value = !reqPickerOpen.value;
+}
+
+function applyPickedLinks() {
+  const next = linksDraft.value.map((l) => ({ ...l }));
+  for (const id of reqSelectedIds.value) {
+    const edge = edgeFromSpec(reqLinkSpec.value, id);
+    if (edge.from !== edge.to && !next.some((l) => l.from === edge.from && l.to === edge.to && l.type === edge.type)) {
+      next.push(edge);
+    }
+  }
+  linksDraft.value = next;
+  linksDirty.value = true;
+  reqSelectedIds.value = [];
+  reqPickerOpen.value = false;
+}
+
+function openNewLinkDialog() {
+  const modRaw = reqLinkModule.value || form.module_id || modules.value[0]?.id || null;
+  Object.assign(childForm, {
+    id: generateRequirementId(),
+    title: reqLinkQuery.value.trim(),
+    requester: form.requester,
+    proposed_at: todayIso(),
+    description: '',
+    status: 'review',
+    version: '',
+    reason: '',
+    module_id: modRaw != null ? Number(modRaw) : null,
+  });
+  childLinkSpec.value = reqLinkSpec.value;
+  childError.value = '';
+  reqNewOpen.value = true;
+}
+
+function confirmNewLink() {
+  const errors = validateRequirementForm(childForm);
+  if (Object.keys(errors).length) {
+    childError.value = Object.values(errors).join('；');
+    return;
+  }
+  const snapshot: PendingRequirement = { form: { ...childForm }, spec: childLinkSpec.value };
+  pendingReqs.value = [...pendingReqs.value, snapshot];
+  const edge = edgeFromSpec(childLinkSpec.value, snapshot.form.id);
+  if (!hasLinkEdge(edge)) linksDraft.value = [...linksDraft.value, edge];
+  linksDirty.value = true;
+  reqNewOpen.value = false;
+  reqSelectedIds.value = [];
+}
+
+function addProgressLocal() {
+  const body = progressBody.value.trim();
+  if (!body || !progressDate.value) return;
+  const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  progress.value = [...progress.value, { id, date: progressDate.value, body }];
+  progressBody.value = '';
+}
+
+function openReqAi(which: 'title' | 'description' | 'progress') {
+  const labelMap = { title: '需求标题', description: '最新需求描述', progress: '新增进展内容' };
+  const label = labelMap[which];
+  const textMap = {
+    title: form.title,
+    description: form.description,
+    progress: progressBody.value,
+  };
+  const text = textMap[which];
+  const rawContext = which === 'title'
+    ? { description: form.description, progress: progress.value.map((p) => p.body).join('\n') }
+    : {};
+  const context: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawContext)) {
+    if (v && v.trim()) context[k] = v;
+  }
+  if (which !== 'title' && !text.trim()) {
+    bannerError.value = '请先填写' + label;
+    return;
+  }
+  if (which === 'title' && !text.trim() && Object.keys(context).length === 0) {
+    bannerError.value = '请先填写需求描述或相关进展';
+    return;
+  }
+  bannerError.value = '';
+  const getSet = which === 'title'
+    ? { get: () => form.title, set: (v: string) => { form.title = v; } }
+    : which === 'description'
+      ? { get: () => form.description, set: (v: string) => { form.description = v; } }
+      : { get: () => progressBody.value, set: (v: string) => { progressBody.value = v; } };
+  openReview({
+    key: which,
+    kind: 'requirement',
+    field: which,
+    label,
+    text,
+    context: Object.keys(context).length ? context : undefined,
+    get: getSet.get,
+    set: getSet.set,
+  });
+}
+
+async function loadAll() {
+  loading.value = true;
+  try {
+    const res = await fetchRequirements();
+    items.value = res.data.items ?? [];
+    allLinks.value = res.data.links ?? [];
+    if (!linksDirty.value) {
+      linksDraft.value = allLinks.value.map((l) => ({ ...l }));
+      linksBaseline.value = linksDraft.value.map((l) => ({ ...l }));
+    }
+    if (userOpenedDrawer) return;
+    const qItem = typeof route.query.item === 'string' ? route.query.item : '';
+    const qReq = typeof route.query.req_id === 'string' ? route.query.req_id : '';
+    const targetId = qItem || qReq;
+    const target = targetId ? items.value.find((it) => String(it.id) === targetId) : undefined;
+    if (target) {
+      selectRequirement(target);
+    } else {
+      drawerOpen.value = false;
+      if (items.value[0]) {
+        selectedId.value = items.value[0].id;
+        isCreate.value = false;
+        assignFormFromItem(items.value[0]);
+      } else {
+        startCreate();
+        drawerOpen.value = false;
+      }
+    }
+  } catch (err) {
+    bannerError.value = err instanceof Error ? err.message : '需求加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function removeLink(edge: RequirementLink) {
+  const peerId = linkPeerId(edge);
+  linksDraft.value = linksDraft.value.filter((l) => !(l.from === edge.from && l.to === edge.to && l.type === edge.type));
+  linksDirty.value = true;
+  if (pendingReqs.value.some((p) => p.form.id === peerId)) {
+    pendingReqs.value = pendingReqs.value.filter((p) => p.form.id !== peerId);
+    linksDraft.value = linksDraft.value.filter((l) => l.from !== peerId && l.to !== peerId);
+  }
+}
+
+function upsertItem(item: RequirementItem) {
+  items.value = items.value.some((it) => it.id === item.id)
+    ? items.value.map((it) => (it.id === item.id ? item : it))
+    : [...items.value, item];
+}
+
+async function onSave() {
+  if (saving.value) return;
+  clearErrors();
+  noticeMsg.value = '';
+  const localErrors = validateRequirementForm(form);
+  if (Object.keys(localErrors).length) {
+    Object.assign(fieldErrors, localErrors);
+    bannerError.value = Object.values(localErrors).join('；');
+    return;
+  }
+  saving.value = true;
+  try {
+    let currentRev = await freshWorkspaceRevision();
+    const linkKeyOf = (l: RequirementLink) => `${l.from}\n${l.to}\n${l.type}`;
+    const baseKeys = new Set(linksBaseline.value.map(linkKeyOf));
+    const draftKeys = new Set(linksDraft.value.map(linkKeyOf));
+    const removedLinkKeys = new Set(
+      linksBaseline.value.filter((l) => !draftKeys.has(linkKeyOf(l))).map(linkKeyOf),
+    );
+    const addedLinks = linksDraft.value.filter((l) => !baseKeys.has(linkKeyOf(l)));
+    let workingLinks: RequirementLink[] = (await fetchRequirements()).data.links ?? [];
+    const createdChildIds = new Set<string>();
+    for (const child of [...pendingReqs.value]) {
+      const childRes = await saveRequirement(
+        buildRequirementSavePayload(child.form),
+        workingLinks.map((l) => ({ ...l })),
+        true,
+        currentRev,
+      );
+      currentRev = childRes.revision ?? (await freshWorkspaceRevision());
+      createdChildIds.add(child.form.id);
+      workingLinks = childRes.data.links ?? workingLinks;
+      allLinks.value = workingLinks;
+      upsertItem(childRes.data.item);
+      pendingReqs.value = pendingReqs.value.filter((p) => p.form.id !== child.form.id);
+    }
+    const validIds = new Set(items.value.map((it) => it.id));
+    validIds.add(form.id);
+    for (const id of createdChildIds) validIds.add(id);
+    const seen = new Set<string>();
+    const finalLinks: RequirementLink[] = [];
+    const mergedLinks = [...workingLinks.filter((l) => !removedLinkKeys.has(linkKeyOf(l))), ...addedLinks];
+    for (const l of mergedLinks) {
+      const key = `${l.from} ${l.to} ${l.type}`;
+      if (seen.has(key) || l.from === l.to || !validIds.has(l.from) || !validIds.has(l.to)) continue;
+      seen.add(key);
+      finalLinks.push({ from: l.from, to: l.to, type: l.type });
+    }
+    let res: Awaited<ReturnType<typeof saveRequirement>>;
+    if (isCreate.value) {
+      const staged = progress.value.map((p) => ({ ...p }));
+      const firstRes = await saveRequirement(buildRequirementSavePayload(form), finalLinks, true, currentRev);
+      res = firstRes;
+      if (staged.length) {
+        const fullProgress = [...(firstRes.data.item.progress ?? []), ...staged];
+        const rev2 = firstRes.revision ?? (await freshWorkspaceRevision());
+        res = await saveRequirement(
+          buildRequirementSavePayload(form, fullProgress),
+          firstRes.data.links ?? finalLinks,
+          false,
+          rev2,
+        );
+      }
+    } else {
+      res = await saveRequirement(buildRequirementSavePayload(form, progress.value), finalLinks, false, currentRev);
+    }
+    upsertItem(res.data.item);
+    allLinks.value = res.data.links ?? finalLinks;
+    selectedId.value = res.data.item.id;
+    isCreate.value = false;
+    assignFormFromItem(res.data.item);
+    noticeMsg.value = '需求已保存';
+  } catch (err) {
+    if (err instanceof ApiError) {
+      bannerError.value = err.message;
+      if (err.status === 412) lastWas412.value = true;
+      const details = (err.details ?? {}) as { fields?: Array<{ field?: string; message?: string }> };
+      for (const f of details.fields ?? []) {
+        if (f.field && f.field in form) fieldErrors[f.field] = f.message || err.message;
+      }
+    } else {
+      bannerError.value = err instanceof Error ? err.message : '保存失败';
+    }
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function onReloadAfterConflict() {
+  lastWas412.value = false;
+  const prevId = form.id;
+  await loadAll();
+  const found = items.value.find((it) => it.id === prevId);
+  if (found) selectRequirement(found);
+}
+
+async function onConfirmDelete() {
+  if (deleting.value || !selectedId.value) return;
+  deleting.value = true;
+  try {
+    const rev = await freshWorkspaceRevision();
+    await deleteRequirement(selectedId.value, rev);
+    deleteOpen.value = false;
+    items.value = items.value.filter((it) => it.id !== selectedId.value);
+    allLinks.value = allLinks.value.filter((l) => l.from !== selectedId.value && l.to !== selectedId.value);
+    selectedIds.delete(selectedId.value);
+    closeDrawer();
+  } catch (err) {
+    bannerError.value = err instanceof Error ? err.message : '删除失败';
+    deleteOpen.value = false;
+  } finally {
+    deleting.value = false;
+  }
+}
+
+onMounted(async () => {
+  document.title = '需求池 · 项目进展看板';
+  window.addEventListener('keydown', onKeydownWindow);
+  void homeBoard.load().catch(() => {});
+  if (!workspace.modules.length) {
+    const { apiClient } = await import('../api/client');
+    const res = await apiClient.bootstrap();
+    workspace.applyBootstrap(res.data, res.revision ?? undefined);
+  }
+  await loadAll();
+  if (drawerOpen.value && isCreate.value && !form.module_id && modules.value.length) {
+    form.module_id = Number(modules.value[0].id);
+  }
+});
+
+function onKeydownWindow(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !e.isComposing) onEsc();
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydownWindow);
+});
+</script>
+
+<template>
+  <div class="req-v1-page" data-view="requirements">
+    <main>
+      <header>
+        <RouterLink to="/" class="back">‹ 返回项目看板</RouterLink>
+        <span id="sync" role="status">{{ syncText }}</span>
+      </header>
+      <div class="heading">
+        <h1>需求池</h1>
+        <span id="count">{{ sortedItems.length }} 条</span>
+        <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
+        <RouterLink class="btn req-ai-link" to="/ai/material">AI资料录入</RouterLink>
+      </div>
+      <section class="panel">
+        <nav aria-label="按状态筛选" id="tabs">
+          <button
+            v-for="t in statusTabs"
+            :key="t.key"
+            type="button"
+            :data-tab="t.key"
+            :aria-pressed="filterStatus === t.key"
+            @click="filterStatus = t.key"
+          >{{ t.label }}<span>{{ statusCount(t.key) }}</span></button>
+        </nav>
+        <div class="filters" id="filters">
+          <input id="search" v-model="searchQuery" type="search" placeholder="搜索需求标题或描述" aria-label="搜索需求" data-testid="req-search">
+          <select id="module" v-model="filterModule" aria-label="筛选模块" data-testid="req-filter-module">
+            <option value="">全部模块</option>
+            <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+          </select>
+          <select v-model="filterPerson" aria-label="筛选提出人">
+            <option value="">全部提出人</option>
+            <option v-for="p in personOptions" :key="p" :value="p">{{ p }}</option>
+          </select>
+          <select v-model="filterVersion" aria-label="筛选目标版本">
+            <option value="">全部版本</option>
+            <option v-for="v in versionOptions" :key="v" :value="v">{{ v }}</option>
+          </select>
+          <select v-model="filterStatus" aria-label="筛选状态" data-testid="req-filter-status">
+            <option value="">全部状态</option>
+            <option value="review">待评估</option>
+            <option value="deferred">暂缓</option>
+            <option value="scheduled">已进版</option>
+            <option value="discarded">已废弃</option>
+          </select>
+          <select id="order" v-model="sortOrder" aria-label="排序">
+            <option value="desc">提出日期 ↓</option>
+            <option value="asc">提出日期 ↑</option>
+            <option value="title">标题排序</option>
+          </select>
+          <button class="btn" id="group" type="button" :aria-pressed="grouped" @click="grouped = !grouped">按模块分组</button>
+          <button class="link" id="reset" type="button" @click="resetFilters">重置</button>
+        </div>
+        <div class="selection">
+          <label>
+            <input type="checkbox" :checked="allSelected" :indeterminate="someSelected" :disabled="!filteredItems.length" aria-label="全选当前结果" @change="toggleSelectAll">
+            全选当前结果
+          </label>
+          <span id="selectedCount" role="status">已选 {{ selectedIds.size }} 条</span>
+          <button class="btn" id="download" type="button" :disabled="!selectedIds.size" @click="downloadSelected">下载 Excel</button>
+        </div>
+        <div id="downloadError" class="error" role="alert"></div>
+        <div id="results">
+          <div v-if="loading" class="empty">正在加载…</div>
+          <div v-else-if="!sortedItems.length" class="empty">{{ emptyText }}</div>
+          <template v-else-if="grouped">
+            <template v-for="g in groupedRows" :key="g.moduleId">
+              <h3 class="group">
+                <label>
+                  <input type="checkbox" :checked="groupAllSelected(g.items)" :aria-label="'全选模块 ' + g.name" @change="toggleGroup(g.items)">
+                  {{ g.name }} · {{ g.items.length }}
+                </label>
+              </h3>
+              <ReqTable :rows="g.items" :selected-ids="selectedIds" :module-name="moduleName" :status-label="statusLabel" @open="onRowOpen" @toggle="toggleSelect" />
+            </template>
+          </template>
+          <ReqTable v-else :rows="sortedItems" :selected-ids="selectedIds" :module-name="moduleName" :status-label="statusLabel" @open="onRowOpen" @toggle="toggleSelect" />
+        </div>
+      </section>
+    </main>
+
+    <div v-if="drawerOpen" id="drawer" class="req-v1-drawer" role="dialog" aria-modal="false" aria-labelledby="dt" data-testid="req-drawer">
+      <form id="edit" novalidate @submit.prevent="onSave">
+        <header>
+          <h2 id="dt">{{ isCreate ? '新增需求' : (form.title || '需求详情') }}</h2>
+          <button type="button" class="link close" aria-label="关闭详情" data-testid="req-drawer-close" @click="closeDrawer">×</button>
+        </header>
+        <div class="scroll">
+          <p v-if="noticeMsg" class="req-notice" role="status" data-testid="req-saved-notice">{{ noticeMsg }}</p>
+          <div class="md-field req-title-field">
+            <div class="md-field-head">
+              <label for="title">需求标题<b class="req">*</b></label>
+              <span class="md-field-ai">
+                <button type="button" class="ai-wand" data-ai-tip="AI优化与审查" data-ai-field="title" data-ai-label="需求标题" :aria-label="'AI优化与审查需求标题，发送至 DeepSeek，按量计费'" @click="openReqAi('title')"></button>
+                <button v-if="canRestore('title', form.title)" type="button" class="ai-restore-btn" data-ai-restore="title" title="恢复原文：需求标题" aria-label="恢复原文：需求标题" @click="restore('title')">↶</button>
+              </span>
+            </div>
+            <input id="title" v-model="form.title" placeholder="输入功能名称" required autofocus data-testid="req-title">
+          </div>
+          <div class="pair">
+            <label>所属模块
+              <select v-model.number="form.module_id" required data-testid="req-module">
+                <option :value="null">请选择模块</option>
+                <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
+              </select>
+            </label>
+            <label>需求状态
+              <select :value="form.status" data-testid="req-status" @change="onStatusChange(($event.target as HTMLSelectElement).value)">
+                <option value="review">待评估</option>
+                <option value="deferred">暂缓</option>
+                <option value="scheduled">已进版</option>
+                <option value="discarded">已废弃</option>
+              </select>
+            </label>
+            <label>提出人<input v-model="form.requester" list="req-people" placeholder="姓名" required data-testid="req-requester"></label><datalist id="req-people"><option v-for="p in personOptions" :key="p" :value="p"></option></datalist>
+            <label>提出日期<input type="date" v-model="form.proposed_at" data-testid="req-proposed-at"></label>
+          </div>
+          <label v-if="rules.showVersion">目标版本<input v-model="form.version" placeholder="版本号或名称" data-testid="req-version"></label>
+          <label v-if="rules.showReason">废弃原因<textarea v-model="form.reason" rows="2" data-testid="req-reason"></textarea></label>
+
+          <V1MdField
+            id="req-description"
+            label="最新需求描述"
+            v-model="form.description"
+            :rows="5"
+            placeholder="记录使用场景、功能和业务规则"
+            required
+            ai="description"
+            :can-restore="canRestore('description', form.description)"
+            :error="fieldErrors.description || ''"
+            data-testid="req-description-field"
+            @ai-click="openReqAi('description')"
+            @restore="restore('description')"
+          />
+
+          <section id="history">
+            <div class="section"><h3>需求进展</h3><span id="range">{{ progress.length }} 条</span></div>
+            <div id="entries">
+              <article v-for="p in progress" :key="p.id" class="progress-entry-card">
+                <div class="row">
+                  <strong>{{ p.date }}</strong>
+                  <span v-if="isCreate" class="req-pending-tag">待保存</span>
+                </div>
+                <div class="md-content" v-html="mdBlock(p.body, homeBoard.mentionNames)"></div>
+              </article>
+            </div>
+            <div class="req-progress-add-box">
+              <input v-model="progressDate" type="date" aria-label="进展日期" class="req-progress-date">
+              <V1MdField id="req-progress-body" label="新增进展内容" v-model="progressBody" :rows="3" placeholder="记录最新进展、反馈或决定" ai="progress" :can-restore="canRestore('progress', progressBody)" @ai-click="openReqAi('progress')" @restore="restore('progress')" />
+              <div>
+                <button type="button" class="btn" data-testid="req-progress-add" :disabled="!progressBody.trim()" @click="addProgressLocal">＋ 新增进展</button>
+              </div>
+            </div>
+          </section>
+
+          <div class="section"><h3>关联需求</h3></div>
+          <div id="links">
+            <div v-for="(edge, idx) in visibleLinks" :key="edge.from + edge.to + edge.type + idx" class="row req-link-row" data-testid="req-link-row">
+              <span class="link-desc">
+                <span>{{ linkLabel(edge) }} · {{ linkPeerTitle(edge) }}</span>
+                <span v-if="isPendingPeer(edge)" class="req-pending-tag" data-testid="req-pending-badge">待新建</span>
+              </span>
+              <button type="button" class="link req-remove-link" aria-label="移除关联" @click="removeLink(edge)">移除</button>
+            </div>
+          </div>
+          <div class="req-link-actions">
+            <button type="button" class="btn" data-testid="req-link-open" :aria-expanded="reqPickerOpen" @click="toggleReqPicker">＋ 关联需求</button>
+            <button type="button" class="btn" data-testid="req-link-new-open" @click="openNewLinkDialog">＋ 新建需求并关联</button>
+          </div>
+          <div v-if="reqPickerOpen" class="req-link-picker" data-testid="req-link-picker">
+            <select v-model="reqLinkSpec" aria-label="关系类型与方向" data-testid="req-link-spec">
+              <option v-for="opt in linkSpecOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <div class="req-link-picker-filters">
+              <input v-model="reqLinkQuery" type="search" placeholder="搜索已有需求的标题或描述" aria-label="搜索关联需求" data-testid="req-link-search">
+              <select v-model="reqLinkModule" aria-label="关联模块筛选" data-testid="req-link-module">
+                <option value="">全部模块</option>
+                <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+              </select>
+            </div>
+            <div class="req-link-check-list">
+              <label v-for="it in reqPickerItems" :key="it.id" class="req-link-check-row">
+                <input type="checkbox" v-model="reqSelectedIds" :value="it.id" :data-pk-req="it.id" :disabled="isLinkPickedLinked(it.id)">
+                <span class="req-pick-title">{{ it.title }}</span>
+                <span class="req-pick-meta">{{ moduleName(it.module_id) }} · {{ statusLabel(it.status) }}</span>
+                <span v-if="isLinkPickedLinked(it.id)" class="req-linked-tag">已关联</span>
+              </label>
+            </div>
+            <div class="req-link-picker-foot">
+              <span>已选 {{ reqSelectedIds.length }} 条</span>
+              <button type="button" class="btn primary" data-testid="req-link-apply" :disabled="!reqSelectedIds.length" @click="applyPickedLinks">确认关联</button>
+            </div>
+          </div>
+        </div>
+        <div v-if="bannerError" id="editError" class="error" data-testid="req-error" role="alert">
+          {{ bannerError }}
+          <button v-if="lastWas412" type="button" class="link" data-testid="req-reload-btn" @click="onReloadAfterConflict">刷新重载</button>
+        </div>
+        <footer>
+          <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>
+          <button type="button" class="btn" @click="closeDrawer">取消</button>
+          <button class="btn primary" type="submit" id="save" data-testid="req-save-btn" :disabled="saving">{{ saving ? '保存中…' : '保存需求' }}</button>
+        </footer>
+      </form>
+    </div>
+
+    <UiDialog v-model:open="deleteOpen" title="删除需求" width="420px">
+      <p class="env-confirm-text">确认删除需求「{{ form.title }}」？删除后不可直接恢复。</p>
+      <template #footer>
+        <UiButton size="sm" variant="secondary" @click="deleteOpen = false">取消</UiButton>
+        <UiButton size="sm" variant="danger" :loading="deleting" @click="onConfirmDelete">确认删除</UiButton>
+      </template>
+    </UiDialog>
+
+    <UiDialog v-model:open="reqNewOpen" title="新建需求并关联" width="640px">
+      <div class="req-link-child-dialog">
+        <label>需求标题<input v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title"></label>
+        <div class="req-child-pair">
+          <label>所属模块
+            <select v-model.number="childForm.module_id" data-testid="req-new-link-module">
+              <option :value="null">请选择模块</option>
+              <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
+            </select>
+          </label>
+          <label>提出人<input v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester"></label>
+          <label>提出日期<input type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date"></label>
+          <label>关系
+            <select v-model="childLinkSpec" aria-label="子需求关系类型与方向" data-testid="req-new-link-spec">
+              <option v-for="opt in linkSpecOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+          </label>
+        </div>
+        <V1MdField id="req-link-child-desc" label="需求描述" v-model="childForm.description" :rows="3" required />
+        <div v-if="childError" class="req-link-child-error" role="alert" data-testid="req-link-new-error">{{ childError }}</div>
+      </div>
+      <template #footer>
+        <UiButton size="sm" variant="secondary" @click="reqNewOpen = false">取消</UiButton>
+        <UiButton size="sm" variant="primary" data-testid="req-link-new-confirm" @click="confirmNewLink">确认并关联</UiButton>
+      </template>
+    </UiDialog>
+    <FieldAiReviewDialog v-model:open="reviewOpen" v-bind="reviewProps" @apply="applyReview" />
+  </div>
+</template>
+
+<style>
+.req-v1-page .req-v1-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 1200; display: flex; flex-direction: column; margin: 0;
+}
+.req-v1-page .req-v1-drawer form { flex: 1; min-height: 0; }
+.req-v1-page .heading #add { margin-left: 12px; }
+.req-v1-page .heading .req-ai-link { margin-left: auto; }
+.req-v1-page .heading .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.req-v1-page .req-saved-notice {
+  margin: 10px 0 4px; padding: 7px 10px; border-radius: 6px;
+  background: #e0f6ec; color: #09634b; font-size: 13px;
+}
+.req-v1-page .progress-entry-card .md-content { margin: 6px 0 0; color: var(--text); font-size: 13px; }
+.req-v1-page .progress-entry-card .md-content p { color: var(--text); font-size: 13px; }
+.req-v1-page .req-progress-add-box { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.req-v1-page .req-progress-add-box label { margin-top: 0; }
+.req-v1-page .req-progress-add-box .req-progress-date { width: 160px; }
+.req-v1-page .req-link-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.req-v1-page .req-link-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.req-v1-page .req-link-picker-filters { display: flex; gap: 8px; align-items: center; }
+.req-v1-page .req-link-picker-filters input { flex: 1; min-width: 0; }
+.req-v1-page .req-link-picker-filters select { width: 150px; flex: none; }
+.req-v1-page .req-link-check-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; }
+.req-v1-page .req-link-check-row { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 4px; font-weight: 400; cursor: pointer; }
+.req-v1-page .req-link-check-row input[type="checkbox"] { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--primary); }
+.req-v1-page .req-pick-title { font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
+.req-v1-page .req-pick-meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.req-v1-page .req-link-picker-foot { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.req-v1-page .req-pending-tag, .req-v1-page .req-linked-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #fff2dc; color: #8b4b0d; }
+.req-v1-page .req-linked-tag { background: #e0f6ec; color: #09634b; }
+.req-link-child-dialog { display: flex; flex-direction: column; gap: 12px; }
+.req-link-child-dialog label { display: block; margin: 0; font-size: 13px; font-weight: 550; color: var(--theme-body-text); }
+.req-link-child-dialog label input, .req-link-child-dialog label select {
+  display: block; width: 100%; margin-top: 5px; padding: 8px 10px;
+  border: 1px solid var(--theme-control); border-radius: 8px;
+  background: var(--theme-paper); color: var(--theme-body-text); font: inherit;
+}
+.req-link-child-dialog .req-child-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.req-link-child-error { color: #ae3332; font-size: 13px; }
+.req-v1-page .link-desc { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; }
+.req-v1-page .req-remove-link { flex: none; }
+.req-v1-page .req-delete-btn { margin-right: auto; color: var(--danger); }
+.req-v1-page #editError .link { margin-left: 8px; }
+.req-v1-page .req-title-field { margin-top: 14px; }
+.req-v1-page .req-title-field .md-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.req-v1-page .req-title-field .md-field-head label { margin: 0; font-weight: 550; }
+.req-v1-page .req-title-field .md-field-ai { display: inline-flex; align-items: center; gap: 4px; }
+.req-v1-page .req-title-field input {
+  display: block; width: 100%; min-width: 0; margin-top: 5px;
+  border: 1px solid var(--theme-control); background: var(--card); padding: 8px 10px;
+  border-radius: 8px; font: inherit; font-weight: 400; line-height: 1.5; color: var(--text); box-sizing: border-box;
+}
+.req-v1-page .req-title-field button.ai-restore-btn {
+  min-width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px;
+  background: transparent; color: var(--primary); cursor: pointer; font-size: 15px; line-height: 1;
+}
+</style>
