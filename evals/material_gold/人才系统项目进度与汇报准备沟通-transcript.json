@@ -1,0 +1,532 @@
+{
+  "document": "docs/人才系统项目进度与汇报准备沟通-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "second-annotator",
+  "items": [
+    {
+      "id": "D2-001",
+      "kind": "task",
+      "title": "会后与王国平、伊森沟通他们那边对精算的看法",
+      "evidence_quote": "我们后面有一个他们什么聊精算跟王国平和伊森聊聊他们那边是怎么看精算的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 74,
+      "end": 108
+    },
+    {
+      "id": "D2-003",
+      "kind": "requirement",
+      "title": "SHL测评二期基于接口自动化，实现用户自动进入及数据自动拉回",
+      "evidence_quote": "2期是基于我们那个接口的自动化，怎么样帮用户自动的进去，然后怎么把数据自动拉回来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 877,
+      "end": 917
+    },
+    {
+      "id": "D2-004",
+      "kind": "task",
+      "title": "SHL测评二期预计12月18日上线",
+      "evidence_quote": "然后现在这个是预计到12月18号就能上线了",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 940,
+      "end": 961
+    },
+    {
+      "id": "D2-006",
+      "kind": "risk",
+      "title": "JP给出的UI图中有一个业务流程与提供的需求流程不一致，导致返工改图",
+      "evidence_quote": "就是JP那边给出的图，其中有一个业务流程跟我们提供的那个需求的流程不一致",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1134,
+      "end": 1170
+    },
+    {
+      "id": "D2-007",
+      "kind": "risk",
+      "title": "改图沟通过程比预期多花了三天，造成前期UI延迟约三天",
+      "evidence_quote": "那改图的过程中就是我们沟通的时候多了三天的时间",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1193,
+      "end": 1216
+    },
+    {
+      "id": "D2-008",
+      "kind": "risk",
+      "title": "业务方与IT对UI延误口径不一致：IT称delay 2~3周，业务方认为按IT排期仅延迟三天（因IT提前介入及UI调优）",
+      "evidence_quote": "然后他就把这个判断我们UI交付时间delay了，他所以他出了个2~3周，其实我们才两三天",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2207,
+      "end": 2251
+    },
+    {
+      "id": "D2-009",
+      "kind": "requirement",
+      "title": "上线批次时间节点：一批3月5日上线、一批4月初上线（讲话人2复述排期）",
+      "evidence_quote": "有一批3月5号要上线，有一批是4月初要上线",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 2354,
+      "end": 2375
+    },
+    {
+      "id": "D2-010",
+      "kind": "risk",
+      "title": "UI确认机制与变更控制不清：确认后仍反复修改，被质疑“改就是没确认”",
+      "evidence_quote": "如果你改就是没确认啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3992,
+      "end": 4002
+    },
+    {
+      "id": "D2-012",
+      "kind": "risk",
+      "title": "FS澄清拆解发现问题导致UI反复修正，影响确认与开发衔接",
+      "evidence_quote": "其实很大一部分fs这边发现了问题了，那就得让UI这边然后去做修正去改",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5171,
+      "end": 5205
+    },
+    {
+      "id": "D2-013",
+      "kind": "risk",
+      "title": "继任视图初版不清晰，后补两条边框被IT认为影响工作量，成为UI未确认与争议焦点",
+      "evidence_quote": "因为一开始这批做的那个你也看到那继任很不清楚嘛，后来看了以后觉得不清楚，所以让他当初加两条边框，那it认为这加两条边框会影响他们的工作量",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6812,
+      "end": 6880
+    },
+    {
+      "id": "D2-014-a",
+      "kind": "task",
+      "title": "团队复盘UI/FS问题并明确规避措施防止再次发生",
+      "evidence_quote": "我更多的是要lesson learn，你们怎么能够规避这些问题再发生",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7084,
+      "end": 7118
+    },
+    {
+      "id": "D2-014-b",
+      "kind": "task",
+      "title": "产品经理主动与IT warm up建立良好关系而非互相追责",
+      "evidence_quote": "我觉得更好的产品经理应该是跟他们warm up搞好关系",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7188,
+      "end": 7215
+    },
+    {
+      "id": "D2-015",
+      "kind": "risk",
+      "title": "人才模块整体延期风险：除测评微调外核心内容尚未上线，担忧延期重演至3月甚至5月",
+      "evidence_quote": "我很怕这个事情到了我们现在弄到了3月份，然后呢弄到了5月份再发生",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 7662,
+      "end": 7694
+    },
+    {
+      "id": "D2-016",
+      "kind": "risk",
+      "title": "管理层汇报与问责压力：已投入数百万元但核心功能未上线，向余总汇报难以交代",
+      "evidence_quote": "花了几百万现下下下下去，这个是我们共同要去承担的后果",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7935,
+      "end": 7961
+    },
+    {
+      "id": "D2-017",
+      "kind": "risk",
+      "title": "开发启动确认缺乏正式approval留痕：主要都是开会、没有邮件确认，出了问题难以界定责任",
+      "evidence_quote": "主要都是开会啊，没有任何的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8856,
+      "end": 8869
+    },
+    {
+      "id": "D2-018",
+      "kind": "requirement",
+      "title": "明确开发启动门槛：至少经指定负责人（克拉尔）确认后IT才能开发做",
+      "evidence_quote": "谁要签字是至少要他他确认我才能去做吧",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8747,
+      "end": 8765
+    },
+    {
+      "id": "D2-019",
+      "kind": "risk",
+      "title": "继任部分UI因需再向老板汇报而让IT先别做、暂缓统一签署，导致IT认为业务方一直往后拖",
+      "evidence_quote": "我们这边还要再跟老板汇报，我们先这一块你先别做，我们要等一等",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9809,
+      "end": 9839
+    },
+    {
+      "id": "D2-020",
+      "kind": "task",
+      "title": "IT团队（金峰）计划通过整个team每天加班两小时吸收3月份2~3周的进度缺口",
+      "evidence_quote": "3月份这样2~3周我去问了一下金峰，你能不能帮我吸收掉？他说他们会通过他们整个team每每天加班两小时这种方法尽量来吸收",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 10233,
+      "end": 10293
+    },
+    {
+      "id": "D2-021",
+      "kind": "risk",
+      "title": "2~3周进度缺口在完全吸收前风险仍在，若后续再发生类似延误将难以按3月底交付",
+      "evidence_quote": "现在也不是说完全不行，但是这个ris斯克还在在它直到它完全吸收",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10294,
+      "end": 10325
+    },
+    {
+      "id": "D2-022-a",
+      "kind": "task",
+      "title": "IT开发过程中提供问题解释与解决支持",
+      "evidence_quote": "是他过程中遇到问题，我们来解释帮他们解决",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10510,
+      "end": 10530
+    },
+    {
+      "id": "D2-022-b",
+      "kind": "task",
+      "title": "UAT阶段介入开展验收",
+      "evidence_quote": "第二是我uat阶段到时候要去介入去做验收",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10531,
+      "end": 10551
+    },
+    {
+      "id": "D2-023",
+      "kind": "risk",
+      "title": "业务方与IT对确认状态和进度的认知可能不一致（message不一致），讲话人3对此明确担忧",
+      "evidence_quote": "我很担心我们认为它跟it认为是不一样的",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 10596,
+      "end": 10615
+    },
+    {
+      "id": "D2-024",
+      "kind": "task",
+      "title": "相关负责人找时间与讲话人3过一下接下来准备怎么做",
+      "evidence_quote": "找个时间跟我过，他接下来准备怎么做啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11256,
+      "end": 11274
+    },
+    {
+      "id": "D2-025",
+      "kind": "requirement",
+      "title": "各功能上线须有整体策略与统筹考虑，不能“来一个上一个”",
+      "evidence_quote": "他要有一个策略的，不是来一个是上一个",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11316,
+      "end": 11334
+    },
+    {
+      "id": "D2-026",
+      "kind": "task",
+      "title": "制定明年各功能大致上线时间与整体包装策略",
+      "evidence_quote": "明年一个个功能大概是什么情况时候上是怎么考虑，就是要有一个策略加实际的那个每个东西怎么做",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11393,
+      "end": 11437
+    },
+    {
+      "id": "D2-027",
+      "kind": "requirement",
+      "title": "27年人才目标：依托人才盘点、培养、选拔三大业务流程，把全流程在系统上跑通",
+      "evidence_quote": "把人才盘点培养和最后选来进行这一整个流程全部给它跑通",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11892,
+      "end": 11918
+    },
+    {
+      "id": "D2-028-a",
+      "kind": "requirement",
+      "title": "通过评估中心把测评与面谈工具先做成标准工具",
+      "evidence_quote": "我们会把整个的测评这一块以及面谈这一块的内容，通过评估中心这个方式把一些工具先给它做出来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11935,
+      "end": 11979
+    },
+    {
+      "id": "D2-028-b",
+      "kind": "requirement",
+      "title": "引入SHL与另一测评工具（转写shr和后g）系统对接及测评报告解读",
+      "evidence_quote": "我们会引入shr和后g的一个系统的对接和测评报告解读",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12141,
+      "end": 12167
+    },
+    {
+      "id": "D2-029",
+      "kind": "task",
+      "title": "按讲话人4口径修改美化报告片子：三大基座改为更多元评估、更精准数据、更多元发展，导师管理不作为基座（仅作功能）",
+      "evidence_quote": "基座，应该是三块，一个是更多元的评估和更精准的数据，以及是更多元的发展",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12549,
+      "end": 12584
+    },
+    {
+      "id": "D2-030",
+      "kind": "risk",
+      "title": "盘点/校准原定今年（12月底）上线，因集团标准变更需重新对齐而延期，原定试跑时间被挤占",
+      "evidence_quote": "本来是想在12月底弄，那么1123就是自己做一些试跑，等于现在没有试跑的时间了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13254,
+      "end": 13293
+    },
+    {
+      "id": "D2-031",
+      "kind": "requirement",
+      "title": "确保不延误下一次OPR开始的使用时间（明年3月份开始使用）",
+      "evidence_quote": "就是我们现在不会delay下一次opr开始的使用时间",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13365,
+      "end": 13391
+    },
+    {
+      "id": "D2-032",
+      "kind": "task",
+      "title": "在汇报材料相关模块处标注上线时间为2027年3月份",
+      "evidence_quote": "对，所以这一块你帮他标一个时间，就是2027年3月份",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13983,
+      "end": 14009
+    },
+    {
+      "id": "D2-033",
+      "kind": "risk",
+      "title": "汇报合规与诚信风险：用“集团标准变更”作理由被讲话人3指出属于说谎、原则上不可做",
+      "evidence_quote": "这就是我要说谎了，原则上不可以这样的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13453,
+      "end": 13471
+    },
+    {
+      "id": "D2-034",
+      "kind": "requirement",
+      "title": "向余总如实说明延期事实：我方变更让IT反复修改，IT正在帮忙赶工",
+      "evidence_quote": "因为我们的变让他们反复在变，it很辛苦，现在在在在改改，这个我觉得还是要把事实告诉余总，确实it在帮我们改改这个东西嘛",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13763,
+      "end": 13822
+    },
+    {
+      "id": "D2-035",
+      "kind": "task",
+      "title": "提前与相关人沟通现场演示安排，避免汇报现场临时出错",
+      "evidence_quote": "我我们跟是要一块沟通一下吧，到时候现场怎么怎么演示",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 14069,
+      "end": 14094
+    },
+    {
+      "id": "D2-036",
+      "kind": "requirement",
+      "title": "明年（2027年）两大模块建设：人才培养（含IDP模块设置）与选拔晋升（业务流程已顺，系统上做留痕）",
+      "evidence_quote": "在人才培养的这边，包括我们的这个idp和啊idp模块的设置，还有第三块就是我们一直说选拔晋升",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 14208,
+      "end": 14254
+    },
+    {
+      "id": "D2-037",
+      "kind": "task",
+      "title": "报告中增加一页经理人视角：以经理人/高管听得懂的话描绘OPR场景画面、第一阶段及27年后效果，区分功能基座页",
+      "evidence_quote": "你作为一个经理的你加一页",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 14769,
+      "end": 14781
+    },
+    {
+      "id": "D2-038",
+      "kind": "task",
+      "title": "将现有26/27/28年愿景功能图作为附件或阶梯状参考，正文保留经理人视角图谱页",
+      "evidence_quote": "你最终这个可以作为一个附件作为一个那个阶梯状",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15373,
+      "end": 15395
+    },
+    {
+      "id": "D2-039",
+      "kind": "task",
+      "title": "绩效管理汇报篇幅控制在4张、不要太多",
+      "evidence_quote": "绩效管理也是4张不要太多",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16034,
+      "end": 16046
+    },
+    {
+      "id": "D2-040-a",
+      "kind": "task",
+      "title": "讲话人4稍后发送材料给对方并沟通两人汇报配合方式",
+      "evidence_quote": "我慢点发给你，我准好一个d你个我给你看看我们俩怎么配合",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16267,
+      "end": 16294
+    },
+    {
+      "id": "D2-040-b",
+      "kind": "requirement",
+      "title": "12月3日数字化规划汇报不讲具体功能、用旅程图呈现",
+      "evidence_quote": "你这个就拿那张旅旅程就可以了呀，你不需要讲这么多功能的吧",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16214,
+      "end": 16242
+    },
+    {
+      "id": "D2-041-a",
+      "kind": "task",
+      "title": "后续项目过程注意留痕以便追溯",
+      "evidence_quote": "一个是你们要留痕",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16561,
+      "end": 16569
+    },
+    {
+      "id": "D2-041-b",
+      "kind": "task",
+      "title": "问题出现马上想解决方案、搞不定立即escalate以确保deadline",
+      "evidence_quote": "第二个你们要非常快的发现有他们点那个就马上去想细solution，然后如果搞不定就escalate",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16570,
+      "end": 16619
+    },
+    {
+      "id": "D2-042",
+      "kind": "requirement",
+      "title": "27年更精准数据基座通过人才标准、岗位画像与人才画像支撑三大流程",
+      "evidence_quote": "第二块的话呢我们会给更精准的数据去s破这个三个流程的一个输输出，通过人才标准岗位画像和人才画像",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12168,
+      "end": 12215
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "D2-I01",
+      "kind": "risk",
+      "title": "推断风险：管理层将3月上线定为不可退的共同目标，而多批次排期口径与2~3周缺口并存，汇报口径不统一风险高",
+      "evidence_quote": "为了确保什么？我们共同目标3月份要能够上上上线",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 7747,
+      "end": 7770
+    },
+    {
+      "id": "D2-I02",
+      "kind": "risk",
+      "title": "推断风险：报告片子尚未按新口径改完且汇报就在下周，准备与彩排窗口紧张",
+      "evidence_quote": "我还没有来得及来re说一下这个片子",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 12429,
+      "end": 12446
+    }
+  ],
+  "notes": "独立人工gold标注。origin=explicit表示原文明确陈述的任务、约束、风险、沟通议题或目标要求；寒暄、设备调试与重复争论文句已去重，同一事实只标一次。certainty=suspected用于原文中的预计、推测、担忧或未定计划，negated用于明确否定的表述。inferred_items为综合上下文推断的风险，不进入items。start/end为原文Python字符偏移（0基，左闭右开），满足text[start:end]==evidence_quote。转写错字（如ris斯克）按原文逐字保留。",
+  "review_notes": {
+    "version": "gold.v2",
+    "method": "第二标注员仅依据转写原文独立复核v1 gold，未查看或参考任何模型输出",
+    "count_summary": {
+      "explicit_before": 41,
+      "explicit_after": 44,
+      "inferred_before": 2,
+      "inferred_after": 2,
+      "removed_explicit": 3,
+      "removed_inferred": 0,
+      "split_source_items": 5,
+      "split_added_children_net": 5,
+      "new_added_items": 1,
+      "kind_changes_count": 1,
+      "certainty_changes_count": 1
+    },
+    "removed": {
+      "D2-002": "本次会议自述的两项议题且当场展开完成，不属于开放agenda",
+      "D2-005": "UI已交付、当前处于FS拆解阶段属当前进展状态陈述，不作为未来task",
+      "D2-011": "对现有UI审核职责分工的说明，不是新增未来task"
+    },
+    "splits": {
+      "D2-014": [
+        "D2-014-a",
+        "D2-014-b"
+      ],
+      "D2-022": [
+        "D2-022-a",
+        "D2-022-b"
+      ],
+      "D2-028": [
+        "D2-028-a",
+        "D2-028-b"
+      ],
+      "D2-040": [
+        "D2-040-a",
+        "D2-040-b"
+      ],
+      "D2-041": [
+        "D2-041-a",
+        "D2-041-b"
+      ]
+    },
+    "added": {
+      "D2-042": "27年更精准数据基座通过人才标准、岗位画像与人才画像支撑三大流程"
+    },
+    "kind_changes": {
+      "D2-040-b": "task->requirement"
+    },
+    "certainty_changes": {
+      "D2-004": "confirmed->suspected"
+    },
+    "arbitration_rules": [
+      "原子一事实：将不同行动或不同性质的复合条目拆分（如D2-014复盘与IT关系、D2-022开发与UAT支持、D2-028评估工具与测评对接、D2-041留痕与升级机制）；D2-040拆为发材料配合task与汇报不讲功能的requirement。",
+      "已完成/当前进展不当未来task：删除UI已交付/当前FS阶段（D2-005）及现行审核分工说明（D2-011）；UAT今天做完属已完成进展不另立task，并纠正D2-004标题中UAT于12月18日完成的错误附注。",
+      "已答问题或本次已完成的自述议程不当开放agenda：删除D2-002。",
+      "修正kind与确定性：汇报方式约束归入requirement；预计上线（D2-004）由confirmed改suspected；供应商案例类问题本篇不适用，保留的事实均有明确原文。",
+      "一般观点不当项目风险：保留的风险均绑定本项目具体延期、确认机制、缺口、合规或汇报影响，FS正常拆解修正如影响确认衔接才保留（D2-012收窄表述）。",
+      "显式与推断分离：items全部origin=explicit，inferred_items保留D2-I01/D2-I02且origin=inferred；推断风险与显式风险使用互不相同的唯一引文。",
+      "所有evidence_quote逐字唯一（count==1）并更新0基半开offset；未拆分而仅收窄标题的条目不换id，新增漏标项使用连续新编号（D2-042）。"
+    ]
+  }
+}

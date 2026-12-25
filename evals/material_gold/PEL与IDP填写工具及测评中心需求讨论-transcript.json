@@ -1,0 +1,821 @@
+{
+  "document": "PEL与IDP填写工具及测评中心需求讨论-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "independent-second-pass",
+  "review_notes": "gold.v2第二标注员独立复核（未参考模型输出）。仲裁规则：一条一个核心事实，复合项按原ID-a/b/c拆分；意见输入栏、BP是否填写等已获答复事项不再作开放agenda（BP填写事实改标明确requirement）；未定的内部模型选型属待决策agenda而非risk；模型黑盒波动属通用特性，转为inferred_items中的上下文推断风险；IDP与数据库/敏学社未连接属现状问答，不作为requirement。拆分PEL/IDP AI边界、中英文与菜单呈现、发展方式三类与命名、继任岗位主管邀请规则、摘要三项属性、前端报告布局与AI解读、功能树与邮件标注；补入创建选人岗、Summary中英文对比、OPR保留待调整、最终确认页聚焦变化、后台下载状态及客户参与AI规则梳理。items全部为origin=explicit，inferred_items全部为origin=inferred。start/end为原文Python字符偏移半开区间，满足text[start:end]==evidence_quote且引文全文唯一。 删除原ID：it-002, it-042。",
+  "items": [
+    {
+      "id": "it-003",
+      "kind": "task",
+      "title": "会后让AI梳理IDP填写功能树：只列功能大项、不含细节交互规则，并参照demo格式",
+      "evidence_quote": "然后你把整个idp填写这一块，让AI梳理出一个功能数出来，功能数就是说我不要很细节的交互和规则，嗯我要的是功能大项，唉有哪些大的功能点，我一会给你发个demo，你就照着做就好了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 393,
+      "end": 481
+    },
+    {
+      "id": "it-001",
+      "kind": "agenda",
+      "title": "本次沟通目的：演示大流程与主要功能，确保方向不偏",
+      "evidence_quote": "就是给您看一下大的流程和主要功能，确保我们的方向不偏",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 640,
+      "end": 666
+    },
+    {
+      "id": "it-004",
+      "kind": "task",
+      "title": "1月份持续找关键用户沟通需求并打磨流程",
+      "evidence_quote": "然后在1月份的时候，我们会不断的去找到关键用户去看需求打磨这个过程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 706,
+      "end": 739
+    },
+    {
+      "id": "it-068",
+      "kind": "requirement",
+      "title": "创建填写任务时支持选择人员和岗位",
+      "evidence_quote": "那就先去创建任务，这里边就是去做人和岗的选择",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 830,
+      "end": 852
+    },
+    {
+      "id": "it-006",
+      "kind": "requirement",
+      "title": "填写任务中PEL和IDP可配置选择填哪一个",
+      "evidence_quote": "我pl和idp是可以配置的，到底填哪一个就可以灵活一点",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 915,
+      "end": 942
+    },
+    {
+      "id": "it-005",
+      "kind": "requirement",
+      "title": "提醒规则支持选择提前一天到三天提醒",
+      "evidence_quote": "让他选择我的提醒规则，因为未来我要提前一天到三天提醒",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 958,
+      "end": 984
+    },
+    {
+      "id": "it-007",
+      "kind": "requirement",
+      "title": "继任人选需支持灵活添加不在组织或原盘点名单内的人选",
+      "evidence_quote": "他有一个就是完全不在他组织里面，他可以自己填吗？就因为你这个东西不光只是link盘点嘛，盘点万一这人就是之前不在这个记人名单，那他突然之间又觉得这人可以。",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1264,
+      "end": 1341
+    },
+    {
+      "id": "it-008",
+      "kind": "requirement",
+      "title": "PEL/IDP填写任务分发给与被盘点人相关的分公司BP和总部BP",
+      "evidence_quote": "这个bp就是分公司的和总部的跟这个被盘点人有关系的bp",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1564,
+      "end": 1591
+    },
+    {
+      "id": "it-010-a",
+      "kind": "requirement",
+      "title": "PEL支持AI给建议辅助填写",
+      "evidence_quote": "像pel l这个东西，我们是可以让AI来去给建议填的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1772,
+      "end": 1798
+    },
+    {
+      "id": "it-010-b",
+      "kind": "requirement",
+      "title": "IDP不直接采用AI生成填写",
+      "evidence_quote": "idp不太好",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1800,
+      "end": 1806
+    },
+    {
+      "id": "it-067",
+      "kind": "requirement",
+      "title": "系统提供AI一键填写功能入口",
+      "evidence_quote": "我们这边是有一键填写的功能",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1962,
+      "end": 1975
+    },
+    {
+      "id": "it-011",
+      "kind": "agenda",
+      "title": "内部AI具体模型选型尚未确定，需后续确定使用模型",
+      "evidence_quote": "咱们内部的还没有定具体哪个模型",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2027,
+      "end": 2042
+    },
+    {
+      "id": "it-012",
+      "kind": "risk",
+      "title": "当前模型响应速度慢，用户担心后续使用速度",
+      "evidence_quote": "能最新吗？我觉得我们现在好慢啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2186,
+      "end": 2201
+    },
+    {
+      "id": "it-014",
+      "kind": "requirement",
+      "title": "一键填写提示词规则由项目方内置，无需HR自行编写提示词",
+      "evidence_quote": "呃已经biu进去了，k就是我们定好的规则，他一点上就所有都填好了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2865,
+      "end": 2897
+    },
+    {
+      "id": "it-073",
+      "kind": "task",
+      "title": "客户内部参与AI填写规则梳理与判断选择（先由AI出框架）",
+      "evidence_quote": "对咱们要参与进去的，我们先让AI出框架，我们咱们这边的人做判断和选择",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2974,
+      "end": 3008
+    },
+    {
+      "id": "it-016-a",
+      "kind": "requirement",
+      "title": "填写页提供中文版和英文版",
+      "evidence_quote": "这边填的时候其实是有中文版英文版",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3092,
+      "end": 3108
+    },
+    {
+      "id": "it-016-b",
+      "kind": "requirement",
+      "title": "填写项以菜单形式分步呈现并逐项填写",
+      "evidence_quote": "我们用一个呃菜单的形式去呈现它，让他一步一步的往下填",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3121,
+      "end": 3147
+    },
+    {
+      "id": "it-015",
+      "kind": "requirement",
+      "title": "AI辅助原则为AI出建议、人做判断与修改",
+      "evidence_quote": "具体每一个填写项的时候，他就可以去做AI的修饰或者自己去修改啊怎么去做，它都由人去做判断，就是我们觉得是AI出建议人去做判断来决定",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3170,
+      "end": 3235
+    },
+    {
+      "id": "it-018",
+      "kind": "risk",
+      "title": "PDD接入上次暂停，当前缺少PDD详细数据",
+      "evidence_quote": "因为pdd的那个接入的事情上次暂停了一下，所以现在PPT的详细数据还没有",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3403,
+      "end": 3439
+    },
+    {
+      "id": "it-020",
+      "kind": "risk",
+      "title": "测评报告如何被AI读懂及与待提升项匹配的方式尚未明确",
+      "evidence_quote": "但是我们未来就得想想说测评的报告怎么能让AI读的懂就可以，c却住，这个东西和它是怎么匹配的",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 3632,
+      "end": 3677
+    },
+    {
+      "id": "it-021",
+      "kind": "requirement",
+      "title": "测评报告解读逻辑复用到IDP填写中",
+      "evidence_quote": "那套解读的东西我就复用在这里边了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3709,
+      "end": 3725
+    },
+    {
+      "id": "it-022",
+      "kind": "requirement",
+      "title": "测评待提升项可通过提示词框架匹配填入填写项",
+      "evidence_quote": "嗯提要求就可以，就是提示词里面要有这些框架就行了啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3852,
+      "end": 3877
+    },
+    {
+      "id": "it-019",
+      "kind": "task",
+      "title": "重新提起PDD接入及数据迁移事项",
+      "evidence_quote": "然后PPT这个事情我是不是还要还要把他那个数据迁移过来，事还要提起来，好行",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3910,
+      "end": 3947
+    },
+    {
+      "id": "it-023",
+      "kind": "requirement",
+      "title": "填写过程中支持AI自动完成中文到英文翻译",
+      "evidence_quote": "这边填写的过程中像AI从中文到英文翻译就自动的就完成了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4005,
+      "end": 4032
+    },
+    {
+      "id": "it-017",
+      "kind": "requirement",
+      "title": "填写页采用卡片式逐项确认填写",
+      "evidence_quote": "上面的PR都是卡片式的，它一个卡片一个卡片的去确认去填",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4047,
+      "end": 4074
+    },
+    {
+      "id": "it-069",
+      "kind": "requirement",
+      "title": "Summary总览页汇总前述填写内容并提供中英文对比",
+      "evidence_quote": "总览就是我们把前面所有东西中英文放在一起去做对比了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4235,
+      "end": 4260
+    },
+    {
+      "id": "it-024",
+      "kind": "requirement",
+      "title": "支持邀请协助填写功能（可邀请经理或本人参与）",
+      "evidence_quote": "最重要的就是协助邀请协助左上角这个功能，那我们可以邀请他的pm aanager、e或者他本人去做",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4352,
+      "end": 4400
+    },
+    {
+      "id": "it-026",
+      "kind": "requirement",
+      "title": "PEL条数根据岗位画像确定，不固定限制条数",
+      "evidence_quote": "这个是根据岗位画像去定的，岗位画像有几条我们就有几条，我们不限制",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4534,
+      "end": 4566
+    },
+    {
+      "id": "it-028",
+      "kind": "requirement",
+      "title": "填写页分页：P和E放一页，L和XT翻一页，避免页面过长需要滚动",
+      "evidence_quote": "你是不是把p和e放在一起，然后那个l和后后面的xt你再翻一页，因为前面是比较硬性的东西，然后后面是比较偏软性的东西，就不要让他勾到了太长了这个东西",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4792,
+      "end": 4865
+    },
+    {
+      "id": "it-027",
+      "kind": "risk",
+      "title": "填写内容本身很多且可能接任多个岗位需填多份，页面阅读负担大",
+      "evidence_quote": "你看本来填写东西就已经很多了，有可能接任多个岗位要填写多份",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4882,
+      "end": 4911
+    },
+    {
+      "id": "it-029",
+      "kind": "requirement",
+      "title": "一人继任两个岗位时填写两份不同PEL（岗位画像不同）",
+      "evidence_quote": "他要填写两份完全不同的per因为他的岗位画像不同",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5247,
+      "end": 5271
+    },
+    {
+      "id": "it-030",
+      "kind": "requirement",
+      "title": "Summary页需分两页，避免混在一起看起来晕",
+      "evidence_quote": "啊，那你summary也分两页，就是看起来很晕块",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5365,
+      "end": 5389
+    },
+    {
+      "id": "it-031",
+      "kind": "requirement",
+      "title": "英文内容区域缩小尺寸，不要占过大盒子",
+      "evidence_quote": "把这个东西稍微减小一点，就是它不要占那么大盒子嗯",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5545,
+      "end": 5569
+    },
+    {
+      "id": "it-032",
+      "kind": "task",
+      "title": "梳理高潜/继任不同人群填写IDP与PEL组合的九宫矩阵，并于当天下午提供查看",
+      "evidence_quote": "我们会把它梳理成一个九宫矩阵，到时候再拿给你看，现在这个还没出来，呃今天下午会拿给你看一下",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5729,
+      "end": 5774
+    },
+    {
+      "id": "it-025",
+      "kind": "requirement",
+      "title": "受邀协助人填写完成后点击反馈提交",
+      "evidence_quote": "填完之后他就点一个反馈就ok了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5871,
+      "end": 5886
+    },
+    {
+      "id": "it-066",
+      "kind": "requirement",
+      "title": "受邀协助反馈结果返回给BP",
+      "evidence_quote": "他就把那消息返回给bp了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5916,
+      "end": 5928
+    },
+    {
+      "id": "it-033",
+      "kind": "requirement",
+      "title": "PM确认动作设为可选，由HRBP根据业务规则决定是否执行",
+      "evidence_quote": "这个动作是可选的，我们让这个p那个hrbp来决定要不要做这个确认，这个由咱们规则业务规则来定",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5986,
+      "end": 6032
+    },
+    {
+      "id": "it-034",
+      "kind": "requirement",
+      "title": "检查角色为总部HRBP与TM：HRBP主要看内容、TM主要看形式，功能上不限制",
+      "evidence_quote": "总部hrbp更多的看内容，呃TM更多的看形式啊，但是我们这功能上不限制都是一样的功能",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6227,
+      "end": 6269
+    },
+    {
+      "id": "it-065",
+      "kind": "requirement",
+      "title": "检查流程先由HRBP检查，最后由TM复核",
+      "evidence_quote": "对对先是BC抽的，然后最后复核的是TM去复核了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6332,
+      "end": 6355
+    },
+    {
+      "id": "it-035",
+      "kind": "risk",
+      "title": "确认环节延长到SCO/XCO层级会导致其需要查看的内容过多",
+      "evidence_quote": "那他要的看的东西就太多了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6529,
+      "end": 6541
+    },
+    {
+      "id": "it-071",
+      "kind": "requirement",
+      "title": "最终确认页聚焦展示需实际发生的发展变化，已达标无需发展的项不展示",
+      "evidence_quote": "我没有什么development area的，我就不要给他看了，我就给他看最后一个人他需要切切实实发生的变化是什么",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6703,
+      "end": 6760
+    },
+    {
+      "id": "it-036",
+      "kind": "requirement",
+      "title": "给最终确认人展示最后的整页IDP表，而非每一列明细",
+      "evidence_quote": "就是给他确认的是那张最后的idp的表，不是每一列都得列出来的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6810,
+      "end": 6840
+    },
+    {
+      "id": "it-037",
+      "kind": "task",
+      "title": "与瑞斯讨论XCO确认页展示最终一页纸IDP表的方案并改流程",
+      "evidence_quote": "这个我和瑞斯讨论一下。行。好喽，那我们改一下流程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6856,
+      "end": 6880
+    },
+    {
+      "id": "it-038",
+      "kind": "requirement",
+      "title": "若People Manager本身是XCO，其处理完成后即视为已确认，不再重复走后续确认",
+      "evidence_quote": "如果他这边的pm呃ptmanger就是xco那他这边弄完之后，其实就应该已经确认了，就不用再让什么p检查什么的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6930,
+      "end": 6985
+    },
+    {
+      "id": "it-039",
+      "kind": "requirement",
+      "title": "若前面People Manager不是XCO，最后需由XCO再确认一遍",
+      "evidence_quote": "但如果说他前面的people manager不是xco，那就是到最后要让x口确认一遍",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7020,
+      "end": 7062
+    },
+    {
+      "id": "it-040",
+      "kind": "requirement",
+      "title": "XCO确认节点放在HRBP之后、TM之前，由TM最终收尾并交付集团",
+      "evidence_quote": "我们xco是放在TM的前面吧，因为TM最终它是要收尾，然后交付集团，啊所以我们把它放在hrbp和他之间",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7087,
+      "end": 7138
+    },
+    {
+      "id": "it-041",
+      "kind": "requirement",
+      "title": "落地执行追踪指标及执行提醒等功能归入二期，不在一期范围",
+      "evidence_quote": "落地执行追踪指标、提醒执行的这些东西都是二期了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7225,
+      "end": 7248
+    },
+    {
+      "id": "it-070",
+      "kind": "requirement",
+      "title": "OPR中保留“待调整”分类（与IDP删除区分）",
+      "evidence_quote": "就是我们在opr的时候还是要有待调整",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7776,
+      "end": 7794
+    },
+    {
+      "id": "it-043",
+      "kind": "requirement",
+      "title": "IDP中删除\"待调整\"分类（弱项人员走PIP而非IDP）",
+      "evidence_quote": "I DP里面都不会有",
+      "origin": "explicit",
+      "certainty": "negated",
+      "start": 7815,
+      "end": 7825
+    },
+    {
+      "id": "it-044-a",
+      "kind": "requirement",
+      "title": "IDP发展方式归为三类：在岗历练、辅导、培训",
+      "evidence_quote": "要么就是叫这个在岗历练，然后是辅导，就也不要写主管辅导，其实就是辅导\n\n[21:17] 讲话人2：嗯。\n\n[21:18] 讲话人3：辅导里面可以是主管，可以是导师嘛。第三个就是培呃培训，\n\n[21:23] 讲话人2：嗯\n\n[21:23] 讲话人3：就是就按照这三个开头",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7944,
+      "end": 8078
+    },
+    {
+      "id": "it-044-b",
+      "kind": "requirement",
+      "title": "“主管辅导”名称改为“辅导”",
+      "evidence_quote": "就也不要写主管辅导，其实就是辅导",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7962,
+      "end": 7978
+    },
+    {
+      "id": "it-045",
+      "kind": "requirement",
+      "title": "IDP发展方式在固定类别外补充一个\"其他\"选项",
+      "evidence_quote": "我们补一个其他吧，万一有其他那个东西，行上面留一个",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8123,
+      "end": 8148
+    },
+    {
+      "id": "it-046",
+      "kind": "task",
+      "title": "2月份正式做OPR之前准备课程/培养资源清单",
+      "evidence_quote": "好，那我们需要在2月份真正做opr之前要有这个清单",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8562,
+      "end": 8587
+    },
+    {
+      "id": "it-047",
+      "kind": "requirement",
+      "title": "培养资源清单分为线上资源（可直接报名）和线下培养资源（放清单）两部分",
+      "evidence_quote": "一部分就是你的线上的资源，你就上面要加一个开鬼，一个是线上资源，你是可以直接报名的，一个就是线下的培养资源，那这边我们只要放清单就好了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8643,
+      "end": 8710
+    },
+    {
+      "id": "it-048",
+      "kind": "task",
+      "title": "OPR阶段本次来不及改课程资源清单，先在IDP填写步骤按新分类方式修改",
+      "evidence_quote": "在opr的时候现在改来不及了，我们可以放在以后改，然后在idp填写这个步骤里边，我们就先按照新的这种方式去先改掉了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8801,
+      "end": 8858
+    },
+    {
+      "id": "it-009",
+      "kind": "requirement",
+      "title": "PEL和IDP由BP填写",
+      "evidence_quote": "就是我们bp在填的时候",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9247,
+      "end": 9258
+    },
+    {
+      "id": "it-049-a",
+      "kind": "requirement",
+      "title": "协助邀请的系统主管（position owner）默认为继任岗位主管",
+      "evidence_quote": "你的position owner应该是继任岗位",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9329,
+      "end": 9352
+    },
+    {
+      "id": "it-049-b",
+      "kind": "requirement",
+      "title": "当前岗位主管不纳入系统邀请，由线下自行联系",
+      "evidence_quote": "但是当前岗位我觉得就不要在系统里那么复杂，就让他们线下自己联系就好了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9385,
+      "end": 9419
+    },
+    {
+      "id": "it-050",
+      "kind": "requirement",
+      "title": "若有两个继任岗位，两个继任岗位主管均出现在继任清单中",
+      "evidence_quote": "你就出现在两个人的那个纪任清单里了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9502,
+      "end": 9519
+    },
+    {
+      "id": "it-051",
+      "kind": "task",
+      "title": "与相关教育业务方进一步沟通测评中心管理后台方向",
+      "evidence_quote": "回头我们再和比如说教育再去聊这个事",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9593,
+      "end": 9610
+    },
+    {
+      "id": "it-052",
+      "kind": "requirement",
+      "title": "测评中心后台建立白名单管理人员名单功能（基座名单）",
+      "evidence_quote": "首先我是有个管理人员这个名单的功能的，我就是白名单谁可以做谁不可以做，这是一个基座的名单",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9665,
+      "end": 9709
+    },
+    {
+      "id": "it-053",
+      "kind": "risk",
+      "title": "测评中心当前页面信息太复杂，岗位与职位（中英文）信息重复",
+      "evidence_quote": "我就觉得你这个东西里面信息太复杂了，我是希望未来这个页面里面的东西越干净，信息越少越好，比如你看你这个岗位和职位，你就不需要有两个对不对？就一个是英文的，一个中文的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9725,
+      "end": 9807
+    },
+    {
+      "id": "it-055",
+      "kind": "requirement",
+      "title": "测评中心后台支持上传报告与数据并编辑解读",
+      "evidence_quote": "其实未来的上传报告上传数据，然后编辑解读都在这里边去做了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10024,
+      "end": 10052
+    },
+    {
+      "id": "it-072",
+      "kind": "requirement",
+      "title": "测评中心后台支持查看状态与下载",
+      "evidence_quote": "然后可以看状态什么时候去可以在这里面下载",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10053,
+      "end": 10073
+    },
+    {
+      "id": "it-056",
+      "kind": "task",
+      "title": "测评中心管理后台UI排版还需再修改，先把功能放进去",
+      "evidence_quote": "但是这个UI排版我们还要再改，先把功能先放进去，重点是这个解读这一块",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10123,
+      "end": 10157
+    },
+    {
+      "id": "it-057-a",
+      "kind": "requirement",
+      "title": "增加约100多字的解读摘要，未来在前端岗位画像展示",
+      "evidence_quote": "我这边还会加一个就是现在我们要有一个摘要的功能，就是那100多字的东西，未来会在前端岗位画像上展示",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10195,
+      "end": 10244
+    },
+    {
+      "id": "it-057-b",
+      "kind": "requirement",
+      "title": "解读摘要设固定项目供其他流程引用",
+      "evidence_quote": "然后第一是有一个固定的项目，未来我其他的那个那个流程引用的时候就引用这个卡这个东西了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10264,
+      "end": 10306
+    },
+    {
+      "id": "it-057-c",
+      "kind": "requirement",
+      "title": "解读摘要由Joy输入，系统提供AI辅助生成",
+      "evidence_quote": "这个是由joy来输入的，我提供了AI去做辅助填辅助summary解读的功能，就给他做个摘要出来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10307,
+      "end": 10354
+    },
+    {
+      "id": "it-058",
+      "kind": "requirement",
+      "title": "解读内容项目支持由Joy自行增加、删除和填写",
+      "evidence_quote": "他会可以自己加项目，然后删项目自己去填了，这就是一个简单的解读工具了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10409,
+      "end": 10443
+    },
+    {
+      "id": "it-059",
+      "kind": "requirement",
+      "title": "解读工具当前仅开放给Joy使用，流程跑通后再考虑权限分配与认证",
+      "evidence_quote": "啊然后这个工具现在只给到joy去做，啊未来我们流程跑通了，再去考虑怎么分配啊certification这样的一些东西了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10475,
+      "end": 10534
+    },
+    {
+      "id": "it-060",
+      "kind": "requirement",
+      "title": "专业复杂的测评解读工具以后再设计，当前先上线简单工具给Joy使用",
+      "evidence_quote": "那个以后再设计啊，所以全景图里面是有的，只是现在先不做，先把这个简单工具先让joyy先用上",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10634,
+      "end": 10679
+    },
+    {
+      "id": "it-054",
+      "kind": "requirement",
+      "title": "测评中心全员自评支持数据提取功能",
+      "evidence_quote": "那个全员自评呢我们把这个数据提取的功能也拿出来了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10695,
+      "end": 10719
+    },
+    {
+      "id": "it-061-a",
+      "kind": "requirement",
+      "title": "测评中心前端报告页框架为左侧报告信息、右侧报告内容",
+      "evidence_quote": "左边是他能够看到的报告信息，右边是展示报告内容",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10903,
+      "end": 10926
+    },
+    {
+      "id": "it-061-b",
+      "kind": "requirement",
+      "title": "面向用户的测评报告页增加AI解读功能",
+      "evidence_quote": "啊给用户看的话更多的是增加一些像这种AI解读的功能",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10927,
+      "end": 10952
+    },
+    {
+      "id": "it-063",
+      "kind": "task",
+      "title": "1月底前完成UI稿及具体UI内容与原型的签署交付，并据此推进后续工作",
+      "evidence_quote": "那真正的交付是到1月底之前，我们去签UI的三号和那个具体的UI的内容和原型嗯1月底的时候再去做这个事情，然后过程中我要打磨这些东西了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11102,
+      "end": 11168
+    },
+    {
+      "id": "it-062",
+      "kind": "task",
+      "title": "本周先给IT一个初版用于评估工作量",
+      "evidence_quote": "都是1月底，呃然后我们就是这一周我先给it一个初版，让他去评工作量",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11311,
+      "end": 11344
+    },
+    {
+      "id": "it-064-a",
+      "kind": "task",
+      "title": "功能树覆盖IDP/ITP填写从创建到最后的流程，并先加入XCO部分",
+      "evidence_quote": "就是把整个it p填写从创建到最后的流程都放进去，然后那个sqo那一块的话，你先在数里面加上就好了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11468,
+      "end": 11517
+    },
+    {
+      "id": "it-064-b",
+      "kind": "task",
+      "title": "给IT的邮件中单独标注临时新增的XCO部分",
+      "evidence_quote": "然后给it我到时候我给他写邮件的时候，我会单独标一下的，说一下的这一块临时要加一个东西",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11518,
+      "end": 11561
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "inf-002",
+      "kind": "risk",
+      "title": "计划明年二三月份进入开发，若PDD数据接入恢复与模型选型在此之前未落实，AI一键填写联调排期可能受影响",
+      "evidence_quote": "就是说现在我们将开发的时候应该是在明年的二三月份了，那个时候最新模型出来之后，我们就用最新",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 2123,
+      "end": 2168
+    },
+    {
+      "id": "it-013",
+      "kind": "risk",
+      "title": "AI一键填写输出质量可能因模型黑盒波动及提示词约束而不稳定",
+      "evidence_quote": "那它更多的是属于黑盒抽卡的方式，跟你的提示词相关",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 2662,
+      "end": 2686
+    },
+    {
+      "id": "inf-001",
+      "kind": "risk",
+      "title": "线下培养项目涉及提名和审批过程管理，若清单仅做静态展示而未打通提名审批流程，后续联动可能需额外建设",
+      "evidence_quote": "原因是因为呃他得涉及到一个提名呀审批啊这种过程管理",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 8461,
+      "end": 8486
+    }
+  ],
+  "notes": "基于需求讨论转录逐字独立标注。涵盖IDP/PEL填写流程与AI辅助规则、页面交互调整、确认节点与角色分工、课程资源清单、测评中心后台与解读工具范围及交付排期。ASR转写中PEL/PDD等词被识别为per/pel/PPT等，标题按语境归纳但不改事实。start/end为原始文本字符偏移。"
+}

@@ -1,0 +1,462 @@
+{
+  "document": "docs/AI China OPR Playbook与集团对齐沟通-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "second-annotator",
+  "review_notes": "第二标注员独立复核（未参考模型输出）。v1显式30条/推断2条 -> v2显式41条/推断2条。主要变更：1) OPR一般方法论/政策内容不作项目task：OPR-19“借领导力大会安排闭门校准会”属提议性会议安排改为agenda（suspected）；OPR-21（明年运行director agency继任项目）、OPR-23（高潜发展项目）是playbook讲解中的年度人才项目举例，OPR-24为职业路径/轮岗一般方法论设计及试探性顾问邀请，均从项目task中删除（OPR-22继任人才短缺仍保留risk）。2) 会议安排类kind修正：OPR-06（下次约专门时间看selection & appointment assessment细节）、OPR-20（下次另约会议看TM系统本身）是后续沟通/评审会议事项，task改为agenda；OPR-02拆为两个独立诉求：集团green light审批（决策agenda）与OPR revamp变更反馈（沟通agenda）。3) 拆复合与修certainty：OPR-01、08、09、10、15、16、17、18、25拆为子项并保留split_from；OPR-03（政策启动前获批期望，原话would be nice）、OPR-01-2（maybe）标为suspected；OPR-08-2（exco层级未覆盖）标negated。4) 删错标：OPR-07把“整体skeleton已获批/细节未发布”状态说明误标agenda，删除（细节后续评审已由OPR-06覆盖）；OPR-30“精算团队找讲师下周一确认”属相邻办公室无关串场闲聊，与OPR/TM项目无关，删除；OPR-27保留Hogan晋升参考定位，去掉ASR不清的外部招聘SHL半句以免标题超出引语。5) 补明显漏标：OPR-N01九宫格工具及两轴定义、OPR-N02评审支撑材料（往年绩效/当年pdb/SHL/Hogan结果）、OPR-N03 CEO范围关键岗位success profile由CEO终审、OPR-N04跨branch继任IDP共同ownership、OPR-N05探索OPR步骤AI agent赋能（task, suspected）。推断项OPR-I01、OPR-I02保留。",
+  "items": [
+    {
+      "id": "OPR-04",
+      "kind": "requirement",
+      "title": "本地OPR标准含本地差异，例如in-role assessment部分不同于集团additional part",
+      "evidence_quote": "we have defined some some local standard for for opr for example, we will have the enrollxx uh in enrollle assessment part, which is different fromuh uh additional part um uh uh to for the group.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1109,
+      "end": 1304
+    },
+    {
+      "id": "OPR-01-1",
+      "kind": "task",
+      "title": "将OPR playbook向branch做roadshow宣导沟通",
+      "evidence_quote": "our plan is to uh roadshow uh to uh communicate uh the whole\n\n[05:29] 讲话人3：uh a playbook to the branch.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1360,
+      "end": 1463,
+      "split_from": "OPR-01"
+    },
+    {
+      "id": "OPR-01-2",
+      "kind": "task",
+      "title": "明年年初计划把playbook翻译成本地local policy",
+      "evidence_quote": "and maybe uh umI think for early um next year, we will um translate it into our local policy.",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 1464,
+      "end": 1557,
+      "split_from": "OPR-01"
+    },
+    {
+      "id": "OPR-02-1",
+      "kind": "agenda",
+      "title": "本次对齐决策诉求：希望集团给green light批准发布本地OPR policy",
+      "evidence_quote": "so we want um ii think one of our objective is to uh get your green line. so we uh we we will launch thispolicy.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1558,
+      "end": 1670,
+      "split_from": "OPR-02"
+    },
+    {
+      "id": "OPR-02-2",
+      "kind": "agenda",
+      "title": "本次对齐沟通诉求：获取集团OPR revamp incoming changes反馈并嵌入本地playbook",
+      "evidence_quote": "and um I think another um thing we'd like to uh get the feedback or the suggestion from group side um is um I we we heard um a group is also uh do the opr revamp. so if there is\n\n[06:05] 讲话人3：any uh incoming changes, uh so we can embed into this playbook to align with you.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1675,
+      "end": 1948,
+      "split_from": "OPR-02"
+    },
+    {
+      "id": "OPR-03",
+      "kind": "requirement",
+      "title": "期望本地OPR政策在明年OPR启动前获批，以便用新政策要求人员执行",
+      "evidence_quote": "if the uh policy our local policy could be approved before the opr that will be nicesince we can use the the new policy to uh ask our yeah, as the people to execute.",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 2301,
+      "end": 2466
+    },
+    {
+      "id": "OPR-05",
+      "kind": "requirement",
+      "title": "将整体OPR流程建设到本地TM系统中，把流程固化下来",
+      "evidence_quote": "so we want to build our overall process into the local system to so so we can institute inize our uh process。",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3582,
+      "end": 3691
+    },
+    {
+      "id": "OPR-09-2",
+      "kind": "requirement",
+      "title": "下一层人才主要由exco或branch GM review",
+      "evidence_quote": "and maybe the the next layer year they were mainly reviewed by the exco or the branch g ms.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5287,
+      "end": 5378,
+      "split_from": "OPR-09"
+    },
+    {
+      "id": "OPR-06",
+      "kind": "agenda",
+      "title": "下次单独约专门时间深入看selection and appointment的assessment细节",
+      "evidence_quote": "so these things we have been put into the playbook already, and I think the next time we can book a dedicate time to look into the detail,",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6069,
+      "end": 6207
+    },
+    {
+      "id": "OPR-08-1",
+      "kind": "requirement",
+      "title": "Playbook政策主要适用受众为exco minus one或exco minus two",
+      "evidence_quote": "our main target audience is xco minus one or xco minus two",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6981,
+      "end": 7039,
+      "split_from": "OPR-08"
+    },
+    {
+      "id": "OPR-08-2",
+      "kind": "requirement",
+      "title": "exco层级未包含在playbook现有两部分范围内",
+      "evidence_quote": "So if there's some twistingneeded for the exco level, none none was covered in either of the parts.",
+      "origin": "explicit",
+      "certainty": "negated",
+      "start": 7040,
+      "end": 7139,
+      "split_from": "OPR-08"
+    },
+    {
+      "id": "OPR-09-1",
+      "kind": "requirement",
+      "title": "治理评审架构：exco-1及functional head最终由CEO review",
+      "evidence_quote": "for the uh exco-1, the functional head, um this group of people will be uh reviewed finally by ceo",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9279,
+      "end": 9377,
+      "split_from": "OPR-09"
+    },
+    {
+      "id": "OPR-10-1",
+      "kind": "requirement",
+      "title": "OPR全流程划分为define、assess、act/action、checking等具体步骤",
+      "evidence_quote": "from the uh define, assess uh act, action and checking. uh you can see we have divided into very specific steps.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9570,
+      "end": 9682,
+      "split_from": "OPR-10"
+    },
+    {
+      "id": "OPR-10-2",
+      "kind": "requirement",
+      "title": "每一步明确owner和approver（谁负责谁审批），为系统建设提供指导",
+      "evidence_quote": "means um who will own this part and who will be the approval. so this will also be um the very uh uh the clear guidance for our uh systems build up.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9756,
+      "end": 9904,
+      "split_from": "OPR-10"
+    },
+    {
+      "id": "OPR-N01",
+      "kind": "requirement",
+      "title": "in-role competency评估工具采用nine box九宫格（纵轴performance、横轴in-role competency）",
+      "evidence_quote": "so the tool for the in law competency is the nine box. so with the matrix, vertical matrix is the performance and horizontal matrix is the in row competency.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11209,
+      "end": 11366
+    },
+    {
+      "id": "OPR-N02",
+      "kind": "requirement",
+      "title": "评审支撑材料包括过去一年绩效、当年pdb以及SHL/Hogan测评结果",
+      "evidence_quote": "supporting document for that can be their past year performance，their current year pdb and also the sho or holder result",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11492,
+      "end": 11612
+    },
+    {
+      "id": "OPR-11",
+      "kind": "requirement",
+      "title": "in-role competency覆盖exco-1/2且GCB高于7及branch关键岗位（约200人）",
+      "evidence_quote": "Uh basically we covered both the exco-1and exco-2with the gcb level higher than seven. and then we also covered the very important roles at the branch level like the director of agency, director of banker,director of corporate solution and operation head. so in total, the people we covered for the into competency is around the200.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12081,
+      "end": 12413
+    },
+    {
+      "id": "OPR-12",
+      "kind": "requirement",
+      "title": "in-role competency覆盖范围可按每年战略和业务状况调整（如深入到city head）",
+      "evidence_quote": "for the city head, we might even go deeper. so this will will be reliable according to every year's strategy and every year's business situation.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12681,
+      "end": 12826
+    },
+    {
+      "id": "OPR-N03",
+      "kind": "requirement",
+      "title": "CEO范围关键岗位的success profile须由CEO最终审批（各步骤需明确最终审批权限）",
+      "evidence_quote": "it means uh uh a success profile will be defined by a final approval by ceo",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13539,
+      "end": 13614
+    },
+    {
+      "id": "OPR-13",
+      "kind": "requirement",
+      "title": "双线汇报岗位（如branch director of agency）审批链：branch GM先审、China HO CAO复审、最终CEO校准",
+      "evidence_quote": "for example, for the uh director of agency in thethe branch, uh this person will be first reviewed by the um the branch gm then uh further reviewed by the cao in china home office. and then final goes to the ce o's calibration.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13798,
+      "end": 14025
+    },
+    {
+      "id": "OPR-N04",
+      "kind": "requirement",
+      "title": "跨branch继任场景下接收方也承担IDP ownership并与原方共同推进执行",
+      "evidence_quote": "and then the receiving part will also take ownership of his develop plan and then both of them will um contribute and um uh on the uh the execution of the idp",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 14362,
+      "end": 14520
+    },
+    {
+      "id": "OPR-14",
+      "kind": "requirement",
+      "title": "Assess部分整体与集团基本对齐，首个评估模块为中国本地新增（china unique）",
+      "evidence_quote": "so this part I think is pretty much align except the first one. this is more like china unique one. we add this part",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17232,
+      "end": 17348
+    },
+    {
+      "id": "OPR-15-1",
+      "kind": "requirement",
+      "title": "Align阶段在校准之外增加后续communication沟通环节",
+      "evidence_quote": "so we added calibration but also the communication",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 18092,
+      "end": 18142,
+      "split_from": "OPR-15"
+    },
+    {
+      "id": "OPR-15-2",
+      "kind": "requirement",
+      "title": "中国校准分为CHO level、matrix level、line level三层",
+      "evidence_quote": "because wewe have like cho level, we have the matrix level and then we have the line level",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 18208,
+      "end": 18298,
+      "split_from": "OPR-15"
+    },
+    {
+      "id": "OPR-15-3",
+      "kind": "requirement",
+      "title": "最终校准会由CEO参加",
+      "evidence_quote": "in the end. the ceo will sit in the coverageation meeting.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 18347,
+      "end": 18405,
+      "split_from": "OPR-15"
+    },
+    {
+      "id": "OPR-16-2",
+      "kind": "requirement",
+      "title": "对达到一定level的评审对象在校准前提供assessment access",
+      "evidence_quote": "and meanwhile, we'll also see if this person is a certain level, we probably will give this person the assessment access.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 20494,
+      "end": 20615,
+      "split_from": "OPR-16"
+    },
+    {
+      "id": "OPR-17-1",
+      "kind": "requirement",
+      "title": "校准结果沟通职责归TM部门：把结果带给各相关方并让manager知悉",
+      "evidence_quote": "tm our department will hold the role to bring back all this communication to different perspective parties. mainly we let the themanagers know about the result",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 20954,
+      "end": 21113,
+      "split_from": "OPR-17"
+    },
+    {
+      "id": "OPR-17-2",
+      "kind": "requirement",
+      "title": "TM安排会议指导manager如何就结果与个人做PDD沟通",
+      "evidence_quote": "and we will arrange a meeting to the manager saying that then you know how you do the communic communication with the pdd with the individual.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 21114,
+      "end": 21256,
+      "split_from": "OPR-17"
+    },
+    {
+      "id": "OPR-16-1",
+      "kind": "requirement",
+      "title": "校准会前为CEO不熟悉的人安排interview/get-to-know-you session了解对象",
+      "evidence_quote": "so before that we arrange some you know get to know you session, so she know very well about this person before the meeting.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 21833,
+      "end": 21957,
+      "split_from": "OPR-16"
+    },
+    {
+      "id": "OPR-18-1",
+      "kind": "requirement",
+      "title": "OPR标准流程每年运行一次",
+      "evidence_quote": "it's good for group have the standard process. so we long it like annually.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22381,
+      "end": 22456,
+      "split_from": "OPR-18"
+    },
+    {
+      "id": "OPR-18-2",
+      "kind": "requirement",
+      "title": "特定职能可按需（on need basis）额外运行OPR",
+      "evidence_quote": "we're run it on the need basis. so one standard and then needed basis depending on each function,we will follow your process",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22544,
+      "end": 22668,
+      "split_from": "OPR-18"
+    },
+    {
+      "id": "OPR-19",
+      "kind": "agenda",
+      "title": "拟讨论安排：考虑借领导力大会期间安排闭门校准会（机票延后半天集中闭门）",
+      "evidence_quote": "so I can run the you know, theuh coverage meeting during our leadership conference because one of the big challenge for us is really to look into everyone's uh kind of ii guess you also know how how painful it can be. yeah, exactly.\n\n[40:16] 讲话人4：so ii just booked a flight 1/2 day later, right? so everyone just be locked in the room.",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 23062,
+      "end": 23397
+    },
+    {
+      "id": "OPR-20",
+      "kind": "agenda",
+      "title": "下次另约一个会议专门看TM系统本身（system walkthrough）",
+      "evidence_quote": "next next time we can call another meeting to look into the system itself.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 24066,
+      "end": 24140
+    },
+    {
+      "id": "OPR-22",
+      "kind": "risk",
+      "title": "director of agency关键岗位继任人才存在短缺",
+      "evidence_quote": "we still see the shortage of talent",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25484,
+      "end": 25519
+    },
+    {
+      "id": "OPR-25-1",
+      "kind": "requirement",
+      "title": "Checking阶段利用集团dashboard及正在建设的中国本地dashboard跟踪落地",
+      "evidence_quote": "and uh the the last one is checking so we will leverage the group dashboard. also a are we are building the China local dashboard",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 27216,
+      "end": 27345,
+      "split_from": "OPR-25"
+    },
+    {
+      "id": "OPR-25-2",
+      "kind": "requirement",
+      "title": "Checking阶段与HRBP和EXCO召开checking meeting确保实施落地",
+      "evidence_quote": "then we will um use the dashboard and also the the checking meetingwith our uh hrb ps and expos to make sure the implementation",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 27346,
+      "end": 27473,
+      "split_from": "OPR-25"
+    },
+    {
+      "id": "OPR-N05",
+      "kind": "task",
+      "title": "探索OPR流程中哪些步骤未来可由AI agent赋能",
+      "evidence_quote": "So for the future，we are thinking about which steps can be kind of like what？Util by AI agent。",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 28183,
+      "end": 28277
+    },
+    {
+      "id": "OPR-29",
+      "kind": "task",
+      "title": "团队修改playbook development部分责任划分：accountable改为target position manager，其余人working支持",
+      "evidence_quote": "so here probably is something that I need my team to to revise it should be always should be the target position by manager should be the accountable and all the rest people have the workingto support the people。",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 29119,
+      "end": 29331
+    },
+    {
+      "id": "OPR-26",
+      "kind": "task",
+      "title": "下周五HR head meeting前把playbook转成case simulation并现场跑案例模拟",
+      "evidence_quote": "next Friday we have in our hr head meetings. uh so what we are do, uh we're are going to do that. we actually translate this uh playbook into a casesimulation. so we'll run this through a case simulation",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 29467,
+      "end": 29670
+    },
+    {
+      "id": "OPR-27",
+      "kind": "requirement",
+      "title": "Hogan用于晋升决策参考（data point），不单独决定能否晋升",
+      "evidence_quote": "now we're using the Hogan is the promotion decision to not not to say that whether you can promote or not by using Hogan but just for reference. yeah, data point,",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 30537,
+      "end": 30699
+    },
+    {
+      "id": "OPR-28",
+      "kind": "risk",
+      "title": "Hogan比SHL复杂需专人解读，但组织内目前没有足够能做好Hogan解读的人",
+      "evidence_quote": "the only thing I'm a little bit concerned is that because Hogan is more complicated. if you compare with shl you do need some person to do the interpreportation for.\n\n[54:46] 讲话人2：and\n\n[54:47] 讲话人4：I don't think currently in the organization have enough people who can actually\n\n[54:51] 讲话人2：interpret\n\n[54:52] 讲话人4：whole properly.",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 30889,
+      "end": 31220
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "OPR-I01",
+      "kind": "risk",
+      "title": "推断风险：集团OPR revamp的后续incoming changes可能要求已翻译/本地化的playbook二次返工对齐",
+      "evidence_quote": "any uh incoming changes, uh so we can embed into this playbook to align with you.",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 1867,
+      "end": 1948
+    },
+    {
+      "id": "OPR-I02",
+      "kind": "risk",
+      "title": "推断风险：评审对象约200人且CEO新到组织对其了解有限，校准前逐一访谈/了解安排可能形成时间与排期压力",
+      "evidence_quote": "because we're reviewing 200peopleand she is new to the organization, so she might not know everyone very well.",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 21654,
+      "end": 21764
+    }
+  ],
+  "notes": "gold.v2 第二标注员复核版。items全部为origin=explicit，推断内容单列于inferred_items且origin=inferred。start/end为原文Python字符索引半开区间[s,e)，evidence_quote==text[start:end]且在全文唯一出现。拆分项带split_from指向v1原ID。OPR政策流程约束归requirement；一般方法论与年度项目举例不作项目task；后续会议安排归agenda。"
+}

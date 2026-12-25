@@ -359,7 +359,6 @@ def test_home_bottom_trio_fills_one_viewport_at_max_scroll(list_env, list_page) 
 
     page.goto(s["base"] + "/")
     expect(page.locator(".below-grid > .card")).to_have_count(3)
-    page.locator('[data-period="all"]').first.click()
     page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
     page.wait_for_timeout(150)
 

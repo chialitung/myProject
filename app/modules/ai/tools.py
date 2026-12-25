@@ -309,7 +309,7 @@ def _get_weekly_facts(conn: sqlite3.Connection, a: GetWeeklyFactsArgs) -> dict:
     overdue_tasks = [t for t in task_rows if t.get("status") != "done" and t.get("due_date") and t["due_date"] < d0.isoformat()]
     modules = [
         {"ref": f"module:{r[0]}", "module_id": int(r[0]), "name": r[1]}
-        for r in conn.execute("SELECT id, name FROM modules WHERE archived = 0 ORDER BY order_no, id LIMIT 30").fetchall()
+        for r in conn.execute("SELECT id, name FROM modules WHERE archived = 0 AND kind = 'formal' ORDER BY order_no, id LIMIT 30").fetchall()
     ]
     items = [
         _compact_record(t) for t in (done_tasks[:15] + overdue_tasks[:15])

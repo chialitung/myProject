@@ -32,11 +32,8 @@ export interface PaletteItem {
 
 export const VIEW_ACTIONS: ReadonlyArray<{ key: string; label: string; path: string }> = [
   { key: 'view-workbench', label: '总览', path: '/' },
-  { key: 'view-board', label: '看板', path: '/board' },
-  { key: 'view-table', label: '表格', path: '/table' },
+  { key: 'view-board', label: '工作看板', path: '/board' },
   { key: 'view-gantt', label: '甘特', path: '/gantt' },
-  { key: 'view-graph', label: '关系图', path: '/graph' },
-  { key: 'view-dashboard', label: '仪表盘', path: '/dashboard' },
 ];
 
 export function quickActions(): PaletteItem[] {
@@ -88,7 +85,7 @@ export function buildResultItems(data: SearchResponseData | null | undefined): P
       kind: 'module',
       group: '模块',
       label: String(mod.name ?? mod.title ?? `模块 ${mod.id}`),
-      path: `/table?module_id=${encodeURIComponent(String(mod.id))}`,
+      path: `/board?module_id=${encodeURIComponent(String(mod.id))}`,
     });
   }
   for (const stage of asArray(data.stages)) {
@@ -98,7 +95,7 @@ export function buildResultItems(data: SearchResponseData | null | undefined): P
       kind: 'stage',
       group: '阶段',
       label: String(stage.name ?? stage.title ?? `阶段 ${stage.id}`),
-      path: `/table?stage_id=${encodeURIComponent(String(stage.id))}`,
+      path: `/board?stage_id=${encodeURIComponent(String(stage.id))}`,
     });
   }
   for (const req of asArray(data.requirements)) {

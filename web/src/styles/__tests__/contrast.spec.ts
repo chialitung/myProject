@@ -37,12 +37,16 @@ function themeVars(selector: string): Record<string, string> {
   return parseVars(m[1]);
 }
 
+const light = themeVars(':root');
+const dark = { ...light, ...themeVars('[data-theme$="-dark"]') };
 const themes = [
-  themeVars('[data-theme="jade"]'),
-  themeVars('[data-theme="cranberry"]'),
-  themeVars('[data-theme="jade-dark"]'),
-  themeVars('[data-theme="cranberry-dark"]'),
-];
+  light,
+  { ...light, ...themeVars('[data-theme="cranberry"]') },
+  dark,
+  { ...dark, ...themeVars('[data-theme="cranberry-dark"]') },
+].map((tokens: Record<string, string>) => Object.fromEntries(
+  Object.entries(tokens).map(([name, value]) => [name, value.replace(/^var\((--[\w-]+)\)$/, (_, key) => tokens[key])]),
+));
 const stageTokens = parseVars(tokensCss.match(/:root\s*\{([^}]+)\}/)![1]);
 
 describe('design token WCAG contrast and material rules', () => {
@@ -91,9 +95,9 @@ describe('design token WCAG contrast and material rules', () => {
     },
   );
 
-  it('7 stage colors are distinguishable as icon/dot graphics (>= 3:1 on white surface)', () => {
+  it('white stage labels meet >= 4.5:1 on all seven bar colors', () => {
     for (const key of ['product', 'ui', 'fs', 'dev', 'st', 'uat', 'deploy']) {
-      expect(contrastRatio(stageTokens[`--stage-${key}`], '#FFFFFF'), `stage ${key}`).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(stageTokens[`--stage-${key}`], '#FFFFFF'), `stage ${key}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -108,7 +112,7 @@ describe('design token WCAG contrast and material rules', () => {
   });
 
   it('motion tokens cover all required durations/easings and reduced-motion forces 1ms !important', () => {
-    for (const token of ['--motion-instant: 80ms', '--motion-fast: 140ms', '--motion-base: 200ms', '--motion-slow: 280ms']) {
+    for (const token of ['--motion-instant: 150ms', '--motion-fast: 150ms', '--motion-base: 200ms', '--motion-slow: 220ms']) {
       expect(motionCss).toContain(token);
     }
     expect(motionCss).toContain('prefers-reduced-motion: reduce');

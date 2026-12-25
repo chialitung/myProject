@@ -1,0 +1,643 @@
+"""AI 资料录入结果待决策 UI 的隔离浏览器 E2E。
+
+- 前端构建输出到 pytest 临时目录，经 Playwright 路由提供，不写 app/static/dist 或 web/dist。
+- 后端使用 conftest 的隔离 server（独立临时 DB 子进程）；AI 任务、preview、apply 接口全部按合约 mock。
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import subprocess
+import urllib.parse
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB_DIR = ROOT / "web"
+NODE_BIN_DIR = Path("/home/chialitung/.workbuddy/binaries/node/versions/22.22.2/bin")
+AXE_FILE = WEB_DIR / "node_modules" / "axe-core" / "axe.min.js"
+ENV_KEY = "tm2.activeEnvironment"
+JOB_ID = "job-review-decision-e2e"
+
+
+@pytest.fixture(scope="module")
+def review_dist(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out_dir = tmp_path_factory.mktemp("material-review-dist")
+    node_bin = str(NODE_BIN_DIR / "node") if (NODE_BIN_DIR / "node").is_file() else "node"
+    vite_entry = WEB_DIR / "node_modules" / "vite" / "bin" / "vite.js"
+    env = os.environ.copy()
+    env["PATH"] = f"{NODE_BIN_DIR}:{env.get('PATH', '')}"
+    subprocess.run(
+        [node_bin, str(vite_entry), "build", str(WEB_DIR), "--outDir", str(out_dir), "--emptyOutDir"],
+        cwd=str(ROOT),
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    return out_dir
+
+
+def _evidence(text: str, quote: str) -> dict:
+    start = text.index(quote)
+    return {"quote": quote, "start": start, "end": start + len(quote)}
+
+
+def _seed_bundle() -> dict:
+    quotes = [
+        "支付网关联调需在月底前完成",
+        "导出报表字段口径需要调整",
+        "第三方接口限流可能引发超时",
+        "联调排期与版本冻结窗口冲突",
+    ]
+    source_text = "项目例会材料：\n" + "。\n".join(quotes) + "。\n其他背景说明。"
+
+    def make_cand(cid: str, title: str, kind: str = "task", op: str = "create", status: str = "accepted", **extra) -> dict:
+        quote = extra.pop("quote", quotes[0])
+        data = {"title": title, "detail": f"{title}的详细说明", "owner": "张三"}
+        if kind == "requirement":
+            data["statement"] = f"{title}的需求陈述"
+        if kind == "risk":
+            data["desc"] = f"{title}的风险描述"
+        ev = _evidence(source_text, quote)
+        return {
+            "candidate_id": cid,
+            "status": status,
+            "kind": kind,
+            "title": title,
+            "operation": op,
+            "origin": extra.pop("origin", "explicit"),
+            "default_selected": extra.pop("default_selected", False),
+            "data": data,
+            "evidence_quote": quote,
+            "evidence_start": ev["start"],
+            "evidence_end": ev["end"],
+            "evidences": [ev],
+            "reasons": [{"code": "explicit_fact", "message": "原文明确提及该事项", "severity": "info"}],
+            "reason_codes": [],
+            **extra,
+        }
+
+    special = [
+        make_cand("c_new_1", "支付网关月底联调", quote=quotes[0], default_selected=True),
+        make_cand("c_new_2", "第三方限流超时风险", kind="risk", status="needs_review", origin="inferred", quote=quotes[2], default_selected=False),
+        make_cand("c_upd_1", "调整导出报表口径", kind="requirement", op="update", quote=quotes[1], default_selected=False),
+        make_cand("c_link_1", "关联既有联调任务", kind="task", op="link", default_selected=False),
+        make_cand("c_blocked", "预览校验未通过的默认项", quote=quotes[3], default_selected=True),
+        make_cand("c_quar", "AI 隔离的无效候选", status="rejected", quote=quotes[3], default_selected=False),
+    ]
+    special[2]["data"]["target_requirement_id"] = "REQ-100"
+    bulk = [make_cand(f"bulk-{i:03d}", f"批量跟进事项{i:03d}", quote=quotes[i % 4]) for i in range(134)]
+    candidates = special + bulk
+
+    def pv_item(c: dict, idx: int) -> dict:
+        is_upd = c["candidate_id"] == "c_upd_1"
+        before = {"statement": "导出报表按周统计", "owner": "张三"} if is_upd else {}
+        after = {"statement": c["data"].get("statement", ""), "owner": "李四"} if is_upd else dict(c["data"])
+        diff = [
+            {"field": "statement", "label": "需求陈述", "before": "导出报表按周统计", "after": "导出报表按日统计"},
+            {"field": "owner", "label": "负责人", "before": "张三", "after": "李四"},
+            {"field": "due_date", "label": "截止日期", "before": None, "after": "2027-01-31"},
+        ] if is_upd else [
+            {"field": "detail", "label": "描述", "before": c["data"].get("detail", ""), "after": f"整理后：{c['data'].get('detail', '')}"},
+            {"field": "owner", "label": "负责人", "before": None, "after": "李四"},
+            {"field": "due_date", "label": "截止日期", "before": None, "after": "2027-01-31"},
+        ]
+        return {
+            "candidate_id": c["candidate_id"],
+            "kind": c["kind"],
+            "operation": c.get("operation", "create"),
+            "target": {"kind": "requirement", "id": "REQ-100", "title": "既有导出报表需求"} if is_upd else None,
+            "before": before,
+            "after": after,
+            "diff": diff,
+            "existing_relations": [
+                {"src": "requirement:REQ-100", "dst": "task:55", "type": "depends_on", "src_label": "既有导出需求", "dst_label": "已有排期任务"},
+            ] if is_upd else [],
+            "issues": [{"field": "owner", "severity": "warning", "code": "owner_check", "message": "负责人归属建议复核"}] if is_upd else [],
+            "duplicates": [{"title": "相似导出需求 REQ-099"}] if is_upd else [],
+            "can_apply": c["candidate_id"] != "c_blocked",
+        }
+
+    job_relations = [
+        {"src": "c_new_1", "dst": "task:9", "type": "depends_on"},
+        {"src": "c_upd_1", "dst": "c_new_1", "type": "realizes"},
+        {"src": "c_upd_1", "dst": "requirement:REQ-100", "type": "depends_on"},
+        {"src": "task:8", "dst": "task:9", "type": "depends_on"},
+    ]
+    preview_relations = [
+        {**job_relations[0], "src_label": "预览新建联调任务", "dst_label": "已有任务 #9", "exists": False},
+        {**job_relations[1], "src_label": "预览更新需求", "dst_label": "预览新建联调任务", "exists": False},
+        {**job_relations[2], "src_label": "预览更新需求", "dst_label": "需求 REQ-100", "exists": True},
+        {**job_relations[3], "src_label": "既有任务 #8", "dst_label": "既有任务 #9", "exists": True},
+    ]
+    preview_items = [pv_item(c, i) for i, c in enumerate(candidates)]
+    job_payload = {
+        "job_id": JOB_ID,
+        "kind": "ai.material",
+        "status": "succeeded",
+        "progress": 1,
+        "progress_message": "整理完成",
+        "error": None,
+        "result": {
+            "text": source_text,
+            "candidates": candidates,
+            "rejected_candidates": [],
+            "relations": job_relations,
+        },
+        "candidates": candidates,
+        "counts": {"accepted": 136, "needs_review": 1, "rejected": 3, "total": len(candidates)},
+        "failed_chunks": [],
+        "steps": [],
+        "usage": {"settled_calls": 2, "prompt_tokens": 1000, "completion_tokens": 500, "tokens": 1500, "cost_yuan": 0.02},
+    }
+    return {
+        "source_text": source_text,
+        "job": job_payload,
+        "preview": {"job_id": JOB_ID, "items": preview_items, "relations": preview_relations},
+        "candidates": candidates,
+    }
+
+
+def _install_routes(page: Page, dist_dir: Path, bundle: dict, state: dict) -> None:
+    index_html = (dist_dir / "index.html").read_text(encoding="utf-8")
+
+    def json_ok(data, revision=7):
+        return {"status": 200, "content_type": "application/json", "body": json.dumps({"data": data, "revision": revision}, ensure_ascii=False)}
+
+    def handle_jobs(route):
+        route.fulfill(**json_ok({"job_id": state.get("created_job_id", JOB_ID), "status": "queued"}))
+
+    def handle_job_get(route):
+        job = state["job_override"] if state.get("job_override") is not None else bundle["job"]
+        state["job_polls"] += 1
+        route.fulfill(**json_ok(job, state["rev"]))
+
+    def handle_preview(route):
+        body = route.request.post_data_json or {}
+        state["preview_requests"].append(body)
+        selected = body.get("selected")
+        if selected is None:
+            payload = bundle["preview"]
+        else:
+            by_id = {it["candidate_id"]: it for it in bundle["preview"]["items"]}
+            items = []
+            for entry in selected:
+                cid = entry.get("candidate_id")
+                if cid not in by_id:
+                    continue
+                item = json.loads(json.dumps(by_id[cid], ensure_ascii=False))
+                overrides = entry.get("overrides") or {}
+                for d in item["diff"]:
+                    if d["field"] in overrides:
+                        d["after"] = overrides[d["field"]]
+                items.append(item)
+            cand_ids = {entry.get("candidate_id") for entry in selected}
+            rels = [r for r in bundle["preview"]["relations"] if r["src"] in cand_ids or r["dst"] in cand_ids]
+            payload = {"job_id": body.get("job_id", JOB_ID), "items": items, "relations": rels}
+        route.fulfill(**json_ok(payload, state["rev"]))
+
+    def handle_apply(route):
+        body = route.request.post_data_json or {}
+        state["apply_requests"].append(body)
+        call_idx = len(state["apply_requests"])
+        results = []
+        for i, item in enumerate(body.get("selected", [])):
+            cid = item.get("candidate_id")
+            ok = call_idx > 1 or i == 0
+            results.append({
+                "candidate_id": cid,
+                "status": "applied" if ok else "failed",
+                "kind": "task",
+                "id": 700 + i if ok else None,
+                "error": None if ok else "模拟字段校验失败",
+            })
+        state["rev"] += 1
+        route.fulfill(**json_ok({
+            "job_id": body.get("job_id", JOB_ID),
+            "results": results,
+            "applied_count": sum(1 for r in results if r["status"] == "applied"),
+            "failed_count": sum(1 for r in results if r["status"] != "applied"),
+            "relation_results": [],
+        }, state["rev"]))
+
+    def handle_env(route):
+        route.fulfill(**json_ok({"environment": "test"}))
+
+    page.route("**/api/v2/environment", handle_env)
+    page.route("**/api/v2/ai/material/jobs", handle_jobs)
+    page.route(f"**/api/v2/ai/jobs/{JOB_ID}", handle_job_get)
+    page.route("**/api/v2/ai/material/review-preview", handle_preview)
+    page.route("**/api/v2/ai/material/apply", handle_apply)
+
+    def handle_static(route):
+        parsed = urllib.parse.urlsplit(route.request.url)
+        path = parsed.path
+        if path.startswith("/api/"):
+            route.fallback()
+            return
+        if path in ("/ai/material", "/"):
+            route.fulfill(status=200, content_type="text/html; charset=utf-8", body=index_html)
+            return
+        if path.startswith("/assets/"):
+            asset = (dist_dir / path.lstrip("/")).resolve()
+            assets_root = (dist_dir / "assets").resolve()
+            if asset.is_file() and assets_root in asset.parents:
+                ctype = mimetypes.guess_type(str(asset))[0] or "application/octet-stream"
+                route.fulfill(status=200, content_type=ctype, body=asset.read_bytes())
+            else:
+                route.fulfill(status=404, body="")
+            return
+        route.fallback()
+
+    page.route("**/*", handle_static)
+
+
+def _new_state() -> dict:
+    return {
+        "rev": 7,
+        "job_polls": 0,
+        "job_override": None,
+        "preview_requests": [],
+        "apply_requests": [],
+    }
+
+
+def _no_h_overflow(page: Page) -> None:
+    extra = page.evaluate("() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth")
+    assert extra <= 1, f"horizontal overflow: {extra}px"
+
+
+def _run_axe(page: Page, label: str) -> None:
+    assert AXE_FILE.is_file(), "axe.min.js 不存在"
+    page.add_script_tag(content=AXE_FILE.read_text(encoding="utf-8"))
+    violations = page.evaluate(
+        """async () => {
+            const r = await window.axe.run(document, { resultTypes: ['violations'] });
+            return r.violations.filter(v => v.impact === 'critical' || v.impact === 'serious')
+              .map(v => ({ id: v.id, impact: v.impact, help: v.help,
+                           targets: v.nodes.slice(0, 4).map(n => n.target) }));
+        }"""
+    )
+    assert violations == [], f"{label} axe violations: {json.dumps(violations, ensure_ascii=False)}"
+
+
+def _open_started_job(page: Page, base: str, source_text: str) -> None:
+    page.goto(base + "/ai/material")
+    expect(page.get_by_test_id("material-studio")).to_be_visible(timeout=20000)
+    expect(page.get_by_test_id("material-action-bar")).to_have_count(0)
+    page.get_by_test_id("material-text").fill(source_text)
+    page.get_by_test_id("material-consent").check()
+    page.get_by_test_id("material-start").click()
+    expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=15000)
+    expect(page.get_by_test_id("review-progress")).to_be_visible()
+
+
+def test_material_decision_review_full_desktop_flow(browser, server, review_dist) -> None:
+    bundle = _seed_bundle()
+    state = _new_state()
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+    context.add_init_script(f"localStorage.setItem('{ENV_KEY}', 'test');")
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _install_routes(page, review_dist, bundle, state)
+    base = server["base_url"]
+    try:
+        _open_started_job(page, base, bundle["source_text"])
+
+        total = len(bundle["candidates"])
+        expect(page.get_by_test_id("count-pending")).to_have_text(str(total))
+        expect(page.get_by_test_id("count-accepted")).to_have_text("0")
+        expect(page.get_by_test_id("material-apply")).to_be_disabled()
+        expect(page.get_by_test_id("material-action-bar")).not_to_contain_text("失败项保持已接受可重试")
+        expect(page.locator('[data-cid="c_new_1"] [data-kind-badge="task"]')).to_have_text("工作项")
+        expect(page.get_by_test_id("review-preview-error")).to_have_count(0)
+        assert state["preview_requests"] and "selected" not in state["preview_requests"][0]
+
+        # 卡片紧凑且无内嵌表单；按 operation 分组；虚拟滚动只挂载部分 DOM 且 key 唯一
+        first_card = page.locator('[data-cid="c_new_1"]')
+        expect(first_card.locator("textarea, input[data-field]")).to_have_count(0)
+        assert first_card.get_by_test_id("card-summary-line").count() <= 2
+        rendered_cids = page.locator('[data-testid="material-decision-card"]').evaluate_all("(els) => els.map(e => e.getAttribute('data-cid'))")
+        assert 0 < len(rendered_cids) < 50
+        assert len(set(rendered_cids)) == len(rendered_cids)
+
+        # 勾选框只用于批量，不改变人工决定；批量拒绝与标为待处理可用
+        first_card.locator(".cand-checkbox").check()
+        expect(page.get_by_test_id("count-accepted")).to_have_text("0")
+        page.get_by_test_id("batch-reject").click()
+        expect(page.get_by_test_id("count-rejected")).to_have_text("1")
+        page.get_by_test_id("batch-pending").click()
+        expect(page.get_by_test_id("count-rejected")).to_have_text("0")
+        expect(page.get_by_test_id("count-pending")).to_have_text(str(total))
+
+        # 拒绝 → 重新接受；接受 → 退回待处理
+        page.locator('[data-cid="c_new_2"]').get_by_test_id("decision-reject").click()
+        page.get_by_test_id("tab-rejected").click()
+        rej_card = page.locator('[data-cid="c_new_2"]')
+        expect(rej_card).to_be_visible()
+        rej_card.get_by_test_id("decision-accept").click()
+        expect(page.get_by_test_id("count-rejected")).to_have_text("0")
+
+        page.get_by_test_id("tab-accepted").click()
+        expect(page.locator('[data-cid="c_new_2"]')).to_be_visible()
+        page.locator('[data-cid="c_new_2"]').get_by_test_id("decision-pending").click()
+        expect(page.get_by_test_id("count-accepted")).to_have_text("0")
+
+        # 接受高可信：只含 defaultCandidateSelected 且 preview.can_apply
+        page.get_by_test_id("tab-pending").click()
+        page.get_by_test_id("select-high-trust").click()
+        accepted_count_text = page.get_by_test_id("count-accepted").inner_text()
+        assert int(accepted_count_text) >= 2
+        page.get_by_test_id("tab-all").click()
+        page.get_by_test_id("review-search").fill("预览校验未通过的默认项")
+        c_blocked = page.locator('[data-cid="c_blocked"]')
+        expect(c_blocked).to_be_visible()
+        expect(c_blocked).to_have_attribute("data-decision", "pending")
+        expect(c_blocked.get_by_test_id("ai-advice-badge")).to_contain_text("需复核")
+        page.get_by_test_id("review-search").fill("支付网关月底联调")
+        c_high = page.locator('[data-cid="c_new_1"]')
+        expect(c_high).to_have_attribute("data-decision", "accepted")
+        expect(c_high.get_by_test_id("ai-advice-badge")).to_contain_text("AI 建议")
+        page.get_by_test_id("review-search").fill("")
+        page.get_by_test_id("tab-pending").click()
+
+        # 详情抽屉：diff、issues、duplicates、两类关系、证据与 AI 原因，底部接受与 Escape 焦点返回
+        page.get_by_test_id("review-search").fill("调整导出报表口径")
+        upd_card = page.locator('[data-cid="c_upd_1"]')
+        expect(upd_card).to_be_visible()
+        expect(upd_card.get_by_test_id("badge-update")).to_be_visible()
+        expect(upd_card.get_by_test_id("card-summary-line")).to_have_count(2)
+        detail_btn = upd_card.get_by_test_id("card-detail")
+        detail_btn.click()
+        drawer = page.locator(".ui-drawer-panel")
+        expect(drawer).to_be_visible()
+        box = drawer.bounding_box()
+        assert box and 750 <= box["width"] <= 762
+        expect(drawer.get_by_test_id("drawer-diff-row")).to_have_count(3)
+        expect(drawer.get_by_test_id("drawer-issues")).to_contain_text("负责人归属建议复核")
+        expect(drawer.get_by_test_id("drawer-duplicates")).to_contain_text("相似导出需求")
+        expect(drawer.get_by_test_id("drawer-existing-relations")).to_contain_text("既有导出需求")
+        expect(drawer.get_by_test_id("drawer-current-relations")).to_contain_text("本次新增")
+        expect(drawer.get_by_test_id("drawer-current-relations")).to_contain_text("已存在")
+        expect(drawer.get_by_test_id("drawer-reasons")).to_contain_text("原文明确提及该事项")
+        expect(drawer.get_by_test_id("drawer-evidence")).to_have_count(1)
+
+        drawer.locator('input[data-field="title"]').fill("调整导出报表口径-人工修订")
+        drawer.locator('textarea[data-field="statement"]').fill("导出报表按日统计并保留模块筛选")
+        page.wait_for_function(
+            """() => {
+                const row = document.querySelector('[data-testid="drawer-diff-row"][data-field="statement"]');
+                return row && row.textContent.includes('导出报表按日统计并保留模块筛选');
+            }""",
+            timeout=5000,
+        )
+        single_reqs = [r for r in state["preview_requests"] if "selected" in r]
+        assert single_reqs and single_reqs[-1]["selected"][0]["candidate_id"] == "c_upd_1"
+        assert single_reqs[-1]["selected"][0]["overrides"]["statement"] == "导出报表按日统计并保留模块筛选"
+        drawer.get_by_test_id("drawer-accept").click()
+        expect(drawer).to_have_count(0)
+
+        # Escape 关闭抽屉并把焦点还给触发按钮
+        page.get_by_test_id("review-search").fill("")
+        focus_card = page.locator('[data-cid="c_new_2"]')
+        expect(focus_card).to_be_visible()
+        focus_card.get_by_test_id("card-detail").click()
+        expect(drawer).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+        focused = page.evaluate("() => document.activeElement && document.activeElement.getAttribute('data-testid')")
+        assert focused == "card-detail", f"focus not returned: {focused}"
+
+        # 原文证据高亮
+        page.get_by_test_id("tab-all").click()
+        page.get_by_test_id("review-search").fill("支付网关月底联调")
+        page.locator('[data-cid="c_new_1"]').get_by_test_id("locate-evidence").click()
+        expect(page.get_by_test_id("material-highlight-pane")).to_be_visible()
+        expect(page.get_by_test_id("evidence-mark").first).not_to_be_empty()
+
+        # 关系确认区使用预览标题和 exists 标签
+        rel_panel = page.get_by_test_id("relation-confirm")
+        expect(rel_panel).to_contain_text("预览新建联调任务 → 已有任务 #9")
+        expect(rel_panel.get_by_test_id("relation-exists-tag").filter(has_text="本次新增")).not_to_have_count(0)
+        expect(rel_panel.get_by_test_id("relation-exists-tag").filter(has_text="已存在")).not_to_have_count(0)
+
+        # 已拒绝 AI 项存在，搜索验证后清空
+        page.get_by_test_id("review-search").fill("AI 隔离的无效候选")
+        expect(page.locator('[data-cid="c_quar"]').get_by_test_id("ai-advice-badge")).to_contain_text("AI 隔离")
+        page.get_by_test_id("review-search").fill("")
+
+        # 局部失败保持 accepted 可重试，成功后单独记 appliedIds 且不重复提交
+        page.get_by_test_id("tab-all").click()
+        page.get_by_test_id("select-all-visible").check()
+        page.get_by_test_id("batch-pending").click()
+        expect(page.get_by_test_id("count-accepted")).to_have_text("0")
+        page.get_by_test_id("review-search").fill("支付网关月底联调")
+        page.locator('[data-cid="c_new_1"]').get_by_test_id("decision-accept").click()
+        page.get_by_test_id("review-search").fill("调整导出报表口径")
+        page.locator('[data-cid="c_upd_1"]').get_by_test_id("decision-accept").click()
+        page.get_by_test_id("review-search").fill("")
+        expect(page.get_by_test_id("count-accepted")).to_have_text("2")
+
+        apply_btn = page.get_by_test_id("material-apply")
+        apply_btn.click()
+        expect(page.get_by_test_id("material-apply-receipt")).to_be_visible(timeout=15000)
+        first_apply_ids = [s["candidate_id"] for s in state["apply_requests"][0]["selected"]]
+        assert first_apply_ids == ["c_new_1", "c_upd_1"]
+        expect(page.get_by_test_id("count-applied")).to_have_text("1")
+        expect(page.get_by_test_id("count-accepted")).to_have_text("2")
+        applied_ids_saved = page.evaluate(
+            "(key) => JSON.parse(localStorage.getItem(key) || '{}').appliedIds",
+            f"tm2.materialReview.test.{JOB_ID}",
+        )
+        assert applied_ids_saved == ["c_new_1"]
+        expect(page.get_by_test_id("material-retry-failed")).to_be_visible()
+
+        page.get_by_test_id("material-retry-failed").click()
+        expect(page.get_by_test_id("count-applied")).to_have_text("2", timeout=10000)
+        second_apply_ids = [s["candidate_id"] for s in state["apply_requests"][1]["selected"]]
+        assert second_apply_ids == ["c_upd_1"]
+        expect(apply_btn).to_be_disabled()
+        expect(page.get_by_test_id("material-action-bar")).not_to_contain_text("失败项保持已接受可重试")
+
+        # 自动保存不含长原文，前缀使用 test
+        page.wait_for_function(
+            """() => {
+                const el = document.querySelector('[data-testid="autosave-status"]');
+                return el && el.getAttribute('data-state') === 'saved';
+            }"""
+        )
+        stored = page.evaluate(
+            """(jobId) => {
+                const prod = localStorage.getItem('tm2.materialReview.' + jobId);
+                const raw = localStorage.getItem('tm2.materialReview.test.' + jobId);
+                return { prod, raw, parsed: raw ? JSON.parse(raw) : null };
+            }""",
+            JOB_ID,
+        )
+        assert stored["prod"] is None and stored["raw"] and stored["parsed"]
+        assert stored["parsed"]["jobId"] == JOB_ID
+        assert "text" not in stored["parsed"]
+        assert bundle["source_text"] not in stored["raw"]
+        assert stored["parsed"]["updatedAt"]
+        assert load_last_pointer(page) == JOB_ID
+
+        # 写入部分结果与失败重试后的回执文案（全部成功后累计成功条数等于首次提交数）
+        expect(page.get_by_test_id("material-apply-receipt")).to_contain_text("成功 2 条，失败 0 条")
+
+        # 重新加载后通过 last 指针继续上次审阅，草稿与决定不被覆盖
+        page.reload()
+        expect(page.get_by_test_id("resume-review-bar")).to_be_visible(timeout=20000)
+        page.get_by_test_id("resume-last-review").click()
+        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=15000)
+        expect(page.get_by_test_id("count-applied")).to_have_text("2", timeout=10000)
+        page.get_by_test_id("tab-all").click()
+        page.get_by_test_id("review-search").fill("调整导出报表口径-人工修订")
+        restored_upd = page.locator('[data-cid="c_upd_1"]')
+        expect(restored_upd).to_be_visible()
+        restored_upd.get_by_test_id("card-detail").click()
+        expect(drawer).to_be_visible()
+        expect(drawer.locator('input[data-field="title"]')).to_have_value("调整导出报表口径-人工修订")
+        expect(drawer.locator('textarea[data-field="statement"]')).to_have_value("导出报表按日统计并保留模块筛选")
+        expect(drawer.get_by_test_id("drawer-target-fieldset")).to_have_attribute("disabled", "")
+        expect(drawer.locator('input[data-field="title"]')).to_be_disabled()
+        expect(drawer.locator('.req-picker button').first).to_be_disabled()
+        expect(drawer.get_by_test_id("drawer-diff")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+
+        _no_h_overflow(page)
+        _run_axe(page, "desktop-review")
+        assert errors == [], errors
+    finally:
+        context.close()
+
+
+def load_last_pointer(page: Page) -> str:
+    raw = page.evaluate("() => localStorage.getItem('tm2.materialReview.test.last')")
+    return json.loads(raw)["jobId"]
+
+
+def test_material_review_resume_running_job_continues_polling(browser, server, review_dist) -> None:
+    bundle = _seed_bundle()
+    running_id = "job-review-running-resume"
+    state = _new_state()
+    context = browser.new_context(viewport={"width": 1280, "height": 860}, locale="zh-CN")
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _install_routes(page, review_dist, bundle, state)
+
+    running_job = {**bundle["job"], "job_id": running_id, "status": "running", "progress": 0.4, "result": None, "candidates": []}
+    finished_job = {**bundle["job"], "job_id": running_id}
+    poll_counter = {"n": 0}
+
+    def handle_running_job(route):
+        poll_counter["n"] += 1
+        payload = running_job if poll_counter["n"] <= 2 else finished_job
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": payload, "revision": 7}))
+
+    page.route(f"**/api/v2/ai/jobs/{running_id}", handle_running_job)
+    saved = {
+        "jobId": running_id,
+        "decisions": {"c_new_1": "accepted"},
+        "drafts": {"c_new_1": {"title": "恢复中的草稿标题", "extra": {}}},
+        "checkedIds": ["c_new_1"],
+        "selectedRelationIndices": [],
+        "mergedAwayIds": [],
+        "mergedLabels": {},
+        "mergedEvidences": {},
+        "mergedConflicts": {},
+        "appliedIds": [],
+        "applyResult": None,
+        "updatedAt": "2026-12-24T08:00:00.000Z",
+    }
+    pointer_json = json.dumps({"jobId": running_id, "updatedAt": "2026-12-24T08:00:00.000Z"})
+    saved_json = json.dumps(saved, ensure_ascii=False)
+    context.add_init_script(
+        "localStorage.setItem('tm2.activeEnvironment', 'test');"
+        f"localStorage.setItem('tm2.materialReview.test.last', {json.dumps(pointer_json)});"
+        f"localStorage.setItem('tm2.materialReview.test.{running_id}', {json.dumps(saved_json)});"
+    )
+    try:
+        page.goto(server["base_url"] + "/ai/material")
+        expect(page.get_by_test_id("resume-last-review")).to_be_visible(timeout=20000)
+        page.get_by_test_id("resume-last-review").click()
+        expect(page.get_by_test_id("material-job-status")).to_have_text("running")
+        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=10000)
+        assert poll_counter["n"] >= 3
+        # 恢复的草稿标题与决定优先于 initializeCandidates 默认值
+        page.get_by_test_id("tab-all").click()
+        page.get_by_test_id("review-search").fill("恢复中的草稿标题")
+        card = page.locator('[data-cid="c_new_1"]')
+        expect(card).to_be_visible()
+        expect(card).to_have_attribute("data-decision", "accepted")
+        assert errors == [], errors
+    finally:
+        context.close()
+
+
+def test_material_review_390_light_touch_targets_and_reduced_motion(browser, server, review_dist) -> None:
+    bundle = _seed_bundle()
+    # 超长无空格标题不能撑出横向滚动
+    long_title = "超长未断行标题" + "X" * 120
+    for c in bundle["candidates"][:3]:
+        c["title"] = long_title
+        c["data"]["title"] = long_title
+    state = _new_state()
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        locale="zh-CN",
+        color_scheme="light",
+        reduced_motion="reduce",
+    )
+    context.add_init_script(
+        "localStorage.setItem('tm2.activeEnvironment', 'test'); localStorage.setItem('tm2.theme', 'jade-dark');"
+    )
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _install_routes(page, review_dist, bundle, state)
+    try:
+        _open_started_job(page, server["base_url"], bundle["source_text"])
+        _no_h_overflow(page)
+        expect(page.locator("html")).to_have_attribute("data-theme", "jade")
+
+        first = page.locator('[data-testid="material-decision-card"]').first
+        for tid in ("decision-accept", "decision-reject", "card-detail", "locate-evidence"):
+            box = first.get_by_test_id(tid).bounding_box()
+            assert box and box["height"] >= 44, f"{tid} touch height {box}"
+        check_box = first.locator(".cand-check-label").bounding_box()
+        assert check_box and check_box["height"] >= 44 and check_box["width"] >= 44
+        for tid in ("tab-pending", "tab-accepted", "tab-rejected"):
+            box = page.get_by_test_id(tid).bounding_box()
+            assert box and box["height"] >= 44
+
+        detail_btn = first.get_by_test_id("card-detail")
+        detail_btn.click()
+        drawer = page.locator(".ui-drawer-panel")
+        expect(drawer).to_be_visible()
+        dbox = drawer.bounding_box()
+        assert dbox and dbox["x"] >= -0.5 and dbox["x"] + dbox["width"] <= 390.5
+        close_box = drawer.locator(".ui-close-btn").bounding_box()
+        assert close_box and close_box["width"] >= 44 and close_box["height"] >= 44
+        drawer.locator('input[data-field="owner"]').fill("窄屏负责人")
+        drawer.get_by_test_id("drawer-accept").scroll_into_view_if_needed()
+        abox = drawer.get_by_test_id("drawer-accept").bounding_box()
+        assert abox and abox["height"] >= 44
+        _no_h_overflow(page)
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+        expect(page.get_by_test_id("count-accepted")).to_have_text("0")
+
+        _no_h_overflow(page)
+        _run_axe(page, "mobile-dark-review")
+        assert errors == [], errors
+    finally:
+        context.close()

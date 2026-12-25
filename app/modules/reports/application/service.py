@@ -190,6 +190,41 @@ def get_run(ctx, run_id: str) -> tuple[dict, int]:
     return detail, int(detail["revision"])
 
 
+def delete_run(ctx, run_id: str) -> tuple[dict, int]:
+    with ctx.uow() as uow:
+        run = _fetch_run(uow.conn, run_id)
+        artifacts = uow.conn.execute(
+            "SELECT id, file_path FROM report_artifacts WHERE run_id = ?", (run_id,)
+        ).fetchall()
+        uow.execute("DELETE FROM report_slots WHERE run_id = ?", (run_id,))
+        uow.execute("DELETE FROM report_artifacts WHERE run_id = ?", (run_id,))
+        uow.execute("DELETE FROM report_runs WHERE id = ?", (run_id,))
+        uow.add_audit("report.delete", "report_run", run_id, _run_public(run), None)
+        uow.add_outbox("report.changed", {"run_id": run_id, "status": run["status"], "deleted": True})
+
+    paths = paths_for_db(ctx.db_path)
+    report_dir = paths.reports_dir.resolve()
+    candidates: set[Path] = set()
+    for artifact in artifacts:
+        file_path = Path(str(artifact["file_path"]))
+        candidates.add(file_path)
+        if file_path.suffix.lower() == ".html":
+            candidates.add(file_path.with_suffix(".md"))
+            candidates.add(file_path.with_suffix(".json"))
+        candidates.add(paths.reports_dir / f"report-{artifact['id']}.eml")
+
+    for candidate in candidates:
+        try:
+            if candidate.suffix.lower() not in (".html", ".md", ".json", ".eml") or not candidate.name.startswith("report-"):
+                continue
+            resolved = ensure_writable(candidate, report_dir)
+            if resolved.parent == report_dir and not resolved.is_symlink():
+                resolved.unlink(missing_ok=True)
+        except (OSError, AppError):
+            continue
+    return {"id": run_id, "deleted": True}, uow.revision
+
+
 def patch_slot(ctx, run_id: str, slot_key: str, body: dict, if_match: str | None) -> tuple[dict, int]:
     parsed_if_match = parse_if_match(if_match)
     payload = body.get("changes") if isinstance(body, dict) and isinstance(body.get("changes"), dict) else body

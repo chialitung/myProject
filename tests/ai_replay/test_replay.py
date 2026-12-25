@@ -75,7 +75,9 @@ def test_full_offline_replay_regression_suite(db_path):
                 items.append({"title": "务必本周内提交安全审计整改清单", "kind": "task", "evidence_quote": sent})
         return {"items": items}
 
-    pv_mat, sys_mat, _ = get_prompt("material_extract")
+    from app.modules.ai.prompts.material_extract import V4_PROMPT_VERSION, V4_SYSTEM_PROMPT
+
+    pv_mat, sys_mat = V4_PROMPT_VERSION, V4_SYSTEM_PROMPT
     rp = ReplayProvider()
     gw_mat = AiGateway(db_path, paths_for_db(db_path).config_dir, provider=rp)
     # Pre-register exact expected chunk payloads (chunk_chars large enough for 1 chunk)
@@ -83,15 +85,21 @@ def test_full_offline_replay_regression_suite(db_path):
         "text": source_text,
         "context_before": "",
         "context_after": "",
-        "kinds": ["task", "risk", "agenda"],
+        "kinds": ["requirement", "task", "risk", "agenda"],
+        "requested_kinds": ["requirement", "task", "risk", "agenda"],
         "module_id": None,
         "module_name": None,
         "allowed_requirement_ids": [],
+        "document_context": {"heading_path": ""},
     }
     r_probe = LlmRequest("material_extract", pv_mat, sys_mat, expected_user, {"x": 1})
     rp.register(r_probe, material_case(r_probe))
 
-    res_mat = run_material_pipeline(ctx, text=source_text, gateway=gw_mat, chunk_chars=5000, do_gap_fill=False, do_cluster_naming=False)
+    res_mat = run_material_pipeline(
+        ctx, text=source_text, gateway=gw_mat, chunk_chars=5000,
+        prompt_version=V4_PROMPT_VERSION, do_gap_fill=False, do_cluster_naming=False,
+        do_enrich=False, do_link_extract=False,
+    )
     assert res_mat["status"] == "succeeded"
     assert res_mat["counts"]["total"] == 2
     assert res_mat["counts"]["accepted"] == 2, res_mat["candidates"]

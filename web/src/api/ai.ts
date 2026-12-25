@@ -29,8 +29,107 @@ export interface AiJobStep {
 
 export interface MaterialEvidence {
   quote: string;
-  start: number | null;
-  end: number | null;
+  start?: number | null;
+  end?: number | null;
+  evidence_id?: string | number;
+  status?: string;
+}
+
+export interface MaterialTriage {
+  document_type?: string;
+  label?: string;
+  document_type_label?: string;
+  auto_document_type?: string;
+  auto_label?: string;
+  extract_enabled?: boolean;
+  skip_reason?: string | null;
+  document_summary?: string;
+  summary?: string;
+  extraction_mode?: string;
+  [key: string]: unknown;
+}
+
+export interface MaterialRelevanceInfo {
+  enabled?: boolean;
+  skipped?: boolean;
+  skip_reason?: string | null;
+  total?: number;
+  kept?: number;
+  filtered_out?: number;
+  high_signal_kept?: number;
+  categories?: Record<string, number>;
+  [key: string]: unknown;
+}
+
+export interface MaterialDedupInfo {
+  before?: number;
+  after?: number;
+  merged?: number;
+  merged_groups?: number;
+  conflicts?: number;
+  reduction?: number;
+  [key: string]: unknown;
+}
+
+export interface MaterialEnrichInfo {
+  attempted?: boolean;
+  batches?: number;
+  candidates_enriched?: number;
+  fields_applied?: number;
+  fields_rejected?: number;
+  [key: string]: unknown;
+}
+
+export interface MaterialRelation {
+  src?: string;
+  dst?: string;
+  type?: string;
+  evidence_id?: string | null;
+  evidence?: string | { quote?: string; [key: string]: unknown } | null;
+  [key: string]: unknown;
+}
+
+export interface MaterialSourceEvidence extends MaterialEvidence {
+  start_offset?: number | null;
+  end_offset?: number | null;
+  chunk_index?: number | null;
+  verified?: boolean;
+}
+
+export interface MaterialSourceDocument {
+  id?: string;
+  source_text?: string;
+  text_hash?: string;
+  title?: string | null;
+  filename?: string | null;
+  media_type?: string;
+  created_at?: string;
+}
+
+export interface MaterialSourceItem {
+  application_id: string;
+  job_id: string;
+  document_id: string;
+  candidate_id: string;
+  target_kind: string;
+  target_id: string;
+  operation?: string;
+  created_at?: string;
+  candidate_snapshot?: MaterialCandidate | null;
+  candidate?: MaterialCandidate | null;
+  document?: MaterialSourceDocument | null;
+  source_text?: string;
+  evidences?: MaterialSourceEvidence[];
+}
+
+export interface MaterialSourceData {
+  target_kind: string;
+  target_id: string;
+  items: MaterialSourceItem[];
+  total: number;
+  source_text: string;
+  candidate_snapshot: MaterialCandidate | null;
+  evidences: MaterialSourceEvidence[];
 }
 
 export interface MaterialCandidate {
@@ -39,6 +138,13 @@ export interface MaterialCandidate {
   default_selected?: boolean;
   kind: string | null;
   title: string;
+  operation?: string;
+  origin?: string;
+  certainty?: string;
+  fact_role?: string | null;
+  conflict_fields?: string[];
+  conflict_values?: Record<string, unknown>;
+  merged_count?: number;
   data: Record<string, unknown>;
   evidence_quote: string;
   evidences?: MaterialEvidence[];
@@ -48,16 +154,36 @@ export interface MaterialCandidate {
   reason_codes?: string[];
   cluster_id?: string | null;
   cluster_name?: string | null;
+  [key: string]: unknown;
 }
 
 export interface MaterialApplyResult {
-  candidate_id: string;
+  candidate_id?: string;
   status: 'applied' | 'failed' | string;
-  id?: number;
+  id?: number | string;
   kind?: string;
   overridden_check?: boolean;
   error?: string;
   error_code?: string;
+  relation_type?: string;
+  relation_id?: number | string;
+  relation?: Record<string, unknown> | null;
+  link_kind?: string;
+  link_id?: string | number;
+  src?: string;
+  dst?: string;
+  submitted_src?: string;
+  submitted_dst?: string;
+  type?: string;
+  evidence_id?: string | null;
+  ok?: boolean;
+  from_id?: number | string;
+  to_id?: number | string;
+  source_id?: number | string;
+  target_id?: number | string;
+  target_kind?: string;
+  requirement_id?: string;
+  [key: string]: unknown;
 }
 
 export interface MaterialApplyResponse {
@@ -65,6 +191,11 @@ export interface MaterialApplyResponse {
   results: MaterialApplyResult[];
   applied_count: number;
   failed_count: number;
+  relations?: MaterialApplyResult[];
+  relation_results?: MaterialApplyResult[];
+  relation_applied_count?: number;
+  relation_failed_count?: number;
+  document_id?: string | null;
 }
 
 export interface AiJobData {
@@ -78,11 +209,28 @@ export interface AiJobData {
     text?: string;
     candidates?: MaterialCandidate[];
     rejected_candidates?: MaterialCandidate[];
+    relations?: MaterialRelation[];
+    rejected_relations?: MaterialRelation[];
+    document_summary?: string;
+    triage?: MaterialTriage | null;
+    relevance?: MaterialRelevanceInfo | null;
+    dedup?: MaterialDedupInfo | null;
+    enrich?: MaterialEnrichInfo | null;
+    extraction_mode?: string;
+    document_type?: string;
+    force_extract?: boolean;
+    do_infer_risk?: boolean;
+    stats?: Record<string, unknown>;
     budget_details?: unknown;
     failed_chunks?: unknown[];
     [key: string]: unknown;
   } | null;
   candidates: MaterialCandidate[];
+  triage?: MaterialTriage | null;
+  relevance?: MaterialRelevanceInfo | null;
+  dedup?: MaterialDedupInfo | null;
+  enrich?: MaterialEnrichInfo | null;
+  document_summary?: string;
   counts: { accepted: number; needs_review: number; rejected: number; total: number };
   failed_chunks: unknown[];
   steps: AiJobStep[];
@@ -204,6 +352,13 @@ export function getAiUsage() {
   return tracked(apiClient.get<Record<string, unknown>>('/ai/usage'));
 }
 
+export interface MaterialJobV5Params {
+  extraction_mode?: 'balanced' | 'high_recall' | string;
+  document_type?: string | null;
+  force_extract?: boolean;
+  do_infer_risk?: boolean;
+}
+
 export function createMaterialJob(body: {
   text: string;
   module_id?: number | null;
@@ -211,8 +366,25 @@ export function createMaterialJob(body: {
   allow_external: boolean;
   max_tokens?: number | null;
   max_cost_yuan?: number | null;
-}) {
+} & MaterialJobV5Params) {
   return tracked(apiClient.post<{ job_id: string; status: string }>('/ai/material/jobs', body));
+}
+
+export function runMaterialSync(
+  body: {
+    text: string;
+    module_id?: number | null;
+    kinds?: string[] | null;
+    allow_external: boolean;
+    max_tokens?: number | null;
+  } & MaterialJobV5Params,
+  ifMatch?: number,
+) {
+  return tracked(apiClient.post<Record<string, unknown> & {
+    candidates?: MaterialCandidate[];
+    document_summary?: string;
+    triage?: MaterialTriage;
+  }>('/ai/material/run-sync', body, ifMatch ? revOpt(ifMatch) : undefined));
 }
 
 export function getAiJob(jobId: string) {
@@ -228,10 +400,82 @@ export function resumeAiJob(jobId: string, body: { extra_cost_yuan?: number; ext
 }
 
 export function applyMaterial(
-  body: { job_id: string; selected: Array<{ candidate_id: string; overrides?: Record<string, unknown> }>; module_id?: number | null },
+  body: {
+    job_id: string;
+    selected: Array<{ candidate_id: string; overrides?: Record<string, unknown> }>;
+    relations: MaterialRelation[];
+    module_id?: number | null;
+  },
   ifMatch: number,
 ) {
   return tracked(apiClient.post<MaterialApplyResponse>('/ai/material/apply', body, revOpt(ifMatch)));
+}
+
+export interface MaterialReviewTarget {
+  kind: string;
+  id: string | number;
+  title: string;
+}
+
+export interface MaterialReviewDiffItem {
+  field: string;
+  label: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface MaterialReviewExistingRelation {
+  src: string;
+  dst: string;
+  type: string;
+  src_label: string;
+  dst_label: string;
+}
+
+export interface MaterialReviewIssue {
+  field: string;
+  severity: string;
+  code: string;
+  message: string;
+}
+
+export interface MaterialReviewItem {
+  candidate_id: string;
+  kind: string;
+  operation: string;
+  target: MaterialReviewTarget | null;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  diff: MaterialReviewDiffItem[];
+  existing_relations: MaterialReviewExistingRelation[];
+  issues: MaterialReviewIssue[];
+  duplicates: unknown[];
+  can_apply: boolean;
+}
+
+export interface MaterialReviewRelation extends MaterialRelation {
+  src_label?: string;
+  dst_label?: string;
+  exists?: boolean;
+}
+
+export interface MaterialReviewPreviewData {
+  job_id: string;
+  items: MaterialReviewItem[];
+  relations: MaterialReviewRelation[];
+}
+
+export function previewMaterialReview(body: {
+  job_id: string;
+  selected?: Array<{ candidate_id: string; overrides?: Record<string, unknown> }>;
+}) {
+  return tracked(apiClient.post<MaterialReviewPreviewData>('/ai/material/review-preview', body));
+}
+
+export function getMaterialSources(targetKind: string, targetId: number | string) {
+  return tracked(apiClient.get<MaterialSourceData>(
+    `/ai/material/sources/${encodeURIComponent(targetKind)}/${encodeURIComponent(String(targetId))}`,
+  ));
 }
 
 export function aiPrecheck(body: {

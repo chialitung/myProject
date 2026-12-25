@@ -5,13 +5,13 @@ import type { HomeRisk, HomeTask, HomeStage } from './types';
 export const DAY = 86400000;
 
 export const STAGE_DEF = [
-  { key: 'product', name: '产品设计', abbr: 'PD', color: '#2F6BEA', group: 'req', seq: 1 },
-  { key: 'ui', name: 'UI设计', abbr: 'UI', color: '#7C4DE0', group: 'design', seq: 2 },
-  { key: 'fs', name: 'FS编写', abbr: 'FS', color: '#C93C8E', group: 'design', seq: 3 },
-  { key: 'dev', name: '开发实施', abbr: 'DEV', color: '#0E8F7E', group: 'build', seq: 4 },
-  { key: 'st', name: '系统测试', abbr: 'ST', color: '#B7791F', group: 'test', seq: 5 },
-  { key: 'uat', name: '用户验收', abbr: 'UAT', color: '#D64045', group: 'test', seq: 6 },
-  { key: 'deploy', name: '部署上线', abbr: 'Go-Live', color: '#1F7A43', group: 'release', seq: 7 },
+  { key: 'product', name: '产品设计', abbr: 'PD', color: 'var(--stage-product)', group: 'req', seq: 1 },
+  { key: 'ui', name: 'UI设计', abbr: 'UI', color: 'var(--stage-ui)', group: 'design', seq: 2 },
+  { key: 'fs', name: 'FS编写', abbr: 'FS', color: 'var(--stage-fs)', group: 'design', seq: 3 },
+  { key: 'dev', name: '开发实施', abbr: 'DEV', color: 'var(--stage-dev)', group: 'build', seq: 4 },
+  { key: 'st', name: '系统测试', abbr: 'ST', color: 'var(--stage-st)', group: 'test', seq: 5 },
+  { key: 'uat', name: '用户验收', abbr: 'UAT', color: 'var(--stage-uat)', group: 'test', seq: 6 },
+  { key: 'deploy', name: '部署上线', abbr: 'Go-Live', color: 'var(--stage-deploy)', group: 'release', seq: 7 },
 ];
 
 export const STAGE_MAP: Record<string, (typeof STAGE_DEF)[number]> = {};
@@ -21,9 +21,9 @@ export const STATUS_TEXT: Record<string, string> = {
   not_started: '未开始', in_progress: '进行中', done: '已完成', blocked: '受阻', na: '不适用',
 };
 export const AGENDA_TYPE: Record<string, string> = { report: '汇报', communicate: '沟通', decide: '决策' };
-export const AGENDA_STATUS: Record<string, string> = { open: '待处理', done: '已完成' };
+export const AGENDA_STATUS: Record<string, string> = { open: '待处理', doing: '进行中', done: '已完成' };
 export const TASK_TEXT: Record<string, string> = { todo: '待开始', doing: '进行中', done: '已完成' };
-export const RISK_STATUS: Record<string, string> = { open: '待解决', resolved: '已解决', ignored: '可忽略' };
+export const RISK_STATUS: Record<string, string> = { open: '待解决', doing: '进行中', resolved: '已解决', ignored: '可忽略' };
 
 export const TICK_SVG = '<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.4l3.3 3.3L13 4.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

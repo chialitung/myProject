@@ -1,17 +1,21 @@
 import { computed, reactive, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { apiClient } from '../api/client';
-import { readStoredBoardPrefs } from '../features/settings/boardPrefLogic';
 import type {
   HomeAgenda, HomeBoardData, HomeModule, HomeProgress, HomeRisk, HomeStage, HomeTask,
   MetricItem, StageRowView,
 } from '../features/home-v1/types';
 import {
-  addDays, escapeHtml, fmtMD, mdInline, mdText, metricStage, nextWeekSunday, riskTitle, stageName, taskAlerts,
+  addDays, escapeHtml, fmtMD, mdInline, mdText, metricStage, riskTitle, stageName, taskAlerts,
 } from '../features/home-v1/v1Utils';
 
-export type KeyPeriod = 'all' | 'late' | 'week' | 'next';
-export type RiskPeriod = 'all' | 'late' | 'soon';
+const byDueAsc = <T>(dueOf: (item: T) => string | null | undefined) => (a: T, b: T): number => {
+  const da = dueOf(a) || '';
+  const db = dueOf(b) || '';
+  if (!da) return db ? 1 : 0;
+  if (!db) return -1;
+  return da.localeCompare(db);
+};
 
 export interface RelationEdge {
   from: string;
@@ -31,25 +35,8 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   const loading = ref(false);
   const loaded = ref(false);
   const loadError = ref('');
-  const sseState = ref<'connecting' | 'open' | 'reconnecting'>('connecting');
 
-  const keyPeriod = ref<KeyPeriod>('all');
-  const riskPeriod = ref<RiskPeriod>('all');
-  const agendaByDue = ref(false);
-  let boardPrefsApplied = false;
-
-  function applyStoredBoardPrefs() {
-    if (boardPrefsApplied) return;
-    const prefs = readStoredBoardPrefs();
-    if (prefs) {
-      keyPeriod.value = prefs.workScope;
-      agendaByDue.value = prefs.agendaOrder === 'due';
-      boardPrefsApplied = true;
-    }
-  }
-  applyStoredBoardPrefs();
   const expanded = reactive(new Set<number>());
-  const openRiskDetails = reactive(new Set<number>());
 
   const today = computed(() => board.value?.today || new Date().toISOString().slice(0, 10));
   const mentionNames = computed(() => {
@@ -126,28 +113,17 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
       { label: '待解决风险', rows: risks.filter((r) => r.status === 'open' && visibleOnHome(r)), tone: 'risk', icon: 'M6 21V4c5-4 8 4 14 0v10c-6 4-9-4-14 0' },
     ];
 
-    const until = nextWeekSunday(t);
-    const sunday = addDays(until, -7);
-    const work = tasks
-      .filter((x) => x.status !== 'done' && x.dueDate && x.dueDate <= until && visibleOnHome(x))
-      .sort((a, b2) => String(a.dueDate).localeCompare(String(b2.dueDate)));
-    const taskBuckets: Record<KeyPeriod, HomeTask[]> = { all: work, late: [], week: [], next: [] };
-    for (const x of work) {
-      taskBuckets[(x.dueDate || '') < t ? 'late' : (x.dueDate || '') <= sunday ? 'week' : 'next'].push(x);
-    }
+    const workTasks = tasks
+      .filter((x) => x.status !== 'done' && visibleOnHome(x))
+      .sort(byDueAsc((x) => x.dueDate));
 
     const openRisks = risks
-      .filter((r) => r.status === 'open' && visibleOnHome(r))
-      .sort((a, b2) => String(a.due || '9999').localeCompare(String(b2.due || '9999')));
-    const riskBuckets: Record<RiskPeriod, HomeRisk[]> = {
-      all: openRisks,
-      late: openRisks.filter((r) => r.due && r.due < t),
-      soon: openRisks.filter((r) => r.due && r.due >= t && r.due <= soon),
-    };
+      .filter((r) => (r.status === 'open' || r.status === 'doing') && visibleOnHome(r))
+      .sort(byDueAsc((r) => r.due));
 
     const pendingAgendas = agenda
-      .filter((x) => x.status !== 'done' && visibleOnHome(x))
-      .sort((a, b2) => (agendaByDue.value && String(a.dueDate || '9999~').localeCompare(String(b2.dueDate || '9999~'))) || b2.id - a.id);
+      .filter((x) => (x.status === 'open' || x.status === 'doing') && visibleOnHome(x))
+      .sort(byDueAsc((x) => x.dueDate));
 
     const recordByKey = (key: string) => {
       const [type, rawId] = String(key).split(':');
@@ -199,7 +175,7 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
       stagesByModule, tasksByStage, risksByTask,
       contextOf, visibleOnHome,
       metricsBundle: { today: t, soon, planned, done, percent, metrics },
-      until, sunday, taskBuckets, riskBuckets, pendingAgendas,
+      workTasks, openRisks, pendingAgendas,
       edges, edgesByKey, recordByKey, alertItems,
     };
   });
@@ -221,9 +197,6 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
     const html = parts.map((x) => mdInline(x, mentionNames.value)).join(' · ') || '未关联';
     return `<span class="home-path" title="${escapeHtml(title)}">${html}</span>`;
   };
-
-  const syncLabel = computed(() => (sseState.value === 'reconnecting' ? '重连中' : '已自动同步'));
-  const syncDotState = computed(() => (sseState.value === 'reconnecting' ? 'syncing' : 'synced'));
 
   let inflight: Promise<void> | null = null;
   let pendingAgain = false;
@@ -247,7 +220,6 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   }
 
   function load(): Promise<void> {
-    applyStoredBoardPrefs();
     if (inflight) {
       pendingAgain = true;
       return inflight;
@@ -285,12 +257,6 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
         // ignore non-JSON frames
       }
     };
-    source.onopen = () => {
-      if (eventSource === source) sseState.value = 'open';
-    };
-    source.onerror = () => {
-      if (eventSource === source) sseState.value = 'reconnecting';
-    };
     source.onmessage = onNotice;
     source.addEventListener('revision', onNotice as EventListener);
   }
@@ -304,7 +270,6 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
       eventSource.close();
       eventSource = null;
     }
-    sseState.value = 'connecting';
   }
 
   function toggleExpanded(id: number) {
@@ -321,10 +286,9 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   }
 
   return {
-    board, revision, loading, loaded, loadError, sseState, today, mentionNames,
-    keyPeriod, riskPeriod, agendaByDue, expanded, openRiskDetails,
+    board, revision, loading, loaded, loadError, today, mentionNames,
+    expanded,
     indexes, taskPath, riskPath, homePathHtml,
-    syncLabel, syncDotState,
     load, startRealtime, stopRealtime, scheduleLoad, toggleExpanded, edgesFor, relatedCount,
     riskTitle,
   };

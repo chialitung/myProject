@@ -6,8 +6,6 @@ import SavedViewsBar from '../../features/views/SavedViewsBar.vue';
 import { useDraftStore } from '../../stores/draft';
 import { useSessionStore } from '../../stores/session';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiBadge } from '../ui';
-import { copilotOpen, toggleCopilot } from '../../features/ai/copilotBus';
 
 const emit = defineEmits<{
   'open-palette': [];
@@ -19,25 +17,20 @@ const router = useRouter();
 const session = useSessionStore();
 const workspace = useWorkspaceStore();
 const draftStore = useDraftStore();
-const globalSearch = ref('');
+const globalSearch = ref(typeof route.query.q === 'string' ? route.query.q : '');
 
 function submitGlobalSearch() {
   const q = globalSearch.value.trim();
-  void router.push({ path: '/table', query: q ? { q } : {} });
+  void router.push({ path: '/board', query: q ? { q } : {} });
 }
 
 const views = [
   { path: '/', label: '总览' },
-  { path: '/board', label: '看板' },
-  { path: '/table', label: '表格' },
+  { path: '/board', label: '工作看板' },
   { path: '/gantt', label: '甘特' },
-  { path: '/graph', label: '关系图' },
-  { path: '/dashboard', label: '仪表盘' },
 ];
 
 const activeIndex = computed(() => views.findIndex((item) => item.path === route.path));
-
-const aiEnabled = computed(() => Boolean(session.capabilities.ai ?? session.capabilities.ai_enabled));
 
 const dirtyCount = computed(() =>
   Object.values(draftStore.drafts).filter((entry) => Array.isArray(entry.dirtyFields) && entry.dirtyFields.length > 0).length,
@@ -46,7 +39,6 @@ const dirtyCount = computed(() =>
 const THEME_CYCLE: Array<{ key: ThemeName; label: string }> = [
   { key: 'jade', label: '青绿' },
   { key: 'cranberry', label: '莓红' },
-  { key: 'jade-dark', label: '暗色' },
 ];
 
 const themeLabel = computed(() => {
@@ -111,18 +103,6 @@ function goView(path: string) {
         <kbd>Ctrl K</kbd>
       </button>
 
-      <button
-        type="button"
-        class="ai-dock-trigger"
-        data-testid="copilot-toggle"
-        :aria-pressed="copilotOpen"
-        :aria-label="aiEnabled ? 'AI 可用：打开或关闭 AI 助手' : 'AI 未启用：打开或关闭 AI 助手'"
-        title="AI 助手"
-        @click="toggleCopilot"
-      >
-        <UiBadge class="ai-badge" :variant="aiEnabled ? 'ok' : 'neutral'">{{ aiEnabled ? 'AI 可用' : 'AI 未启用' }}</UiBadge>
-      </button>
-
       <div class="sync-status tabular" data-testid="sync-status" aria-live="polite">
         <template v-if="workspace.loaded || workspace.lastKnownRevision > 0">
           <span>rev {{ workspace.lastKnownRevision }}</span>
@@ -167,6 +147,7 @@ function goView(path: string) {
 .view-segments { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .view-segments::-webkit-scrollbar { display: none; }
 .segment-track {
+  min-width: max-content;
   position: relative;
   display: flex;
   align-items: center;
@@ -239,7 +220,7 @@ function goView(path: string) {
   .sync-status .sync-clean { display: none; }
 }
 @media (max-width: 1024px) {
-  .theme-label, .ai-badge { display: none; }
+  .theme-label { display: none; }
 }
 @media (max-width: 767px) {
   .mobile-menu-btn { display: inline-flex; flex-shrink: 0; }

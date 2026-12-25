@@ -7,6 +7,10 @@ import {
 } from '../components/ui';
 import { useToast } from '../composables/useToast';
 
+const palette = [
+  ['画布', '--bg'], ['正文纸面', '--surface'], ['正文', '--text'],
+  ['辅助信息', '--secondary'], ['分隔线', '--line'], ['主操作', '--primary'],
+];
 const seven: SevenState[] = ['default', 'hover', 'focus-visible', 'active', 'disabled', 'loading', 'error'];
 const selectValue = ref<string | number | null>('a');
 const switchValue = ref(true);
@@ -19,6 +23,13 @@ const opts = [{ value: 'a', label: '选项 A' }, { value: 'b', label: '选项 B'
 <template>
   <main class="dev-matrix">
     <h1>基础组件七态</h1>
+    <section class="surface-card row-card">
+      <h2>当前主题</h2>
+      <span v-for="[name, token] in palette" :key="token" class="sample">
+        <i aria-hidden="true" :style="{ backgroundColor: 'var(' + token + ')' }" />
+        {{ name }} <code>{{ token }}</code>
+      </span>
+    </section>
     <section v-for="s in seven" :key="s" class="surface-card row-card" :data-state-row="s">
       <h2>{{ s }}</h2>
       <UiButton :state="s">按钮</UiButton>
@@ -47,6 +58,9 @@ const opts = [{ value: 'a', label: '选项 A' }, { value: 'b', label: '选项 B'
 
 <style scoped>
 .dev-matrix { padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
-.row-card { padding: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+.sample { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.sample i { width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 8px; }
+.sample code { color: var(--secondary); font-size: var(--fs-xs); }
+.row-card { padding: var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
 .row-card h2 { width: 100%; margin: 0; font-size: var(--fs-sm); }
 </style>

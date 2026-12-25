@@ -25,8 +25,8 @@ from app.modules.records.domain.relations import link_endpoints
 from app.modules.records.domain.validators_merge import merge_patch
 
 TASK_STATUSES = ("todo", "doing", "done")
-RISK_STATUSES = ("open", "resolved", "ignored")
-AGENDA_STATUSES = ("open", "done")
+RISK_STATUSES = ("open", "doing", "resolved", "ignored")
+AGENDA_STATUSES = ("open", "doing", "done")
 AGENDA_TYPES = ("report", "communicate", "decide")
 RECORD_KINDS = ("task", "risk", "agenda")
 DONE_PREREQ_STATUSES = ("done", "resolved", "ignored")

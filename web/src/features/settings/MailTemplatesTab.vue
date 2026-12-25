@@ -257,7 +257,7 @@ onMounted(() => { void load(); });
 .tpl-form, .tpl-card { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
 .field-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--secondary); }
-.form-input, .form-select, .form-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
+.form-input, .form-select, .form-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; }
 .form-input, .form-select { height: 38px; }
 .form-textarea { padding: 8px 11px; line-height: 1.6; font-family: inherit; resize: vertical; }
 .weekday-box { display: flex; flex-wrap: wrap; gap: var(--space-3); }
@@ -265,7 +265,7 @@ onMounted(() => { void load(); });
 .tpl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
 .tpl-card-head { justify-content: space-between; color: var(--ink); }
 .meta-line { margin: 0; font-size: var(--fs-xs); color: var(--secondary); }
-.body-preview { margin: 0; padding: var(--space-2); background: #f8fafc; border-radius: 6px; white-space: pre-wrap; font-family: inherit; font-size: var(--fs-xs); color: var(--text); max-height: 140px; overflow: auto; }
+.body-preview { margin: 0; padding: var(--space-2); background: var(--surface-subtle); border-radius: 6px; white-space: pre-wrap; font-family: inherit; font-size: var(--fs-xs); color: var(--text); max-height: 140px; overflow: auto; }
 .card-actions { justify-content: flex-end; }
 .error-banner { margin: 0; padding: var(--space-3); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); }
 .ok-text { margin: 0; font-size: var(--fs-xs); color: var(--ok); font-weight: 600; }

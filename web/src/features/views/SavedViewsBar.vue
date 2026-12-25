@@ -14,13 +14,10 @@ const toast = useToast();
 const KIND_BY_PATH: Record<string, ViewKind> = {
   '/': 'workbench',
   '/board': 'kanban',
-  '/table': 'table',
   '/gantt': 'gantt',
-  '/graph': 'graph',
-  '/dashboard': 'dashboard',
 };
 
-const currentViewKind = computed<ViewKind>(() => KIND_BY_PATH[route.path] ?? 'table');
+const currentViewKind = computed<ViewKind>(() => KIND_BY_PATH[route.path] ?? 'workbench');
 const views = ref<SavedViewData[]>([]);
 const selectedId = ref('');
 const saveOpen = ref(false);

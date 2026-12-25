@@ -102,7 +102,7 @@ function restorePreviousFocus() {
 
 watch(
   () => props.open,
-  (value) => {
+  (value, wasOpen) => {
     clearTimers();
     if (value) {
       previousFocus = (document.activeElement as HTMLElement | null) ?? null;
@@ -116,7 +116,7 @@ watch(
       void nextTick(() => inputRef.value?.focus());
     } else {
       commandPaletteOpen.value = false;
-      const shouldRestore = !suppressRestoreFocus;
+      const shouldRestore = wasOpen && !suppressRestoreFocus;
       suppressRestoreFocus = false;
       if (shouldRestore) restorePreviousFocus();
       else previousFocus = null;

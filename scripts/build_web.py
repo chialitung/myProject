@@ -36,6 +36,9 @@ def build_env() -> dict[str, str]:
 
 def check_no_symlinks(directory: Path) -> None:
     for current, dirs, files in os.walk(directory, followlinks=False):
+        if Path(current) == directory:
+            dirs[:] = [name for name in dirs if name not in EXCLUDED]
+            files = [name for name in files if name not in EXCLUDED]
         for name in dirs + files:
             if name in EXCLUDED and Path(current) == directory:
                 continue

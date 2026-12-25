@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
@@ -85,6 +86,22 @@ def validate_module(
     r["project_id"] = 1
     if not nonempty(r.get("name")):
         raise field_error("name", "缺少名称")
+    if prev is None and "extra_json" in data:
+        try:
+            extra = json.loads(data["extra_json"])
+        except (TypeError, ValueError):
+            extra = None
+        if not isinstance(extra, dict):
+            raise field_error("extra_json", "模块扩展信息须为 JSON 对象")
+        if "keyFeatures" in extra:
+            r["keyFeatures"] = extra["keyFeatures"]
+    if "keyFeatures" in r:
+        points = r["keyFeatures"]
+        if not isinstance(points, list) or any(
+            not isinstance(point, str) or "\n" in point or "\r" in point for point in points
+        ):
+            raise field_error("keyFeatures", "关键功能须为单行文本列表")
+        r["keyFeatures"] = [point.strip() for point in points if point.strip()]
     for f in ("code", "name", "source", "note"):
         check_str_field(r, f)
     for f in ("order_no",):

@@ -203,16 +203,15 @@ def test_settings_full_parity_e2e(parity_server, browser) -> None:
         detail = api.get(f"/api/v2/reports/runs/{run_id}").json()["data"]
         assert detail["facts"]["report_context"]["purpose"] == "面向管理层汇报研发进度"
 
-        # 5. 看板偏好保存与恢复默认、时区信息
+        # 5. 外观偏好仅保留密度与动效，不再提供工作范围与事项排序
         page.get_by_test_id("settings-tab-appearance").click()
-        expect(page.get_by_test_id("pref-save")).to_be_enabled()
-        expect(page.get_by_test_id("pref-timezone-info")).to_contain_text("Asia/Shanghai")
-        page.get_by_test_id("pref-work-scope").select_option("week")
-        page.get_by_test_id("pref-agenda-order").select_option("due")
-        page.get_by_test_id("pref-save").click()
-        expect(page.get_by_test_id("pref-notice")).to_have_text("看板偏好已保存", timeout=10000)
-        bp = api.get("/api/v2/settings/board-preferences").json()["data"]
-        assert bp["workScope"] == "week" and bp["agendaOrder"] == "due"
+        expect(page.get_by_test_id("pref-work-scope")).to_have_count(0)
+        expect(page.get_by_test_id("pref-agenda-order")).to_have_count(0)
+        expect(page.get_by_test_id("pref-save")).to_have_count(0)
+        page.get_by_test_id("density-select").select_option("compact")
+        assert page.evaluate("() => document.documentElement.dataset.density") == "compact"
+        page.get_by_test_id("density-select").select_option("comfortable")
+        assert page.evaluate("() => document.documentElement.dataset.density") == "comfortable"
 
         # 6. 干系人搜索与每周汇报人
         page.get_by_test_id("settings-tab-stakeholders").click()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { useWindowSize } from '@vueuse/core';
 import { useVirtualizer } from '@tanstack/vue-virtual';
 import { fetchGantt, updateRecord, type GanttRowData } from '../../api/modules';
 import { getWorkspaceRevision } from '../../api/modules';
@@ -18,6 +19,9 @@ import {
   shiftGanttTaskDates,
   type GanttScale,
 } from './ganttLogic';
+
+const { width: viewportWidth } = useWindowSize();
+const treeWidth = computed(() => Math.min(GANTT_TREE_WIDTH, Math.round(viewportWidth.value * 0.42)));
 
 const props = withDefaults(defineProps<{
   compact?: boolean;
@@ -69,7 +73,7 @@ const totalSize = computed(() => virtualizer.value.getTotalSize());
 const pxPerDay = computed(() => SCALE_CONFIG[scale.value].pxPerDay);
 const totalDays = computed(() => Math.max(1, diffDays(range.value.start, range.value.end) + 1));
 const timelineWidth = computed(() => Math.ceil(totalDays.value * pxPerDay.value) + 40);
-const totalWidth = computed(() => GANTT_TREE_WIDTH + timelineWidth.value);
+const totalWidth = computed(() => treeWidth.value + timelineWidth.value);
 const scaleTicks = computed(() => buildScaleTicks(range.value.start, range.value.end, scale.value));
 const todayX = computed(() => diffDays(range.value.start, today) * pxPerDay.value);
 
@@ -304,7 +308,7 @@ function cancelPendingChange() {
 
 function focusToday() {
   if (!scrollRef.value) return;
-  scrollRef.value.scrollLeft = Math.max(0, GANTT_TREE_WIDTH + todayX.value - scrollRef.value.clientWidth / 2);
+  scrollRef.value.scrollLeft = Math.max(0, todayX.value - (scrollRef.value.clientWidth - treeWidth.value) / 2);
 }
 
 onMounted(() => {
@@ -366,11 +370,11 @@ defineExpose({ loadData, setScale });
 
     <div v-if="errorText" class="gantt-error" role="alert">{{ errorText }} <UiButton size="sm" variant="secondary" @click="loadData">重试</UiButton></div>
 
-    <div ref="scrollRef" class="gantt-scroll surface-card" :style="{ height: compact ? '320px' : 'calc(100vh - 236px)', minHeight: compact ? '300px' : '380px' }" data-testid="gantt-scroll">
+    <div ref="scrollRef" class="gantt-scroll surface-card" :style="{ height: compact ? '320px' : 'calc(100dvh - 148px)', minHeight: compact ? '300px' : '380px' }" data-testid="gantt-scroll">
       <div class="gantt-canvas-inner" :style="{ width: `${totalWidth}px` }">
         <div class="gantt-head" :style="{ width: `${totalWidth}px` }">
-          <div class="gantt-head-tree" :style="{ width: `${GANTT_TREE_WIDTH}px` }">模块 / 阶段 / 工作项</div>
-          <div class="gantt-head-timeline" :style="{ position: 'absolute', left: `${GANTT_TREE_WIDTH}px`, width: `${timelineWidth}px` }">
+          <div class="gantt-head-tree" :style="{ width: `${treeWidth}px` }">模块 / 阶段 / 工作项</div>
+          <div class="gantt-head-timeline" :style="{ position: 'absolute', left: `${treeWidth}px`, width: `${timelineWidth}px` }">
             <span
               v-for="tick in scaleTicks"
               :key="tick.key"
@@ -385,7 +389,7 @@ defineExpose({ loadData, setScale });
             v-if="todayX >= 0 && todayX <= timelineWidth"
             class="gantt-today-line"
             data-testid="gantt-today-line"
-            :style="{ left: `${GANTT_TREE_WIDTH + todayX}px` }"
+            :style="{ left: `${treeWidth + todayX}px` }"
           />
           <UiSkeleton v-if="loading && !loadedOnce" :lines="8" class="gantt-skeleton" />
 
@@ -400,7 +404,7 @@ defineExpose({ loadData, setScale });
               width: `${totalWidth}px`, transform: `translateY(${vr.start}px)`,
             }"
           >
-            <div class="gantt-tree-cell" :style="{ width: `${GANTT_TREE_WIDTH}px`, paddingLeft: `${8 + visibleRows[vr.index].depth * 14}px` }">
+            <div class="gantt-tree-cell" :style="{ width: `${treeWidth}px`, paddingLeft: `${8 + visibleRows[vr.index].depth * 14}px` }">
               <button
                 v-if="visibleRows[vr.index].hasChildren"
                 type="button"
@@ -419,7 +423,7 @@ defineExpose({ loadData, setScale });
               >{{ visibleRows[vr.index].row.title }}</button>
             </div>
 
-            <div class="gantt-lane" :style="{ left: `${GANTT_TREE_WIDTH}px`, width: `${timelineWidth}px` }">
+            <div class="gantt-lane" :style="{ left: `${treeWidth}px`, width: `${timelineWidth}px` }">
               <div
                 v-if="barGeometrySafe(visibleRows[vr.index].row)"
                 class="gantt-bar"
@@ -441,7 +445,7 @@ defineExpose({ loadData, setScale });
           <svg
             v-if="depPaths.length"
             class="gantt-deps-svg"
-            :style="{ left: `${GANTT_TREE_WIDTH}px`, width: `${timelineWidth}px`, height: `${totalSize}px` }"
+            :style="{ left: `${treeWidth}px`, width: `${timelineWidth}px`, height: `${totalSize}px` }"
             :width="timelineWidth"
             :height="totalSize"
             aria-hidden="true"
@@ -467,19 +471,19 @@ defineExpose({ loadData, setScale });
 
 <style scoped>
 .gantt-view { display: flex; flex-direction: column; gap: var(--space-3); position: relative; }
-.gantt-view:not(.is-compact) { padding: var(--space-4) var(--space-6); }
+.gantt-view:not(.is-compact) { padding: var(--space-7); gap: var(--space-6); }
 .gantt-view.is-compact { padding: 0; }
 .gantt-header-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .gantt-header-bar.is-compact { justify-content: flex-end; }
 .gantt-title-wrap { display: flex; align-items: center; gap: var(--space-4); }
 .view-title { margin: 0; font-size: var(--fs-xl); color: var(--ink); font-weight: 600; }
-.gantt-controls { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.gantt-controls { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .scale-segments { display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.scale-btn { height: 28px; padding: 0 var(--space-3); border: 0; background-color: var(--surface); color: var(--secondary); font-size: var(--fs-sm); }
+.scale-btn { height: 32px; min-height: 32px; padding: 0 var(--space-3); border: 0; background-color: var(--surface); color: var(--secondary); font-size: var(--fs-sm); }
 .scale-btn.is-active { background-color: var(--primary); color: var(--on-primary); font-weight: 600; }
 .tool-link { background: none; border: 0; color: var(--primary); font-size: var(--fs-sm); padding: 0 var(--space-2); }
-.module-filter-select { height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); background: var(--surface); color: var(--text); max-width: 160px; }
-.range-date { height: 28px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); background: var(--surface); color: var(--text); }
+.module-filter-select { height: 32px; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); background: var(--surface); color: var(--text); max-width: 160px; }
+.range-date { height: 32px; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-xs); background: var(--surface); color: var(--text); }
 .range-sep { font-size: var(--fs-xs); color: var(--muted); }
 .gantt-error { color: var(--danger); font-size: var(--fs-sm); display: flex; align-items: center; gap: var(--space-3); }
 .gantt-scroll { overflow: auto; position: relative; }
@@ -488,6 +492,7 @@ defineExpose({ loadData, setScale });
   position: sticky; top: 0; z-index: 20; height: 32px;
   background-color: var(--surface); border-bottom: 1px solid var(--line);
 }
+.gantt-head-timeline { top: 0; }
 .gantt-head-tree {
   position: sticky; left: 0; z-index: 25; height: 32px; line-height: 32px;
   padding: 0 var(--space-3); font-size: var(--fs-xs); font-weight: 600; color: var(--secondary);
@@ -512,13 +517,13 @@ defineExpose({ loadData, setScale });
   position: absolute; top: 7px; height: 18px; border-radius: 4px; z-index: 4;
   overflow: hidden; user-select: none; touch-action: none;
 }
-.gantt-bar--module { background-color: var(--neutral-soft); height: 12px; top: 10px; }
-.gantt-bar--stage { background-color: var(--info-soft); border: 1px solid var(--info); }
+.gantt-bar--module { background-color: var(--line-strong); height: 6px; top: 13px; }
+.gantt-bar--stage { background-color: var(--accent-soft); border: 1px solid var(--theme-accent-border); }
 .gantt-bar--task { background-color: var(--primary); cursor: grab; min-width: 6px; }
 .gantt-bar--task:active { cursor: grabbing; }
 .gantt-bar--task.st-done { background-color: var(--ok); }
 .gantt-bar--task.is-overdue { background-color: var(--danger); }
-.bar-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--info); opacity: 0.45; }
+.bar-progress-fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--primary); opacity: 0.32; }
 .gantt-deps-svg { position: absolute; top: 0; pointer-events: none; z-index: 3; overflow: visible; }
 .dep-path { fill: none; stroke: var(--secondary); stroke-width: 1.2; opacity: 0.65; }
 .gantt-confirm-bar {
@@ -526,4 +531,10 @@ defineExpose({ loadData, setScale });
   display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-5);
 }
 .confirm-dates { font-size: var(--fs-sm); color: var(--ink); font-weight: 600; }
+.gantt-row:has(.gantt-bar--module) .tree-label { font-weight: 600; }
+.gantt-row:hover, .gantt-row:hover .gantt-tree-cell { background: var(--surface-subtle); }
+@media (max-width: 767px) {
+  .gantt-view:not(.is-compact) { padding: 12px; }
+  .gantt-controls { gap: 5px; }
+}
 </style>

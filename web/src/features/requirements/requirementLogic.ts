@@ -82,6 +82,60 @@ export function buildRequirementSavePayload(
   return item;
 }
 
+export function buildRequesterOptions(
+  stakeholders: Array<{ name?: string; enabled?: number | boolean }>,
+  existingRequesters: string[],
+): string[] {
+  const names = stakeholders
+    .filter((s) => s.enabled !== 0 && s.enabled !== false)
+    .map((s) => (s.name || '').trim())
+    .filter(Boolean);
+  return [...new Set([...names, ...existingRequesters])].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+}
+
+export const LAST_REQ_MODULE_STORAGE_KEY = 'tm2.lastCreatedRequirementModuleId';
+
+export function readLastCreatedModuleId(storage?: Pick<Storage, 'getItem'> | null): number | null {
+  try {
+    const store = storage !== undefined
+      ? storage
+      : (typeof localStorage !== 'undefined' ? localStorage : null);
+    const raw = store?.getItem(LAST_REQ_MODULE_STORAGE_KEY);
+    if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLastCreatedModuleId(
+  moduleId: number,
+  storage?: Pick<Storage, 'setItem'> | null,
+): void {
+  try {
+    const store = storage !== undefined
+      ? storage
+      : (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (store && Number.isInteger(moduleId) && moduleId > 0) {
+      store.setItem(LAST_REQ_MODULE_STORAGE_KEY, String(moduleId));
+    }
+  } catch { /* ignore */ }
+}
+
+export function resolveNewRequirementModuleId(
+  lastModuleId: number | null,
+  formalModules: Array<{ id: number | string }>,
+  futureModules: Array<{ id: number; deleted?: boolean }>,
+): number | null {
+  if (lastModuleId != null) {
+    const inFormal = formalModules.some((m) => Number(m.id) === lastModuleId);
+    const inFuture = futureModules.some((m) => Number(m.id) === lastModuleId && !m.deleted);
+    if (inFormal || inFuture) return lastModuleId;
+  }
+  return formalModules.length ? Number(formalModules[0].id) : null;
+}
+
 export function generateRequirementId(now = Date.now()): string {
   return `R${now.toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 }

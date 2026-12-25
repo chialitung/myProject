@@ -118,9 +118,6 @@ watch(() => props.open, (open) => {
 <template>
   <UiDialog :open="open" title="AI 优化与审查" width="880px" @update:open="onUpdateOpen">
     <div class="ai-field-review" data-testid="field-ai-dialog">
-      <p v-if="view === 'loading' || view === 'result'" class="ai-review-disclosure">
-        已将本字段发送至 AI 分析（外部模型按量计费）。结果仅写入草稿，保存后生效。
-      </p>
       <div v-if="view === 'loading'" class="ai-review-status" role="status" aria-busy="true">正在分析原文，请稍候…</div>
 
       <div v-else-if="view === 'disabled'" class="ai-review-message" data-testid="field-ai-disabled">
@@ -217,7 +214,6 @@ watch(() => props.open, (open) => {
 <style scoped>
 .ai-field-review { display: flex; flex-direction: column; gap: 12px; color: var(--text, var(--theme-body-text)); }
 .ai-field-review h3 { margin: 0; font-size: 14px; font-weight: 600; }
-.ai-review-disclosure { margin: 0; font-size: 12px; color: var(--text-2, var(--muted)); }
 .ai-review-status, .ai-review-message { padding: 20px 8px; line-height: 1.6; }
 .ai-review-status { padding: 16px 4px; }
 .ai-review-error { margin: 6px 0; color: var(--danger, #b12f39); }
@@ -226,21 +222,21 @@ watch(() => props.open, (open) => {
 .ai-review-pre {
   margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto;
   white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.6;
-  background: var(--card, var(--theme-paper, #f8fafc)); border: 1px solid var(--line, #d8dee4); border-radius: 8px;
+  background: var(--card, var(--theme-paper, #f8fafc)); border: 1px solid var(--line, #d8dee4); border-radius: var(--radius-sm);
 }
-.ai-review-pre ins { background: #dff5ea; color: #0b6b4f; text-decoration: none; padding: 0 2px; border-radius: 3px; }
-.ai-review-pre del { background: #fde8e8; color: #a32d2d; text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
+.ai-review-pre ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; padding: 0 2px; border-radius: 3px; }
+.ai-review-pre del { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
 .ai-review-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
 .ai-review-change, .ai-review-note {
-  padding: 10px 12px; border: 1px solid var(--line, #d8dee4); border-radius: 8px;
+  padding: 10px 12px; border: 1px solid var(--line, #d8dee4); border-radius: var(--radius-sm);
   background: var(--card, #fff);
 }
 .ai-choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .ai-choice input[type="checkbox"] { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: var(--primary, var(--theme-primary)); }
 .ai-choice-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; font-size: 13px; }
 .ai-fragment { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; line-height: 1.6; }
-.ai-fragment del { color: #a32d2d; background: #fde8e8; }
-.ai-fragment ins { color: #0b6b4f; background: #dff5ea; text-decoration: none; }
+.ai-fragment del { color: var(--danger); background: var(--danger-soft); }
+.ai-fragment ins { color: var(--ok); background: var(--ok-soft); text-decoration: none; }
 .ai-effect { color: var(--text-2, var(--muted)); font-size: 12px; }
 .ai-md-inline :deep(p) { display: inline; margin: 0; }
 .ai-md-inline :deep(p + p) { display: block; margin-top: 4px; }

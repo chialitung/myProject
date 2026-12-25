@@ -506,7 +506,7 @@ onMounted(() => {
 .plan-form, .plan-card, .preview-card { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .form-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
 .field-label { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; color: var(--secondary); }
-.form-input, .form-select, .form-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
+.form-input, .form-select, .form-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; }
 .form-input, .form-select { height: 38px; }
 .form-textarea { padding: 8px 11px; line-height: 1.6; font-family: inherit; resize: vertical; }
 .preview-date-field { width: 160px; }
@@ -521,7 +521,7 @@ onMounted(() => {
 .preview-card { border-color: var(--primary); }
 .preview-head { justify-content: space-between; font-size: var(--fs-sm); color: var(--ink); }
 .preview-line { margin: 0; font-size: var(--fs-sm); color: var(--text); }
-.preview-body { margin: 0; padding: var(--space-3); background: #f8fafc; border-radius: 6px; white-space: pre-wrap; font-family: inherit; font-size: var(--fs-sm); }
+.preview-body { margin: 0; padding: var(--space-3); background: var(--surface-subtle); border-radius: 6px; white-space: pre-wrap; font-family: inherit; font-size: var(--fs-sm); }
 .muted { color: var(--muted); font-size: var(--fs-xs); }
 .plan-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-3); }
 .plan-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); color: var(--ink); }

@@ -195,8 +195,11 @@ def test_diagnostics_degrades_cleanly_without_m3_tables(client, db_path: Path):
                 "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'knowledge_%' OR name LIKE 'ai_%')"
             ).fetchall()
         ]
+        conn.execute("PRAGMA foreign_keys = OFF")
         for t in names:
             conn.execute(f"DROP TABLE IF EXISTS {t}")
+        conn.commit()
+        conn.execute("PRAGMA foreign_keys = ON")
     finally:
         conn.close()
     data, rev = collect_diagnostics(db_path)

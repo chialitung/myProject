@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue';
-import { useRouter } from 'vue-router';
 import { useHomeBoardStore } from '../../stores/homeBoard';
-import type { HomeStage } from './types';
+import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue';
+import type { HomeModule, HomeStage } from './types';
 import { STAGE_MAP, STATUS_TEXT, addDays, fmtMD, mdInline, mdText, metricStage, stageDays, stageName } from './v1Utils';
 
 const emit = defineEmits<{
@@ -14,7 +14,6 @@ const emit = defineEmits<{
 }>();
 
 const store = useHomeBoardStore();
-const router = useRouter();
 
 const scRef = ref<HTMLElement | null>(null);
 const rootRef = ref<HTMLElement | null>(null);
@@ -28,6 +27,46 @@ const viewportPx = ref(1300);
 const tipHidden = ref(true);
 const tipText = ref('');
 const tipPos = ref({ left: 10, top: 10 });
+
+const featureAnchor = ref<HTMLElement | null>(null);
+const featureTip = ref<HTMLElement | null>(null);
+const featureId = ref<number | null>(null);
+const featureModule = computed(() => store.indexes.moduleById.get(featureId.value ?? -1));
+const { floatingStyles } = useFloating(featureAnchor, featureTip, {
+  placement: 'right-start', strategy: 'fixed', middleware: [offset(4), flip(), shift({ padding: 8 })],
+  whileElementsMounted: autoUpdate,
+});
+let showTimer: ReturnType<typeof setTimeout> | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showFeatures(event: MouseEvent | FocusEvent, m: HomeModule) {
+  clearTimeout(showTimer);
+  if (!m.keyFeatures?.length) return;
+  const anchor = event.currentTarget as HTMLElement;
+  if (featureAnchor.value === anchor) {
+    keepFeatures();
+    return;
+  }
+  const show = () => {
+    clearTimeout(hideTimer);
+    featureAnchor.value = anchor;
+    featureId.value = m.id;
+  };
+  if (event.type === 'focus' && anchor.matches(':focus-visible')) show();
+  else showTimer = setTimeout(show, 200);
+}
+
+function keepFeatures() { clearTimeout(hideTimer); }
+
+function hideFeatures() {
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { featureId.value = null; featureAnchor.value = null; }, 120);
+}
+onBeforeUnmount(() => {
+  clearTimeout(showTimer);
+  clearTimeout(hideTimer);
+});
 
 const range = computed(() => {
   const t = store.today;
@@ -382,10 +421,6 @@ onBeforeUnmount(() => {
   resizeObs?.disconnect();
 });
 
-function goGraph() {
-  void router.push('/graph');
-}
-
 const names = computed(() => store.mentionNames);
 const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
 </script>
@@ -416,7 +451,6 @@ const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
         <div class="gantt-actions-body">
           <div class="tool-group">
             <button type="button" class="btn ghost" id="manage-modules" @click="emit('manage-modules')">管理模块</button>
-            <button type="button" class="btn ghost" id="flow-open" @click="goGraph">工作顺序</button>
             <button type="button" class="btn ghost" id="expand-all" aria-controls="gantt" :aria-expanded="allExpanded" @click="toggleExpandAll">{{ allExpanded ? '收起全部' : '展开全部' }}</button>
           </div>
           <div class="tool-group">
@@ -446,8 +480,11 @@ const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
           </div>
           <template v-for="item in geom.modViews" :key="item.m.id">
             <div class="g-row mod" :style="{ '--lanes': item.lanes } as CSSProperties" :data-mod="item.m.id">
-              <button type="button" class="g-label" :data-toggle="item.m.id" :aria-expanded="store.expanded.has(item.m.id)" :aria-controls="'children-' + item.m.id" @click="store.toggleExpanded(item.m.id)">
-                <span class="caret" aria-hidden="true">›</span><span class="name" :title="mdText(item.m.name)" v-html="mdInline(item.m.name, names)"></span>
+              <button type="button" class="g-label" :data-toggle="item.m.id"
+                @mouseenter="showFeatures($event, item.m)" @mousemove="showFeatures($event, item.m)"
+                @mouseleave="hideFeatures" @focus="showFeatures($event, item.m)" @blur="hideFeatures"
+                @keydown.esc="hideFeatures" :aria-describedby="featureId === item.m.id && item.m.keyFeatures?.length ? 'module-features' : undefined" :aria-expanded="store.expanded.has(item.m.id)" :aria-controls="'children-' + item.m.id" @click="store.toggleExpanded(item.m.id)">
+                <span class="caret" aria-hidden="true">›</span><span class="name" :title="item.m.keyFeatures?.length ? undefined : mdText(item.m.name)" v-html="mdInline(item.m.name, names)"></span>
                 <span class="cnt" title="已完成 / 适用且有截止日的阶段">{{ item.m.plannedCount ? item.m.doneCount + '/' + item.m.plannedCount : '—' }}</span>
               </button>
               <div class="g-track">
@@ -507,5 +544,21 @@ const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
         <div v-else class="empty-mini" style="padding:60px">{{ store.indexes.modulesWithStages.length ? '所有模块均已归档。' : '暂无模块。' }}<button type="button" class="btn tiny" id="gantt-add-module" @click="emit('manage-modules')">{{ store.indexes.modulesWithStages.length ? '管理模块' : '新增模块' }}</button></div>
       </div>
     </div>
+    <Teleport to="body">
+      <div v-if="featureModule?.keyFeatures?.length" id="module-features" ref="featureTip" role="tooltip"
+        :style="floatingStyles" @mouseenter="keepFeatures" @mouseleave="hideFeatures">
+        <strong>{{ mdText(featureModule.name) }} · 关键功能</strong>
+        <ul><li v-for="(point, i) in featureModule.keyFeatures" :key="i">{{ point }}</li></ul>
+      </div>
+    </Teleport>
   </section>
 </template>
+
+<style scoped>
+#module-features {
+  z-index: var(--theme-z-dialog); max-width: min(370px, 80vw); max-height: 45dvh; overflow: auto;
+  overflow-wrap: anywhere; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--text); box-shadow: var(--theme-shadow-lg); font-size: 14px; line-height: 1.65;
+}
+#module-features ul { list-style: disc; padding-left: 18px; margin: 6px 0 0; }
+</style>

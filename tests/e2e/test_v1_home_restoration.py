@@ -243,29 +243,46 @@ def test_v1_stats_gantt_and_three_columns(api, real_page) -> None:
     done_bar = page.locator(f'.g-row.mod .bar.done[data-stage="{seed["s_done"]["id"]}"]').first
     expect(done_bar.locator(".bar-mark")).to_be_visible()
 
-    expect(page.locator("#kw-title")).to_have_text("下周关键工作")
+    expect(page.locator("#kw-title")).to_have_text("工作")
     expect(page.locator("#risk-title")).to_have_text("风险")
     expect(page.locator("#agenda-title")).to_have_text("汇报 / 沟通 / 决策")
+    for sel in ("#kw-period", "#risk-period", "#agenda-priority", "#agenda-count", "#kw-note"):
+        expect(page.locator(sel)).to_have_count(0)
 
-    page.locator('#kw-period button[data-period="late"]').click()
-    expect(page.locator('#kw-period button[data-period="late"]')).to_have_attribute("aria-pressed", "true")
-    late_badge = int(page.locator('#kw-period button[data-period="late"] b').inner_text())
-    assert late_badge >= 1
-    rows = page.locator("#keywork-list .mini-row")
-    assert rows.count() == min(12, late_badge)
-    assert page.locator(f'#keywork-list .mini-row[data-task="{seed["t_late"]["id"]}"]').count() == 1
-    assert all("late" in (cls or "") for cls in page.locator("#keywork-list .mini-date").evaluate_all("els => els.map(e => e.className)"))
+    late_row = page.locator(f'#keywork-list .mini-row[data-task="{seed["t_late"]["id"]}"]')
+    expect(late_row).to_have_count(1)
+    expect(late_row.locator(".mini-date")).to_have_text(iso(-1))
+    expect(late_row.locator(".task-alert").first).to_contain_text("已逾期")
 
-    # Risk details expand/collapse and agenda relation text
+    # Risk description stays expanded without details/summary; agenda relation text
     risk_row = page.locator(f'#risk-list .mini-row[data-risk="{seed["risk_long"]["id"]}"]')
-    details = risk_row.locator("details.risk-summary")
-    expect(details).to_have_count(1)
-    details.locator("summary").click()
-    assert details.evaluate("el => el.open") is True
-    expect(details.locator(".risk-description")).to_contain_text("恢复")
-    details.locator("summary").click()
-    assert details.evaluate("el => el.open") is False
+    expect(risk_row.locator("details, summary")).to_have_count(0)
+    expect(risk_row.locator(".risk-description")).to_contain_text("恢复")
     expect(page.locator(f'#agenda-list .mini-row[data-agenda="{seed["agenda"]["id"]}"]')).to_contain_text("关联")
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (390, 844)])
+def test_home_drawer_keeps_layout(api, browser, width, height):
+    # Playwright normally hides the scrollbar that occupies space on desktop.
+    with browser.browser_type.launch(
+        executable_path=CHROME_BIN, ignore_default_args=["--hide-scrollbars"],
+    ) as chrome:
+        page = chrome.new_page(viewport={"width": width, "height": height})
+        page.goto(f"{api.base}/")
+        expect(page.locator("button.stat")).to_have_count(5)
+        expect(page.locator(".appearance-switch")).to_have_count(0)
+        expect(page.locator("html")).to_have_attribute("data-theme", "jade")
+        opener = page.locator("#kw-add")
+        opener.evaluate("el => el.scrollIntoView({block: 'center'})")
+        stats = page.locator("#stats")
+        before = stats.bounding_box()
+        opener.click()
+        expect(page.locator("#workspace")).to_be_visible()
+        assert stats.bounding_box() == before
+        page.keyboard.press("Escape")
+        expect(page.locator("#workspace")).to_be_hidden()
+        expect(opener).to_be_focused()
+        assert stats.bounding_box() == before
 
 
 def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
@@ -304,8 +321,10 @@ def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
     save_btn.click()
     wait_for_cond(page, lambda: api.detail("task", seed["t_kw"]["id"])["title"] == new_title)
     expect(page.locator(f'#keywork-list .mini-row[data-task="{seed["t_kw"]["id"]}"] .mini-title')).to_have_text(new_title)
-    expect(page.locator(f'#keywork-list .mini-row[data-task="{seed["t_kw"]["id"]}"] .mini-title')).to_have_text(new_title)
+    expect(page.locator("#workspace")).to_be_hidden()
 
+    kw_row.locator(".mini-title").click()
+    expect(page.locator("#tk-title")).to_have_value(new_title)
     before_prog = len(api.detail("task", seed["t_kw"]["id"])["progress"])
     page.locator('[data-rel-add="progress"]').click()
     page.locator('form[data-rel-form] input[name="date"]').fill(iso(0))
@@ -313,10 +332,12 @@ def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
     page.locator('form[data-rel-form] button[type="submit"]').click()
     expect(page.locator(".progress-entry.rel-draft")).to_have_count(1)
     page.locator("#tk-save").click()
+    expect(page.locator("#workspace")).to_be_hidden()
     wait_for_cond(page, lambda: len(api.detail("task", seed["t_kw"]["id"])["progress"]) == before_prog + 1)
     after_detail = api.detail("task", seed["t_kw"]["id"])
     assert len(after_detail["progress"]) == before_prog + 1
     assert any(p["body"] == "新增进展：已完成首轮联调核对" for p in after_detail["progress"])
+    kw_row.locator(".mini-title").click()
     expect(page.locator("[data-progress-count]")).to_have_text(str(before_prog + 1))
 
     page.keyboard.press("Escape")
@@ -324,18 +345,87 @@ def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
     assert "rec=" not in page.url
 
 
-def test_v1_sse_preserves_open_details_filter_and_unsaved_draft(api, real_page) -> None:
+def test_v1_messages_popover_hover_filter_and_record_drawer(api, real_page) -> None:
     seed = seed_board(api)
     page = real_page
     page.goto(f"{api.base}/")
     expect(page.locator("button.stat")).to_have_count(5)
 
-    page.locator('#kw-period button[data-period="late"]').click()
-    expect(page.locator('#kw-period button[data-period="late"]')).to_have_attribute("aria-pressed", "true")
+    trigger = page.locator("#board-messages")
+    expect(page.locator("#messages-dialog")).to_have_count(0)
+    trigger.hover()
+    popover = page.locator("#messages-dialog")
+    expect(popover).to_be_visible()
+    expect(trigger).to_have_attribute("aria-expanded", "true")
+    page.wait_for_timeout(200)
+    trigger_box = trigger.bounding_box()
+    popover_box = popover.bounding_box()
+    gantt_box = page.locator(".gantt-wrap").bounding_box()
+    assert trigger_box and popover_box and gantt_box
+    assert abs(popover_box["width"] - 720) < 1
+    assert abs(popover_box["height"] - 900 * 0.88) < 1
+    assert abs(popover_box["y"] - (trigger_box["y"] + trigger_box["height"] + 8)) < 1
+    assert abs(popover_box["x"] + popover_box["width"] - (gantt_box["x"] + gantt_box["width"])) < 1
 
-    details = page.locator(f'#risk-list .mini-row[data-risk="{seed["risk_long"]["id"]}"] details.risk-summary')
-    details.locator("summary").click()
-    assert details.evaluate("el => el.open") is True
+    page.mouse.move(10, 500)
+    page.wait_for_timeout(100)
+    page.mouse.move(popover_box["x"] + 24, popover_box["y"] + 24)
+    page.wait_for_timeout(250)
+    expect(popover).to_be_visible()
+
+    late_row = popover.locator(f'[data-message-task="{seed["t_late"]["id"]}"]')
+    next_row = popover.locator(f'[data-message-task="{seed["t_kw"]["id"]}"]')
+    popover.locator(".seg-btn").filter(has_text="已逾期").click()
+    expect(late_row).to_be_visible()
+    expect(next_row).to_have_count(0)
+    page.mouse.move(10, 500)
+    page.wait_for_timeout(100)
+    expect(popover).to_be_visible()
+    page.wait_for_timeout(150)
+    expect(popover).to_have_count(0)
+
+    trigger.hover()
+    expect(popover).to_be_visible()
+    expect(popover.locator(".seg-btn").filter(has_text="全部")).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Escape")
+    expect(popover).to_have_count(0)
+    expect(trigger).to_be_focused()
+
+    page.mouse.move(10, 500)
+    trigger.hover()
+    expect(popover).to_be_visible()
+    late_row.click()
+    expect(popover).to_have_count(0)
+    expect(page.locator("#workspace")).to_be_visible()
+    expect(page.locator("#tk-title")).to_have_value(seed["t_late"]["title"])
+    page.keyboard.press("Escape")
+    expect(page.locator("#workspace")).to_be_hidden()
+    expect(trigger).to_be_focused()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    trigger.hover()
+    expect(popover).to_be_visible()
+    mobile_box = popover.bounding_box()
+    mobile_trigger_box = trigger.bounding_box()
+    mobile_gantt_box = page.locator(".gantt-wrap").bounding_box()
+    assert mobile_box and mobile_trigger_box and mobile_gantt_box
+    expected_height = min(844 * 0.88, 844 - mobile_trigger_box["y"] - mobile_trigger_box["height"] - 20)
+    assert abs(mobile_box["width"] - 366) < 1
+    assert abs(mobile_box["height"] - expected_height) < 1
+    assert abs(mobile_box["x"] + mobile_box["width"] - (mobile_gantt_box["x"] + mobile_gantt_box["width"])) < 1
+    assert mobile_box["x"] >= -1
+    assert mobile_box["x"] + mobile_box["width"] <= 379
+
+
+def test_v1_sse_preserves_risk_view_and_unsaved_draft(api, real_page) -> None:
+    seed = seed_board(api)
+    page = real_page
+    page.goto(f"{api.base}/")
+    expect(page.locator("button.stat")).to_have_count(5)
+
+    risk_desc = page.locator(f'#risk-list .mini-row[data-risk="{seed["risk_long"]["id"]}"] .risk-description')
+    expect(risk_desc).to_contain_text("恢复")
+    expect(page.locator("#risk-list details, #risk-list summary")).to_have_count(0)
 
     kw_row = page.locator(f'#keywork-list .mini-row[data-task="{seed["t_late"]["id"]}"]')
     kw_row.locator(".mini-title").click()
@@ -353,9 +443,8 @@ def test_v1_sse_preserves_open_details_filter_and_unsaved_draft(api, real_page) 
     expect(page.locator(f'.g-row.mod[data-mod="{ext_mod["id"]}"]')).to_be_visible(timeout=12000)
     assert hb_requests["n"] > before_count
 
-    assert details.evaluate("el => el.open") is True, "风险描述 details 在 SSE 刷新后被意外收起"
+    expect(risk_desc).to_contain_text("恢复")
     expect(page.locator("#tk-title")).to_have_value(draft_title)
-    expect(page.locator('#kw-period button[data-period="late"]')).to_have_attribute("aria-pressed", "true")
 
 
 def test_v1_create_conflict_retry_and_name_delete(api, real_page) -> None:
@@ -379,6 +468,9 @@ def test_v1_create_conflict_retry_and_name_delete(api, real_page) -> None:
     created = [t for t in api.get("/api/v2/home-board")["data"]["tasks"] if t["title"] == title]
     assert len(created) == 1
     tid = created[0]["id"]
+    expect(page.locator("#workspace")).to_be_hidden()
+
+    page.goto(f"{api.base}/?rec=task:{tid}")
     expect(page.locator("#tk-title")).to_have_value(title)
 
     # 412 conflict -> dialog -> keep mine reload latest and retry
@@ -395,8 +487,7 @@ def test_v1_create_conflict_retry_and_name_delete(api, real_page) -> None:
     expect(dlg).not_to_be_visible(timeout=10000)
     assert api.detail("task", tid)["title"] == mine_title
 
-    # Clean up drawer without dirty
-    page.keyboard.press("Escape")
+    # Drawer already closed by successful conflict retry save
     expect(page.locator("#workspace")).to_be_hidden()
 
     # Stage delete via name confirmation in gantt
@@ -493,8 +584,11 @@ def test_v1_unfinished_dependencies_409_and_record_delete(api, real_page) -> Non
     wait_for_cond(page, lambda: api.detail("task", main["id"])["status"] == "done")
     assert api.detail("task", main["id"])["result"] == "主项已完成结果"
     expect(dep_dlg).not_to_be_visible()
+    expect(page.locator("#workspace")).to_be_hidden()
 
     # Record delete from 更多 menu with simple confirmation
+    page.goto(f"{api.base}/?rec=task:{main['id']}")
+    page.locator("#workspace .more-menu summary").first.wait_for()
     page.locator("#workspace .more-menu summary").first.click()
     page.locator(f'[data-delete-record="task:{main["id"]}"]').click()
     ddlg = page.get_by_test_id("v1-delete-dialog")
@@ -503,3 +597,150 @@ def test_v1_unfinished_dependencies_409_and_record_delete(api, real_page) -> Non
     expect(ddlg).not_to_be_visible(timeout=8000)
     expect(page.locator("#workspace")).to_be_hidden()
     assert api.client.get(f"{api.base}/api/v2/records/task/{main['id']}").status_code == 404
+
+
+def test_v1_menus_hover_sync_and_table_removed(api, real_page) -> None:
+    seed_board(api)
+    page = real_page
+    base = api.base
+    page.goto(f"{base}/")
+    page.locator("section.gantt-wrap").wait_for()
+
+    expect(page.locator("#table-view-link, .board-state, #project-date, #sync-status")).to_have_count(0)
+    expect(page.locator("#requirements-link")).to_be_hidden()
+    expect(page.locator("#board-page-link")).to_be_hidden()
+
+    page.locator("#menu-project-mgmt").hover()
+    expect(page.locator("#project-mgmt-panel")).to_be_visible()
+    expect(page.locator("#menu-project-mgmt")).to_have_attribute("aria-expanded", "true")
+    page.locator(".stats").hover()
+    expect(page.locator("#project-mgmt-panel")).to_be_hidden()
+
+    page.locator("#menu-insights").hover()
+    expect(page.locator("#insights-panel")).to_be_visible()
+    expect(page.locator("#insights-panel")).not_to_contain_text("表格")
+    expect(page.locator("#ai-material, #report-center")).to_have_count(2)
+    expect(page.locator("#project-relations, #copilot-open, .appearance-switch")).to_have_count(0)
+    page.locator(".stats").hover()
+    expect(page.locator("#insights-panel")).to_be_hidden()
+
+    page.locator("#menu-project-mgmt").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#project-mgmt-panel")).to_be_visible()
+    page.mouse.move(0, 400)
+    expect(page.locator("#project-mgmt-panel")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#project-mgmt-panel")).to_be_hidden()
+    expect(page.locator("#menu-project-mgmt")).to_be_focused()
+
+    page.locator("#menu-project-mgmt").click()
+    page.locator("#board-page-link").click()
+    page.wait_for_url("**/board")
+    page.locator("h1", has_text="工作看板").first.wait_for()
+    expect(page.locator(".sidebar-nav, .app-shell")).to_have_count(0)
+
+    page.locator(".board-back").click()
+    page.wait_for_url(f"{base}/")
+    page.locator("section.gantt-wrap").wait_for()
+
+    page.goto(f"{base}/board")
+    page.locator(".kanban-card").first.click()
+    page.locator(".record-drawer").first.wait_for()
+
+    page.goto(f"{base}/")
+    page.locator("#menu-project-mgmt").hover()
+    page.locator("#requirements-link").click()
+    page.wait_for_url("**/requirements")
+    expect(page.locator("h1", has_text="需求管理")).to_be_visible()
+
+    for removed in ("/table", "/graph", "/dashboard"):
+        page.goto(f"{base}{removed}")
+        page.get_by_text("页面不存在").wait_for()
+    page.goto(f"{base}/")
+    expect(page.locator("#flow-open")).to_have_count(0)
+
+
+def check_stationary_hover(page, label, tip):
+    label.hover()
+    page.wait_for_timeout(125)
+    assert not tip.is_visible()
+    box = label.bounding_box()
+    page.mouse.move(box["x"] + 6, box["y"] + box["height"] / 2)
+    page.wait_for_timeout(120)
+    assert not tip.is_visible()
+    page.mouse.move(1, 1)
+    page.wait_for_timeout(220)
+    assert not tip.is_visible()
+    label.hover()
+    expect(tip).to_be_visible()
+
+
+def test_module_features_and_order(api, real_page):
+    page = real_page
+    a = api.create_module()
+    b = api.create_module()
+    api.create_stage(a["id"], "功能验收", "dev", plan_start=iso(-2), plan_end=iso(3))
+    path = f'/api/v2/modules/{a["id"]}'
+    for invalid in ("x", [1], ["x\ny"]):
+        api.req("PATCH", path, {"changes": {"keyFeatures": invalid}}, ok=(422,))
+    page.goto(api.base)
+    page.locator("#gantt-toggle").click()
+    page.locator("#manage-modules").click()
+    manager = page.locator("#module-manager-dialog")
+    first = manager.locator(f'[data-module-row="{a["id"]}"]')
+    second = manager.locator(f'[data-module-row="{b["id"]}"]')
+    expect(first).to_be_visible()
+    expect(manager).to_have_css("width", "680px")
+    first.locator(".grip").drag_to(second)
+    expect(manager.locator('[draggable=true]').last).to_have_attribute("data-module-row", str(a["id"]))
+    first.get_by_text("功能", exact=True).click()
+    drawer = page.locator(".feature-drawer")
+    editor = drawer.locator("textarea")
+    expect(editor).to_be_visible()
+    editor.fill("自助查询")
+    editor.press("Enter")
+    editor.press_sequentially("<test>")
+    expect(drawer.locator(".markers > div")).to_have_count(2)
+    drawer.evaluate("(el) => Promise.all(el.getAnimations().map(a => a.finished))")
+    assert drawer.bounding_box()["x"] + drawer.bounding_box()["width"] == manager.bounding_box()["x"]
+    drawer.get_by_text("保存", exact=True).click()
+    expect(drawer).to_be_hidden()
+    page.reload()
+    name = page.locator(f'[data-toggle="{a["id"]}"] .name')
+    check_stationary_hover(page, name, page.locator("#module-features"))
+    expect(page.locator("#module-features li")).to_have_text(["自助查询", "<test>"])
+    run = api.req("POST", "/api/v2/reports/runs", {"report_date": iso(0)})["data"]
+    assert "自助查询" not in str(run["slots"])
+    result = api.req("POST", f'/api/v2/reports/runs/{run["id"]}/finalize', {}, if_match=True)
+    artifact = result["data"]["artifact"]
+    report = api.client.get(f'/api/v2/reports/artifacts/{artifact["id"]}/download')
+    assert report.status_code == 200
+    page.goto("about:blank")
+    page.set_content(report.content.decode())
+    expect(page.locator(".chart")).to_be_visible()
+    module = page.locator(".chart .module").filter(has_text=a["name"])
+    expect(module).to_have_count(1)
+    bar = page.locator(".chart .bar").first
+    expect(bar).to_be_visible()
+    bar.focus()
+    expect(page.locator("#tip")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#tip")).to_be_hidden()
+    page.goto(f'{api.base}/api/v2/reports/runs/{run["id"]}/html')
+    expect(page.locator(".chart")).to_be_visible()
+    expect(page.locator("#page")).to_have_text("1 / 2")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(api.base)
+    page.locator("#gantt-toggle").click()
+    page.locator("#manage-modules").click()
+    first.get_by_text("功能", exact=True).click()
+    expect(editor).to_have_value("自助查询\n<test>")
+    editor.fill("")
+    drawer.get_by_text("保存", exact=True).click()
+    expect(drawer).to_be_hidden()
+    page.keyboard.press("Escape")
+    name.hover()
+    expect(page.locator("#module-features")).to_have_count(0)
+    modules = api.get("/api/v2/home-board")["data"]["modules"]
+    assert next(m for m in modules if m["id"] == a["id"])["keyFeatures"] == []

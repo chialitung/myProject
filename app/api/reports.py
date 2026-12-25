@@ -8,9 +8,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from app.api.deps import get_context
 from app.bootstrap.context import AppContext
 from app.errors import AppError
-from app.modules.reports.application.render import CSP_META, render_report_html
+from app.modules.reports.application.render import CSP_HEADER, render_report_html
 from app.modules.reports.application.service import (
     create_run,
+    delete_run,
     export_eml,
     finalize_run,
     generate_run,
@@ -64,6 +65,12 @@ def post_run(
 def get_run_detail_route(run_id: str, ctx: AppContext = Depends(get_context)):
     detail, rev = get_run(ctx, run_id)
     return _json(detail, rev)
+
+
+@router.delete("/api/v2/reports/runs/{run_id}")
+def delete_run_route(run_id: str, ctx: AppContext = Depends(get_context)):
+    result, rev = delete_run(ctx, run_id)
+    return _json(result, rev)
 
 
 @router.patch("/api/v2/reports/runs/{run_id}/slots/{slot_key}")
@@ -126,13 +133,13 @@ def get_run_html(run_id: str, ctx: AppContext = Depends(get_context)):
             str(path),
             media_type="text/html; charset=utf-8",
             content_disposition_type="inline",
-            headers={"Content-Security-Policy": CSP_META},
+            headers={"Content-Security-Policy": CSP_HEADER},
         )
     html_bytes = render_report_html(detail, detail["slots"], detail["facts"])
     return HTMLResponse(
         content=html_bytes.decode("utf-8"),
         media_type="text/html; charset=utf-8",
-        headers={"Content-Security-Policy": CSP_META},
+        headers={"Content-Security-Policy": CSP_HEADER},
     )
 
 
@@ -144,7 +151,7 @@ def download_artifact(artifact_id: str, inline: bool = False, ctx: AppContext = 
         media_type="text/html; charset=utf-8",
         filename=None if inline else filename,
         content_disposition_type="inline" if inline else "attachment",
-        headers={"Content-Security-Policy": CSP_META},
+        headers={"Content-Security-Policy": CSP_HEADER},
     )
 
 

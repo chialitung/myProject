@@ -42,8 +42,8 @@ export const STAGE_STATUS_LABELS: Record<string, string> = {
 
 export function statusesForKind(kind: RecordKind | string): string[] {
   if (kind === 'task') return ['todo', 'doing', 'done'];
-  if (kind === 'risk') return ['open', 'resolved', 'ignored'];
-  return ['open', 'done'];
+  if (kind === 'risk') return ['open', 'doing', 'resolved', 'ignored'];
+  return ['open', 'doing', 'done'];
 }
 
 export function isRecordDone(kind: string, status: string): boolean {

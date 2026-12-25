@@ -215,6 +215,26 @@ def test_lazy_gateway_llm_call_integration(client, h, monkeypatch):
     assert len(fake_gw.requests) == 1
 
 
+def test_generate_ai_disabled_returns_409(client, h, monkeypatch):
+    from app.modules.ai.errors import AiDisabledError
+
+    run_id, _ = create_run(client, h, key="ai-disabled")
+
+    def disabled_llm(system, payload, schema):
+        raise AiDisabledError("未配置模型 API Key（测试）")
+
+    monkeypatch.setattr(report_service, "build_llm_call", lambda ctx, allow_external: disabled_llm)
+    g = client.post(
+        f"/api/v2/reports/runs/{run_id}/generate",
+        json={"use_ai": True, "approve_external": True},
+        headers={**h, "If-Match": '"rev-1"'},
+    )
+    assert g.status_code == 409
+    assert g.json()["error"]["code"] == "ai_not_configured"
+    assert g.json()["error"]["message"] == "未配置模型 API Key（测试）"
+    assert client.get(f"/api/v2/reports/runs/{run_id}").json()["revision"] == 1
+
+
 def test_review_required_blocks_finalize(client, h, monkeypatch):
     run_id, _ = create_run(client, h, key="rev-req")
 
@@ -272,25 +292,77 @@ def test_finalize_immutable_artifacts_and_download(client, h, db_path):
     assert "style-src 'unsafe-inline'" in dl.text
 
     html_view = client.get(f"/api/v2/reports/runs/{run_id}/html")
-    assert html_view.status_code == 200 and "项目进展周报" in html_view.text
+    assert html_view.status_code == 200 and "模块进展与交付排期" in html_view.text
+    assert "风险进展" in html_view.text
 
 
-def test_offline_html_zero_external_requests_in_browser(client, h):
+def test_offline_html_zero_external_requests_in_browser(client, h, db_path):
+    import base64
+    import re
+
+    from app.modules.reports.application.render import CSP_HEADER, WEEKLY_SCRIPT
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("INSERT INTO modules (id, project_id, name, order_no) VALUES (1, 1, '模块甲', 1)")
+        conn.execute(
+            "INSERT INTO stages (id, module_id, seq, stage_key, name, status, progress, plan_start, plan_end, is_estimated) "
+            "VALUES (1, 1, 1, 'dev', '开发', 'done', 100, '2026-12-01', '2026-12-15', 0), "
+            "(2, 1, 2, 'st', '测试', 'in_progress', 30, '2026-12-16', '2026-12-30', 1), "
+            "(3, 1, 3, 'uat', '验收', 'not_started', 0, NULL, NULL, 0)"
+        )
+        conn.execute(
+            "INSERT INTO records (id, kind, title, status, owner, due_date) VALUES "
+            "(1, 'risk', '接口延期风险', 'open', '张三', '2026-12-28')"
+        )
+        conn.execute(
+            "INSERT INTO risk_details (record_id, description, action) VALUES (1, '接口联调延期描述', '增加联调人力')"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
     run_id, _ = create_run(client, h, key="html")
-    client.patch(
+    p1 = client.patch(
         f"/api/v2/reports/runs/{run_id}/slots/overview",
         json={"narrative_md": "概览 <script>alert(1)</script> 纯文本展示"},
         headers={**h, "If-Match": '"rev-1"'},
     )
+    assert p1.status_code == 200
+    p2 = client.patch(
+        f"/api/v2/reports/runs/{run_id}/slots/progress",
+        json={"narrative_md": "进展 <img src=x onerror=alert(2)> 手改内容"},
+        headers={**h, "If-Match": '"rev-2"'},
+    )
+    assert p2.status_code == 200
     fin = client.post(
-        f"/api/v2/reports/runs/{run_id}/finalize", json={}, headers={**h, "If-Match": '"rev-2"'}
+        f"/api/v2/reports/runs/{run_id}/finalize", json={}, headers={**h, "If-Match": '"rev-3"'}
     )
     assert fin.status_code == 200
     art = fin.json()["data"]["artifact"]
     html_text = Path(art["file_path"]).read_text(encoding="utf-8")
-    assert "<script" not in html_text.lower()
-    assert "&lt;script&gt;" in html_text  # escaped user input, no XSS
-    assert 'http-equiv="Content-Security-Policy"' in html_text
+    scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html_text, re.S)
+    assert scripts == [WEEKLY_SCRIPT]
+    assert "<script src=" not in html_text.lower()
+    assert "<script>alert(1)</script>" not in html_text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_text
+    assert "&lt;img src=x onerror=alert(2)&gt;" in html_text
+    assert "UAT、DEV 待补排期" not in html_text  # only UAT lacks schedule in seeded stages
+    assert "UAT 待补排期" in html_text
+    meta_tag = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', html_text)
+    assert meta_tag and meta_tag.group(1) == CSP_HEADER
+    script_src = next(
+        d.strip() for d in CSP_HEADER.split(";") if d.strip().startswith("script-src")
+    )
+    assert "unsafe-inline" not in script_src and "'self'" not in script_src
+    expected_hash = base64.b64encode(hashlib.sha256(WEEKLY_SCRIPT.encode("utf-8")).digest()).decode()
+    assert f"'sha256-{expected_hash}'" in script_src
+
+    html_view = client.get(f"/api/v2/reports/runs/{run_id}/html")
+    http_csp = html_view.headers["content-security-policy"]
+    assert http_csp.startswith(CSP_HEADER)
+    if "frame-ancestors" in http_csp:
+        assert "frame-ancestors 'none'" in http_csp
 
     # Launch local Chrome with profile on native /tmp (Chrome crashes on FUSE profile dirs).
     from playwright.sync_api import sync_playwright
@@ -309,12 +381,14 @@ def test_offline_html_zero_external_requests_in_browser(client, h):
                 args=["--no-sandbox", "--disable-gpu"],
             )
             page = browser.new_page(viewport={"width": 1600, "height": 900})
-            seen_urls: list[str] = []
             external_urls: list[str] = []
+            page_errors: list[str] = []
+            dialogs: list[str] = []
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
 
             def handler(route):
                 url = route.request.url
-                seen_urls.append(url)
                 if url.startswith(("http://", "https://")):
                     external_urls.append(url)
                     route.abort()
@@ -325,10 +399,27 @@ def test_offline_html_zero_external_requests_in_browser(client, h):
             page.goto(Path(art["file_path"]).as_uri(), wait_until="load")
             assert external_urls == []
             meta = page.get_attribute('meta[http-equiv="Content-Security-Policy"]', "content")
-            assert meta and "default-src 'none'" in meta and "script-src 'none'" in meta
-            assert page.locator("script").count() == 0
-            assert page.locator(".kpi").count() >= 1
-            assert page.title().startswith("项目周报")
+            assert meta == CSP_HEADER and "default-src 'none'" in meta
+            assert "script-src 'none'" not in meta and "unsafe-inline" not in meta.split("script-src")[1].split(";")[0]
+            assert page.locator("script").count() == 1
+            assert page.locator(".kpi").count() == 0
+            assert page.locator("section.slide").count() == 2
+            assert page.locator(".chart").count() == 1
+            assert page.locator(".chart .bar").count() == 2
+            assert page.locator("#title1").is_visible()
+            assert not page.locator("#title2").is_visible()
+            assert page.locator(".takeaway").inner_text() == "进展 <img src=x onerror=alert(2)> 手改内容"
+
+            page.keyboard.press("ArrowRight")
+            assert page.locator("#title2").is_visible()
+            assert page.locator("#page").inner_text() == "2 / 2"
+            assert page.locator("#title2.summary-title").inner_text() == "概览 <script>alert(1)</script> 纯文本展示"
+            assert page.locator(".risk.open").count() == 1
+            assert "接口联调延期描述" in page.locator(".risk.open").inner_text()
+            page.keyboard.press("ArrowLeft")
+            assert page.locator("#title1").is_visible() and page.locator("#page").inner_text() == "1 / 2"
+            assert dialogs == [] and page_errors == [] and external_urls == []
+            assert page.title().endswith("· 周报 2026-12-21")
         finally:
             if browser is not None:
                 browser.close()
@@ -337,6 +428,43 @@ def test_offline_html_zero_external_requests_in_browser(client, h):
         if prev_tmpdir is not None:
             os.environ["TMPDIR"] = prev_tmpdir
         tempfile.tempdir = old_tempdir
+
+
+def test_delete_run_cascades_files_and_unknown_returns_404(client, h, db_path):
+    run_id, _ = create_run(client, h, key="delete-run")
+    fin = client.post(
+        f"/api/v2/reports/runs/{run_id}/finalize", json={}, headers={**h, "If-Match": '"rev-1"'}
+    )
+    assert fin.status_code == 200
+    art = fin.json()["data"]["artifact"]
+    html_path = Path(art["file_path"])
+    companions = [html_path.with_suffix(".md"), html_path.with_suffix(".json")]
+    assert html_path.is_file() and all(p.is_file() for p in companions)
+
+    csrf_denied = client.delete(f"/api/v2/reports/runs/{run_id}")
+    assert csrf_denied.status_code == 403
+    assert client.get(f"/api/v2/reports/runs/{run_id}").status_code == 200
+
+    deleted = client.delete(f"/api/v2/reports/runs/{run_id}", headers=h)
+    assert deleted.status_code == 200
+    assert deleted.json()["data"] == {"id": run_id, "deleted": True}
+    assert deleted.json()["revision"] > fin.json()["revision"]
+    assert client.get(f"/api/v2/reports/runs/{run_id}").status_code == 404
+    assert not html_path.exists() and not any(p.exists() for p in companions)
+    listed = client.get("/api/v2/reports/runs").json()["data"]["items"]
+    assert run_id not in [item["id"] for item in listed]
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM report_slots WHERE run_id = ?", (run_id,)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM report_artifacts WHERE run_id = ?", (run_id,)).fetchone()[0] == 0
+    finally:
+        conn.close()
+
+    repeat = client.delete(f"/api/v2/reports/runs/{run_id}", headers=h)
+    assert repeat.status_code == 404 and repeat.json()["error"]["code"] == "not_found"
+    unknown = client.delete("/api/v2/reports/runs/unknown-run", headers=h)
+    assert unknown.status_code == 404 and unknown.json()["error"]["code"] == "not_found"
 
 
 def test_cross_db_isolation(client, h, tmp_path):

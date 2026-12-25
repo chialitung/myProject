@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.modules.ai.jsonutil import sha256_hex
+
 STRONG_DEADLINE_WORDS = (
     "及时",
     "立即",
@@ -394,4 +396,88 @@ def verify_evidence(
         "codes": codes,
         "evidence_start": span[0] if span else None,
         "evidence_end": span[1] if span else None,
+    }
+
+
+def make_evidence_id(start: int | None, end: int | None, quote: str) -> str | None:
+    if start is None or end is None or not quote:
+        return None
+    return "ev_" + sha256_hex(f"{start}:{end}:{normalize_text(quote)}")[:16]
+
+
+def verify_evidences(
+    source_text: str,
+    candidate: dict | None,
+    quotes: list[str],
+    *,
+    abs_offset: int = 0,
+) -> dict:
+    """Locate each quote independently in source_text and ground all offsets absolutely."""
+    data = candidate if isinstance(candidate, dict) else {}
+    uniq_quotes: list[str] = []
+    for q in quotes:
+        if isinstance(q, str) and q.strip() and q not in uniq_quotes:
+            uniq_quotes.append(q)
+
+    issues: list[dict] = []
+    evidences: list[dict] = []
+    found_local: list[tuple[int, int]] = []
+
+    if not uniq_quotes:
+        issues.append({
+            "code": "evidence_not_found",
+            "severity": "warning",
+            "message": "候选缺少有效的 evidences 或 evidence_quote 证据原文",
+        })
+
+    for quote in uniq_quotes:
+        span = find_evidence_span(source_text, quote)
+        if span is None:
+            issues.append({
+                "code": "evidence_not_found",
+                "severity": "warning",
+                "message": "证据引语未在主块原文中逐字找到（可能编造或摘自上下文窗口）",
+            })
+            evidences.append({
+                "evidence_id": None,
+                "quote": quote,
+                "start": None,
+                "end": None,
+                "verified": False,
+            })
+            continue
+        found_local.append(span)
+        abs_start = span[0] + int(abs_offset or 0)
+        abs_end = span[1] + int(abs_offset or 0)
+        evidences.append({
+            "evidence_id": make_evidence_id(abs_start, abs_end, quote),
+            "quote": quote,
+            "start": abs_start,
+            "end": abs_end,
+            "verified": True,
+        })
+
+    if found_local:
+        matched_evidence = "\n".join(source_text[s:e] for s, e in found_local)
+        for checker in (
+            lambda: check_numeric_consistency(matched_evidence, data),
+            lambda: check_deadline_preserved(matched_evidence, data),
+            lambda: check_negation_flip(matched_evidence, data),
+        ):
+            found = checker()
+            if found is not None:
+                issues.append(found)
+
+    primary = next((e for e in evidences if e["verified"]), None)
+    if primary is None and evidences:
+        primary = evidences[0]
+    codes = list(dict.fromkeys(i["code"] for i in issues))
+    return {
+        "ok": not issues,
+        "issues": issues,
+        "codes": codes,
+        "evidences": evidences,
+        "evidence_quote": primary["quote"] if primary else "",
+        "evidence_start": primary["start"] if primary else None,
+        "evidence_end": primary["end"] if primary else None,
     }

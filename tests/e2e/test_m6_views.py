@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
+import subprocess
+import sys
+import tempfile
 import urllib.parse
 import uuid
 from datetime import date, timedelta
@@ -216,18 +220,11 @@ def test_a_workbench_kpi_drilldown_and_queues(live_page, api, server) -> None:
     live_page.locator("#metric-details .dr-x").click()
     expect(live_page.locator("#metric-details")).not_to_have_attribute("open", "")
 
-    # 保留对 /table?overdue=1 任务逾期视图的验证
-    live_page.goto(f"{base}/table?overdue=1")
-    live_page.wait_for_url("**/table?overdue=1**")
-    overdue_expected = api.get(f"/api/v2/records?kind=task&status=todo,doing&date_to={yesterday()}&limit=200&include_facets=true")["data"]["facets"]["status"]
-    expected_count = sum(overdue_expected.values())
-    expect(live_page.get_by_test_id("table-total-count")).to_have_text(str(expected_count), timeout=10000)
-
     live_page.goto(f"{base}/")
-    live_page.locator("#keywork-list").wait_for()
-    kw_total = int(live_page.locator('#kw-period [data-period="all"] b').inner_text())
-    first_count = min(12, kw_total)
-    assert live_page.locator("#keywork-list .mini-row").count() == first_count
+    live_page.locator("#keywork-list .mini-row").first.wait_for()
+    assert live_page.locator("#kw-period").count() == 0
+    first_count = live_page.locator("#keywork-list .mini-row").count()
+    assert 1 <= first_count <= 12
     more_btn = live_page.locator("#keywork-list .show-more")
     if more_btn.count() and more_btn.is_visible():
         more_btn.click()
@@ -258,7 +255,7 @@ def test_b_drawer_form_required_precheck_progress_and_reopen(live_page, api, ser
 
     live_page.on("request", on_req)
     base = server["base_url"]
-    live_page.goto(f"{base}/table?rec=task:{task['id']}")
+    live_page.goto(f"{base}/board?rec=task:{task['id']}")
     drawer = live_page.locator(f'[data-endpoint="task:{task["id"]}"]')
     drawer.wait_for()
     expect(drawer.locator(".drawer-title")).to_have_text("抽屉原始标题ABC")
@@ -299,9 +296,7 @@ def test_b_drawer_form_required_precheck_progress_and_reopen(live_page, api, ser
     drawer.locator(".progress-item.is-pending").first.wait_for()
 
     drawer.get_by_test_id("form-save-btn").click()
-    expect(drawer.get_by_test_id("drawer-saved-flag")).to_be_visible(timeout=8000)
-    expect(drawer.locator(".drawer-title")).to_have_text(new_title)
-    expect(drawer.get_by_test_id("drawer-summary")).to_contain_text("李四")
+    expect(drawer).to_have_count(0, timeout=8000)
 
     saved = api.detail("task", task["id"])
     assert saved["title"] == new_title
@@ -310,9 +305,10 @@ def test_b_drawer_form_required_precheck_progress_and_reopen(live_page, api, ser
     assert any(p.get("body") == "完成表单联调进展" for p in saved.get("progress", []))
 
     # Reopen fresh to verify detail persistence
-    live_page.goto(f"{base}/table?rec=task:{task['id']}", wait_until="domcontentloaded")
+    live_page.goto(f"{base}/board?rec=task:{task['id']}", wait_until="domcontentloaded")
     fresh = live_page.locator(f'[data-endpoint="task:{task["id"]}"]')
     expect(fresh.locator(".drawer-title")).to_have_text(new_title)
+    expect(fresh.get_by_test_id("drawer-summary")).to_contain_text("李四")
     assert ai_requests == []
 
 
@@ -324,7 +320,7 @@ def test_b2_draft_kept_on_close_and_multi_drawer_deeplink(live_page, api, server
     r1 = api.create_record("risk", {"title": "深链风险三", "desc": "风险描述", "status": "open", "owner": "王", "module_id": mod["id"]})
 
     base = server["base_url"]
-    live_page.goto(f"{base}/table?rec=task:{t1['id']}")
+    live_page.goto(f"{base}/board?rec=task:{t1['id']}")
     drawer = live_page.locator(f'[data-endpoint="task:{t1["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     drawer.get_by_test_id("drawer-edit-btn").click()
@@ -337,17 +333,17 @@ def test_b2_draft_kept_on_close_and_multi_drawer_deeplink(live_page, api, server
     expect(live_page.locator(".ui-toast, [role='status']").filter(has_text="草稿").first).to_be_visible()
 
     # Reopen and restore draft into form, then Ctrl+S saves via tm2:save
-    live_page.goto(f"{base}/table?rec=task:{t1['id']}")
+    live_page.goto(f"{base}/board?rec=task:{t1['id']}")
     d2 = live_page.locator(f'[data-endpoint="task:{t1["id"]}"]')
     d2.get_by_test_id("drawer-edit-btn").wait_for()
     d2.get_by_test_id("drawer-edit-btn").click()
     d2.get_by_test_id("draft-restored-banner").wait_for()
     expect(d2.get_by_test_id("form-title").locator("input")).to_have_value("未保存本地草稿标题")
     live_page.keyboard.press("Control+s")
-    expect(d2.get_by_test_id("drawer-saved-flag")).to_be_visible(timeout=8000)
+    expect(d2).to_have_count(0, timeout=8000)
     assert api.detail("task", t1["id"])["title"] == "未保存本地草稿标题"
 
-    live_page.goto(f"{base}/table?rec=task:{t1['id']},risk:{r1['id']},task:{t2['id']}")
+    live_page.goto(f"{base}/board?rec=task:{t1['id']},risk:{r1['id']},task:{t2['id']}")
     expect(live_page.locator(".record-drawer")).to_have_count(3)
     live_page.reload()
     expect(live_page.locator(".record-drawer")).to_have_count(3)
@@ -362,7 +358,7 @@ def test_c_conflict_412_merge_keeps_server_and_mine(live_page, api, server) -> N
     t = api.create_task(mod["id"], stg["id"], "冲突初始标题", owner="张三")
 
     base = server["base_url"]
-    live_page.goto(f"{base}/table?rec=task:{t['id']}")
+    live_page.goto(f"{base}/board?rec=task:{t['id']}")
     drawer = live_page.locator(f'[data-endpoint="task:{t["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     drawer.get_by_test_id("drawer-edit-btn").click()
@@ -383,6 +379,8 @@ def test_c_conflict_412_merge_keeps_server_and_mine(live_page, api, server) -> N
     live_page.get_by_test_id("conflict-merge-save").click()
 
     expect(live_page.get_by_test_id("conflict-dialog")).to_have_count(0, timeout=8000)
+    expect(drawer).to_have_count(0, timeout=8000)
+    live_page.goto(f"{base}/board?rec=task:{t['id']}")
     expect(drawer.locator(".drawer-title")).to_have_text("我的标题版本", timeout=8000)
     detail = api.detail("task", t["id"])
     assert detail["title"] == "我的标题版本"
@@ -397,7 +395,7 @@ def test_c2_unfinished_dependencies_409_confirm(live_page, api, server) -> None:
     api.link(f"task:{main['id']}", f"task:{pre['id']}", "depends")
 
     base = server["base_url"]
-    live_page.goto(f"{base}/table?rec=task:{main['id']}")
+    live_page.goto(f"{base}/board?rec=task:{main['id']}")
     drawer = live_page.locator(f'[data-endpoint="task:{main["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     drawer.get_by_test_id("drawer-edit-btn").click()
@@ -412,7 +410,7 @@ def test_c2_unfinished_dependencies_409_confirm(live_page, api, server) -> None:
     assert api.detail("task", main["id"])["status"] == "doing"
 
     drawer.get_by_test_id("form-ack-deps").click()
-    expect(drawer.locator('.drawer-status-row [data-status="done"]')).to_be_visible(timeout=8000)
+    expect(drawer).to_have_count(0, timeout=8000)
     done = api.detail("task", main["id"])
     assert done["status"] == "done" and done["result"] == "主项已完成结果"
 
@@ -424,7 +422,7 @@ def test_d_delete_name_confirmation(live_page, api, server) -> None:
     t = api.create_task(mod["id"], stg["id"], name)
 
     base = server["base_url"]
-    live_page.goto(f"{base}/table?rec=task:{t['id']}")
+    live_page.goto(f"{base}/board?rec=task:{t['id']}")
     drawer = live_page.locator(f'[data-endpoint="task:{t["id"]}"]')
     drawer.get_by_test_id("drawer-delete-btn").wait_for()
     drawer.get_by_test_id("drawer-delete-btn").click()
@@ -471,7 +469,7 @@ def test_e_kanban_drag_to_doing_and_done_completion(live_page, api, server) -> N
     live_page.get_by_test_id("completion-submit").wait_for()
     # DB must not be changed before confirming completion dialog
     assert api.detail("task", tb["id"])["status"] == "todo"
-    live_page.get_by_test_id("completion-result").locator("textarea").fill("拖拽完成结果说明")
+    live_page.get_by_test_id("completion-result").locator(".ProseMirror").fill("拖拽完成结果说明")
     live_page.get_by_test_id("completion-submit").click()
     live_page.get_by_test_id("completion-submit").wait_for(state="hidden", timeout=8000)
     live_page.wait_for_function(
@@ -481,62 +479,158 @@ def test_e_kanban_drag_to_doing_and_done_completion(live_page, api, server) -> N
     assert api.detail("task", tb["id"])["result"] == "拖拽完成结果说明"
 
 
-def test_f_table_virtual_scroll_inline_edit_and_batch(live_page, api, server) -> None:
-    mod = api.create_module("表格虚拟化模块")
-    stg = api.create_stage(mod["id"], "虚拟化阶段")
-    first_id = bulk_insert_tasks(server["db_path"], mod["id"], stg["id"], 1600)
+def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api, server) -> None:
+    mod = api.create_module("三列看板验收模块")
+    stg = api.create_stage(mod["id"], "三列看板阶段")
+    t_escape = api.create_task(mod["id"], stg["id"], "三列取消完成工作项", status="todo")
+    pre = api.create_task(mod["id"], stg["id"], "三列看板前置任务", status="todo")
+    main = api.create_task(mod["id"], stg["id"], "三列看板依赖主任务", status="doing")
+    api.link(f"task:{main['id']}", f"task:{pre['id']}", "depends")
+    r_open = api.create_record("risk", {
+        "title": "三列待办风险", "desc": "风险描述A", "status": "open", "owner": "王工", "module_id": mod["id"],
+        "due_date": iso(0),
+    })
+    r_doing = api.create_record("risk", {
+        "title": "三列进行风险", "desc": "风险描述B", "status": "doing", "owner": "李工", "module_id": mod["id"],
+        "due_date": iso(1),
+    })
+    r_done = api.create_record("risk", {
+        "title": "三列已解决风险", "desc": "风险描述C", "status": "resolved", "owner": "赵工",
+        "resolved_at": iso(-1), "note": "既有解决说明", "module_id": mod["id"], "due_date": iso(-1),
+    })
+    a_open = api.create_record("agenda", {
+        "title": "三列待办事项", "agenda_type": "communicate", "status": "open", "owner": "陈工", "module_id": mod["id"],
+        "due_date": iso(2),
+    })
 
     base = server["base_url"]
-    live_page.goto(f"{base}/table?kind=task&module_id={mod['id']}&sort=order_no&order=asc")
-    live_page.get_by_test_id("table-load-all").click()
+    live_page.goto(f"{base}/board?group=status")
+    live_page.locator('button.kind-chip[data-kind="risk"]').click()
+    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
+    r_open_card = live_page.locator(f'[data-card-key="risk:{r_open["id"]}"]').first
+    r_doing_card = live_page.locator(f'[data-card-key="risk:{r_doing["id"]}"]').first
+    r_done_card = live_page.locator(f'[data-card-key="risk:{r_done["id"]}"]').first
+    a_open_card = live_page.locator(f'[data-card-key="agenda:{a_open["id"]}"]').first
+    r_open_card.wait_for(timeout=10000)
+    r_doing_card.wait_for(timeout=10000)
+    r_done_card.wait_for(timeout=10000)
+    a_open_card.wait_for(timeout=10000)
+    live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first.wait_for(timeout=10000)
+
+    headers = live_page.locator(".kanban-column .col-title")
+    expect(headers).to_have_text(["待办", "进行中", "已完成"])
+    assert live_page.locator(".kanban-column").count() == 3
+    assert live_page.locator(".card-move-select, select[aria-label^='移动']").count() == 0
+    expect(live_page.get_by_text("紧凑", exact=True)).to_have_count(0)
+    expect(live_page.locator(".is-compact")).to_have_count(0)
+
+    live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="risk:{r_open["id"]}"]').wait_for()
+    live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="agenda:{a_open["id"]}"]').wait_for()
+    live_page.locator(f'[data-testid="kanban-col-doing"] [data-card-key="risk:{r_doing["id"]}"]').wait_for()
+    live_page.locator(f'[data-testid="kanban-col-done"] [data-card-key="risk:{r_done["id"]}"]').wait_for()
+    expect(live_page.locator(f'[data-card-key="risk:{r_done["id"]}"] .status-glyph')).to_have_attribute("aria-label", "已完成")
+    expect(live_page.locator(f'[data-card-key="risk:{r_doing["id"]}"] .status-glyph')).to_have_attribute("aria-label", "进行中")
+    expect(r_open_card.locator(".status-glyph")).to_have_attribute("aria-label", "待办")
+
+    expect(live_page.locator("button.group-btn")).to_have_text(["状态", "模块"])
+    live_page.locator('button.group-btn[data-group="module"]').click()
+    live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"]').wait_for(timeout=8000)
+    live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"] [data-card-key="risk:{r_open["id"]}"]').wait_for(timeout=8000)
+    assert live_page.locator(".card-move-select").count() == 0
+    live_page.locator('button.group-btn[data-group="status"]').click()
+    live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="risk:{r_open["id"]}"]').wait_for(timeout=8000)
+
+    contrast_js = """() => {
+      const lum = (rgb) => {
+        const scale = rgb.startsWith('color(srgb') ? 1 : 255;
+        const vals = rgb.match(/[0-9.]+/g).slice(0, 3).map(Number).map((v) => {
+          const c = v / scale;
+          return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2];
+      };
+      const ratio = (fg, bg) => {
+        const a = lum(fg), b = lum(bg);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      };
+      const out = [];
+      for (const key of ['risk:""" + str(r_open["id"]) + """', 'task:""" + str(t_escape["id"]) + """', 'agenda:""" + str(a_open["id"]) + """']) {
+        const card = document.querySelector(`[data-card-key="${key}"]`);
+        const bg = getComputedStyle(card).backgroundColor;
+        out.push(ratio(getComputedStyle(card.querySelector('.card-title')).color, bg));
+        out.push(ratio(getComputedStyle(card.querySelector('.kind-badge')).color, getComputedStyle(card.querySelector('.kind-badge')).backgroundColor));
+        out.push(ratio(getComputedStyle(card.querySelector('.card-meta')).color, bg));
+      }
+      return out;
+    }"""
+    assert min(live_page.evaluate(contrast_js)) >= 4.5
+
+    r_open_card.drag_to(live_page.locator('[data-drop-key="doing"]').first)
     live_page.wait_for_function(
-        "() => parseInt(document.querySelector('.loaded-text')?.textContent?.match(/\\d+/)?.[0] || '0', 10) >= 1500",
-        timeout=30000,
+        "(id) => fetch('/api/v2/records/risk/' + id, {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(b => b.data.status === 'doing')",
+        arg=r_open["id"],
     )
-    dom_rows = live_page.locator(".vt-row").count()
-    assert dom_rows < 60, f"虚拟表格 DOM 行数过多: {dom_rows}"
+    expect(live_page.get_by_test_id("completion-submit")).to_have_count(0)
 
-    # Scroll far down; still virtualized
-    live_page.get_by_test_id("table-scroll").evaluate("el => { el.scrollTop = el.scrollHeight / 2; }")
-    live_page.wait_for_timeout(200)
-    assert live_page.locator(".vt-row").count() < 60
+    r_doing_card.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-submit").wait_for()
+    panel_width = live_page.locator(".ui-dialog-panel").bounding_box()["width"]
+    assert 700 <= panel_width <= 760, panel_width
+    live_page.get_by_test_id("completion-submit").click()
+    expect(live_page.locator('[data-testid="completion-risk-mode"]')).to_be_visible()
+    assert api.detail("risk", r_doing["id"])["status"] == "doing"
+    live_page.get_by_test_id("completion-risk-ignored").click()
+    expect(live_page.locator(".ui-field-label", has_text="判定日期")).to_be_visible()
+    live_page.locator(".ui-dialog-footer button", has_text="取消").click()
+    live_page.get_by_test_id("completion-submit").wait_for(state="hidden")
+    assert api.detail("risk", r_doing["id"])["status"] == "doing"
+    expect(live_page.locator(f'[data-testid="kanban-col-doing"] [data-card-key="risk:{r_doing["id"]}"]')).to_be_visible()
 
-    # Scroll back to first row and inline edit title
-    live_page.get_by_test_id("table-scroll").evaluate("el => { el.scrollTop = 0; }")
-    live_page.wait_for_timeout(150)
-    row = live_page.locator(f'[data-row-key="task:{first_id}"]')
-    row.wait_for()
-    row.get_by_test_id("edit-cell-title").click()
-    editor = live_page.locator(".cell-editor[data-cell-key]").first
-    editor.fill("内联修改后标题XYZ")
-    editor.press("Enter")
-    # Optimistic DOM update right away
-    expect(row.get_by_test_id("cell-title")).to_have_text("内联修改后标题XYZ", timeout=2000)
-    live_page.wait_for_function(
-        "(args) => fetch('/api/v2/records/task/' + args.id, {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(b => b.data.title === args.title)",
-        arg={"id": first_id, "title": "内联修改后标题XYZ"},
-        timeout=8000,
-    )
+    live_page.locator(f'[data-card-key="risk:{r_doing["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-risk-ignored").click()
+    live_page.get_by_test_id("completion-note").locator(".ProseMirror").fill("确认暂缓，忽略原因已归档")
+    live_page.get_by_test_id("completion-submit").click()
+    live_page.get_by_test_id("completion-submit").wait_for(state="hidden", timeout=8000)
+    saved_ignored = api.detail("risk", r_doing["id"])
+    assert saved_ignored["status"] == "ignored" and saved_ignored["note"] == "确认暂缓，忽略原因已归档"
+    live_page.locator(f'[data-testid="kanban-col-done"] [data-card-key="risk:{r_doing["id"]}"]').wait_for()
 
-    # Invalid empty title triggers real 422 -> rollback + inline error
-    row.get_by_test_id("edit-cell-title").click()
-    editor2 = live_page.locator(".cell-editor[data-cell-key]").first
-    editor2.fill("")
-    editor2.press("Enter")
-    expect(row.get_by_test_id("cell-title")).to_have_text("内联修改后标题XYZ", timeout=3000)
-    expect(row.locator(".cell-error-overlay")).to_be_visible(timeout=3000)
-    assert api.detail("task", first_id)["title"] == "内联修改后标题XYZ"
+    live_page.locator(f'[data-card-key="risk:{r_open["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-risk-resolved").click()
+    live_page.get_by_test_id("completion-note").locator(".ProseMirror").fill("已通过合同条款消除风险")
+    live_page.get_by_test_id("completion-submit").click()
+    live_page.get_by_test_id("completion-submit").wait_for(state="hidden", timeout=8000)
+    saved_resolved = api.detail("risk", r_open["id"])
+    assert saved_resolved["status"] == "resolved" and saved_resolved["note"] == "已通过合同条款消除风险"
 
-    # Multi-select batch update owner via /commands
-    live_page.locator(f'[data-row-key="task:{first_id}"] input[type="checkbox"]').check()
-    live_page.locator(f'[data-row-key="task:{first_id + 1}"] input[type="checkbox"]').check()
-    live_page.locator(f'[data-row-key="task:{first_id + 2}"] input[type="checkbox"]').check()
-    live_page.get_by_test_id("batch-bar").wait_for()
-    live_page.locator(".batch-input").fill("批量负责人Q")
-    live_page.get_by_test_id("batch-apply-owner").click()
-    expect(live_page.locator(".ui-toast, [role='status']").filter(has_text="已更新 3 条").first).to_be_visible(timeout=8000)
-    assert api.detail("task", first_id)["owner"] == "批量负责人Q"
-    assert api.detail("task", first_id + 2)["owner"] == "批量负责人Q"
+    live_page.locator(f'[data-card-key="agenda:{a_open["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-conclusion").locator(".ProseMirror").wait_for()
+    live_page.get_by_test_id("completion-conclusion").locator(".ProseMirror").fill("已与各方确认里程碑口径")
+    live_page.get_by_test_id("completion-submit").click()
+    live_page.get_by_test_id("completion-submit").wait_for(state="hidden", timeout=8000)
+    saved_agenda = api.detail("agenda", a_open["id"])
+    assert saved_agenda["status"] == "done" and saved_agenda["conclusion"] == "已与各方确认里程碑口径"
+
+    live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-result").locator(".ProseMirror").fill("先写草稿但不保存")
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    box = live_page.locator(".ui-dialog-panel").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 390.5, box
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+    live_page.keyboard.press("Escape")
+    live_page.get_by_test_id("completion-submit").wait_for(state="hidden")
+    assert api.detail("task", t_escape["id"])["status"] == "todo"
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+
+    live_page.locator(f'[data-card-key="task:{main["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
+    live_page.get_by_test_id("completion-result").locator(".ProseMirror").fill("主任务已完成并等待依赖确认")
+    live_page.get_by_test_id("completion-submit").click()
+    live_page.get_by_test_id("unfinished-dep-list").wait_for()
+    expect(live_page.get_by_test_id("unfinished-dep-list")).to_contain_text(f"task:{pre['id']}")
+    assert api.detail("task", main["id"])["status"] == "doing"
+    live_page.get_by_test_id("completion-ack-deps").click()
+    live_page.get_by_test_id("completion-body").wait_for(state="hidden", timeout=8000)
+    assert api.detail("task", main["id"])["status"] == "done"
 
 
 def test_g_gantt_scale_drag_confirm_and_alignment(live_page, api, server) -> None:
@@ -606,115 +700,480 @@ def test_g_gantt_scale_drag_confirm_and_alignment(live_page, api, server) -> Non
     assert after_db["plan_start"] == iso(4) and after_db["due_date"] == iso(8), after_db
 
 
-def test_h_graph_render_legend_and_click_drawer(live_page, api, server) -> None:
-    mod = api.create_module("关系图验收模块")
-    stg = api.create_stage(mod["id"], "关系图阶段")
-    t1 = api.create_task(mod["id"], stg["id"], "图节点甲")
-    t2 = api.create_task(mod["id"], stg["id"], "图节点乙")
-    t3 = api.create_record("risk", {"title": "图风险丙", "desc": "风险", "status": "open", "owner": "王", "module_id": mod["id"]})
-    api.link(f"task:{t1['id']}", f"task:{t2['id']}", "depends")
-    api.link(f"risk:{t3['id']}", f"task:{t2['id']}", "related")
-
-    base = server["base_url"]
-    live_page.goto(f"{base}/graph")
-    live_page.get_by_test_id("graph-view").wait_for()
-    live_page.get_by_test_id("graph-module-select").select_option(str(mod["id"]))
-    live_page.wait_for_function("() => document.querySelector('[data-testid=\"graph-view\"]').dataset.layoutReady === 'true'")
-    nodes = live_page.locator(".graph-node")
-    nodes.first.wait_for(timeout=8000)
-    assert nodes.count() >= 3
-    expect(live_page.get_by_test_id("graph-minimap")).to_be_visible()
-
-    depends_edges = live_page.locator('[data-edge-type="depends"]')
-    assert depends_edges.count() >= 1
-    live_page.get_by_test_id("legend-depends").uncheck()
-    expect(depends_edges).to_have_count(0)
-    live_page.get_by_test_id("legend-depends").check()
-    assert depends_edges.count() >= 1
-
-    # Hover non-neighbor dimming exists
-    target = live_page.locator(f'.graph-node[data-node-key="task:{t1["id"]}"]')
-    target.hover()
-    assert live_page.locator('.graph-node[opacity="0.25"]').count() >= 0
-
-    target.click()
-    live_page.wait_for_function(f"() => (new URLSearchParams(location.search).get('rec') || '').includes('task:{t1['id']}')")
-    assert f"task:{t1['id']}" in q_of(live_page.url).get("rec", [""])[0]
-    live_page.locator(f'[data-endpoint="task:{t1["id"]}"]').wait_for()
-
-
-def test_i_dashboard_drilldown_and_saved_views(live_page, api, server) -> None:
-    mod = api.create_module("仪表盘视图模块")
-    api.create_record("risk", {"title": "仪表盘风险样本", "desc": "风险", "status": "open", "owner": "王", "module_id": mod["id"]})
-    dash = api.get("/api/v2/dashboard-summary")["data"]
-    open_risk = next((r["count"] for r in dash["risk_status"] if r["status"] == "open"), 0)
-
-    base = server["base_url"]
-    live_page.goto(f"{base}/dashboard")
-    live_page.get_by_test_id("dash-card-health").wait_for()
-    live_page.get_by_test_id("dash-card-recentAudit").wait_for()
-    live_page.get_by_test_id("dash-risk-bar-open").click()
-    live_page.wait_for_url("**/table?kind=risk&status=open**")
-    expect(live_page.get_by_test_id("table-total-count")).to_have_text(str(open_risk), timeout=10000)
-
-    # Save current filtered table view, reload and restore via dropdown
-    view_name = f"开放风险视图{uuid.uuid4().hex[:5]}"
-    live_page.get_by_test_id("save-view-btn").click()
-    live_page.get_by_test_id("save-view-name-input").locator("input").fill(view_name)
-    live_page.get_by_test_id("save-view-submit").click()
-    live_page.wait_for_function("() => new URLSearchParams(location.search).has('view')")
-    saved_id = q_of(live_page.url)["view"][0]
-    live_page.reload()
-    expect(live_page.get_by_test_id("saved-view-select")).to_have_value(saved_id, timeout=8000)
-    expect(live_page.get_by_test_id("table-total-count")).to_have_text(str(open_risk), timeout=10000)
-
-    # Restore via dropdown after navigating away
-    live_page.get_by_test_id("filter-kind").select_option("")
-    live_page.get_by_test_id("saved-view-select").select_option(saved_id)
-    live_page.wait_for_url("**/table?kind=risk&status=open**")
-
-    # Dashboard edit layout persisted to backend and restored after local layout cleared
-    live_page.goto(f"{base}/dashboard")
-    live_page.get_by_test_id("dashboard-edit-btn").click()
-    live_page.get_by_test_id("card-hide-recentAudit").click()
-    live_page.get_by_test_id("card-span-ownerLoad").click()
-    live_page.get_by_test_id("dashboard-save-layout").click()
-    expect(live_page.locator(".ui-toast, [role='status']").filter(has_text="仪表盘布局已保存").first).to_be_visible(timeout=8000)
-    live_page.evaluate("() => localStorage.removeItem('tm2.dashboard.layout.v1')")
-    live_page.reload()
-    expect(live_page.get_by_test_id("dash-card-recentAudit")).to_have_count(0, timeout=8000)
-    expect(live_page.get_by_test_id("dash-card-ownerLoad")).to_have_class(re.compile(r"span-full"))
-
-
 def test_create_dialog_and_risk_form(live_page, api, server) -> None:
     mod = api.create_module("新建与风险表单模块")
     stg = api.create_stage(mod["id"], "新建阶段")
     base = server["base_url"]
 
-    live_page.goto(f"{base}/board?create=1")
-    live_page.get_by_test_id("record-form").wait_for()
-    title = f"弹窗新建工作项{uuid.uuid4().hex[:4]}"
-    live_page.get_by_test_id("form-title").locator("input").fill(title)
-    live_page.get_by_test_id("form-module").select_option(str(mod["id"]))
-    live_page.get_by_test_id("form-stage").select_option(str(stg["id"]))
-    live_page.get_by_test_id("form-owner").locator("input").fill("赵七")
-    live_page.get_by_test_id("form-due-date").locator("input").fill(iso(6))
-    live_page.get_by_test_id("form-detail").locator(".ProseMirror").fill("新建详情内容")
-    live_page.get_by_test_id("form-save-btn").click()
-    live_page.wait_for_function("() => new URLSearchParams(location.search).has('rec')", timeout=8000)
-    ref = q_of(live_page.url)["rec"][0]
-    tid = int(ref.split(":")[1])
+    live_page.goto(f"{base}/board?create=task")
+    live_page.get_by_test_id("v1-workspace").wait_for(state="visible", timeout=10000)
+    live_page.locator("#tk-title").wait_for(timeout=10000)
+    title = f"V1抽屉新建工作项{uuid.uuid4().hex[:4]}"
+    live_page.locator("#tk-title").fill(title)
+    live_page.locator("#tk-module").select_option(str(mod["id"]))
+    live_page.locator("#tk-stage").select_option(str(stg["id"]))
+    live_page.locator("#tk-owner").fill("赵七")
+    live_page.locator("#tk-due").fill(iso(6))
+    live_page.locator("#tk-detail").fill("新建详情内容")
+    live_page.locator("#tk-save").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=10000)
+    live_page.locator(".kanban-card", has_text=title).first.wait_for(timeout=10000)
+    items = api.get(f"/api/v2/records?kind=task&q={urllib.parse.quote(title)}")["data"]["items"]
+    tid = next(i["id"] for i in items if i["title"] == title)
     detail = api.detail("task", tid)
     assert detail["title"] == title and detail["module_id"] == mod["id"]
 
     risk = api.create_record("risk", {"title": "风险编辑样本", "desc": "原始风险描述", "status": "open", "owner": "孙八", "due": iso(5), "due_date": iso(5), "module_id": mod["id"]})
-    live_page.goto(f"{base}/table?rec=risk:{risk['id']}")
+    live_page.goto(f"{base}/board?rec=risk:{risk['id']}")
     drawer = live_page.locator(f'[data-endpoint="risk:{risk["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     drawer.get_by_test_id("drawer-edit-btn").click()
     drawer.get_by_test_id("form-risk-desc").locator(".ProseMirror").fill("更新后的风险描述")
     drawer.get_by_test_id("form-status").select_option("resolved")
     drawer.get_by_test_id("form-save-btn").click()
-    expect(drawer.locator('.drawer-status-row [data-status="resolved"]')).to_be_visible(timeout=8000)
+    expect(drawer).to_have_count(0, timeout=8000)
     r_after = api.detail("risk", risk["id"])
     assert r_after["desc"] == "更新后的风险描述" and r_after["status"] == "resolved"
+
+
+def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_page, api, server) -> None:
+    mod = api.create_module("看板视觉验收模块")
+    stg = api.create_stage(mod["id"], "看板视觉阶段")
+    t_main = api.create_task(mod["id"], stg["id"], "看板白底工作项")
+    for i in range(6):
+        api.create_task(mod["id"], stg["id"], f"看板高度撑开项{i}")
+    r = api.create_record("risk", {"title": "看板风险徽标样本", "desc": "风险描述", "module_id": mod["id"], "due": iso(4), "due_date": iso(4)})
+    a = api.create_record("agenda", {
+        "title": "看板事项徽标样本", "agenda_type": "decide", "status": "open", "module_id": mod["id"], "due_date": iso(4),
+    })
+
+    base = server["base_url"]
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+    live_page.goto(f"{base}/board?group=status")
+    live_page.locator('button.kind-chip[data-kind="risk"]').click()
+    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
+    for key in (f"task:{t_main['id']}", f"risk:{r['id']}", f"agenda:{a['id']}"):
+        live_page.locator(f'[data-card-key="{key}"]').first.wait_for(timeout=10000)
+
+    expect(live_page.locator(f'[data-card-key="task:{t_main["id"]}"] .kind-badge')).to_have_text("工作项")
+    expect(live_page.locator(f'[data-card-key="risk:{r["id"]}"] .kind-badge')).to_have_text("风险项")
+    expect(live_page.locator(f'[data-card-key="agenda:{a["id"]}"] .kind-badge')).to_have_text("决策")
+
+    surface_check = live_page.evaluate(
+        """([k1, k2, k3]) => {
+          const probe = document.createElement('div');
+          probe.style.backgroundColor = 'var(--surface)';
+          probe.style.borderColor = 'var(--line)';
+          document.body.appendChild(probe);
+          const expectedBg = getComputedStyle(probe).backgroundColor;
+          const expectedBorder = getComputedStyle(probe).borderTopColor;
+          probe.remove();
+          return [k1, k2, k3].map((key) => {
+            const cs = getComputedStyle(document.querySelector(`[data-card-key="${key}"]`));
+            return { bg: cs.backgroundColor, border: cs.borderTopColor, expectedBg, expectedBorder };
+          });
+        }""",
+        [f"task:{t_main['id']}", f"risk:{r['id']}", f"agenda:{a['id']}"],
+    )
+    for item in surface_check:
+        assert item["bg"] == item["expectedBg"], surface_check
+        assert item["border"] == item["expectedBorder"], surface_check
+
+    expect(live_page.locator(".board-standalone-bar")).to_have_count(0)
+    back_box = live_page.locator(".kanban-title-row .board-back").bounding_box()
+    title_box = live_page.locator(".kanban-topbar .view-title").bounding_box()
+    assert abs(back_box["y"] - title_box["y"]) < 10, (back_box, title_box)
+    topbar_h = live_page.locator(".kanban-topbar").bounding_box()["height"]
+    assert topbar_h < 90, f"顶部工具条过高: {topbar_h}"
+
+    btn = live_page.get_by_test_id("kanban-new-btn")
+    menu = live_page.get_by_test_id("kanban-create-menu-list")
+    btn.hover()
+    menu.wait_for(state="visible")
+    expect(menu.locator('[role="menuitem"]')).to_have_text(["新建工作项", "新建风险项", "新建事项"])
+    mbox = menu.bounding_box()
+    assert mbox["y"] >= 0 and mbox["x"] + mbox["width"] <= 1440, mbox
+
+    live_page.mouse.move(4, 300)
+    menu.wait_for(state="hidden", timeout=3000)
+
+    btn.click()
+    menu.wait_for(state="visible")
+    live_page.locator("h1.view-title").click()
+    menu.wait_for(state="hidden", timeout=3000)
+
+    btn.focus()
+    live_page.keyboard.press("Enter")
+    menu.wait_for(state="visible")
+    live_page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    expect(btn).to_be_focused()
+
+    live_page.keyboard.press("ArrowDown")
+    menu.wait_for(state="visible")
+    expect(live_page.get_by_test_id("kanban-create-task")).to_be_focused()
+    live_page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    expect(btn).to_be_focused()
+
+    live_page.set_viewport_size({"width": 1440, "height": 520})
+    live_page.wait_for_timeout(200)
+    heights = live_page.eval_on_selector_all(".kanban-column", "els => els.map(e => e.getBoundingClientRect().height)")
+    assert len(heights) == 3 and max(heights) - min(heights) <= 2, heights
+    drop_info = live_page.eval_on_selector_all(
+        ".kanban-drop-zone",
+        "els => els.map(e => ({ oy: getComputedStyle(e).overflowY, sh: e.scrollHeight, ch: e.clientHeight }))",
+    )
+    assert all(d["oy"] == "visible" and d["sh"] <= d["ch"] + 1 for d in drop_info), drop_info
+    assert live_page.evaluate("() => document.documentElement.scrollHeight > window.innerHeight")
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 1440")
+
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    live_page.wait_for_timeout(200)
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+    board_scrollable = live_page.locator(".kanban-board-scroll").evaluate("el => el.scrollWidth > el.clientWidth")
+    assert board_scrollable
+    btn.scroll_into_view_if_needed()
+    btn.click()
+    menu.wait_for(state="visible")
+    mbox_mobile = menu.bounding_box()
+    assert mbox_mobile["x"] >= 0 and mbox_mobile["x"] + mbox_mobile["width"] <= 390.5, mbox_mobile
+    live_page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+
+
+def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_page, api, server) -> None:
+    mod = api.create_module("看板日期筛选模块")
+    stg = api.create_stage(mod["id"], "看板日期筛选阶段")
+    monday = TODAY - timedelta(days=TODAY.weekday())
+    def_from = monday - timedelta(days=7)
+    def_to = monday + timedelta(days=13)
+
+    t_def_start = api.create_task(
+        mod["id"], stg["id"], "默认起点工作项",
+        due_date=def_from.isoformat(), plan_start=(def_from - timedelta(days=2)).isoformat(),
+    )
+    r_def_mid = api.create_record("risk", {
+        "title": "默认中间风险", "desc": "风险描述", "status": "open", "module_id": mod["id"],
+        "due": iso(0), "due_date": iso(0),
+    })
+    a_def_end = api.create_record("agenda", {
+        "title": "默认终点事项", "agenda_type": "communicate", "status": "open",
+        "module_id": mod["id"], "due_date": def_to.isoformat(),
+    })
+    t_before = api.create_task(
+        mod["id"], stg["id"], "区间前工作项",
+        due_date=(def_from - timedelta(days=1)).isoformat(),
+        plan_start=(def_from - timedelta(days=3)).isoformat(),
+    )
+    r_after = api.create_record("risk", {
+        "title": "区间后风险", "desc": "风险描述", "status": "open", "module_id": mod["id"],
+        "due": (def_to + timedelta(days=1)).isoformat(), "due_date": (def_to + timedelta(days=1)).isoformat(),
+    })
+    r_nodate = api.create_record("risk", {
+        "title": "无截止日期风险", "desc": "风险描述", "status": "open", "module_id": mod["id"],
+    })
+    c_start = api.create_task(mod["id"], stg["id"], "自定义起点工作项", due_date=iso(-2))
+    c_end = api.create_task(mod["id"], stg["id"], "自定义终点工作项", due_date=iso(4))
+    t_after_custom = api.create_task(mod["id"], stg["id"], "自定义区间后工作项", due_date=iso(6))
+
+    base = server["base_url"]
+    date_from = live_page.get_by_test_id("kanban-date-from")
+    date_to = live_page.get_by_test_id("kanban-date-to")
+
+    live_page.goto(f"{base}/board?group=status&module_id={mod['id']}")
+    expect(date_from).to_have_value(def_from.isoformat())
+    expect(date_to).to_have_value(def_to.isoformat())
+    live_page.locator('button.kind-chip[data-kind="risk"]').click()
+    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
+    for item in (t_def_start, r_def_mid, a_def_end):
+        kind = "task" if item is t_def_start else ("risk" if item is r_def_mid else "agenda")
+        live_page.locator(f'[data-card-key="{kind}:{item["id"]}"]').first.wait_for(timeout=10000)
+    for kind, item in (("task", t_before), ("risk", r_after), ("risk", r_nodate)):
+        expect(live_page.locator(f'[data-card-key="{kind}:{item["id"]}"]')).to_have_count(0)
+    topbar_h = live_page.locator(".kanban-topbar").bounding_box()["height"]
+    assert topbar_h < 90, f"顶部工具条过高: {topbar_h}"
+
+    record_reqs: list[str] = []
+
+    def on_req(req):
+        if req.url.split("?")[0].endswith("/api/v2/records"):
+            record_reqs.append(req.url)
+
+    live_page.on("request", on_req)
+    date_from.fill(iso(-2))
+    live_page.wait_for_function("() => new URLSearchParams(location.search).get('date_from')")
+    date_to.fill(iso(4))
+    live_page.wait_for_function("() => new URLSearchParams(location.search).get('date_to')")
+    for item in (c_start, c_end):
+        live_page.locator(f'[data-card-key="task:{item["id"]}"]').first.wait_for(timeout=10000)
+    expect(live_page.locator(f'[data-card-key="task:{c_start["id"]}"]')).to_have_count(1)
+    expect(live_page.locator(f'[data-card-key="task:{c_end["id"]}"]')).to_have_count(1)
+    expect(live_page.locator(f'[data-card-key="task:{t_after_custom["id"]}"]')).to_have_count(0)
+    expect(live_page.locator(f'[data-card-key="task:{t_before["id"]}"]')).to_have_count(0)
+    assert any(f"date_from={iso(-2)}" in u and f"date_to={iso(4)}" in u for u in record_reqs), record_reqs
+
+    live_page.wait_for_function("() => document.querySelector('[data-testid=\"kanban-view\"]').dataset.loading === 'false'")
+    live_page.wait_for_timeout(300)
+    before_invalid = len(record_reqs)
+    invalid_from = iso(10)
+    date_from.fill(invalid_from)
+    expect(live_page.get_by_test_id("kanban-date-error")).to_be_visible()
+    expect(date_from).to_have_value(invalid_from)
+    live_page.wait_for_function("(v) => new URLSearchParams(location.search).get('date_from') === v", arg=invalid_from)
+    live_page.wait_for_timeout(600)
+    assert len(record_reqs) == before_invalid, f"非法区间不应触发记录查询: {record_reqs[before_invalid:]}"
+    expect(date_from).to_have_value(invalid_from)
+    live_page.remove_listener("request", on_req)
+
+    custom_from, custom_to = iso(-3), iso(5)
+    live_page.goto(
+        f"{base}/board?date_from={custom_from}&date_to={custom_to}&group=status&module_id={mod['id']}&view=custom"
+    )
+    expect(date_from).to_have_value(custom_from)
+    expect(date_to).to_have_value(custom_to)
+    expect(live_page.locator(f'[data-card-key="task:{c_start["id"]}"]')).to_have_count(0)
+    live_page.locator(f'[data-card-key="task:{c_start["id"]}"]').first.wait_for(timeout=10000)
+    expect(live_page.locator(f'[data-card-key="task:{t_before["id"]}"]')).to_have_count(0)
+
+    date_to.fill(iso(6))
+    live_page.wait_for_function(
+        "(v) => new URLSearchParams(location.search).get('date_to') === v",
+        arg=iso(6),
+    )
+    params = urllib.parse.parse_qs(urllib.parse.urlparse(live_page.url).query)
+    assert params["view"] == ["custom"] and params["group"] == ["status"] and params["module_id"] == [str(mod["id"])]
+    live_page.locator(f'[data-card-key="task:{t_after_custom["id"]}"]').first.wait_for(timeout=10000)
+
+    live_page.goto(f"{base}/board?date_from=&date_to=&group=status&module_id={mod['id']}")
+    expect(date_from).to_have_value("")
+    expect(date_to).to_have_value("")
+    live_page.locator('button.kind-chip[data-kind="risk"]').click()
+    live_page.locator(f'[data-card-key="task:{t_before["id"]}"]').first.wait_for(timeout=10000)
+    live_page.locator(f'[data-card-key="risk:{r_nodate["id"]}"]').first.wait_for(timeout=10000)
+
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    live_page.goto(f"{base}/board?group=status&module_id={mod['id']}")
+    expect(date_from).to_have_value(def_from.isoformat())
+    expect(date_to).to_have_value(def_to.isoformat())
+    live_page.locator(f'[data-card-key="task:{t_def_start["id"]}"]').first.wait_for(timeout=10000)
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+    assert live_page.evaluate("() => document.body.scrollWidth <= 390")
+    for loc in (date_from, date_to):
+        box = loc.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 390.5, box
+
+
+def test_kanban_create_menu_opens_v1_drawer_for_all_kinds(live_page, api, server) -> None:
+    mod = api.create_module("看板三类新建模块")
+    stg = api.create_stage(mod["id"], "三类新建阶段")
+    base = server["base_url"]
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+    live_page.goto(f"{base}/board?group=status")
+    live_page.locator('button.kind-chip[data-kind="risk"]').click()
+    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
+    live_page.locator(".kanban-column").first.wait_for(timeout=10000)
+
+    btn = live_page.get_by_test_id("kanban-new-btn")
+
+    btn.click()
+    live_page.get_by_test_id("kanban-create-task").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="visible")
+    t_title = f"菜单新建工作项{uuid.uuid4().hex[:4]}"
+    live_page.locator("#tk-title").fill(t_title)
+    live_page.locator("#tk-module").select_option(str(mod["id"]))
+    live_page.locator("#tk-stage").select_option(str(stg["id"]))
+    live_page.locator("#tk-due").fill(iso(5))
+    live_page.locator("#tk-owner").fill("周工")
+    live_page.locator("#tk-detail").fill("工作项描述正文")
+    live_page.locator("#tk-save").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=10000)
+    t_card = live_page.locator(".kanban-card", has_text=t_title).first
+    t_card.wait_for(timeout=10000)
+    expect(t_card.locator(".kind-badge")).to_have_text("工作项")
+    t_id = int(t_card.get_attribute("data-card-key").split(":")[1])
+    t_card.drag_to(live_page.locator('[data-drop-key="doing"]'))
+    live_page.locator('[data-testid="kanban-col-doing"] .kanban-card', has_text=t_title).wait_for(timeout=8000)
+    assert api.detail("task", t_id)["status"] == "doing"
+
+    btn.click()
+    live_page.get_by_test_id("kanban-create-risk").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="visible")
+    r_title = f"菜单新建风险{uuid.uuid4().hex[:4]}"
+    live_page.locator("#rk-title").fill(r_title)
+    live_page.locator("#rk-module").select_option(str(mod["id"]))
+    live_page.locator("#rk-due").fill(iso(6))
+    live_page.locator("#rk-desc").fill("风险描述正文")
+    live_page.locator("#rk-save").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=10000)
+    r_card = live_page.locator(".kanban-card", has_text=r_title).first
+    r_card.wait_for(timeout=10000)
+    expect(r_card.locator(".kind-badge")).to_have_text("风险项")
+
+    btn.click()
+    live_page.get_by_test_id("kanban-create-agenda").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="visible")
+    a_title = f"菜单新建事项{uuid.uuid4().hex[:4]}"
+    live_page.locator("#ag-title").fill(a_title)
+    live_page.locator('[data-seg="ag-type"] [data-val="communicate"]').click()
+    live_page.locator("#ag-due").fill(iso(3))
+    live_page.locator("#ag-detail").fill("事项描述正文")
+    live_page.locator("#ag-save").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=10000)
+    a_card = live_page.locator(".kanban-card", has_text=a_title).first
+    a_card.wait_for(timeout=10000)
+    expect(a_card.locator(".kind-badge")).to_have_text("沟通")
+
+    live_page.goto(f"{base}/board?create=risk")
+    live_page.get_by_test_id("v1-workspace").wait_for(state="visible", timeout=10000)
+    live_page.locator("#rk-title").wait_for()
+    live_page.keyboard.press("Escape")
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=8000)
+
+    btn.click()
+    live_page.get_by_test_id("kanban-create-task").click()
+    live_page.locator("#tk-title").fill("未保存草稿标题")
+    live_page.keyboard.press("Escape")
+    live_page.get_by_test_id("board-leave-discard").wait_for(state="visible")
+    live_page.get_by_test_id("board-leave-discard").click()
+    live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=8000)
+
+
+def test_kanban_group_only_status_module_and_legacy_deeplink(live_page, api, server) -> None:
+    mod = api.create_module("看板分组回退模块A")
+    stg = api.create_stage(mod["id"], "看板分组阶段A")
+    mod2 = api.create_module("看板分组回退模块B")
+    stg2 = api.create_stage(mod2["id"], "看板分组阶段B")
+    t = api.create_task(mod["id"], stg["id"], "分组回退验证任务")
+
+    base = server["base_url"]
+    for legacy in ("stage", "owner"):
+        live_page.goto(f"{base}/board?group={legacy}")
+        live_page.locator(f'[data-card-key="task:{t["id"]}"]').first.wait_for(timeout=10000)
+        live_page.wait_for_function("() => new URLSearchParams(location.search).get('group') === 'status'")
+        expect(live_page.locator("button.group-btn")).to_have_text(["状态", "模块"])
+        expect(live_page.locator('button.group-btn[data-group="status"]')).to_have_attribute("aria-pressed", "true")
+        expect(live_page.locator(".kanban-column .col-title")).to_have_text(["待办", "进行中", "已完成"])
+        expect(live_page.locator(f'[data-card-key="task:{t["id"]}"] .card-stage').first).to_have_text(stg["name"])
+
+    live_page.locator('button.group-btn[data-group="module"]').click()
+    live_page.wait_for_function("() => new URLSearchParams(location.search).get('group') === 'module'")
+    live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"] [data-card-key="task:{t["id"]}"]').wait_for(timeout=8000)
+    expect(live_page.locator(f'[data-card-key="task:{t["id"]}"] .card-stage').first).to_have_text(stg["name"])
+
+    live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"] [data-card-key="task:{t["id"]}"]').drag_to(
+        live_page.locator(f'[data-drop-key="{mod2["id"]}"]').first
+    )
+    live_page.get_by_test_id("stage-pick-select").wait_for(state="visible")
+    live_page.get_by_test_id("stage-pick-select").select_option(str(stg2["id"]))
+    live_page.get_by_test_id("stage-pick-confirm").click()
+    live_page.wait_for_function(
+        "([id, mid]) => fetch('/api/v2/records/task/' + id, {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(b => b.data.module_id === mid)",
+        arg=[t["id"], mod2["id"]],
+    )
+
+
+_SCROLL_LOCK_PROBE = r'''
+import json
+import sys
+from playwright.sync_api import sync_playwright
+
+base = sys.argv[1]
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        executable_path="/usr/bin/google-chrome",
+        headless=True,
+        ignore_default_args=["--hide-scrollbars"],
+        args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking"],
+    )
+    context = browser.new_context(viewport={"width": 1440, "height": 560}, locale="zh-CN")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(f"{base}/board?group=status")
+    page.locator(".kanban-card").first.wait_for(timeout=10000)
+    page.wait_for_function("() => document.querySelector('[data-testid=\"kanban-view\"]').dataset.loading === 'false'")
+    page.wait_for_function("() => document.documentElement.scrollHeight > window.innerHeight && (window.innerWidth - document.documentElement.clientWidth) > 0")
+
+    def snapshot():
+        return page.evaluate(
+            """() => {
+              const v = document.querySelector('.kanban-view').getBoundingClientRect();
+              const c = document.querySelector('.kanban-column').getBoundingClientRect();
+              return {
+                view: [v.x, v.width],
+                col: [c.x, c.width],
+                scrollbar: window.innerWidth - document.documentElement.clientWidth,
+                overflow: document.body.style.overflow,
+                paddingRight: document.body.style.paddingRight,
+              };
+            }"""
+        )
+
+    out = {"errors": errors}
+    page.evaluate("() => { document.body.style.overflow = 'auto'; document.body.style.paddingRight = '6px'; }")
+    out["before_custom"] = snapshot()
+
+    page.get_by_test_id("kanban-new-btn").click()
+    page.get_by_test_id("kanban-create-task").click()
+    page.locator("#tk-title").wait_for(timeout=10000)
+    page.wait_for_function("() => document.body.style.overflow === 'hidden'")
+    out["open_custom"] = snapshot()
+
+    page.keyboard.press("Escape")
+    page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=8000)
+    page.wait_for_function("() => document.body.style.overflow === 'auto' && document.body.style.paddingRight === '6px'")
+    out["closed_custom"] = snapshot()
+
+    page.evaluate("() => { document.body.style.overflow = ''; document.body.style.paddingRight = ''; }")
+    out["before_clean"] = snapshot()
+
+    page.get_by_test_id("kanban-new-btn").click()
+    page.get_by_test_id("kanban-create-task").click()
+    page.locator("#tk-title").wait_for(timeout=10000)
+    page.wait_for_function("() => document.body.style.overflow === 'hidden'")
+    out["open_clean"] = snapshot()
+
+    page.keyboard.press("Escape")
+    page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=8000)
+    page.wait_for_function("() => document.body.style.overflow === '' && document.body.style.paddingRight === ''")
+    out["closed_clean"] = snapshot()
+
+    context.close()
+    browser.close()
+    print("RESULT_JSON:" + json.dumps(out))
+'''
+
+
+def test_board_create_drawer_keeps_kanban_position_with_scrollbar(api, server) -> None:
+    mod = api.create_module("新建抽屉滚动锁模块")
+    stg = api.create_stage(mod["id"], "新建抽屉滚动锁阶段")
+    for i in range(30):
+        api.create_task(mod["id"], stg["id"], f"滚动锁撑高任务{i:02d}")
+
+    base = server["base_url"]
+    with tempfile.TemporaryDirectory(prefix="tm2pw-sb-", dir="/tmp") as short_tmp:
+        proc = subprocess.run(
+            [sys.executable, "-c", _SCROLL_LOCK_PROBE, base],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            env={"TMPDIR": short_tmp, "TMP": short_tmp, "TEMP": short_tmp, "PATH": "/usr/bin:/bin"},
+        )
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    result = json.loads(next(line for line in proc.stdout.splitlines() if line.startswith("RESULT_JSON:"))[12:])
+    assert result["errors"] == [], result["errors"]
+    assert result["before_custom"]["scrollbar"] > 0
+
+    for before_key, open_key, closed_key in (
+        ("before_custom", "open_custom", "closed_custom"),
+        ("before_clean", "open_clean", "closed_clean"),
+    ):
+        before, opened, closed = result[before_key], result[open_key], result[closed_key]
+        for snap in (opened, closed):
+            for key in ("view", "col"):
+                assert abs(snap[key][0] - before[key][0]) <= 1 and abs(snap[key][1] - before[key][1]) <= 1, (key, before, snap)
+
+    assert (result["closed_custom"]["overflow"], result["closed_custom"]["paddingRight"]) == ("auto", "6px")
+    assert (result["closed_clean"]["overflow"], result["closed_clean"]["paddingRight"]) == ("", "")

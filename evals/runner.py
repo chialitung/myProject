@@ -36,7 +36,7 @@ from app.platform.db.migrate import migrate
 from app.platform.db.uow import UnitOfWork
 from evals import cases
 from evals.replay import save_replay_fixtures
-from evals.scoring import gate_result, percentile_nearest_rank
+from evals.scoring import gate_result, match_evidence_prf, percentile_nearest_rank, prf_from_counts
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -521,7 +521,12 @@ def measure_qai10(root: Path) -> dict:
         "material_gap_fill": lambda req: {"items": []},
     })
     gw = _gateway(db, fp)
-    cold = run_material_pipeline(ctx, text=text, gateway=gw, chunk_chars=500, do_gap_fill=True)
+    cold = run_material_pipeline(
+        ctx, text=text, gateway=gw, chunk_chars=500, do_gap_fill=True,
+        do_merge_review=False, do_link_extract=False, do_enrich=False,
+        do_compact_recall=False, do_precision_review=False, do_infer_risk=False,
+        do_atomic_split=False,
+    )
     cold_tokens = fp.prompt_tokens_total + fp.completion_tokens_total
     cold_calls = fp.call_count
     fp.reset_metrics()
@@ -534,7 +539,12 @@ def measure_qai10(root: Path) -> dict:
             "INSERT INTO job_queue (id, kind, payload_json, status, run_at, created_at, updated_at) VALUES (?, 'ai.material', '{}', 'queued', ?, ?, ?)",
             (warm_job, stamp, stamp, stamp),
         )
-    run_material_pipeline(ctx, text=text, gateway=gw, job_id=warm_job, chunk_chars=500, do_gap_fill=True, do_cluster_naming=False)
+    run_material_pipeline(
+        ctx, text=text, gateway=gw, job_id=warm_job, chunk_chars=500,
+        do_gap_fill=True, do_cluster_naming=False, do_merge_review=False,
+        do_link_extract=False, do_enrich=False, do_compact_recall=False,
+        do_precision_review=False, do_infer_risk=False, do_atomic_split=False,
+    )
     warm_new_tokens = fp.prompt_tokens_total + fp.completion_tokens_total
     warm_calls = fp.call_count
     ctx.close_services()
@@ -686,6 +696,141 @@ def measure_qai11(root: Path) -> dict:
     }) | {"pass": passed}
 
 
+def measure_material_v4_replay(root: Path) -> dict:
+    """Offline scripted-replay evaluation of kind filter, multi-evidence retention and kind PRF."""
+    eval_case_list = cases.make_material_v4_eval_cases()
+    agg = {
+        "v4": {"requirement": [0, 0, 0], "risk": [0, 0, 0]},
+        "v3_script": {"requirement": [0, 0, 0], "risk": [0, 0, 0]},
+    }
+    leak_total = 0
+    scripted_unrequested = 0
+    expected_ev_count = 0
+    retained_ev_count = 0
+    multi_ev_merged_candidates = 0
+    per_case_details = []
+
+    def _pred_ev_keys(c):
+        keys = {
+            normalize_text(ev.get("quote") or "")
+            for ev in (c.get("evidences") or [])
+            if isinstance(ev, dict) and ev.get("quote")
+        }
+        if c.get("evidence_quote"):
+            keys.add(normalize_text(c["evidence_quote"]))
+        return keys
+
+    for idx, case in enumerate(eval_case_list):
+        case_res: dict[str, Any] = {"case_id": case["case_id"], "requested_kinds": case["requested_kinds"]}
+        req_set = set(case["requested_kinds"])
+        for raw in case["v4_items"]:
+            if raw.get("kind") not in req_set:
+                scripted_unrequested += 1
+
+        expected_quotes: set[str] = set()
+        for raw in case["v4_items"]:
+            if raw.get("kind") not in req_set:
+                continue
+            qs = []
+            for ev in raw.get("evidences") or []:
+                q = ev.get("quote") if isinstance(ev, dict) else (ev if isinstance(ev, str) else None)
+                if q:
+                    qs.append(q)
+            if isinstance(raw.get("evidence_quote"), str):
+                qs.append(raw["evidence_quote"])
+            for q in qs:
+                if find_evidence_span(case["text"], q) is not None:
+                    expected_quotes.add(normalize_text(q))
+        expected_ev_count += len(expected_quotes)
+
+        for tag, items_key in (("v4", "v4_items"), ("v3_script", "v3_items")):
+            db = _make_db(root, f"v4q_{idx}_{tag}")
+            fp = FakeProvider(by_purpose={"material_extract": {"items": case[items_key]}, "material_gap_fill": {"items": []}})
+            ctx = AppContext(db)
+            try:
+                res = run_material_pipeline(
+                    ctx,
+                    text=case["text"],
+                    gateway=_gateway(db, fp),
+                    kinds=list(case["requested_kinds"]),
+                    chunk_chars=5000,
+                    do_gap_fill=False,
+                    do_cluster_naming=False,
+                    do_merge_review=False,
+                    do_link_extract=False,
+                )
+            finally:
+                ctx.close_services()
+
+            preds = res["candidates"]
+            eval_kinds = [k for k in ("requirement", "risk") if k in req_set]
+            matched = match_evidence_prf(preds, case["gold"], eval_kinds, _pred_ev_keys, normalize_text)
+            for k, st in matched["per_kind"].items():
+                agg[tag][k][0] += st["tp"]
+                agg[tag][k][1] += st["fp"]
+                agg[tag][k][2] += st["fn"]
+            case_res[tag] = {
+                "counts": res["counts"],
+                "matched_counts": matched["per_kind"],
+                "predicted_kinds": sorted({str(c.get("kind")) for c in preds}),
+            }
+            if tag == "v4":
+                leak_n = sum(1 for c in preds if c.get("kind") not in req_set)
+                leak_total += leak_n
+                case_res["kind_leak_count"] = leak_n
+                pred_quotes = set().union(*(_pred_ev_keys(c) for c in preds)) if preds else set()
+                kept = len(expected_quotes & pred_quotes)
+                retained_ev_count += kept
+                multi_n = sum(1 for c in preds if len(c.get("evidences") or []) >= 2)
+                multi_ev_merged_candidates += multi_n
+                case_res["expected_evidence_quotes"] = len(expected_quotes)
+                case_res["retained_evidence_quotes"] = kept
+                case_res["multi_evidence_candidates"] = multi_n
+        per_case_details.append(case_res)
+
+    v4_prf = {k: prf_from_counts(*vals) for k, vals in agg["v4"].items()}
+    v3_prf = {k: prf_from_counts(*vals) for k, vals in agg["v3_script"].items()}
+    retention_rate = (retained_ev_count / expected_ev_count) if expected_ev_count else 1.0
+    comparison = {
+        "v4": {"requirement": v4_prf["requirement"], "risk": v4_prf["risk"]},
+        "v3_format_script": {"requirement": v3_prf["requirement"], "risk": v3_prf["risk"]},
+        "note": (
+            "v3_format_script 与 v4 均为固定脚本化响应经同一本地流水线处理的结果，"
+            "用于比较流水线对单/多证据与需求字段格式的支持；不是真实 LLM 模型 A/B 测试结果，"
+            "不代表线上模型准确率提升幅度。指标公式：按证据归一化引语逐条唯一匹配 TP，FP=未匹配预测数，FN=未匹配标注数。"
+        ),
+    }
+    sub_gates = {
+        "requested_kind_hard_filter": gate_result(leak_total, "==", 0, {
+            "scripted_unrequested_items": scripted_unrequested,
+            "kind_leak_count": leak_total,
+        }),
+        "multi_evidence_retention": gate_result(round(retention_rate, 4), "==", 1.0, {
+            "expected_evidence_quotes": expected_ev_count,
+            "retained_evidence_quotes": retained_ev_count,
+            "multi_evidence_merged_candidates": multi_ev_merged_candidates,
+        }),
+    }
+    details = {
+        "provenance": "offline scripted FakeProvider replay (no external LLM calls)",
+        "requested_kind_leak_count": leak_total,
+        "scripted_unrequested_items": scripted_unrequested,
+        "multi_evidence_retention_rate": round(retention_rate, 4),
+        "multi_evidence_merged_candidates": multi_ev_merged_candidates,
+        "requirement_risk_prf": v4_prf,
+        "v3_vs_v4": comparison,
+        "cases": per_case_details,
+        "sub_gates": sub_gates,
+    }
+    out = gate_result(leak_total, "==", 0, details)
+    out["pass"] = bool(
+        sub_gates["requested_kind_hard_filter"]["pass"]
+        and sub_gates["multi_evidence_retention"]["pass"]
+        and multi_ev_merged_candidates >= 1
+    )
+    return out
+
+
 def run_evaluation(provider_mode: str = "replay", out_path: str | Path | None = None) -> dict[str, Any]:
     tmp_base = ROOT / ".runtime" / "tmp"
     tmp_base.mkdir(parents=True, exist_ok=True)
@@ -738,6 +883,7 @@ def run_evaluation(provider_mode: str = "replay", out_path: str | Path | None = 
                 "api_key_env_absent_during_run": True,
             },
         )
+        gates["Q-AI13"] = measure_material_v4_replay(workdir)
     finally:
         socket.socket.connect = real_connect
         socket.socket.connect_ex = real_connect_ex
@@ -751,6 +897,7 @@ def run_evaluation(provider_mode: str = "replay", out_path: str | Path | None = 
         "all_pass": all_pass,
         "baseline_1_0_token_reference": 55000,
         "replay_fixtures": [str(p.relative_to(ROOT)) for p in fixture_paths],
+        "material_v4_comparison": gates["Q-AI13"]["details"]["v3_vs_v4"],
         "summary": {k: {"pass": v["pass"], "measured": v["measured"], "op": v.get("op"), "threshold": v.get("threshold")} for k, v in gates.items()},
         "metrics": gates,
     }

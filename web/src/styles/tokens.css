@@ -17,21 +17,21 @@
   --space-9: 32px;
 
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-card: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 10px;
+  --radius-md: 10px;
+  --radius-card: 16px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
 
-  --font-sans: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
 
-  --stage-product: #2F6BEA;
-  --stage-ui: #7C4DE0;
-  --stage-fs: #B52E7E;
-  --stage-dev: #0E8F7E;
-  --stage-st: #946115;
-  --stage-uat: #C6363B;
-  --stage-deploy: #1F7A43;
+  --stage-product: #356BB1;
+  --stage-ui: #7855AE;
+  --stage-fs: #AE4678;
+  --stage-dev: #10796B;
+  --stage-st: #A36117;
+  --stage-uat: #B64349;
+  --stage-deploy: #34804E;
 
   --z-dropdown: 1000;
   --z-sticky: 500;

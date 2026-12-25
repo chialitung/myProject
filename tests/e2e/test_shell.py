@@ -22,7 +22,7 @@ def _assert_clean_errors(runtime_errors: dict[str, list[str]]) -> None:
 
 def test_shell_sidebar_tree_and_theme_persist(server, page, runtime_errors) -> None:
     base = server["base_url"]
-    page.goto(base + "/board")
+    page.goto(base + "/gantt")
     page.locator(".sidebar-nav").get_by_text("星河研发项目").wait_for()
     page.locator(".sidebar-nav").get_by_text("核心研发", exact=True).wait_for()
     page.locator(".sidebar-nav").get_by_text("开发阶段", exact=True).wait_for()
@@ -35,6 +35,10 @@ def test_shell_sidebar_tree_and_theme_persist(server, page, runtime_errors) -> N
     page.reload()
     page.locator(".sidebar-nav").get_by_text("星河研发项目").wait_for()
     assert page.locator("html").get_attribute("data-theme") == "cranberry"
+    page.get_by_test_id("theme-toggle").click()
+    assert page.locator("html").get_attribute("data-theme") == "jade"
+    page.get_by_test_id("theme-toggle").click()
+    assert page.locator("html").get_attribute("data-theme") == "cranberry"
 
     page.get_by_role("button", name="折叠导航").click()
     assert page.evaluate("localStorage.getItem('tm2.sidebar.collapsed')") == "1"
@@ -45,7 +49,7 @@ def test_shell_sidebar_tree_and_theme_persist(server, page, runtime_errors) -> N
 
 
 def test_command_palette_search_drawer_and_escape(server, page, runtime_errors) -> None:
-    page.goto(server["base_url"] + "/board")
+    page.goto(server["base_url"] + "/gantt")
     page.locator(".app-main h1").wait_for()
 
     page.keyboard.press("Control+k")
@@ -84,7 +88,7 @@ def test_command_palette_search_drawer_and_escape(server, page, runtime_errors) 
 
 def test_drawer_stack_two_layers_go_back_and_esc(server, page, runtime_errors) -> None:
     base = server["base_url"]
-    page.goto(base + "/table?rec=task:1")
+    page.goto(base + "/gantt?rec=task:1")
     first = page.locator('[data-endpoint="task:1"]')
     first.wait_for()
     first.get_by_text("开发任务看板壳层").first.wait_for()
@@ -115,19 +119,20 @@ def test_drawer_stack_two_layers_go_back_and_esc(server, page, runtime_errors) -
 def test_routes_render_and_dev_components(server, page, runtime_errors) -> None:
     base = server["base_url"]
     routes = [
-        ("/board", "看板"),
-        ("/table", "表格"),
+        ("/board", "工作看板"),
         ("/gantt", "甘特"),
-        ("/graph", "关系图"),
-        ("/dashboard", "仪表盘"),
         ("/settings", "配置"),
-        ("/requirements", "需求池"),
+        ("/requirements", "需求管理"),
         ("/reports", "周报"),
         ("/dev/components", "基础组件七态"),
     ]
     for path, heading in routes:
         page.goto(base + path)
         page.locator("h1", has_text=heading).first.wait_for()
+        assert page.get_by_test_id("bootstrap-error").count() == 0
+    for path in ("/table", "/graph", "/dashboard"):
+        page.goto(base + path)
+        page.get_by_text("页面不存在").wait_for()
         assert page.get_by_test_id("bootstrap-error").count() == 0
     page.goto(base + "/")
     page.locator("section.gantt-wrap").wait_for()
@@ -137,7 +142,7 @@ def test_routes_render_and_dev_components(server, page, runtime_errors) -> None:
 
 
 def test_rich_text_lazy_chunk_and_editing(server, page, runtime_errors) -> None:
-    page.goto(server["base_url"] + "/table?rec=task:1")
+    page.goto(server["base_url"] + "/gantt?rec=task:1")
     first = page.locator('[data-endpoint="task:1"]')
     first.get_by_text("开发任务看板壳层").first.wait_for()
 

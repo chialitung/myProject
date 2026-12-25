@@ -114,12 +114,12 @@ onMounted(() => { void load(); });
 .panel-head { display: flex; align-items: center; gap: 12px; }
 .panel-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); }
 .dirty-tag { font-size: var(--fs-xs); color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; }
-.field-block { padding: 16px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+.field-block { padding: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
 .field-label { font-size: 14px; font-weight: 600; color: var(--text); }
-.field-textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; line-height: 1.5; resize: vertical; font-family: inherit; }
+.field-textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.5; resize: vertical; font-family: inherit; }
 .action-row { display: flex; align-items: center; gap: 10px; }
-.btn { height: 36px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; cursor: pointer; }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn { height: 36px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .notice-text { margin: 0; font-size: 13px; color: var(--primary); }
 .notice-text:empty { display: none; }

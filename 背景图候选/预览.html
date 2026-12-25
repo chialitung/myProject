@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首页背景候选预览 · 项目进展看板</title>
+<style>
+  :root{
+    --bg:#F2F4F5; --surface:#FFFFFF; --text:#20262B; --secondary:#505A62; --line:#DEE3E6;
+    --primary:#126F62; --ok:#187342; --warn:#935007; --danger:#BA3038; --info:#295F9F;
+    --glass-line:rgba(30,43,50,.11); --shadow-pop:0 12px 40px rgba(23,34,42,.12);
+    --bg-blur:1px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; line-height:1.6;
+  }
+  .page{max-width:1280px;margin:0 auto;padding:32px 24px 56px}
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:24px}
+  .page-head h1{margin:0 0 6px;font-size:22px;font-weight:600;letter-spacing:.01em}
+  .page-head p{margin:0;color:var(--secondary);font-size:13px;max-width:760px}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--secondary);font-size:12px;white-space:nowrap}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+  @media (max-width: 980px){ .layout{grid-template-columns:1fr} .page-head{flex-direction:column;align-items:flex-start} }
+
+  .thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  @media (max-width: 640px){ .thumbs{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  .thumb{
+    appearance:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px;cursor:pointer;
+    text-align:left;font:inherit;color:inherit;transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .thumb:hover{border-color:#b9c4c8}
+  .thumb[aria-pressed="true"]{border-color:var(--primary);box-shadow:0 0 0 2px rgba(18,111,98,.18)}
+  .thumb .pic{display:block;aspect-ratio:16/9;border-radius:8px;background-size:cover;background-position:center;border:1px solid rgba(30,43,50,.06)}
+  .thumb .cap{display:flex;align-items:center;gap:6px;padding:7px 2px 2px;font-size:12px;color:var(--secondary)}
+  .thumb .cap b{color:var(--text);font-weight:600}
+  .thumb .cap .no{font-variant-numeric:tabular-nums;color:var(--primary);font-weight:600}
+
+  .stage-wrap{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:0 4px 18px rgba(23,34,42,.05)}
+  .stage{
+    position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;container-type:inline-size;
+    background:#dfe4e6;isolation:isolate;
+  }
+  .stage .bg{
+    position:absolute;inset:-2.5%;background-size:cover;background-position:center;
+    filter:blur(var(--bg-blur));transform:scale(1.015);transition:filter .15s ease;z-index:0;
+  }
+  .stage .ui{position:absolute;inset:0;z-index:1;padding:2cqw;display:flex;flex-direction:column;gap:1.15cqw}
+  .stage.no-ui .ui{opacity:0;pointer-events:none}
+  .panel{
+    background:rgba(255,255,255,.78);border:1px solid var(--glass-line);border-radius:1.1cqw;
+    backdrop-filter:blur(28px) saturate(1.2);-webkit-backdrop-filter:blur(28px) saturate(1.2);
+    box-shadow:0 .5cqw 1.8cqw rgba(23,34,42,.08);
+  }
+  .topbar{display:flex;align-items:center;gap:1.2cqw;height:6cqw;padding:0 1.4cqw;background:rgba(255,255,255,.64);backdrop-filter:blur(30px) saturate(1.2);-webkit-backdrop-filter:blur(30px) saturate(1.2);flex:none}
+  .dot{width:1.5cqw;height:1.5cqw;border-radius:.45cqw;background:var(--primary);flex:none}
+  .brand{font-size:1.45cqw;font-weight:600;white-space:nowrap}
+  .nav{font-size:1.15cqw;color:var(--secondary);white-space:nowrap}
+  .nav.on{color:var(--primary);font-weight:600}
+  .grow{flex:1}
+  .pill{font-size:1.1cqw;color:var(--secondary);border:1px solid var(--line);border-radius:.8cqw;padding:.35cqw .9cqw;background:rgba(255,255,255,.55);white-space:nowrap}
+
+  .stats{display:flex;align-items:stretch;height:9cqw;padding:0 .4cqw;flex:none}
+  .stat{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 1.2cqw;border-right:1px solid var(--line);min-width:0}
+  .stat:last-child{border-right:0}
+  .stat span{font-size:1.1cqw;color:var(--secondary);white-space:nowrap}
+  .stat b{font-size:2.6cqw;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+  .stat b.ok{color:var(--ok)} .stat b.danger{color:var(--danger)} .stat b.warn{color:var(--warn)} .stat b.info{color:var(--info)}
+
+  .gantt{height:20.5cqw;padding:1.1cqw 1.4cqw;background:rgba(255,255,255,.85);backdrop-filter:blur(24px) saturate(1.2);-webkit-backdrop-filter:blur(24px) saturate(1.2);flex:none;overflow:hidden}
+  .gantt-head{display:flex;justify-content:space-between;font-size:1.1cqw;color:var(--secondary);padding-bottom:.6cqw;border-bottom:1px solid var(--line)}
+  .rows{display:flex;flex-direction:column;gap:.75cqw;padding-top:.85cqw}
+  .row{display:grid;grid-template-columns:16% 1fr;gap:1.2cqw;align-items:center}
+  .row .label{font-size:1.1cqw;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .track{position:relative;height:1.35cqw;border-radius:.4cqw;background:rgba(30,43,50,.05)}
+  .bar{position:absolute;top:0;height:100%;border-radius:.4cqw;color:#fff;font-size:.95cqw;line-height:1.35cqw;padding:0 .5cqw;white-space:nowrap;overflow:hidden;font-weight:600}
+
+  .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.15cqw;flex:1;min-height:0}
+  .col{padding:1.1cqw 1.3cqw;background:rgba(255,255,255,.82);overflow:hidden}
+  .col h4{margin:0 0 .7cqw;font-size:1.3cqw;font-weight:600}
+  .item{display:flex;align-items:center;gap:.7cqw;font-size:1.08cqw;color:var(--secondary);padding:.35cqw 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item i{width:.75cqw;height:.75cqw;border-radius:50%;flex:none;background:var(--primary)}
+  .item i.ok{background:var(--ok)} .item i.warn{background:var(--warn)} .item i.danger{background:var(--danger)} .item i.info{background:var(--info)}
+
+  .stage-foot{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:12px 4px 2px;color:var(--secondary);font-size:12px}
+  .stage-foot .legend{display:flex;align-items:center;gap:6px}
+
+  .meta{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;position:sticky;top:20px}
+  .meta .kicker{font-size:12px;color:var(--primary);font-weight:600;letter-spacing:.06em;margin-bottom:4px}
+  .meta h2{margin:0 0 8px;font-size:18px;font-weight:600;line-height:1.4}
+  .meta .desc{margin:0 0 14px;color:var(--secondary);font-size:13px}
+  .meta dl{margin:0 0 16px;padding:0;display:grid;gap:10px}
+  .meta dt{font-size:12px;color:var(--secondary);margin-bottom:2px}
+  .meta dd{margin:0;font-size:13px}
+  .meta .src a{color:var(--info);text-decoration:none;border-bottom:1px solid rgba(41,95,159,.25)}
+  .meta .src a:hover{border-bottom-color:var(--info)}
+  .controls{display:grid;gap:12px;padding:14px 0 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:16px}
+  .ctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text)}
+  .ctrl input[type=range]{flex:1;accent-color:var(--primary)}
+  .ctrl output{width:44px;text-align:right;font-variant-numeric:tabular-nums;color:var(--secondary);font-size:12px}
+  .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .switch input{accent-color:var(--primary);width:15px;height:15px}
+  .dl{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px 14px;border-radius:10px;background:var(--primary);color:#fff;text-decoration:none;font-size:13px;font-weight:600;transition:filter .15s}
+  .dl:hover{filter:brightness(1.08)}
+  .hint{margin:10px 0 0;font-size:12px;color:var(--secondary)}
+
+  .foot-note{margin-top:28px;padding:16px 20px;background:#fff;border:1px solid var(--line);border-radius:16px;color:var(--secondary);font-size:12.5px}
+  .foot-note b{color:var(--text)}
+  .foot-note ul{margin:8px 0 0;padding-left:18px}
+  .foot-note li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>首页背景候选预览</h1>
+      <p>4 张图库候选 + 1 张按 #D31145 定制的多向渐变背景，按 2.0 浅色主题与雾面默认参数模拟首页效果。点击缩略图切换，拖动滑块调整背景模糊，取消勾选面板可对比原图。</p>
+    </div>
+    <span class="badge">2560 × 1440 · JPG · 均小于 2 MB · 共 5 张</span>
+  </div>
+
+  <div class="thumbs" id="thumbs" role="group" aria-label="候选背景"></div>
+
+  <div class="layout">
+    <div>
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <div class="bg" id="bg"></div>
+          <div class="ui" aria-hidden="true">
+            <div class="panel topbar">
+              <span class="dot"></span>
+              <span class="brand">项目进展看板</span>
+              <span class="nav on">首页</span>
+              <span class="nav">工作区</span>
+              <span class="nav">看板</span>
+              <span class="nav">配置中心</span>
+              <span class="grow"></span>
+              <span class="pill">搜索</span>
+              <span class="pill">保存视图</span>
+              <span class="pill">同步</span>
+            </div>
+
+            <div class="panel stats">
+              <div class="stat"><span>进度</span><b>62%</b></div>
+              <div class="stat"><span>已完成</span><b class="ok">18</b></div>
+              <div class="stat"><span>逾期</span><b class="danger">3</b></div>
+              <div class="stat"><span>临期</span><b class="warn">5</b></div>
+              <div class="stat"><span>风险</span><b class="info">2</b></div>
+            </div>
+
+            <div class="panel gantt">
+              <div class="gantt-head"><span>模块 / 阶段</span><span>时间轴</span></div>
+              <div class="rows">
+                <div class="row">
+                  <span class="label">需求与规划</span>
+                  <div class="track">
+                    <div class="bar" style="left:0;width:22%;background:#356BB1">产品</div>
+                    <div class="bar" style="left:18%;width:14%;background:#7855AE">设计</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="label">方案与开发</span>
+                  <div class="track">
+                    <div class="bar" style="left:26%;width:16%;background:#AE4678">FS</div>
+                    <div class="bar" style="left:38%;width:34%;background:#10796B">开发</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="label">验证与发布</span>
+                  <div class="track">
+                    <div class="bar" style="left:60%;width:16%;background:#A36117">测试</div>
+                    <div class="bar" style="left:72%;width:12%;background:#B64349">验收</div>
+                    <div class="bar" style="left:82%;width:14%;background:#34804E">上线</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="label">数据迁移</span>
+                  <div class="track">
+                    <div class="bar" style="left:30%;width:26%;background:#10796B">开发</div>
+                    <div class="bar" style="left:54%;width:20%;background:#A36117">测试</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cols">
+              <div class="panel col">
+                <h4>下周关键工作</h4>
+                <div class="item"><i></i>确认验收范围与排期</div>
+                <div class="item"><i></i>完成迁移脚本评审</div>
+                <div class="item"><i></i>准备上线检查清单</div>
+              </div>
+              <div class="panel col">
+                <h4>风险</h4>
+                <div class="item"><i class="danger"></i>测试环境数据量不足</div>
+                <div class="item"><i class="warn"></i>接口联调晚于计划</div>
+                <div class="item"><i class="info"></i>关键人员假期冲突</div>
+              </div>
+              <div class="panel col">
+                <h4>汇报 / 沟通 / 决策</h4>
+                <div class="item"><i class="ok"></i>周三项目周会已确认</div>
+                <div class="item"><i class="ok"></i>范围变更已归档</div>
+                <div class="item"><i class="warn"></i>待确认上线窗口</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="stage-foot">
+          <span id="footInfo">背景模糊 1 px · 面板不透明度 64%–85% · 面板模糊 24–30 px</span>
+          <span class="legend"><span class="dot" style="width:10px;height:10px;border-radius:3px;display:inline-block;background:var(--primary)"></span>主色 #126F62 · 浅色画布 #F2F4F5</span>
+        </div>
+      </div>
+    </div>
+
+    <aside class="meta" aria-live="polite">
+      <div class="kicker" id="mKicker">候选 01</div>
+      <h2 id="mTitle"></h2>
+      <p class="desc" id="mDesc"></p>
+      <dl>
+        <div><dt>几何与色彩</dt><dd id="mGeo"></dd></div>
+        <div><dt>放在看板里的表现</dt><dd id="mFit"></dd></div>
+        <div><dt>建议设置</dt><dd id="mTip"></dd></div>
+        <div class="src"><dt>来源与许可</dt><dd id="mSrc"></dd></div>
+      </dl>
+      <div class="controls">
+        <div class="ctrl">
+          <label for="blur">背景模糊</label>
+          <input id="blur" type="range" min="0" max="16" step="1" value="1">
+          <output id="blurOut" for="blur">1 px</output>
+        </div>
+        <label class="switch"><input id="showUi" type="checkbox" checked>显示看板面板（取消勾选看原图）</label>
+      </div>
+      <a class="dl" id="dlLink" href="#" download>下载 2560 × 1440 JPG</a>
+      <p class="hint">上传路径：配置中心 → 外观与偏好 → 首页背景 → 自定义图片（仅保存在本地浏览器）。</p>
+    </aside>
+  </div>
+
+  <div class="foot-note">
+    <b>怎么选</b>
+    <ul>
+      <li><b>想要安静、留白多、文字最清楚</b>：选 02 雾蓝几何台阶，几何体集中在底部，上方留给统计与甘特图。</li>
+      <li><b>想要柔和、有温度又不抢主色</b>：选 01 柔光叠片，暖桃与蓝灰低对比叠加，和墨绿主色不冲突。</li>
+      <li><b>想稍微活泼一点</b>：选 03 暖金斜向叠框，右侧大面积浅灰白承接主要内容，暖色只在左上角出现。</li>
+      <li><b>偏工程 / 图纸气质</b>：选 04 白底弧面网格，但黑线对比高，需要把背景模糊调到 4–8 px 再试。</li>
+      <li><b>想要品牌感更强的莓红渐变</b>：选 05 定制款，底色 #D31145 向右上与左下渐白；SVG 源文件可直接改元素与配色。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  const items = [
+    {
+      no: '01', file: '01-柔光叠片.jpg', title: '柔光叠片',
+      desc: '暖桃与雾蓝的半透明方形层层叠加，像几张描图纸交错压在一起，边界清晰但对比很低。',
+      geo: '矩形叠片，大小错落；暖桃、浅灰、雾蓝三色过渡，右下角有一块较深的蓝灰斜切。',
+      fit: '整体亮度高、色块柔和，雾面面板压上去后只透出淡淡的暖冷变化，不会干扰正文和进度条。',
+      tip: '背景模糊 1–2 px；面板保持默认不透明度即可。',
+      src: 'Pexels · Edward Jenner · 免费商用，无需署名',
+      page: 'https://www.pexels.com/photo/multiple-overlay-patterns-of-pastel-colored-design-4252672/'
+    },
+    {
+      no: '02', file: '02-雾蓝几何台阶.jpg', title: '雾蓝几何台阶',
+      desc: '雾蓝白的三维台阶上停着两颗小球，几何体集中在画面下半部，上半部留出大面积空白。',
+      geo: '长方体台阶 + 球体，三种尺度；冷调灰蓝，阴影柔和，几乎没有高饱和色。',
+      fit: '四张里最安静的一张。顶部工具栏和统计指标落在留白区，甘特图与三栏压在台阶上，层次自然，文字可读性最好。',
+      tip: '背景模糊 0–1 px（想让台阶更利落可设为 0）；与墨绿主色同属冷色，搭配最稳。',
+      src: 'Pexels · IP Creative · 免费商用，无需署名',
+      page: 'https://www.pexels.com/photo/podium-simple-shape-16149990/'
+    },
+    {
+      no: '03', file: '03-暖金斜向叠框.jpg', title: '暖金斜向叠框',
+      desc: '珊瑚橙、暖金与浅灰的透明方框沿对角线层层错位，像一组慢速移动的取景框。',
+      geo: '斜向矩形框与平行线，节奏感强；暖色集中在左上，右侧与下方大面积浅灰白。',
+      fit: '动感最强的一张，但主要卡片区域落在浅色一侧，面板叠上去后仍然清爽；左上暖色会让页面显得更有精神。',
+      tip: '背景模糊 2–4 px 可弱化斜线；若觉得暖色偏重，把顶部工具栏不透明度提到 72% 左右。',
+      src: 'Pexels · Edward Jenner · 免费商用，无需署名',
+      page: 'https://www.pexels.com/photo/full-frame-blurry-pattern-4253270/'
+    },
+    {
+      no: '04', file: '04-白底弧面网格.jpg', title: '白底弧面网格',
+      desc: '白色弧面上的黑色三角网格，线条随曲面弯曲收拢，像建筑表皮的结构图。',
+      geo: '弧面 + 三角网格线；黑白灰单色，线条粗细随透视变化，右下角有柔和灰面。',
+      fit: '几何感和工程气质最强，但黑线对比高、密度大，直接铺底会与文字争夺注意力，需要靠模糊或更高的面板不透明度压住。',
+      tip: '背景模糊 4–8 px，或把面板不透明度整体提高约 8%–10%；适合想尝试更硬朗风格时对比。',
+      src: 'Pexels · Adrien Olichon · 免费商用，无需署名',
+      page: 'https://www.pexels.com/photo/photo-of-triangle-shape-digital-wallpaper-3137073/'
+    },
+    {
+      no: '05', file: '05-D31145-多向渐变.jpg', title: '莓红多向渐变（定制）',
+      desc: '以 #D31145 为底色，向右上、左下与对角线方向渐白，点缀同心圆环、里程碑折线、点阵、玻璃方块与加号。',
+      geo: '径向 + 对角线性多层渐变；圆环、圆角方块、细线节点、点阵与加号，全部低透明度，不抢内容。',
+      fit: '莓红集中在左侧与右下，右上和左下留出白色与浅粉区域。首页面板叠上去会染上一层淡淡的莓红，比前四张更有品牌感，也更需要留意正文对比度。',
+      tip: '背景模糊 1–2 px；若觉得颜色偏重，把工具栏、统计指标的不透明度各提高约 6%–8%。',
+      src: '本项目定制 · SVG 矢量绘制，可自由改色改元素',
+      page: '定制-D31145.svg', linkLabel: '查看 SVG 源文件'
+    }
+  ];
+
+  const thumbs = document.getElementById('thumbs');
+  const stage = document.getElementById('stage');
+  const bg = document.getElementById('bg');
+  const blur = document.getElementById('blur');
+  const blurOut = document.getElementById('blurOut');
+  const showUi = document.getElementById('showUi');
+  const dlLink = document.getElementById('dlLink');
+  let current = 0;
+
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'thumb';
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.innerHTML = '<span class="pic" style="background-image:url(\'' + encodeURI(it.file) + '\')"></span>' +
+      '<span class="cap"><span class="no">' + it.no + '</span><b>' + it.title + '</b></span>';
+    b.addEventListener('click', () => select(i));
+    thumbs.appendChild(b);
+  });
+
+  function select(i) {
+    current = i;
+    const it = items[i];
+    [...thumbs.children].forEach((el, idx) => el.setAttribute('aria-pressed', idx === i ? 'true' : 'false'));
+    bg.style.backgroundImage = 'url("' + encodeURI(it.file) + '")';
+    document.getElementById('mKicker').textContent = '候选 ' + it.no;
+    document.getElementById('mTitle').textContent = it.title;
+    document.getElementById('mDesc').textContent = it.desc;
+    document.getElementById('mGeo').textContent = it.geo;
+    document.getElementById('mFit').textContent = it.fit;
+    document.getElementById('mTip').textContent = it.tip;
+    document.getElementById('mSrc').innerHTML = it.src + ' · <a href="' + it.page + '" target="_blank" rel="noopener">' + (it.linkLabel || '原图页面') + '</a>';
+    dlLink.href = encodeURI(it.file);
+    dlLink.setAttribute('download', it.file);
+  }
+
+  blur.addEventListener('input', () => {
+    document.documentElement.style.setProperty('--bg-blur', blur.value + 'px');
+    blurOut.textContent = blur.value + ' px';
+    updateFoot();
+  });
+
+  showUi.addEventListener('change', () => {
+    stage.classList.toggle('no-ui', !showUi.checked);
+    updateFoot();
+  });
+
+  function updateFoot() {
+    const base = '面板不透明度 64%–85% · 面板模糊 24–30 px';
+    document.getElementById('footInfo').textContent = showUi.checked
+      ? '背景模糊 ' + blur.value + ' px · ' + base
+      : '仅显示原图（背景模糊 ' + blur.value + ' px）';
+  }
+
+  const initial = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || items.length) - 1, 0), items.length - 1);
+  select(initial);
+  updateFoot();
+  window.addEventListener('hashchange', () => {
+    const i = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || items.length) - 1, 0), items.length - 1);
+    select(i);
+  });
+</script>
+</body>
+</html>

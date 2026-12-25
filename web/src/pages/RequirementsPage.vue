@@ -5,21 +5,29 @@ import { ApiError } from '../api/client';
 import { freshWorkspaceRevision } from '../api/ai';
 import { deleteRequirement, fetchRequirements, saveRequirement } from '../api/requirements';
 import type { RequirementItem, RequirementLink } from '../api/requirements';
+import { fetchFutureModules } from '../api/futureModules';
+import type { FutureModule } from '../api/futureModules';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useHomeBoardStore } from '../stores/homeBoard';
 import { UiButton, UiDialog } from '../components/ui';
+import ModuleSelect from '../components/requirements/ModuleSelect.vue';
 import ReqTable from '../components/requirements/ReqTable.vue';
 import V1MdField from '../features/home-v1/V1MdField.vue';
 import FieldAiReviewDialog from '../features/ai/FieldAiReviewDialog.vue';
+import MaterialSourcePanel from '../features/ai/MaterialSourcePanel.vue';
 import { useFieldAiReview } from '../features/ai/useFieldAiReview';
 import { mdBlock } from '../features/home-v1/v1Utils';
 import {
   REQ_LINK_TYPE_LABELS,
   REQ_STATUS_LABELS,
   applyRequirementStatusChange,
+  buildRequesterOptions,
   buildRequirementSavePayload,
   generateRequirementId,
+  readLastCreatedModuleId,
   requirementFieldRules,
+  resolveNewRequirementModuleId,
+  writeLastCreatedModuleId,
   todayIso,
   validateRequirementForm,
 } from '../features/requirements/requirementLogic';
@@ -31,12 +39,14 @@ const workspace = useWorkspaceStore();
 const homeBoard = useHomeBoardStore();
 
 const items = ref<RequirementItem[]>([]);
+const futureModules = ref<FutureModule[]>([]);
 const allLinks = ref<RequirementLink[]>([]);
 const linksDraft = ref<RequirementLink[]>([]);
 const progress = ref<Array<{ id: string; date: string; body: string }>>([]);
 const selectedId = ref('');
 const isCreate = ref(false);
 const drawerOpen = ref(false);
+const sourceBlockOpen = ref(false);
 const loading = ref(true);
 const saving = ref(false);
 
@@ -103,14 +113,19 @@ function statusLabel(s: string): string {
   return REQ_STATUS_LABELS[s] || s || '待评估';
 }
 
+const activeFutureModules = computed(() => futureModules.value.filter((m) => !m.deleted));
+
 function moduleName(id?: number | null): string {
   if (id == null) return '未指定';
-  return modules.value.find((m) => Number(m.id) === Number(id))?.name || `模块 ${id}`;
+  return modules.value.find((m) => Number(m.id) === Number(id))?.name
+    || futureModules.value.find((m) => m.id === Number(id))?.name
+    || `模块 ${id}`;
 }
 
 const personOptions = computed(() =>
   [...new Set(items.value.map((it) => (it.requester || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')),
 );
+const requesterOptions = computed(() => buildRequesterOptions(workspace.stakeholders, personOptions.value));
 const versionOptions = computed(() =>
   [...new Set(items.value.map((it) => (it.version || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-CN')),
 );
@@ -149,7 +164,7 @@ const groupedRows = computed(() => {
 });
 
 const emptyText = computed(() => {
-  if (!modules.value.length) return '请先在项目看板的「管理模块」中创建模块。';
+  if (!modules.value.length && !activeFutureModules.value.length) return '请先在项目看板的「管理模块」中创建模块。';
   return items.value.length ? '没有匹配的需求，请调整筛选条件。' : '暂无需求，点击「新增需求」记录第一条需求。';
 });
 
@@ -204,6 +219,8 @@ function assignFormFromItem(it: RequirementItem) {
   form.reason = it.reason || '';
   form.module_id = Number(it.module_id);
   progress.value = Array.isArray(it.progress) ? it.progress.map((p) => ({ ...p })) : [];
+  editingProgressId.value = null;
+  progressEditError.value = '';
   linksDraft.value = allLinks.value.map((l) => ({ ...l }));
   resetLinkDraftState();
 }
@@ -231,6 +248,7 @@ function selectRequirement(it: RequirementItem) {
   noticeMsg.value = '';
   selectedId.value = it.id;
   isCreate.value = false;
+  sourceBlockOpen.value = false;
   assignFormFromItem(it);
   drawerOpen.value = true;
 }
@@ -238,6 +256,7 @@ function selectRequirement(it: RequirementItem) {
 function startCreate() {
   clearErrors();
   noticeMsg.value = '';
+  sourceBlockOpen.value = false;
   isCreate.value = true;
   selectedId.value = '';
   Object.assign(form, {
@@ -249,7 +268,7 @@ function startCreate() {
     status: 'review',
     version: '',
     reason: '',
-    module_id: modules.value[0]?.id ?? null,
+    module_id: resolveNewRequirementModuleId(readLastCreatedModuleId(), modules.value, futureModules.value),
   });
   progress.value = [];
   linksDraft.value = allLinks.value.map((l) => ({ ...l }));
@@ -340,7 +359,7 @@ function downloadSelected() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `需求池-${todayIso()}.csv`;
+  a.download = `需求管理-${todayIso()}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -444,6 +463,102 @@ function addProgressLocal() {
   progressBody.value = '';
 }
 
+const progressSaving = ref(false);
+const editingProgressId = ref<string | null>(null);
+const editProgressDate = ref('');
+const editProgressBody = ref('');
+const progressEditError = ref('');
+const progressDeleteOpen = ref(false);
+const progressDeleteTargetId = ref('');
+const progressDeleteError = ref('');
+
+const savedProgressIds = computed(() => {
+  const cur = items.value.find((it) => it.id === selectedId.value);
+  return new Set((cur?.progress ?? []).map((p) => p.id));
+});
+
+function startEditProgress(p: { id: string; date: string; body: string }) {
+  if (progressSaving.value) return;
+  editingProgressId.value = p.id;
+  editProgressDate.value = p.date;
+  editProgressBody.value = p.body;
+  progressEditError.value = '';
+}
+
+function cancelEditProgress() {
+  editingProgressId.value = null;
+  progressEditError.value = '';
+}
+
+async function persistProgress(nextList: Array<{ id: string; date: string; body: string }>): Promise<string> {
+  progressSaving.value = true;
+  try {
+    const currentRev = await freshWorkspaceRevision();
+    const pool = await fetchRequirements();
+    const res = await saveRequirement(
+      { id: form.id, progress: nextList },
+      pool.data.links ?? allLinks.value,
+      false,
+      currentRev,
+    );
+    progress.value = (res.data.item.progress ?? []).map((p) => ({ ...p }));
+    upsertItem(res.data.item);
+    return '';
+  } catch (err) {
+    return err instanceof Error ? err.message : '进展保存失败，请重试';
+  } finally {
+    progressSaving.value = false;
+  }
+}
+
+async function confirmEditProgress() {
+  const id = editingProgressId.value;
+  if (!id || progressSaving.value) return;
+  const body = editProgressBody.value.trim();
+  const date = editProgressDate.value;
+  if (!body || !date) {
+    progressEditError.value = !body ? '进展内容不能为空' : '请填写进展日期';
+    return;
+  }
+  progressEditError.value = '';
+  const next = progress.value.map((p) => (p.id === id ? { ...p, date, body } : p));
+  if (isCreate.value || !savedProgressIds.value.has(id)) {
+    progress.value = next;
+    editingProgressId.value = null;
+    return;
+  }
+  const errMsg = await persistProgress(next);
+  if (errMsg) progressEditError.value = errMsg;
+  else editingProgressId.value = null;
+}
+
+function openDeleteProgress(id: string) {
+  if (id === 'initial' || progressSaving.value) return;
+  progressDeleteTargetId.value = id;
+  progressDeleteError.value = '';
+  progressDeleteOpen.value = true;
+}
+
+async function confirmDeleteProgress() {
+  if (progressSaving.value) return;
+  const id = progressDeleteTargetId.value;
+  if (!id || id === 'initial') return;
+  const next = progress.value.filter((p) => p.id !== id);
+  if (isCreate.value || !savedProgressIds.value.has(id)) {
+    progress.value = next;
+    progressDeleteOpen.value = false;
+    return;
+  }
+  const errMsg = await persistProgress(next);
+  if (errMsg) {
+    progressDeleteError.value = errMsg;
+  } else {
+    if (editingProgressId.value === id) cancelEditProgress();
+    progressDeleteOpen.value = false;
+    progressDeleteTargetId.value = '';
+  }
+}
+
 function openReqAi(which: 'title' | 'description' | 'progress') {
   const labelMap = { title: '需求标题', description: '最新需求描述', progress: '新增进展内容' };
   const label = labelMap[which];
@@ -521,6 +636,15 @@ async function loadAll() {
   }
 }
 
+async function loadFutureModules() {
+  try {
+    const res = await fetchFutureModules();
+    futureModules.value = res.data.items ?? [];
+  } catch (err) {
+    console.warn('未来模块加载失败', err);
+  }
+}
+
 function removeLink(edge: RequirementLink) {
   const peerId = linkPeerId(edge);
   linksDraft.value = linksDraft.value.filter((l) => !(l.from === edge.from && l.to === edge.to && l.type === edge.type));
@@ -539,6 +663,7 @@ function upsertItem(item: RequirementItem) {
 
 async function onSave() {
   if (saving.value) return;
+  const wasCreate = isCreate.value;
   clearErrors();
   noticeMsg.value = '';
   const localErrors = validateRequirementForm(form);
@@ -546,6 +671,20 @@ async function onSave() {
     Object.assign(fieldErrors, localErrors);
     bannerError.value = Object.values(localErrors).join('；');
     return;
+  }
+  if (progressBody.value.trim() && !progressDate.value) {
+    bannerError.value = '请填写进展日期';
+    return;
+  }
+  addProgressLocal();
+  if (editingProgressId.value) {
+    const editBody = editProgressBody.value.trim();
+    if (!editBody || !editProgressDate.value) {
+      bannerError.value = '编辑进展时，日期和内容不能为空';
+      return;
+    }
+    progress.value = progress.value.map((p) => (p.id === editingProgressId.value ? { ...p, date: editProgressDate.value, body: editBody } : p));
+    editingProgressId.value = null;
   }
   saving.value = true;
   try {
@@ -608,7 +747,10 @@ async function onSave() {
     selectedId.value = res.data.item.id;
     isCreate.value = false;
     assignFormFromItem(res.data.item);
-    noticeMsg.value = '需求已保存';
+    if (wasCreate) {
+      writeLastCreatedModuleId(Number(res.data.item.module_id));
+    }
+    closeDrawer();
   } catch (err) {
     if (err instanceof ApiError) {
       bannerError.value = err.message;
@@ -653,7 +795,7 @@ async function onConfirmDelete() {
 }
 
 onMounted(async () => {
-  document.title = '需求池 · 项目进展看板';
+  document.title = '需求管理 · 项目进展看板';
   window.addEventListener('keydown', onKeydownWindow);
   void homeBoard.load().catch(() => {});
   if (!workspace.modules.length) {
@@ -661,7 +803,7 @@ onMounted(async () => {
     const res = await apiClient.bootstrap();
     workspace.applyBootstrap(res.data, res.revision ?? undefined);
   }
-  await loadAll();
+  await Promise.all([loadAll(), loadFutureModules()]);
   if (drawerOpen.value && isCreate.value && !form.module_id && modules.value.length) {
     form.module_id = Number(modules.value[0].id);
   }
@@ -684,7 +826,7 @@ onBeforeUnmount(() => {
         <span id="sync" role="status">{{ syncText }}</span>
       </header>
       <div class="heading">
-        <h1>需求池</h1>
+        <h1>需求管理</h1>
         <span id="count">{{ sortedItems.length }} 条</span>
         <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
         <RouterLink class="btn req-ai-link" to="/ai/material">AI资料录入</RouterLink>
@@ -704,7 +846,12 @@ onBeforeUnmount(() => {
           <input id="search" v-model="searchQuery" type="search" placeholder="搜索需求标题或描述" aria-label="搜索需求" data-testid="req-search">
           <select id="module" v-model="filterModule" aria-label="筛选模块" data-testid="req-filter-module">
             <option value="">全部模块</option>
-            <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+            <optgroup label="正式模块">
+              <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+            </optgroup>
+            <optgroup label="未来模块">
+              <option v-for="m in activeFutureModules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+            </optgroup>
           </select>
           <select v-model="filterPerson" aria-label="筛选提出人">
             <option value="">全部提出人</option>
@@ -776,12 +923,18 @@ onBeforeUnmount(() => {
             <input id="title" v-model="form.title" placeholder="输入功能名称" required autofocus data-testid="req-title">
           </div>
           <div class="pair">
-            <label>所属模块
-              <select v-model.number="form.module_id" required data-testid="req-module">
-                <option :value="null">请选择模块</option>
-                <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
-              </select>
-            </label>
+            <div class="req-module-field">
+              <label for="req-module-select">所属模块</label>
+              <ModuleSelect
+                id="req-module-select"
+                v-model="form.module_id"
+                :formal-modules="modules"
+                :future-modules="futureModules"
+                :model-label="form.module_id != null ? moduleName(form.module_id) : ''"
+                :testid="'req-module'"
+                @changed="loadFutureModules"
+              />
+            </div>
             <label>需求状态
               <select :value="form.status" data-testid="req-status" @change="onStatusChange(($event.target as HTMLSelectElement).value)">
                 <option value="review">待评估</option>
@@ -790,7 +943,12 @@ onBeforeUnmount(() => {
                 <option value="discarded">已废弃</option>
               </select>
             </label>
-            <label>提出人<input v-model="form.requester" list="req-people" placeholder="姓名" required data-testid="req-requester"></label><datalist id="req-people"><option v-for="p in personOptions" :key="p" :value="p"></option></datalist>
+            <label>提出人
+              <select v-model="form.requester" required data-testid="req-requester">
+                <option value="">请选择干系人</option>
+                <option v-for="p in requesterOptions" :key="p" :value="p">{{ p }}</option>
+              </select>
+            </label>
             <label>提出日期<input type="date" v-model="form.proposed_at" data-testid="req-proposed-at"></label>
           </div>
           <label v-if="rules.showVersion">目标版本<input v-model="form.version" placeholder="版本号或名称" data-testid="req-version"></label>
@@ -814,12 +972,31 @@ onBeforeUnmount(() => {
           <section id="history">
             <div class="section"><h3>需求进展</h3><span id="range">{{ progress.length }} 条</span></div>
             <div id="entries">
-              <article v-for="p in progress" :key="p.id" class="progress-entry-card">
-                <div class="row">
-                  <strong>{{ p.date }}</strong>
-                  <span v-if="isCreate" class="req-pending-tag">待保存</span>
+              <article v-for="p in progress" :key="p.id" class="progress-entry-card" :data-progress-id="p.id">
+                <div class="row req-progress-card-head">
+                  <div class="req-progress-meta">
+                    <strong>{{ p.date }}</strong>
+                    <span v-if="isCreate || !savedProgressIds.has(p.id)" class="req-pending-tag">待保存</span>
+                  </div>
+                  <div v-if="editingProgressId !== p.id" class="req-progress-actions">
+                    <button type="button" class="req-progress-icon-btn" aria-label="编辑进展" title="编辑进展" data-testid="req-progress-edit" :disabled="progressSaving" @click="startEditProgress(p)">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                    <button v-if="p.id !== 'initial'" type="button" class="req-progress-icon-btn req-progress-delete-btn" aria-label="删除进展" title="删除进展" data-testid="req-progress-delete" :disabled="progressSaving" @click="openDeleteProgress(p.id)">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                  </div>
                 </div>
-                <div class="md-content" v-html="mdBlock(p.body, homeBoard.mentionNames)"></div>
+                <template v-if="editingProgressId === p.id">
+                  <input v-model="editProgressDate" type="date" aria-label="进展日期" class="req-progress-date req-progress-edit-date">
+                  <V1MdField :id="`req-progress-edit-body-${p.id}`" label="进展内容" v-model="editProgressBody" :rows="3" placeholder="记录最新进展、反馈或决定" />
+                  <div v-if="progressEditError" class="req-progress-error" role="alert" data-testid="req-progress-edit-error">{{ progressEditError }}</div>
+                  <div class="req-progress-edit-actions">
+                    <button type="button" class="btn primary" data-testid="req-progress-edit-save" :disabled="progressSaving || !editProgressBody.trim() || !editProgressDate" @click="confirmEditProgress">{{ progressSaving ? '保存中…' : '保存进展' }}</button>
+                    <button type="button" class="btn" data-testid="req-progress-edit-cancel" :disabled="progressSaving" @click="cancelEditProgress">取消</button>
+                  </div>
+                </template>
+                <div v-else class="md-content" v-html="mdBlock(p.body, homeBoard.mentionNames)"></div>
               </article>
             </div>
             <div class="req-progress-add-box">
@@ -853,7 +1030,12 @@ onBeforeUnmount(() => {
               <input v-model="reqLinkQuery" type="search" placeholder="搜索已有需求的标题或描述" aria-label="搜索关联需求" data-testid="req-link-search">
               <select v-model="reqLinkModule" aria-label="关联模块筛选" data-testid="req-link-module">
                 <option value="">全部模块</option>
-                <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+                <optgroup label="正式模块">
+                  <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+                </optgroup>
+                <optgroup label="未来模块">
+                  <option v-for="m in activeFutureModules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+                </optgroup>
               </select>
             </div>
             <div class="req-link-check-list">
@@ -870,6 +1052,16 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
+        <details
+          v-if="!isCreate && form.id"
+          :key="`req-source-${form.id}`"
+          class="req-source-details"
+          data-testid="req-source-details"
+          @toggle="sourceBlockOpen = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary>材料来源</summary>
+          <MaterialSourcePanel v-if="sourceBlockOpen" target-kind="requirement" :target-id="form.id" />
+        </details>
         <div v-if="bannerError" id="editError" class="error" data-testid="req-error" role="alert">
           {{ bannerError }}
           <button v-if="lastWas412" type="button" class="link" data-testid="req-reload-btn" @click="onReloadAfterConflict">刷新重载</button>
@@ -881,6 +1073,15 @@ onBeforeUnmount(() => {
         </footer>
       </form>
     </div>
+
+    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" width="420px">
+      <p class="env-confirm-text">确认删除这条进展？删除后不可直接恢复。</p>
+      <p v-if="progressDeleteError" class="req-progress-error" role="alert" data-testid="req-progress-delete-error">{{ progressDeleteError }}</p>
+      <template #footer>
+        <UiButton size="sm" variant="secondary" :disabled="progressSaving" @click="progressDeleteOpen = false">取消</UiButton>
+        <UiButton size="sm" variant="danger" :loading="progressSaving" data-testid="req-progress-delete-confirm" @click="confirmDeleteProgress">确认删除</UiButton>
+      </template>
+    </UiDialog>
 
     <UiDialog v-model:open="deleteOpen" title="删除需求" width="420px">
       <p class="env-confirm-text">确认删除需求「{{ form.title }}」？删除后不可直接恢复。</p>
@@ -894,12 +1095,18 @@ onBeforeUnmount(() => {
       <div class="req-link-child-dialog">
         <label>需求标题<input v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title"></label>
         <div class="req-child-pair">
-          <label>所属模块
-            <select v-model.number="childForm.module_id" data-testid="req-new-link-module">
-              <option :value="null">请选择模块</option>
-              <option v-for="m in modules" :key="m.id" :value="m.id">{{ m.name }}</option>
-            </select>
-          </label>
+          <div class="req-module-field">
+            <label for="req-new-link-module-select">所属模块</label>
+            <ModuleSelect
+              id="req-new-link-module-select"
+              v-model="childForm.module_id"
+              :formal-modules="modules"
+              :future-modules="futureModules"
+              :model-label="childForm.module_id != null ? moduleName(childForm.module_id) : ''"
+              :testid="'req-new-link-module'"
+              @changed="loadFutureModules"
+            />
+          </div>
           <label>提出人<input v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester"></label>
           <label>提出日期<input type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date"></label>
           <label>关系
@@ -930,9 +1137,25 @@ onBeforeUnmount(() => {
 .req-v1-page .heading .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .req-v1-page .req-saved-notice {
   margin: 10px 0 4px; padding: 7px 10px; border-radius: 6px;
-  background: #e0f6ec; color: #09634b; font-size: 13px;
+  background: var(--ok-soft); color: var(--ok); font-size: 13px;
 }
 .req-v1-page .progress-entry-card .md-content { margin: 6px 0 0; color: var(--text); font-size: 13px; }
+.req-v1-page .req-progress-card-head { justify-content: space-between; flex-wrap: nowrap; }
+.req-v1-page .req-progress-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.req-v1-page .req-progress-meta .req-pending-tag { margin-left: 0; }
+.req-v1-page .req-progress-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.req-v1-page .row .req-progress-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+  cursor: pointer; text-decoration: none; font-weight: 400;
+}
+.req-v1-page .row .req-progress-icon-btn:hover { color: var(--primary); text-decoration: none; }
+.req-v1-page .row .req-progress-icon-btn.req-progress-delete-btn:hover { color: var(--danger); text-decoration: none; }
+.req-v1-page .row .req-progress-icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.req-v1-page .row .req-progress-icon-btn:disabled { opacity: 0.5; cursor: default; }
+.req-v1-page .req-progress-edit-date { width: 160px; margin-top: 4px; }
+.req-v1-page .req-progress-edit-actions { display: flex; gap: 8px; margin-top: 10px; }
+.req-v1-page .req-progress-error { margin: 6px 0 0; color: var(--danger); font-size: 13px; }
 .req-v1-page .progress-entry-card .md-content p { color: var(--text); font-size: 13px; }
 .req-v1-page .req-progress-add-box { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; }
 .req-v1-page .req-progress-add-box label { margin-top: 0; }
@@ -948,16 +1171,20 @@ onBeforeUnmount(() => {
 .req-v1-page .req-pick-title { font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
 .req-v1-page .req-pick-meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .req-v1-page .req-link-picker-foot { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px; }
-.req-v1-page .req-pending-tag, .req-v1-page .req-linked-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #fff2dc; color: #8b4b0d; }
-.req-v1-page .req-linked-tag { background: #e0f6ec; color: #09634b; }
+.req-v1-page .req-pending-tag, .req-v1-page .req-linked-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--warn-soft); color: var(--warn); }
+.req-v1-page .req-linked-tag { background: var(--ok-soft); color: var(--ok); }
 .req-link-child-dialog { display: flex; flex-direction: column; gap: 12px; }
 .req-link-child-dialog label { display: block; margin: 0; font-size: 13px; font-weight: 550; color: var(--theme-body-text); }
 .req-link-child-dialog label input, .req-link-child-dialog label select {
   display: block; width: 100%; margin-top: 5px; padding: 8px 10px;
-  border: 1px solid var(--theme-control); border-radius: 8px;
+  border: 1px solid var(--theme-control); border-radius: var(--radius-sm);
   background: var(--theme-paper); color: var(--theme-body-text); font: inherit;
 }
 .req-link-child-dialog .req-child-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.req-v1-page .pair > .req-module-field { margin-top: 14px; min-width: 0; }
+.req-v1-page .req-module-field { min-width: 0; }
+.req-v1-page .req-module-field > label { display: block; margin: 0; font-weight: 550; }
+.req-v1-page .req-module-field .module-select-trigger { margin-top: 5px; }
 .req-link-child-error { color: #ae3332; font-size: 13px; }
 .req-v1-page .link-desc { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; }
 .req-v1-page .req-remove-link { flex: none; }
@@ -970,8 +1197,11 @@ onBeforeUnmount(() => {
 .req-v1-page .req-title-field input {
   display: block; width: 100%; min-width: 0; margin-top: 5px;
   border: 1px solid var(--theme-control); background: var(--card); padding: 8px 10px;
-  border-radius: 8px; font: inherit; font-weight: 400; line-height: 1.5; color: var(--text); box-sizing: border-box;
+  border-radius: var(--radius-sm); font: inherit; font-weight: 400; line-height: 1.5; color: var(--text); box-sizing: border-box;
 }
+.req-v1-page .req-source-details { margin: 12px 0; }
+.req-v1-page .req-source-details summary { font-weight: 600; cursor: pointer; padding: 4px 0; }
+.req-v1-page .req-source-details summary:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; border-radius: var(--radius-sm); }
 .req-v1-page .req-title-field button.ai-restore-btn {
   min-width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px;
   background: transparent; color: var(--primary); cursor: pointer; font-size: 15px; line-height: 1;

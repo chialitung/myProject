@@ -1,4 +1,4 @@
-/* Minimal integration fixes only. The four v1 files stay byte-for-byte identical to 1.0. */
+/* Full-width view integration. */
 #workspace textarea.rich-input {
   min-height: calc(var(--editor-rows, 5) * 1.55em + 18px);
   border-color: var(--theme-control, #a8c7c7);
@@ -28,6 +28,11 @@ body:not(.v1-home-body) h3 { font-size: 15px; }
 
 /* Ensure v1 native dialogs stay above non-top-layer workspace overlays and M5 toast. */
 .board-dialog { z-index: var(--theme-z-dialog); }
+
+/* 抽屉锁定背景滚动时，保留首页滚动条占用的宽度。 */
+html:has(> body.v1-home-page) {
+  scrollbar-gutter: stable;
+}
 
 /* 首页允许纵向滚动；桌面端三栏总高度等于一屏可视高度，滑到底部恰好完整展示 */
 body.v1-home-page main:not(:has(#stats:empty)) {
@@ -60,18 +65,122 @@ body.v1-home-page main:not(:has(#stats:empty)) {
   }
 }
 
-/* AI 优化与审查图标统一莓红色，与工作项按钮一致且不被页面通用按钮色覆盖 */
-body button.ai-wand[data-ai-tip] {
-  color: #d31145;
+/* The same muted underlay sits behind navigation on standalone routes. */
+body .settings-v1, body .rep-v1-page, #app .board-standalone {
+  background: linear-gradient(transparent, var(--bg) 160px), var(--chrome-base);
+  font-family: var(--font-sans);
 }
-body button.ai-wand:enabled:is(:hover, :focus-visible) {
-  background: #fcf1f3;
-  color: #b20e3c;
+/* A filter on the toolbar itself would clip the menus' backdrop sampling. */
+.board-tools {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.board-tools::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+#app .board-standalone-bar, .board-tools::before, .action-panel, .gantt-actions,
+.settings-header, .settings-links, .rep-v1-page .site-header {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.board-tools, .settings-links, .action-panel, .gantt-actions {
+  border-radius: var(--radius-card);
+}
+.action-panel, .gantt-actions {
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-pop);
+}
+.board-actions .appearance-switch { flex: none; width: 32px; padding: 0; }
+.board-actions .appearance-switch svg { display: block; }
+@media (min-width: 921px) and (max-width: 1160px) {
+  .board-actions .action-toggle { padding-inline: 5px; gap: 4px; font-size: 13px; }
+}
+@media (max-width: 760px) {
+  .stats .stat { border-radius: 0; }
+  .stats .stat.progress { border-bottom: 1px solid var(--line); }
+  .stats .stat.progress + .stat { border-left: 0; }
+}
+body button.ai-wand[data-ai-tip] { color: var(--primary); }
+body button.ai-wand:enabled:is(:hover, :focus-visible) { background: var(--accent-soft); color: var(--primary-hover); }
+.mini-row .mini-title:focus-visible, .board-actions :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
-/* 首页三栏记录标题文字按钮不显示焦点边框 */
-.mini-row .mini-title:focus,
-.mini-row .mini-title:focus-visible {
-  outline: none;
-  box-shadow: none;
+/* A single window owns the blur. Reading panes and sticky children are opaque. */
+#workspace .dr-scroll, #workspace .dr-scroll > .dr-head, #workspace .ws-nav-bar,
+#workspace .dr-footer, dialog .mp-head, dialog .mp-foot, #service-dialog > header,
+#service-dialog > footer, #db-health > header, #db-health > footer, #gantt-tip,
+.toast:not(.err), #settings-toast:not([data-error=true]) {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+dialog[open]::backdrop, .drawer-mask.show, .ui-backdrop, .toast.err, #settings-toast[data-error=true] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.toast.err, #settings-toast[data-error=true] { color: white; }
+:root[data-theme$="-dark"] .bar-out { color: var(--secondary); }
+@media (max-width: 839px) {
+  .settings-v1 #settings-nav .settings-links {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+/* Keep the photograph outside the scrolling data layers. */
+body.v1-home-page { background: transparent; }
+.home-wallpaper {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: -1;
+  transform: scale(1.025);
+}
+.home-wallpaper.horizon {
+  top: -10dvh;
+  height: 110dvh;
+  object-position: center top;
+}
+.with-wallpaper .board-tools {
+  border-color: rgba(255,255,255,.24);
+}
+.with-wallpaper .board-tools .action-toggle svg { color: currentColor; }
+@media (max-width: 920px), (max-height: 680px) {
+  .home-wallpaper.horizon { top: 0; height: 100%; }
+}
+
+/* Frost only the surface behind each section. Keep the timeline tools and
+   fixed tooltip outside the scroll pane's backdrop filter. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) {
+    .v1-main .stats { --paper-alpha: var(--mat-stats-opacity); --paper-blur: var(--mat-stats-blur); }
+    .v1-main [aria-labelledby="kw-title"] { --paper-alpha: var(--mat-tasks-opacity); --paper-blur: var(--mat-tasks-blur); }
+    .v1-main [aria-labelledby="risk-title"] { --paper-alpha: var(--mat-risks-opacity); --paper-blur: var(--mat-risks-blur); }
+    .v1-main [aria-labelledby="agenda-title"] { --paper-alpha: var(--mat-agenda-opacity); --paper-blur: var(--mat-agenda-blur); }
+    .v1-main .gantt-wrap, .v1-main .gantt { background: transparent; }
+    .v1-main .gantt-scroll { --paper-alpha: var(--mat-timeline-opacity); --paper-blur: var(--mat-timeline-blur); }
+    .v1-main :is(.stats, .gantt-scroll, .below-grid > .card) {
+      background: color-mix(in srgb, var(--surface) var(--paper-alpha), transparent);
+      -webkit-backdrop-filter: blur(var(--paper-blur, 28px)) saturate(1.2);
+      backdrop-filter: blur(var(--paper-blur, 28px)) saturate(1.2);
+    }
+    body.v1-home-page :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]), textarea, select, .rich-input) {
+      background-color: color-mix(in srgb, var(--surface) var(--mat-fields-opacity), transparent);
+      -webkit-backdrop-filter: var(--field-filter, none);
+      backdrop-filter: var(--field-filter, none);
+    }
+  }
 }

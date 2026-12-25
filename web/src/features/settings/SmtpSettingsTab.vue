@@ -157,7 +157,7 @@ onMounted(() => { void load(); });
 .smtp-form { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-items: start; }
 .field-label { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; color: var(--secondary); }
-.form-input, .form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
+.form-input, .form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; }
 .form-input:focus-visible, .form-select:focus-visible { border-color: var(--primary); outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .recipients-block { display: flex; flex-direction: column; gap: 10px; }
 .recipients-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-sm); color: var(--ink); }

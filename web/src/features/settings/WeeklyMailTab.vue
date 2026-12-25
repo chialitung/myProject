@@ -112,13 +112,13 @@ onMounted(() => { void load(); });
 <style scoped>
 .tab-panel { display: flex; flex-direction: column; gap: var(--space-3); max-width: 860px; }
 .panel-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); }
-.smtp-changed { padding: var(--space-3); border: 1px solid #d97706; border-radius: var(--radius-sm); background: #fffbeb; color: #92400e; font-size: var(--fs-sm); font-weight: 600; }
+.smtp-changed { padding: var(--space-3); border: 1px solid var(--warn); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); font-weight: 600; }
 .mail-form { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .smtp-ref { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--fs-sm); }
 .ref-label { color: var(--secondary); min-width: 150px; }
 .ref-value { color: var(--text); font-weight: 500; }
 .field-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--secondary); }
-.form-textarea { width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; line-height: 1.5; font-family: inherit; resize: vertical; }
+.form-textarea { width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.5; font-family: inherit; resize: vertical; }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text); }
 .foot-row { display: flex; align-items: center; gap: 12px; }
 .status-text { margin: 0; font-size: var(--fs-sm); color: var(--ok); font-weight: 600; }

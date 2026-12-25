@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -92,7 +93,18 @@ def m7_server():
     for sub in ("db", "tmp", "state", "config", "cache"):
         (root_dir / sub).mkdir(parents=True, exist_ok=True)
     script_path = root_dir / "ai-script.json"
-    script_path.write_text(json.dumps({"by_purpose": {}}, ensure_ascii=False), encoding="utf-8")
+    narrative_script = {
+        "slots": [
+            {"slot_key": "overview", "narrative_md": "本期项目整体按计划推进，重点任务有序落实。"},
+            {"slot_key": "progress", "narrative_md": "各模块开发与联调工作持续推进。"},
+            {"slot_key": "risks", "narrative_md": "当前风险总体可控，需持续关注关键节点。"},
+            {"slot_key": "next_plan", "narrative_md": "下周将推进联调验收与遗留问题闭环。"},
+        ]
+    }
+    script_path.write_text(
+        json.dumps({"by_purpose": {"narrative": [narrative_script]}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
 
     env = os.environ.copy()
     env.update(
@@ -269,6 +281,7 @@ def m7_server():
                     },
                 ],
                 "by_purpose": {
+                    "narrative": [narrative_script],
                     "material_gap_fill": [{"items": []}],
                     "material_name_cluster": [{"groups": []}],
                     "precheck_deep": [
@@ -343,27 +356,36 @@ def test_a_material_full_flow_real(m7_page, m7_server) -> None:
     page.get_by_test_id("material-start").click()
 
     expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=45000)
-    expect(page.get_by_test_id("tab-accepted")).to_contain_text("(1)")
-    expect(page.get_by_test_id("tab-needs_review")).to_contain_text("(1)")
-    expect(page.get_by_test_id("material-apply")).to_contain_text("(1)")
+    expect(page.get_by_test_id("tab-pending")).to_contain_text("(2)")
+    expect(page.get_by_test_id("tab-all")).to_contain_text("(2)")
+    expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
 
     accepted_card = page.locator('.candidate-card[data-status="accepted"]').first
     expect(accepted_card).to_be_visible()
+    expect(accepted_card.get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
     accepted_card.get_by_test_id("locate-evidence").click()
     expect(page.get_by_test_id("material-highlight-pane")).to_be_visible()
     expect(page.get_by_test_id("evidence-mark")).to_have_text(MAT_QUOTE_1)
 
-    page.get_by_test_id("tab-needs_review").click()
+    page.get_by_test_id("tab-all").click()
     review_card = page.locator('.candidate-card[data-status="needs_review"]').first
     expect(review_card).to_be_visible()
-    expect(review_card.locator(".cand-checkbox")).not_to_be_checked()
-    expect(review_card).to_contain_text("数字与原文不一致")
-    expect(page.get_by_test_id("overridden-tag")).to_have_count(0)
-    review_card.locator(".cand-checkbox").check()
-    expect(review_card.get_by_test_id("overridden-tag")).to_be_visible()
-    review_card.locator(".cand-checkbox").uncheck()
+    expect(review_card).to_have_attribute("data-decision", "pending")
+    review_card.get_by_test_id("card-detail").click()
+    reason_drawer = page.locator(".ui-drawer-panel")
+    expect(reason_drawer).to_be_visible()
+    expect(reason_drawer.get_by_test_id("drawer-reasons")).to_contain_text("数字与原文不一致")
+    page.keyboard.press("Escape")
+    expect(reason_drawer).to_have_count(0)
+    review_card.get_by_test_id("decision-accept").click()
+    expect(review_card).to_have_attribute("data-decision", "accepted")
+    expect(review_card.get_by_test_id("ai-advice-badge")).to_have_text("需复核")
+    expect(review_card.get_by_test_id("decision-badge")).to_have_text("已接受")
+    review_card.get_by_test_id("decision-pending").click()
 
-    page.get_by_test_id("tab-accepted").click()
+    expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
+    page.get_by_test_id("select-high-trust").click()
+    expect(page.get_by_test_id("material-apply")).to_contain_text("(1)")
     page.get_by_test_id("material-apply").click()
     expect(page.get_by_test_id("material-apply-receipt")).to_be_visible(timeout=20000)
     expect(page.get_by_test_id("material-apply-receipt")).to_contain_text("成功 1 条，失败 0 条")
@@ -375,74 +397,559 @@ def test_a_material_full_flow_real(m7_page, m7_server) -> None:
     assert errors == [], errors
 
 
-def test_b_copilot_chat_stream_refs_and_drawer(m7_page, m7_server) -> None:
+def _seed_v4_material_job(m7_server, api: ApiClientHelper) -> tuple[str, dict]:
+    import sqlite3
+    from datetime import datetime, timezone
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from app.modules.ai.evidence import make_evidence_id
+
+    mod_id = int(m7_server["mod"]["id"])
+    stage_id = int(m7_server["stage"]["id"])
+    t1_id = int(m7_server["t1"]["id"])
+    t2_id = int(m7_server["t2"]["id"])
+    exist_req_id = f"V4EX{uuid.uuid4().hex[:8]}"
+
+    api.req(
+        "POST",
+        "/api/v2/requirements/save",
+        {
+            "item": {
+                "id": exist_req_id,
+                "module_id": mod_id,
+                "title": "既有导出基础需求",
+                "requester": "赵工",
+                "proposed_at": ISO_TODAY,
+                "description": "已有需求原始描述",
+                "status": "review",
+                "version": "",
+                "reason": "",
+            },
+            "links": [],
+            "create": True,
+        },
+        rev=api.ws_rev(),
+    )
+
+    q_req_1 = "系统需支持星云离线导出报表"
+    q_req_2 = "导出内容需支持按模块筛选"
+    q_task = "陈工需在2027-01-15前完成离线导出接口开发"
+    q_upd = "已有导出基础需求需补充格式说明"
+    q_risk = "离线导出并发高时可能超时"
+    source_text = f"{q_req_1}，{q_req_2}。\n{q_task}。\n{q_upd}。\n{q_risk}。"
+
+    def _ev(quote: str) -> dict:
+        s = source_text.index(quote)
+        e = s + len(quote)
+        return {"evidence_id": make_evidence_id(s, e, quote), "quote": quote, "start": s, "end": e, "verified": True}
+
+    ev_req1, ev_req2, ev_task, ev_upd, ev_risk = [_ev(q) for q in (q_req_1, q_req_2, q_task, q_upd, q_risk)]
+
+    candidates = [
+        {
+            "candidate_id": "c_req_new", "status": "accepted", "kind": "requirement", "title": "星云离线导出报表",
+            "operation": "create", "origin": "explicit", "certainty": "confirmed", "default_selected": True,
+            "data": {
+                "kind": "requirement", "title": "星云离线导出报表", "statement": "支持离线导出报表与模块筛选",
+                "requester": "王工", "proposed_at": ISO_TODAY, "module_id": mod_id,
+                "acceptance_criteria": ["支持离线生成", "按模块筛选"], "open_questions": [],
+            },
+            "evidence_quote": q_req_1, "evidence_start": ev_req1["start"], "evidence_end": ev_req1["end"],
+            "evidences": [ev_req1, ev_req2], "reasons": [], "reason_codes": [],
+        },
+        {
+            "candidate_id": "c_task_new", "status": "accepted", "kind": "task", "title": "离线导出接口开发",
+            "operation": "create", "origin": "explicit", "default_selected": True,
+            "data": {
+                "kind": "task", "title": "离线导出接口开发", "detail": "完成离线导出接口开发",
+                "owner": "陈工", "due_date": "2027-01-15", "module_id": mod_id, "stage_id": stage_id,
+            },
+            "evidence_quote": q_task, "evidence_start": ev_task["start"], "evidence_end": ev_task["end"],
+            "evidences": [ev_task], "reasons": [], "reason_codes": [],
+        },
+        {
+            "candidate_id": "c_req_upd", "status": "accepted", "kind": "requirement", "title": "更新既有导出需求",
+            "operation": "update", "origin": "explicit", "default_selected": False,
+            "data": {
+                "kind": "requirement", "operation": "update", "title": "更新既有导出需求",
+                "target_requirement_id": exist_req_id, "statement": "补充导出格式说明", "module_id": mod_id,
+            },
+            "evidence_quote": q_upd, "evidence_start": ev_upd["start"], "evidence_end": ev_upd["end"],
+            "evidences": [ev_upd], "reasons": [], "reason_codes": [],
+        },
+        {
+            "candidate_id": "c_risk_inf", "status": "accepted", "kind": "risk", "title": "推断导出延期风险",
+            "origin": "inferred", "default_selected": False,
+            "data": {
+                "kind": "risk", "origin": "inferred", "title": "推断导出延期风险",
+                "desc": "导出开发可能延期", "event": "导出开发延期", "module_id": mod_id,
+            },
+            "evidence_quote": q_risk, "evidence_start": ev_risk["start"], "evidence_end": ev_risk["end"],
+            "evidences": [ev_risk], "reasons": [], "reason_codes": [],
+        },
+    ]
+    relations = [
+        {"src": "c_task_new", "dst": "c_req_new", "type": "realizes", "evidence_id": ev_task["evidence_id"]},
+        {"src": "c_req_new", "dst": f"requirement:{exist_req_id}", "type": "depends_on", "evidence_id": ev_req1["evidence_id"]},
+        {"src": "c_task_new", "dst": f"task:{t1_id}", "type": "depends_on", "evidence_id": ev_task["evidence_id"]},
+        {"src": "c_risk_inf", "dst": f"requirement:{exist_req_id}", "type": "affects", "evidence_id": ev_risk["evidence_id"]},
+        {"src": "c_req_upd", "dst": f"requirement:{exist_req_id}", "type": "depends_on", "evidence_id": ev_upd["evidence_id"]},
+    ]
+    job_id = f"job_v4_e2e_{uuid.uuid4().hex[:10]}"
+    result_payload = {
+        "status": "succeeded", "job_id": job_id, "text": source_text,
+        "prompt_version": "material_extract.v4", "requested_kinds": ["requirement", "task", "risk", "agenda"],
+        "candidates": candidates, "rejected_candidates": [], "relations": relations,
+    }
+    now_iso = datetime.now(timezone.utc).isoformat()
+    db_path = Path(m7_server["state_dir"]) / "db" / "board.sqlite3"
+    conn = sqlite3.connect(db_path, timeout=15)
+    try:
+        conn.execute("PRAGMA busy_timeout=15000")
+        conn.execute(
+            "INSERT INTO job_queue (id, kind, payload_json, status, run_at, progress, progress_message, result_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, 'succeeded', ?, 1.0, '整理完成', ?, ?, ?)",
+            (job_id, "ai.material", json.dumps({"text": source_text, "kinds": ["requirement", "task", "risk", "agenda"]}, ensure_ascii=False),
+             now_iso, json.dumps(result_payload, ensure_ascii=False), now_iso, now_iso),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+    return job_id, {
+        "exist_req_id": exist_req_id, "source_text": source_text,
+        "q_req_1": q_req_1, "q_req_2": q_req_2, "q_task": q_task,
+    }
+
+
+def _job_create_route(api: ApiClientHelper, job_id: str):
+    def _job_created(route):
+        rev = api.ws_rev()
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"data": {"job_id": job_id, "status": "succeeded"}, "revision": rev}),
+        )
+    return _job_created
+
+
+def test_a2_material_requirement_relations_and_sources(m7_page, m7_server) -> None:
     page, errors = m7_page
     base = m7_server["base_url"]
-    t1_id = m7_server["t1"]["id"]
-    page.goto(base + "/")
-    page.locator("#menu-insights").click()
-    page.locator("#copilot-open").click()
-    expect(page.get_by_test_id("copilot-dock")).to_be_visible()
+    api: ApiClientHelper = m7_server["api"]
+    job_id, info = _seed_v4_material_job(m7_server, api)
+    exist_req_id = info["exist_req_id"]
+    source_text = info["source_text"]
+    q_req_1, q_req_2, q_task = info["q_req_1"], info["q_req_2"], info["q_task"]
+    _job_created = _job_create_route(api, job_id)
+    page.route("**/api/v2/ai/material/jobs", _job_created)
+    try:
+        page.goto(base + "/ai/material")
+        expect(page.get_by_test_id("material-studio")).to_be_visible()
+        page.get_by_test_id("material-text").fill(source_text)
+        page.get_by_test_id("material-start").click()
 
-    page.get_by_test_id("copilot-input").fill("M7星河联调首问：进展如何？请简要说明")
-    page.get_by_test_id("copilot-send").click()
+        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
+        expect(page.locator('[data-cid="c_req_upd"]')).to_have_attribute("data-decision", "pending")
+        expect(page.locator('[data-cid="c_req_upd"]').get_by_test_id("badge-update")).to_be_visible()
+        expect(page.locator('[data-cid="c_risk_inf"]')).to_have_attribute("data-decision", "pending")
+        expect(page.locator('[data-cid="c_risk_inf"]').get_by_test_id("badge-inferred")).to_be_visible()
+        expect(page.locator('[data-cid="c_req_new"] [data-kind-badge="requirement"]')).to_contain_text("需求")
+        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
+        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
+        page.get_by_test_id("select-high-trust").click()
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
+        page.get_by_test_id("tab-all").click()
 
-    assistant = page.locator('.message-item[data-role="assistant"]').last
-    expect(assistant.locator(".tool-step").first).to_be_visible(timeout=20000)
-    expect(assistant).to_contain_text("支付网关相关任务正在推进", timeout=20000)
-    chip = assistant.locator(f'[data-ref="task:{t1_id}"]').first
-    expect(chip).to_be_visible()
-    expect(assistant).not_to_contain_text("999999")
+        # relations: default all unchecked; existing endpoints selectable; unaccepted candidate refs disabled
+        rel_panel = page.get_by_test_id("relation-confirm")
+        expect(rel_panel).to_be_visible()
+        expect(page.get_by_test_id("relation-selected-count")).to_have_text("已勾选 0 / 5")
+        rel_boxes = page.get_by_test_id("relation-checkbox")
+        for idx in range(5):
+            expect(rel_boxes.nth(idx)).not_to_be_checked()
+        expect(rel_boxes.nth(0)).to_be_enabled()
+        expect(rel_boxes.nth(2)).to_be_enabled()
+        expect(rel_boxes.nth(3)).to_be_disabled()
+        expect(rel_boxes.nth(4)).to_be_disabled()
+        expect(page.locator('[data-testid="relation-row"][data-rel-idx="3"]').get_by_test_id("relation-disabled-hint")).to_contain_text("需先接受关系两端的候选")
 
-    chip.click()
-    expect(page.locator("#workspace.open")).to_be_visible(timeout=10000)
-    expect(page.locator("#ws-title")).to_contain_text("支付网关核心联调")
-    assert errors == [], errors
+        # relation r0 referencing c_task_new disables when that candidate returns to pending
+        task_card = page.locator('[data-cid="c_task_new"]')
+        task_card.get_by_test_id("decision-pending").click()
+        expect(rel_boxes.nth(0)).to_be_disabled()
+        expect(rel_boxes.nth(2)).to_be_disabled()
+        task_card.get_by_test_id("decision-accept").click()
+        expect(rel_boxes.nth(0)).to_be_enabled()
+        expect(rel_boxes.nth(2)).to_be_enabled()
+
+        # real review-preview returns target identity and persisted before/after values
+        page.locator('[data-cid="c_req_upd"]').get_by_test_id("card-detail").click()
+        review_drawer = page.locator(".ui-drawer-panel")
+        expect(review_drawer).to_be_visible()
+        expect(review_drawer.get_by_test_id("drawer-target")).to_contain_text(exist_req_id)
+        expect(review_drawer.get_by_test_id("drawer-target")).to_contain_text("既有导出基础需求")
+        expect(review_drawer.get_by_test_id("drawer-diff")).to_contain_text("已有需求原始描述")
+        expect(review_drawer.get_by_test_id("drawer-diff")).to_contain_text("补充导出格式说明")
+        page.keyboard.press("Escape")
+        expect(review_drawer).to_have_count(0)
+
+        # multi evidence primary + secondary highlight and per-evidence jump
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("locate-evidence").click()
+        expect(page.get_by_test_id("evidence-mark")).to_have_text(q_req_1)
+        expect(page.get_by_test_id("evidence-mark-secondary")).to_have_text(q_req_2)
+        page.get_by_test_id("evidence-jump-btn").nth(1).click()
+        expect(page.get_by_test_id("evidence-mark")).to_have_text(q_req_2)
+
+        # accepting inferred risk enables its affects relation, never auto-checks the relation
+        page.locator('[data-cid="c_risk_inf"]').get_by_test_id("decision-accept").click()
+        expect(rel_boxes.nth(3)).to_be_enabled()
+        expect(rel_boxes.nth(3)).not_to_be_checked()
+
+        # select explicit relations r0, r1, r2, r3; leave r4 (requirement update ref) disabled/unchecked
+        for idx in (0, 1, 2, 3):
+            rel_boxes.nth(idx).check()
+        expect(page.get_by_test_id("relation-selected-count")).to_have_text("已勾选 4 / 5")
+        expect(rel_boxes.nth(4)).to_be_disabled()
+
+        page.get_by_test_id("material-apply").click()
+        receipt = page.get_by_test_id("material-apply-receipt")
+        expect(receipt).to_be_visible(timeout=20000)
+        expect(receipt).to_contain_text("成功 3 条，失败 0 条")
+        expect(page.get_by_test_id("relation-receipt-summary")).to_contain_text("关系：成功 4 条，失败 0 条")
+        expect(page.get_by_test_id("relation-result-row")).to_have_count(4)
+
+        view_req_btn = receipt.get_by_test_id("material-view-requirement").first
+        req_id = view_req_btn.get_attribute("data-req-id") or ""
+        assert req_id, "requirement receipt missing string id"
+        task_ref = receipt.get_by_test_id("material-view-record").first.get_attribute("data-record-ref") or ""
+        assert task_ref.startswith("task:"), task_ref
+        task_id = int(task_ref.split(":", 1)[1])
+
+        # backend persistence: new requirement created, relation edge created, unselected update not applied
+        req_items = api.get("/api/v2/requirements")["data"]["items"]
+        by_req_id = {it["id"]: it for it in req_items}
+        assert req_id in by_req_id and by_req_id[req_id]["title"] == "星云离线导出报表"
+        assert by_req_id[exist_req_id]["description"] == "已有需求原始描述"
+        src_resp = api.get(f"/api/v2/ai/material/sources/requirement/{req_id}")["data"]
+        assert src_resp["total"] >= 1 and src_resp["source_text"] == source_text
+        assert len(src_resp["evidences"]) == 2
+
+        # source lookup from requirement drawer via receipt link
+        view_req_btn.click()
+        req_drawer = page.get_by_test_id("req-drawer")
+        expect(req_drawer).to_be_visible(timeout=15000)
+        expect(req_drawer.get_by_test_id("req-source-details")).to_be_visible()
+        req_drawer.get_by_test_id("req-source-details").locator("summary").click()
+        panel = req_drawer.get_by_test_id("material-source-panel")
+        expect(panel).to_be_visible()
+        expect(panel.get_by_test_id("source-snapshot")).to_contain_text("星云离线导出报表")
+        expect(panel.get_by_test_id("source-evidence-active")).to_have_text(q_req_1)
+        expect(panel.get_by_test_id("source-evidence-secondary")).to_have_text(q_req_2)
+        panel.get_by_test_id("source-evidence-jump").nth(1).click()
+        expect(panel.get_by_test_id("source-evidence-active")).to_have_text(q_req_2)
+        expect(panel.get_by_test_id("source-highlight-pane")).to_contain_text(q_task)
+
+        # source lookup from record drawer (DrawerStack) for created task
+        page.goto(base + f"/ai/material?rec=task:{task_id}")
+        task_drawer = page.locator(f'.record-drawer[data-endpoint="task:{task_id}"]')
+        expect(task_drawer).to_be_visible(timeout=15000)
+        task_drawer.get_by_test_id("record-source-details").locator("summary").click()
+        tpanel = task_drawer.get_by_test_id("material-source-panel")
+        expect(tpanel.get_by_test_id("source-snapshot")).to_contain_text("离线导出接口开发")
+        expect(tpanel.get_by_test_id("source-evidence-active")).to_have_text(q_task)
+        assert errors == [], errors
+    finally:
+        page.unroute("**/api/v2/ai/material/jobs", _job_created)
 
 
-def test_c_copilot_action_plan_partial_apply_and_undo(m7_page, m7_server) -> None:
+def test_a3_material_narrow_dark_and_source(browser: Browser, m7_server) -> None:
+    base = m7_server["base_url"]
+    api: ApiClientHelper = m7_server["api"]
+    job_id, info = _seed_v4_material_job(m7_server, api)
+    source_text = info["source_text"]
+    q_req_1, q_req_2 = info["q_req_1"], info["q_req_2"]
+    axe_file = next((p for p in AXE_PATHS if p.is_file()), None)
+    assert axe_file is not None, "axe.min.js 未找到"
+    axe_src = axe_file.read_text(encoding="utf-8")
+
+    def _assert_no_page_h_overflow(pg: Page) -> None:
+        extra = pg.evaluate(
+            "() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth"
+        )
+        assert extra <= 1, f"page horizontal overflow: {extra}px"
+
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        locale="zh-CN",
+        bypass_csp=True,
+        color_scheme="light",
+    )
+    context.add_init_script("localStorage.setItem('tm2.theme', 'jade-dark');")
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    _job_created = _job_create_route(api, job_id)
+    page.route("**/api/v2/ai/material/jobs", _job_created)
+    SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        page.goto(base + "/ai/material")
+        expect(page.locator("html")).to_have_attribute("data-theme", "jade")
+        expect(page.get_by_test_id("material-studio")).to_be_visible()
+        page.get_by_test_id("material-text").fill(source_text)
+        expect(page.get_by_test_id("material-start")).to_be_enabled()
+        page.get_by_test_id("material-start").click()
+        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
+        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
+        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
+        page.get_by_test_id("select-high-trust").click()
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
+        page.get_by_test_id("tab-all").click()
+
+        # candidate editing works in the detail drawer at 390px dark
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("card-detail").click()
+        drawer = page.locator(".ui-drawer-panel")
+        expect(drawer).to_be_visible()
+        drawer.locator('textarea[data-field="statement"]').fill("支持深色窄屏验收导出")
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+        page.locator('[data-cid="c_task_new"]').get_by_test_id("card-detail").click()
+        expect(drawer).to_be_visible()
+        drawer.locator('input[data-field="owner"]').fill("陈工改")
+        page.keyboard.press("Escape")
+        expect(drawer).to_have_count(0)
+
+        # relation confirmation area usable: default none checked, inferred/disabled stays off
+        rel_panel = page.get_by_test_id("relation-confirm")
+        expect(rel_panel).to_be_visible()
+        rel_boxes = page.get_by_test_id("relation-checkbox")
+        expect(rel_boxes.nth(3)).to_be_disabled()
+        expect(rel_boxes.nth(4)).to_be_disabled()
+        rel_boxes.nth(0).check()
+        rel_boxes.nth(1).check()
+        expect(page.get_by_test_id("relation-selected-count")).to_have_text("已勾选 2 / 5")
+
+        _assert_no_page_h_overflow(page)
+        apply_btn = page.get_by_test_id("material-apply")
+        expect(apply_btn).to_be_enabled()
+        apply_btn.scroll_into_view_if_needed()
+        box = apply_btn.bounding_box()
+        assert box and box["x"] >= 0 and box["x"] + box["width"] <= 391, f"apply button out of viewport: {box}"
+        _run_axe(page, "material-v4-dark-390-edit", axe_src, "material-v4-dark-390-candidates.png")
+
+        apply_btn.click()
+        receipt = page.get_by_test_id("material-apply-receipt")
+        expect(receipt).to_be_visible(timeout=20000)
+        expect(receipt).to_contain_text("成功 2 条，失败 0 条")
+        expect(page.get_by_test_id("relation-receipt-summary")).to_contain_text("关系：成功 2 条，失败 0 条")
+        expect(page.get_by_test_id("relation-result-row")).to_have_count(2)
+        expect(page.get_by_test_id("relation-selected-count")).to_have_text("已勾选 0 / 5")
+        _assert_no_page_h_overflow(page)
+        receipt.scroll_into_view_if_needed()
+        _run_axe(page, "material-v4-dark-390-receipt", axe_src, "material-v4-dark-390-receipt.png")
+
+        view_req = receipt.get_by_test_id("material-view-requirement").first
+        req_id = view_req.get_attribute("data-req-id") or ""
+        assert req_id
+        req_items = api.get("/api/v2/requirements")["data"]["items"]
+        item = next((it for it in req_items if it["id"] == req_id), None)
+        assert item is not None and "支持深色窄屏验收导出" in item["description"]
+
+        # source panel in requirement drawer at 390px dark
+        view_req.click()
+        req_drawer = page.get_by_test_id("req-drawer")
+        expect(req_drawer).to_be_visible(timeout=15000)
+        expect(page.locator("html")).to_have_attribute("data-theme", "jade")
+        req_drawer.get_by_test_id("req-source-details").locator("summary").click()
+        panel = req_drawer.get_by_test_id("material-source-panel")
+        expect(panel.get_by_test_id("source-snapshot")).to_contain_text("星云离线导出报表")
+        expect(panel.get_by_test_id("source-evidence-active")).to_have_text(q_req_1)
+        expect(panel.get_by_test_id("source-evidence-secondary")).to_have_text(q_req_2)
+        panel.get_by_test_id("source-evidence-jump").nth(1).click()
+        expect(panel.get_by_test_id("source-evidence-active")).to_have_text(q_req_2)
+        _assert_no_page_h_overflow(page)
+        page.screenshot(path=str(SHOT_DIR / "material-v4-dark-390-source.png"), full_page=False)
+        assert errors == [], errors
+    finally:
+        page.unroute("**/api/v2/ai/material/jobs", _job_created)
+        context.close()
+
+
+def test_a4_material_v5_modes_stats_and_skip(m7_page, m7_server) -> None:
+    import sqlite3
+    from datetime import datetime, timezone
+
     page, errors = m7_page
     base = m7_server["base_url"]
-    api = m7_server["api"]
-    t1_id = m7_server["t1"]["id"]
-    t2_id = m7_server["t2"]["id"]
+    api: ApiClientHelper = m7_server["api"]
+    main_job_id, info = _seed_v4_material_job(m7_server, api)
+    source_text = info["source_text"]
 
-    before1 = api.get(f"/api/v2/records/task/{t1_id}")["data"]["owner"]
-    before2 = api.get(f"/api/v2/records/task/{t2_id}")["data"]["owner"]
+    main_res = api.get(f"/api/v2/ai/jobs/{main_job_id}")["data"]["result"]
+    cands = main_res["candidates"]
+    q_task = info["q_task"]
+    ts = source_text.index(q_task)
+    te = ts + len(q_task)
+    cands.extend([
+        {
+            "candidate_id": "c_completed", "status": "accepted", "kind": "task", "title": "已完成首轮联调",
+            "fact_role": "completed_progress", "origin": "explicit", "default_selected": False,
+            "data": {"kind": "task", "title": "已完成首轮联调", "detail": "首轮联调已完成"},
+            "evidence_quote": q_task, "evidence_start": ts, "evidence_end": te,
+            "evidences": [{"evidence_id": "ev_local_done1", "quote": q_task, "start": ts, "end": te}],
+            "reasons": [], "reason_codes": [],
+        },
+        {
+            "candidate_id": "c_conflict", "status": "accepted", "kind": "task", "title": "冲突负责人候选",
+            "origin": "explicit", "default_selected": False, "conflict_fields": ["owner"],
+            "data": {"kind": "task", "title": "冲突负责人候选", "owner": "王五"},
+            "evidence_quote": q_task, "evidence_start": ts, "evidence_end": te,
+            "evidences": [{"evidence_id": "ev_local_conf1", "quote": q_task, "start": ts, "end": te}],
+            "reasons": [{"code": "fact_conflict", "message": "负责人值冲突", "severity": "warning"}],
+            "reason_codes": ["fact_conflict"],
+        },
+    ])
+    main_res.update({
+        "extraction_mode": "balanced", "document_type": "requirement", "do_infer_risk": False,
+        "document_summary": "需求讨论摘要：包含离线导出报表需求。",
+        "triage": {
+            "document_type": "requirement", "label": "需求", "document_type_label": "需求",
+            "extract_enabled": True, "document_summary": "需求讨论摘要：包含离线导出报表需求。",
+        },
+        "relevance": {"enabled": True, "skipped": False, "total": 4, "kept": 3, "filtered_out": 1},
+        "dedup": {"before": 7, "after": 5, "merged": 2, "attempted": True},
+        "enrich": {"attempted": True, "batches": 1, "candidates_enriched": 3, "fields_applied": 6, "fields_rejected": 1},
+    })
 
-    page.goto(base + "/?copilot=1")
-    expect(page.get_by_test_id("copilot-dock")).to_be_visible()
-    page.get_by_test_id("copilot-mode-plan").click()
-    page.get_by_test_id("copilot-input").fill("请执行 M7调整负责人 计划")
-    page.get_by_test_id("copilot-send").click()
+    skip_summary = "知识分享摘要：围绕最佳实践与方法论展开的经验交流，不含明确项目行动项。"
+    skip_job_id = f"job_ks_{uuid.uuid4().hex[:8]}"
+    skip_res = {
+        "status": "succeeded", "job_id": skip_job_id, "text": source_text,
+        "extraction_mode": "high_recall", "document_type": "knowledge_sharing",
+        "document_summary": skip_summary, "candidates": [], "rejected_candidates": [], "relations": [],
+        "triage": {
+            "document_type": "knowledge_sharing", "label": "知识分享", "extract_enabled": False,
+            "skip_reason": "knowledge_sharing_summary_only", "document_summary": skip_summary,
+        },
+        "relevance": {
+            "enabled": False, "skipped": True, "skip_reason": "knowledge_sharing_summary_only",
+            "total": 3, "kept": 0, "filtered_out": 0,
+        },
+    }
 
-    card = page.get_by_test_id("action-plan-card")
-    expect(card).to_be_visible(timeout=20000)
-    boxes = card.locator(".plan-item-checkbox")
-    expect(boxes).to_have_count(2)
-    expect(boxes.nth(0)).to_be_checked()
-    expect(boxes.nth(1)).to_be_checked()
-    expect(page.get_by_test_id("apply-plan-btn")).to_contain_text("(2)")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    db_path = Path(m7_server["state_dir"]) / "db" / "board.sqlite3"
+    conn = sqlite3.connect(db_path, timeout=15)
+    try:
+        conn.execute("PRAGMA busy_timeout=15000")
+        conn.execute("UPDATE job_queue SET result_json = ? WHERE id = ?", (json.dumps(main_res, ensure_ascii=False), main_job_id))
+        conn.execute(
+            "INSERT INTO ai_usage_ledger (id, job_id, provider, model, purpose, status, prompt_tokens, completion_tokens, estimated_cost_yuan, actual_cost_yuan, created_at, updated_at) "
+            "VALUES (?, ?, 'local', 'fake-test', 'material_extract', 'settled', 120, 30, 0.004, 0.004, ?, ?)",
+            (f"led_{uuid.uuid4().hex[:10]}", main_job_id, now_iso, now_iso),
+        )
+        conn.execute(
+            "INSERT INTO job_queue (id, kind, payload_json, status, run_at, progress, progress_message, result_json, created_at, updated_at) "
+            "VALUES (?, 'ai.material', '{}', 'succeeded', ?, 1.0, '整理完成', ?, ?, ?)",
+            (skip_job_id, now_iso, json.dumps(skip_res, ensure_ascii=False), now_iso, now_iso),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
-    boxes.nth(1).uncheck()
-    expect(page.get_by_test_id("apply-plan-btn")).to_contain_text("(1)")
-    page.get_by_test_id("apply-plan-btn").click()
+    planned = [main_job_id, skip_job_id, main_job_id]
+    posted_bodies: list[dict] = []
 
-    receipt = page.get_by_test_id("action-plan-receipt")
-    expect(receipt).to_contain_text("成功 1 条", timeout=20000)
+    def _job_created(route):
+        body = route.request.post_data_json or {}
+        posted_bodies.append(body)
+        jid = planned.pop(0)
+        route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"data": {"job_id": jid, "status": "succeeded"}}),
+        )
 
-    after1 = api.get(f"/api/v2/records/task/{t1_id}")["data"]["owner"]
-    after2 = api.get(f"/api/v2/records/task/{t2_id}")["data"]["owner"]
-    assert after1 == PLAN_OWNER_1
-    assert after2 == before2
+    page.route("**/api/v2/ai/material/jobs", _job_created)
+    try:
+        page.goto(base + "/ai/material")
+        expect(page.get_by_test_id("material-extraction-mode")).to_have_value("balanced")
+        expect(page.get_by_test_id("material-document-type")).to_have_value("")
+        expect(page.get_by_test_id("material-do-infer-risk")).not_to_be_checked()
 
-    undo_btn = page.get_by_test_id("undo-plan-btn")
-    expect(undo_btn).to_be_visible()
-    undo_btn.click()
-    expect(page.locator(".action-plan-card")).to_contain_text("已撤销 1 项修改", timeout=20000)
-    restored1 = api.get(f"/api/v2/records/task/{t1_id}")["data"]["owner"]
-    assert restored1 == before1
-    assert errors == [], errors
+        page.get_by_test_id("material-text").fill(source_text)
+        page.get_by_test_id("material-start").click()
+        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+
+        assert posted_bodies[0]["extraction_mode"] == "balanced"
+        assert posted_bodies[0].get("document_type") is None
+        assert posted_bodies[0]["do_infer_risk"] is False
+        assert posted_bodies[0]["force_extract"] is False
+
+        # stats and token/cost from job without extra requests
+        stats_bar = page.get_by_test_id("material-stage-stats")
+        expect(stats_bar).to_be_visible()
+        expect(stats_bar.locator('[data-stat="relevance"]')).to_contain_text("保留 3/4 · 滤除 1")
+        expect(stats_bar.locator('[data-stat="dedup"]')).to_contain_text("7→5（合并 2）")
+        expect(stats_bar.locator('[data-stat="enrich"]')).to_contain_text("3 项 / 6 字段")
+        expect(page.get_by_test_id("material-token-usage")).to_contain_text("本次 tokens 150")
+        expect(page.get_by_test_id("material-token-usage")).to_contain_text("¥0.004")
+        expect(page.get_by_test_id("material-doctype-tag")).to_contain_text("需求")
+
+        # operation groups stay compact; inference/completed/conflict/update require explicit review
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
+        expect(page.locator('[data-testid="candidate-group"][data-group="create"]')).to_contain_text("新建")
+        expect(page.locator('[data-testid="candidate-group"][data-group="update"]')).to_contain_text("编辑")
+        for cid in ("c_completed", "c_risk_inf", "c_conflict", "c_req_upd"):
+            expect(page.locator(f'[data-cid="{cid}"]')).to_have_attribute("data-decision", "pending")
+        expect(page.locator('[data-cid="c_completed"]')).to_contain_text("已完成进展")
+        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
+
+        # high-trust batch decision accepts only eligible candidates
+        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
+        page.get_by_test_id("select-high-trust").click()
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
+        page.get_by_test_id("tab-all").click()
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-pending").click()
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(1)")
+        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
+        page.get_by_test_id("select-high-trust").click()
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
+        expect(page.locator('[data-cid="c_risk_inf"]')).to_have_attribute("data-decision", "pending")
+
+        # relation area hides candidate/evidence hashes, shows business titles and 出处N
+        rel_panel = page.get_by_test_id("relation-confirm")
+        rel_text = rel_panel.inner_text()
+        assert "c_req_new" not in rel_text and "c_task_new" not in rel_text and "ev_" not in rel_text, rel_text
+        expect(rel_panel.get_by_test_id("relation-evidence").first).to_contain_text("出处")
+        first_ep_title = page.locator(".rel-endpoints").first.get_attribute("title") or ""
+        assert "c_task_new" in first_ep_title, first_ep_title
+
+        # knowledge sharing auto skip -> document_summary + force extract entry
+        page.get_by_test_id("material-extraction-mode").select_option("high_recall")
+        page.get_by_test_id("material-document-type").select_option("knowledge_sharing")
+        page.get_by_test_id("material-do-infer-risk").check()
+        page.get_by_test_id("material-start").click()
+        skip_card = page.get_by_test_id("material-skip-summary")
+        expect(skip_card).to_be_visible(timeout=20000)
+        expect(page.get_by_test_id("document-summary")).to_have_text(skip_summary)
+        expect(stats_bar.locator('[data-stat="relevance"]')).to_contain_text("已跳过")
+        assert posted_bodies[1]["extraction_mode"] == "high_recall"
+        assert posted_bodies[1]["document_type"] == "knowledge_sharing"
+        assert posted_bodies[1]["do_infer_risk"] is True
+
+        force_btn = page.get_by_test_id("material-force-extract")
+        expect(force_btn).to_be_enabled()
+        force_btn.click()
+        expect(skip_card).to_have_count(0, timeout=20000)
+        expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
+        assert posted_bodies[2]["force_extract"] is True
+        assert errors == [], errors
+    finally:
+        page.unroute("**/api/v2/ai/material/jobs", _job_created)
 
 
 def test_d_drawer_ai_deep_precheck_selective_apply(m7_page, m7_server) -> None:
@@ -453,7 +960,7 @@ def test_d_drawer_ai_deep_precheck_selective_apply(m7_page, m7_server) -> None:
     ai_calls: list[str] = []
     page.on("request", lambda r: ai_calls.append(r.url) if r.method == "POST" and "/api/v2/ai/" in r.url else None)
 
-    page.goto(base + f"/table?rec=risk:{risk_id}")
+    page.goto(base + f"/board?rec=risk:{risk_id}")
     drawer = page.locator(f'[data-endpoint="risk:{risk_id}"]')
     expect(drawer).to_be_visible()
     drawer.get_by_test_id("drawer-edit-btn").click()
@@ -510,89 +1017,224 @@ def test_e_knowledge_panel_degradation_and_bm25(m7_page, m7_server) -> None:
     assert errors == [], errors
 
 
-def test_f_reports_lifecycle_eml_and_send_gates(m7_page, m7_server) -> None:
+def test_f_reports_generate_send_and_delete(m7_page, m7_server) -> None:
+    import socketserver
+    import threading
+
     page, errors = m7_page
     base = m7_server["base_url"]
     api = m7_server["api"]
 
-    page.goto(base + "/reports")
-    expect(page.locator("h1", has_text="周报中心")).to_be_visible()
-    expect(page.locator(".workflow .step-card")).to_have_count(3)
-    expect(page.locator(".app-shell")).to_have_count(0)
+    delivered: list[bytes] = []
 
-    unique_date = (TODAY + timedelta(days=31)).isoformat()
-    page.get_by_test_id("report-date").fill(unique_date)
-    expect(page.get_by_test_id("generate-weekly-btn")).to_be_enabled()
-    with page.expect_download(timeout=60000) as html_dl_info:
+    class SmtpHandler(socketserver.StreamRequestHandler):
+        def handle(self):
+            self.wfile.write(b"220 localhost ESMTP\r\n")
+            self.wfile.flush()
+            body: list[bytes] = []
+            in_data = False
+            while True:
+                line = self.rfile.readline()
+                if not line:
+                    break
+                if in_data:
+                    if line in (b".\r\n", b".\n"):
+                        delivered.append(b"".join(body))
+                        body = []
+                        in_data = False
+                        self.wfile.write(b"250 OK\r\n")
+                    else:
+                        body.append(line[1:] if line.startswith(b"..") else line)
+                else:
+                    cmd = line.decode("utf-8", errors="ignore").strip().upper()
+                    if cmd == "DATA":
+                        in_data = True
+                        self.wfile.write(b"354 End data with <CRLF>.<CRLF>\r\n")
+                    elif cmd == "QUIT":
+                        self.wfile.write(b"221 Bye\r\n")
+                        self.wfile.flush()
+                        break
+                    else:
+                        self.wfile.write(b"250 localhost\r\n")
+                self.wfile.flush()
+
+    smtp_server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), SmtpHandler)
+    smtp_server.daemon_threads = True
+    smtp_thread = threading.Thread(target=smtp_server.serve_forever, daemon=True)
+    smtp_thread.start()
+
+    try:
+        page.goto(base + "/reports")
+        expect(page.locator("h1", has_text="周报中心")).to_be_visible()
+        expect(page.locator(".rep-v1-page .rep-card")).to_have_count(2)
+        expect(page.locator(".app-shell")).to_have_count(0)
+        expect(page.get_by_test_id("gen-mode-ai")).to_have_count(0)
+        expect(page.get_by_test_id("eml-compose-btn")).to_have_count(0)
+        expect(page.get_by_test_id("report-date")).to_have_value(re.compile(r"^\d{4}-\d{2}-\d{2}$"))
+
+        downloads: list[object] = []
+        page.on("download", lambda dl: downloads.append(dl))
+        expect(page.locator(".new-run-badge")).to_have_count(0)
+        unique_date = (TODAY + timedelta(days=31)).isoformat()
+        page.get_by_test_id("report-date").fill(unique_date)
+        expect(page.get_by_test_id("generate-weekly-btn")).to_be_enabled()
+
         page.get_by_test_id("generate-weekly-btn").click()
-    assert html_dl_info.value.suggested_filename.endswith(".html")
-    expect(page.get_by_test_id("generate-state")).to_have_text("已定稿", timeout=15000)
-    expect(page.get_by_test_id("result-panel")).to_be_visible()
-    expect(page.get_by_test_id("delivery-state")).to_have_text("待投递")
+        gen_dialog = page.get_by_test_id("generate-dialog")
+        gen_panel = page.get_by_role("dialog", name="生成周报")
+        expect(gen_dialog).to_be_visible()
+        expect(gen_dialog).to_contain_text(unique_date)
+        expect(gen_dialog).to_have_attribute("aria-busy", "false")
+        gen_panel.get_by_role("button", name="取消", exact=True).click()
+        expect(gen_panel).to_be_hidden()
 
-    view_href = page.get_by_test_id("view-html-link").get_attribute("href")
-    assert view_href and "/html" in view_href
-    html_resp = page.request.get(base + view_href)
-    assert html_resp.status == 200 and b"<html" in html_resp.body().lower()
-    run_id = view_href.split("/runs/")[1].split("/")[0]
+        gen_url_pattern = "**/api/v2/reports/runs/*/generate"
 
-    # 邮件草稿抽屉自定义收件人与抄送，导出真实 .eml 文件头
-    page.get_by_test_id("eml-compose-btn").click()
-    expect(page.get_by_test_id("mail-drawer")).to_be_visible()
-    page.get_by_test_id("draft-to").fill("draft1@example.com, draft2@example.com")
-    page.get_by_test_id("draft-cc").fill("cc1@example.com")
-    with page.expect_download(timeout=20000) as dl_info:
-        page.get_by_test_id("eml-download-btn").click()
-    download = dl_info.value
-    assert download.suggested_filename.endswith(".eml")
-    expect(page.get_by_test_id("eml-notice")).to_contain_text("邮件草稿已下载")
-    eml_text = Path(download.path()).read_bytes().decode("utf-8", errors="ignore")
-    assert "draft1@example.com" in eml_text and "draft2@example.com" in eml_text
-    assert "cc1@example.com" in eml_text
-    page.locator("#mail-close").click()
-    expect(page.get_by_test_id("mail-drawer")).to_have_count(0)
+        def fail_generate_once(route) -> None:
+            route.fulfill(
+                status=503,
+                content_type="application/json",
+                body=json.dumps({"error": {"code": "mock_generate_failed", "message": "模拟 AI 服务暂不可用"}, "data": None, "revision": 0}),
+            )
 
-    # 配置授权名单后刷新投递信息
-    api.req(
-        "PUT",
-        "/api/v2/settings/smtp",
-        {
-            "host": "smtp.example.com",
-            "port": 465,
-            "security": "ssl",
-            "user": "noreply@example.com",
-            "from_addr": "noreply@example.com",
-            "authorized_recipients": ["boss@example.com"],
-        },
-    )
-    page.get_by_test_id("delivery-refresh-btn").click()
-    expect(page.locator("#weekly-to")).to_contain_text("boss@example.com", timeout=10000)
+        page.route(gen_url_pattern, fail_generate_once)
+        page.get_by_test_id("generate-weekly-btn").click()
+        page.get_by_test_id("generate-confirm-btn").click()
+        expect(page.get_by_test_id("generate-error")).to_contain_text("模拟 AI 服务暂不可用", timeout=15000)
+        expect(gen_panel).to_be_visible()
+        expect(page.locator(".gen-card [role='alert']")).to_have_count(0)
+        page.unroute(gen_url_pattern, fail_generate_once)
 
-    # 非授权收件人被门禁拒绝，草稿状态不变按钮仍可重试
-    page.get_by_test_id("send-email-btn").click()
-    page.get_by_test_id("send-recipients").fill("stranger@example.com")
-    page.get_by_test_id("send-confirm-check").check()
-    page.get_by_test_id("send-confirm-btn").click()
-    expect(page.get_by_test_id("send-error")).to_contain_text("授权名单", timeout=15000)
-    expect(page.get_by_test_id("send-email-btn")).to_be_enabled()
-    page.get_by_role("dialog", name="发送周报邮件").get_by_label("关闭").click()
-    expect(page.get_by_test_id("send-error")).to_have_count(0)
+        held_routes: list = []
 
-    # 授权收件人进入投递流程后状态条更新且不可重复投递
-    page.get_by_test_id("send-email-btn").click()
-    page.get_by_test_id("send-recipients").fill("boss@example.com")
-    page.get_by_test_id("send-confirm-check").check()
-    page.get_by_test_id("send-confirm-btn").click()
-    expect(page.get_by_test_id("send-status-banner")).to_be_visible(timeout=30000)
-    expect(page.get_by_test_id("send-email-btn")).to_be_disabled(timeout=15000)
+        def hold_generate(route) -> None:
+            held_routes.append(route)
 
-    # 历史周报列表可载入该定稿记录
-    page.locator("#recent summary").click()
-    load_btn = page.get_by_test_id(f"load-run-{run_id}")
-    expect(load_btn).to_be_visible()
-    load_btn.click()
-    expect(page.get_by_test_id("delivery-state")).not_to_have_text("待生成周报")
-    assert errors == [], errors
+        page.route(gen_url_pattern, hold_generate)
+        page.get_by_test_id("generate-retry-btn").click()
+        expect(gen_dialog).to_have_attribute("aria-busy", "true")
+        expect(gen_dialog).to_contain_text("正在生成周报，请稍候…")
+        expect(gen_dialog).to_contain_text(unique_date)
+        expect(gen_panel.locator(".ui-close-btn")).to_be_hidden()
+        page.keyboard.press("Escape")
+        page.mouse.click(5, 5)
+        expect(gen_panel).to_be_visible()
+        deadline = time.monotonic() + 10
+        while not held_routes and time.monotonic() < deadline:
+            page.wait_for_timeout(50)
+        assert len(held_routes) == 1
+        assert held_routes[0].request.post_data_json == {"use_ai": True, "approve_external": True}
+        held_routes[0].continue_()
+        page.unroute(gen_url_pattern, hold_generate)
+
+        expect(gen_panel).to_be_hidden(timeout=90000)
+        expect(page.get_by_text("周报已生成", exact=True)).to_be_visible(timeout=10000)
+        page.wait_for_timeout(500)
+        assert downloads == [], "生成成功不应自动下载"
+
+        rows = page.locator('.rep-table tbody tr[data-run-id]')
+        row = rows.filter(has_text=unique_date)
+        expect(row).to_be_visible()
+        expect(page.locator(".rep-table th")).to_have_text(["汇报日期", "生成时间", "操作"])
+        expect(row.locator(".rep-status, .status-cell")).to_have_count(0)
+        run_id = str(row.get_attribute("data-run-id"))
+        new_badge = page.get_by_test_id(f"new-run-{run_id}")
+        expect(new_badge).to_be_visible()
+        expect(new_badge).to_have_attribute("aria-label", "新周报，尚未下载或发送")
+        expect(page.locator(".new-run-badge")).to_have_count(1)
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        for action_testid in (f"download-run-{run_id}", f"email-run-{run_id}", f"delete-run-{run_id}"):
+            box = page.get_by_test_id(action_testid).bounding_box()
+            assert box and box["height"] >= 44 and box["x"] + box["width"] <= 390, box
+        badge_box = new_badge.bounding_box()
+        assert badge_box and badge_box["x"] + badge_box["width"] <= 390, badge_box
+        page.set_viewport_size({"width": 1440, "height": 900})
+
+        page.get_by_test_id(f"email-run-{run_id}").click()
+        send_panel = page.get_by_role("dialog", name="发送周报邮件")
+        expect(send_panel).to_be_visible()
+        page.get_by_test_id("send-cancel-btn").click()
+        expect(send_panel).to_be_hidden()
+        expect(new_badge).to_be_visible()
+
+        page.reload()
+        expect(new_badge).to_be_visible()
+        assert page.evaluate("JSON.parse(localStorage.getItem('tm2.reports.newRunIds') || '[]')") == [run_id]
+
+        artifact_url = f"/api/v2/reports/runs/{run_id}/artifacts"
+        artifacts = api.get(artifact_url)["data"]["items"]
+        assert artifacts, "定稿后应有可下载产物"
+
+        with page.expect_download(timeout=20000) as dl_info:
+            page.get_by_test_id(f"download-run-{run_id}").click()
+        download = dl_info.value
+        assert download.suggested_filename.endswith(".html")
+        assert b"<html" in Path(str(download.path())).read_bytes().lower()[:200]
+        expect(new_badge).to_have_count(0)
+
+        # 草稿不进入清单；定稿清单按后端顺序最多显示 10 份
+        draft = api.req("POST", "/api/v2/reports/runs", {"report_date": (TODAY + timedelta(days=90)).isoformat()}, ok=(201,))["data"]
+        base_filler = TODAY - timedelta(days=120)
+        filler_ids = []
+        for i in range(11):
+            created = api.req(
+                "POST", "/api/v2/reports/runs", {"report_date": (base_filler + timedelta(days=i)).isoformat()}, ok=(201,)
+            )["data"]
+            api.req("POST", f"/api/v2/reports/runs/{created['id']}/finalize", {}, rev=created["revision"])
+            filler_ids.append(created["id"])
+        page.reload()
+        expect(page.locator('.rep-table tbody tr[data-run-id]')).to_have_count(10)
+        shown_ids = page.locator('.rep-table tbody tr[data-run-id]').evaluate_all("rows => rows.map(r => r.dataset.runId)")
+        assert run_id in shown_ids and draft["id"] not in shown_ids
+        assert filler_ids[0] not in shown_ids
+
+        # 配置本机 SMTP 与授权名单后，行内直接发送
+        api.req(
+            "PUT",
+            "/api/v2/settings/smtp",
+            {
+                "host": "127.0.0.1",
+                "port": smtp_server.server_address[1],
+                "security": "none",
+                "user": "noreply@example.com",
+                "from_addr": "noreply@example.com",
+                "authorized_recipients": ["boss@example.com"],
+            },
+        )
+        row = page.locator(f'tr[data-run-id="{run_id}"]')
+        page.get_by_test_id(f"email-run-{run_id}").click()
+        dialog = page.get_by_role("dialog", name="发送周报邮件")
+        expect(dialog).to_be_visible()
+        expect(page.get_by_test_id("send-recipients")).to_have_value("boss@example.com")
+        expect(page.get_by_test_id("send-confirm-check")).to_have_count(0)
+
+        page.get_by_test_id("send-recipients").fill("stranger@example.com")
+        page.get_by_test_id("send-confirm-btn").click()
+        expect(page.get_by_test_id("send-error")).to_contain_text("授权名单", timeout=15000)
+        expect(page.get_by_test_id("send-confirm-btn")).to_be_enabled()
+
+        page.get_by_test_id("send-recipients").fill("boss@example.com")
+        page.get_by_test_id("send-confirm-btn").click()
+        expect(dialog).to_be_hidden(timeout=30000)
+        expect(page.get_by_text("周报邮件已发送", exact=True)).to_be_visible(timeout=10000)
+        assert len(delivered) == 1 and b"boss@example.com" in delivered[0]
+
+        # 删除二次确认并刷新清单
+        page.get_by_test_id(f"delete-run-{run_id}").click()
+        del_dialog = page.get_by_role("dialog", name="删除周报")
+        expect(del_dialog).to_contain_text(unique_date)
+        page.get_by_test_id("delete-confirm-btn").click()
+        expect(del_dialog).to_be_hidden(timeout=15000)
+        expect(page.get_by_text("周报已删除", exact=True)).to_be_visible()
+        expect(page.locator(f'tr[data-run-id="{run_id}"]')).to_have_count(0)
+        assert page.request.get(f"{base}/api/v2/reports/runs/{run_id}").status == 404
+        assert errors == [], errors
+    finally:
+        smtp_server.shutdown()
+        smtp_server.server_close()
+        smtp_thread.join(timeout=5)
 
 
 def test_i_data_exports_real(m7_page, m7_server) -> None:
@@ -735,17 +1377,9 @@ def test_j_axe_core_and_desktop_screenshots(browser: Browser, m7_server) -> None
         expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=45000)
         _run_axe(page, "/ai/material", axe_src, "material.png")
 
-        page.get_by_test_id("copilot-toggle").click()
-        expect(page.get_by_test_id("copilot-dock")).to_be_visible()
-        page.get_by_test_id("copilot-input").fill("M7星河联调截图问：进展如何")
-        page.get_by_test_id("copilot-send").click()
-        expect(page.locator('.message-item[data-role="assistant"] .ref-chip').first).to_be_visible(timeout=20000)
-        _run_axe(page, "Copilot 打开态", axe_src, "copilot.png")
-        page.get_by_test_id("copilot-dock").get_by_role("button", name="关闭 AI 助手", exact=True).click()
-
         page.goto(base + "/reports")
-        page.locator(".workflow .step-card").first.wait_for()
-        expect(page.locator(".workflow .step-card")).to_have_count(3)
+        page.locator(".rep-v1-page .rep-card").first.wait_for()
+        expect(page.locator(".rep-v1-page .rep-card")).to_have_count(2)
         page.get_by_test_id("report-date").fill((TODAY + timedelta(days=40)).isoformat())
         page.wait_for_timeout(300)
         _run_axe(page, "/reports", axe_src, "reports.png")
@@ -757,7 +1391,7 @@ def test_j_axe_core_and_desktop_screenshots(browser: Browser, m7_server) -> None
             _run_axe(page, f"/settings?tab={key}", axe_src, f"settings-{key}.png")
 
         page.goto(base + "/requirements")
-        expect(page.locator("h1", has_text="需求池")).to_be_visible()
+        expect(page.locator("h1", has_text="需求管理")).to_be_visible()
         _run_axe(page, "/requirements", axe_src, "requirements.png")
     finally:
         context.close()

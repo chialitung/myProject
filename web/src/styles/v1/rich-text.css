@@ -2,7 +2,7 @@ board-text{display:block;min-width:0;max-width:100%;width:100%;font-weight:400}
 board-text[data-error]::after{content:attr(data-error);display:block;font-size:13px;color:var(--danger)}
 .rich-input{position:relative;box-sizing:border-box;width:100%;min-height:calc(var(--editor-rows)*1.55em + 18px);
   padding:8px 10px;line-height:1.55;font-size:14px;color:var(--text);background:var(--card);
-  border:1px solid var(--form-line,var(--theme-control));border-radius:8px;outline:none;
+  border:1px solid var(--form-line,var(--theme-control));border-radius:var(--radius-sm);outline:none;
   white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;cursor:text;scroll-margin-block:16px}
 #workspace .rich-input{font-size:16px;line-height:1.5}
 #workspace [data-md-title] .rich-input{font-weight:600}

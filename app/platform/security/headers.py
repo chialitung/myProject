@@ -36,7 +36,22 @@ class SecurityHeadersMiddleware:
                     for k, v in message.get("headers", [])
                     if k.lower() not in SECURITY_HEADERS
                 ]
-                raw.extend(SECURITY_HEADERS.items())
+                headers = SECURITY_HEADERS
+                # Report HTML supplies its own offline policy, including its fixed script hash.
+                if scope["path"].startswith("/api/v2/reports/"):
+                    for key, value in message.get("headers", []):
+                        if key.lower() == b"content-security-policy" and value.startswith(b"default-src 'none';"):
+                            headers = SECURITY_HEADERS.copy()
+                            extra = b""
+                            if b"base-uri" not in value:
+                                extra += b"; base-uri 'none'"
+                            if b"frame-ancestors" not in value:
+                                extra += b"; frame-ancestors 'none'"
+                            if b"form-action" not in value:
+                                extra += b"; form-action 'none'"
+                            headers[key.lower()] = value + extra
+                            break
+                raw.extend(headers.items())
                 message = {**message, "headers": raw}
             await send(message)
 

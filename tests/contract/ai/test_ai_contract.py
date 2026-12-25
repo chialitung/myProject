@@ -333,3 +333,434 @@ def test_sse_job_progress_via_events_endpoint_qai11(db_path):
     from evals.scoring import percentile_nearest_rank
 
     assert percentile_nearest_rank(latencies, 0.95) <= 800.0
+
+
+def _v5_seed_pool(ctx):
+    from app.modules.requirements.application.service import save_requirement
+    from app.modules.requirements.queries import list_requirement_links
+
+    _seed_module_stage(ctx)
+    with ctx.uow() as uow:
+        for rid in ("Q7", "R1", "R2"):
+            save_requirement(uow, {
+                "id": rid, "module_id": 1, "title": f"需求{rid}", "requester": "张三",
+                "proposed_at": "2026-12-01", "description": f"{rid} 原始描述",
+                "status": "review", "version": "", "reason": "",
+            }, list_requirement_links(uow.conn), create=True)
+        save_requirement(uow, {
+            "id": "R1", "module_id": 1, "title": "需求R1", "requester": "张三",
+            "proposed_at": "2026-12-01", "description": "R1 原始描述",
+            "status": "review", "version": "", "reason": "",
+            "progress": [{"id": "initial", "date": "2026-12-01", "body": "R1 原始描述"}],
+        }, [{"from": "R1", "to": "R2", "type": "contains"}], create=False)
+
+
+def _v5_write_job(ctx, text: str, candidates: list[dict], relations: list | None = None, requested_kinds: list | None = None) -> str:
+    jid = ctx.job_queue.enqueue("ai.material", {"text": text})
+    result = {
+        "status": "succeeded",
+        "job_id": jid,
+        "text": text,
+        "prompt_version": "material_extract.v4",
+        "requested_kinds": requested_kinds or ["requirement", "task", "risk", "agenda"],
+        "candidates": candidates,
+        "relations": relations or [],
+    }
+    with ctx.uow() as uow:
+        uow.execute(
+            "UPDATE job_queue SET status = 'succeeded', result_json = ? WHERE id = ?",
+            (json.dumps(result, ensure_ascii=False), jid),
+        )
+    return jid
+
+
+def _v5_cand(cid: str, kind: str, title: str, quote: str, pos: int, *, op: str = "create", origin: str = "explicit", data_extra: dict | None = None, default_selected: bool = True) -> dict:
+    data = {"title": title, "kind": kind, **(data_extra or {})}
+    evid = f"ev_{cid}"
+    return {
+        "candidate_id": cid,
+        "kind": kind,
+        "status": "accepted" if default_selected else "needs_review",
+        "default_selected": default_selected,
+        "operation": op,
+        "origin": origin,
+        "certainty": "confirmed",
+        "title": title,
+        "data": data,
+        "evidence_quote": quote,
+        "evidence_start": pos,
+        "evidence_end": pos + len(quote),
+        "evidences": [{"evidence_id": evid, "quote": quote, "start": pos, "end": pos + len(quote), "verified": True}],
+        "reason_codes": [],
+        "reasons": [],
+    }
+
+
+def test_v5_requirement_create_update_links_and_evidence_sources(client, app):
+    ctx = app.state.ctx
+    _v5_seed_pool(ctx)
+
+    parts = [
+        "新需求说明：系统必须支持离线批量导出，用户可一键导出全部项目。",
+        "原句更新：Q7 的验收口径调整为支持十分钟内完成全量同步。",
+        "任务甲：张三需在7天内完成导出接口开发。",
+        "任务乙：李四需在9月1日前完成导出压测联调。",
+        "风险说明：导出接口高并发下可能超时，需增加限流降级措施。",
+    ]
+    text = "\n".join(parts)
+    offsets = {}
+    cursor = 0
+    for p in parts:
+        offsets[p] = cursor
+        cursor += len(p) + 1
+
+    cands = [
+        _v5_cand("c_req_new", "requirement", "离线批量导出需求", parts[0], offsets[parts[0]], data_extra={
+            "statement": "支持离线批量导出", "user_story": "用户一键导出项目",
+            "acceptance_criteria": ["支持全量数据"], "open_questions": ["单次导出上限是多少"],
+            "module_id": 1, "requester": "王五", "priority": "P1",
+        }),
+        _v5_cand("c_req_upd", "requirement", "Q7 更新候选", parts[1], offsets[parts[1]], op="update", default_selected=False, data_extra={
+            "target_requirement_id": "Q7", "statement": "支持十分钟内完成全量同步",
+        }),
+        _v5_cand("c_req_bad", "requirement", "缺提出人需求", parts[0], offsets[parts[0]], data_extra={
+            "module_id": 1, "statement": "无提出人不应入库",
+        }),
+        _v5_cand("c_t1", "task", "完成导出接口开发", parts[2], offsets[parts[2]], data_extra={
+            "stage_id": 1, "owner": "张三", "due_date": "2026-12-30",
+        }),
+        _v5_cand("c_t2", "task", "完成导出压测联调", parts[3], offsets[parts[3]], data_extra={
+            "stage_id": 1, "owner": "李四", "due_date": "2027-09-01",
+        }),
+        _v5_cand("c_risk", "risk", "导出接口超时风险", parts[4], offsets[parts[4]], data_extra={
+            "event": "导出接口超时", "cause": "高并发", "impact": "请求失败", "mitigation": "限流降级",
+            "review_date": "2027-01-15", "module_id": 1,
+        }),
+    ]
+    relations = [
+        {"src": "c_t1", "dst": "c_t2", "type": "depends_on", "evidence_id": "ev_c_t1"},
+        {"src": "c_t1", "dst": "c_req_new", "type": "realizes", "evidence_id": "ev_c_t1"},
+        {"src": "c_risk", "dst": "requirement:Q7", "type": "affects", "evidence_id": "ev_c_risk"},
+        {"src": "c_req_new", "dst": "requirement:Q7", "type": "depends_on", "evidence_id": "ev_c_req_new"},
+        {"src": "c_t1", "dst": "c_risk", "type": "mitigates", "evidence_id": "ev_c_t1"},
+        {"src": "c_t1", "dst": "task:999999", "type": "depends_on", "evidence_id": "ev_c_t1"},
+        {"src": "c_t1", "dst": "c_req_bad", "type": "realizes", "evidence_id": "ev_c_t1"},
+        {"src": "c_t1", "dst": "c_t2", "type": "conflicts_with", "evidence_id": "ev_c_t1"},
+    ]
+    jid = _v5_write_job(ctx, text, cands, relations)
+
+    rev = int(client.get("/api/v2/session").json()["revision"])
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev = int(engine.current_revision(conn))
+        biz_date = conn.execute("SELECT business_date FROM workspace_meta WHERE id=1").fetchone()[0]
+
+    selected = [
+        {"candidate_id": c["candidate_id"], "overrides": {"title": "用户改后的导出开发标题", "owner": "王六"}}
+        if c["candidate_id"] == "c_t1" else {"candidate_id": c["candidate_id"]}
+        for c in cands
+    ]
+    headers = {"If-Match": f'"rev-{rev}"', "Idempotency-Key": "v5-full-apply-1"}
+    r = client.post("/api/v2/ai/material/apply", json={"job_id": jid, "selected": selected, "relations": relations}, headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "data" in body and "revision" in body
+    d = body["data"]
+    assert d["applied_count"] == 5 and d["failed_count"] == 1, d
+    by_cid_res = {x["candidate_id"]: x for x in d["results"]}
+    assert by_cid_res["c_req_bad"]["status"] == "failed"
+    assert "requester" in by_cid_res["c_req_bad"]["error"]
+
+    new_req_id = by_cid_res["c_req_new"]["id"]
+    assert new_req_id == "Q8"
+    assert by_cid_res["c_req_upd"]["id"] == "Q7"
+
+    t1_id = by_cid_res["c_t1"]["id"]
+    t2_id = by_cid_res["c_t2"]["id"]
+    risk_id = by_cid_res["c_risk"]["id"]
+
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        q8 = conn.execute("SELECT title, requester, description, status, proposed_at FROM requirements WHERE id='Q8'").fetchone()
+        assert q8 is not None and q8[1] == "王五" and q8[3] == "review" and q8[4] == biz_date
+        for frag in ("支持离线批量导出", "用户故事：用户一键导出项目", "- 支持全量数据", "- 单次导出上限是多少"):
+            assert frag in q8[2]
+        q7 = conn.execute("SELECT title, description FROM requirements WHERE id='Q7'").fetchone()
+        assert q7[0] == "Q7 更新候选" and "支持十分钟内完成全量同步" in q7[1]
+        # 全池 requirement_links 保留旧 R1->R2 并新增 Q8->Q7 depends
+        rlinks = {(row[0], row[1], row[2]) for row in conn.execute("SELECT src_id, dst_id, type FROM requirement_links").fetchall()}
+        assert ("R1", "R2", "contains") in rlinks and ("Q8", "Q7", "depends") in rlinks
+        # task-task depends 落 record_links
+        deps = conn.execute("SELECT src_id, dst_id, type FROM record_links WHERE type='depends'").fetchall()
+        assert any(int(row[0]) == t1_id and int(row[1]) == t2_id for row in deps)
+        # requirement_record_links realizes / affects
+        rrl = {(row[0], row[1], row[2], row[3]) for row in conn.execute("SELECT requirement_id, target_kind, target_id, type FROM requirement_record_links").fetchall()}
+        assert ("Q8", "task", str(t1_id), "realizes") in rrl
+        assert ("Q7", "risk", str(risk_id), "affects") in rrl
+        assert conn.execute("SELECT COUNT(*) FROM requirement_record_links").fetchone()[0] == 2
+        # 风险字段映射 description/action/due
+        rd = conn.execute("SELECT description, action, due FROM risk_details WHERE record_id=?", (risk_id,)).fetchone()
+        assert "导出接口超时" in rd[0] and "原因：高并发" in rd[0] and rd[1] == "限流降级" and rd[2] == "2027-01-15"
+        # 快照保留 origin/certainty；应用与证据持久化
+        app_row = conn.execute("SELECT target_id, candidate_snapshot FROM ai_material_applications WHERE job_id=? AND candidate_id='c_risk'", (jid,)).fetchone()
+        assert app_row[0] == str(risk_id) and type(app_row[0]) is str
+        snap = json.loads(app_row[1])
+        assert snap["origin"] == "explicit" and snap["certainty"] == "confirmed"
+        # overrides 合并后的 data / overrides / applied_data 均入快照，原 evidences 保留
+        t_snap_row = conn.execute("SELECT candidate_snapshot FROM ai_material_applications WHERE job_id=? AND candidate_id='c_t1'", (jid,)).fetchone()
+        t_snap = json.loads(t_snap_row[0])
+        assert t_snap["data"]["title"] == "用户改后的导出开发标题" and t_snap["data"]["owner"] == "王六"
+        assert t_snap["overrides"] == {"title": "用户改后的导出开发标题", "owner": "王六"}
+        assert t_snap["applied_data"]["owner"] == "王六" and t_snap["applied_data"]["title"] == "用户改后的导出开发标题"
+        assert t_snap["evidences"] == cands[3]["evidences"]
+        # 本地预检通过前 data 的标题覆盖同样生效到实体
+        t_row = conn.execute("SELECT title, owner FROM records WHERE id=?", (t1_id,)).fetchone()
+        assert tuple(t_row) == ("用户改后的导出开发标题", "王六")
+        app_cnt = int(conn.execute("SELECT COUNT(*) FROM ai_material_applications").fetchone()[0])
+        ev_cnt = int(conn.execute("SELECT COUNT(*) FROM ai_material_evidences").fetchone()[0])
+        assert app_cnt == 5 and ev_cnt == 5
+        rev_ev_rows = conn.execute("SELECT link_kind, link_id, evidence_id FROM ai_material_relation_evidences").fetchall()
+        assert len(rev_ev_rows) >= 4
+        assert {r[0] for r in rev_ev_rows} == {"record_link", "requirement_link", "requirement_record_link"}
+        req_rel_lid = next(r[1] for r in rev_ev_rows if r[0] == "requirement_link")
+        assert str(req_rel_lid).startswith("req_link_")
+
+    # 每个关系结果明确成功/失败
+    rel_res = d["relation_results"]
+    assert len(rel_res) >= 5 and all(r["status"] in ("applied", "failed") for r in rel_res)
+    assert any(r["status"] == "failed" and r.get("error_code") == "mitigates_not_supported" for r in rel_res)
+    assert any(r["status"] == "failed" and "未成功入库" in (r.get("error") or "") for r in rel_res)
+    assert d["conflict_preview"] and d["relation_failed_count"] >= 3
+
+    # 证据反查接口与包络
+    rt = client.get(f"/api/v2/ai/material/sources/task/{t1_id}")
+    assert rt.status_code == 200 and rt.json()["revision"] == body["revision"]
+    tdata = rt.json()["data"]
+    assert tdata["source_text"] == text and tdata["candidate_snapshot"]["candidate_id"] == "c_t1"
+    assert tdata["evidences"][0]["evidence_id"] == "ev_c_t1"
+    assert tdata["relation_evidences"] and tdata["relation_evidences"][0]["evidence_id"]
+    assert text[tdata["evidences"][0]["start"] : tdata["evidences"][0]["end"]] == parts[2]
+    rq = client.get("/api/v2/ai/material/sources/requirement/Q8")
+    assert rq.status_code == 200 and rq.json()["data"]["candidate_snapshot"]["origin"] == "explicit"
+    bad_kind = client.get("/api/v2/ai/material/sources/module/1")
+    assert bad_kind.status_code == 422 and "error" in bad_kind.json()
+    assert client.get("/api/v2/ai/material/sources/task/99999").json()["data"]["items"] == []
+
+    # 清理 job_queue 后来源与证据仍在（无外键依赖 job_queue）
+    with ctx.uow() as uow:
+        uow.execute("DELETE FROM job_queue WHERE id = ?", (jid,))
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert int(conn.execute("SELECT COUNT(*) FROM ai_material_relation_evidences").fetchone()[0]) >= 4
+    rt2 = client.get(f"/api/v2/ai/material/sources/task/{t1_id}")
+    assert rt2.status_code == 200 and rt2.json()["data"]["source_text"] == text
+
+
+def test_v5_apply_idempotency_and_kind_refiltration(client, app):
+    ctx = app.state.ctx
+    _v5_seed_pool(ctx)
+    text = "张三需在5天内完成离线报表导出功能开发。系统需支持导出 PDF 格式报表。"
+    cands = [
+        _v5_cand("ck_task", "task", "完成离线报表导出开发", "张三需在5天内完成离线报表导出功能开发。", 0, data_extra={"stage_id": 1}),
+        _v5_cand("ck_req", "requirement", "导出PDF需求", "系统需支持导出 PDF 格式报表。", 22, data_extra={"module_id": 1, "requester": "李四"}),
+    ]
+    jid = _v5_write_job(ctx, text, cands, requested_kinds=["requirement", "task"])
+
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev = int(engine.current_revision(conn))
+        reqs_before = int(conn.execute("SELECT COUNT(*) FROM requirements").fetchone()[0])
+
+    payload = {"job_id": jid, "selected": [{"candidate_id": "ck_task"}, {"candidate_id": "ck_req"}], "requested_kinds": ["task"]}
+    headers = {"If-Match": f'"rev-{rev}"', "Idempotency-Key": "v5-kind-filter-1"}
+    r1 = client.post("/api/v2/ai/material/apply", json=payload, headers=headers)
+    assert r1.status_code == 200, r1.text
+    d1 = r1.json()["data"]
+    assert d1["applied_count"] == 1 and d1["failed_count"] == 1
+    req_fail = next(x for x in d1["results"] if x["candidate_id"] == "ck_req")
+    assert req_fail["error_code"] == "kind_not_requested"
+
+    r2 = client.post("/api/v2/ai/material/apply", json=payload, headers=headers)
+    assert r2.status_code == 200 and r2.json() == r1.json()
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM requirements").fetchone()[0]) == reqs_before
+        assert int(conn.execute("SELECT COUNT(*) FROM records").fetchone()[0]) == 1
+        assert int(conn.execute("SELECT COUNT(*) FROM ai_material_applications").fetchone()[0]) == 1
+
+    # 新幂等键重放同一候选：复用既有映射，不重复建实体或应用行
+    r3 = client.post("/api/v2/ai/material/apply", json=payload, headers={"If-Match": f'"rev-{r1.json()["revision"]}"', "Idempotency-Key": "v5-kind-filter-2"})
+    assert r3.status_code == 200 and r3.json()["data"]["results"][0]["reused"] is True
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM records").fetchone()[0]) == 1
+        assert int(conn.execute("SELECT COUNT(*) FROM ai_material_applications").fetchone()[0]) == 1
+
+    # requirement update 目标不存在 -> 明确失败且不影响其他候选
+    bad_upd = _v5_cand("c_upd_missing", "requirement", "不存在需求更新", "系统需支持导出 PDF 格式报表。", 22, op="update", data_extra={"target_requirement_id": "NOPE-9", "statement": "x"})
+    jid2 = _v5_write_job(ctx, text, [cands[0], bad_upd])
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev2 = int(engine.current_revision(conn))
+    r4 = client.post("/api/v2/ai/material/apply", json={"job_id": jid2, "selected": [{"candidate_id": "ck_task"}, {"candidate_id": "c_upd_missing"}]}, headers={"If-Match": f'"rev-{rev2}"', "Idempotency-Key": "v5-upd-missing"})
+    assert r4.status_code == 200 and r4.json()["data"]["applied_count"] == 1 and r4.json()["data"]["failed_count"] == 1
+    res_map = {x["candidate_id"]: x for x in r4.json()["data"]["results"]}
+    assert res_map["ck_task"]["status"] == "applied"
+    assert res_map["c_upd_missing"]["status"] == "failed"
+    assert "不存在" in res_map["c_upd_missing"]["error"]
+
+
+def test_material_link_prompts_registered_and_local_validation():
+    from app.modules.ai.material_links import validate_material_relations
+    from app.modules.ai.prompts import get_prompt
+
+    assert get_prompt("material_merge_review")[0] == "material_merge_review.v2"
+    assert get_prompt("material_link_extract")[0] == "material_link_extract.v2"
+
+    cands = [
+        {"candidate_id": "A", "kind": "task", "status": "accepted", "evidences": [{"evidence_id": "ev_A"}]},
+        {"candidate_id": "B", "kind": "requirement", "status": "accepted", "evidences": [{"evidence_id": "ev_B"}]},
+        {"candidate_id": "C", "kind": "risk", "status": "accepted", "evidences": [{"evidence_id": "ev_C"}]},
+    ]
+    wl = {"requirement_ids": {"Q1"}, "record_ids": {("task", 5), ("task", 6)}}
+    out = validate_material_relations([
+        {"src": "A", "dst": "B", "type": "realizes", "evidence_id": "ev_A"},
+        {"src": "C", "dst": "Q1", "type": "affects", "evidence_id": "ev_C"},
+        {"src": "A", "dst": "task:5", "type": "depends_on", "evidence_id": "ev_A"},
+        {"src": "C", "dst": "B", "type": "affects", "evidence_id": "ev_B"},
+        {"src": "A", "dst": "B", "type": "mitigates", "evidence_id": "ev_A"},
+        {"src": "A", "dst": "B", "type": "realizes", "evidence_id": "ev_fake"},
+        {"src": "A", "dst": "B", "type": "depends_on", "evidence_id": "ev_C"},
+        {"src": "A", "dst": "task:999", "type": "depends_on", "evidence_id": "ev_A"},
+        {"src": "B", "dst": "A", "type": "realizes", "evidence_id": "ev_A"},
+        {"src": "task:5", "dst": "task:6", "type": "depends_on", "evidence_id": "ev_A"},
+        {"src": "A", "dst": "B", "type": "conflicts_with", "evidence_id": "ev_A"},
+    ], cands, wl)
+    assert {(r["src"], r["dst"], r["type"]) for r in out["relations"]} == {
+        ("A", "B", "realizes"), ("C", "requirement:Q1", "affects"), ("A", "task:5", "depends_on"), ("C", "B", "affects"),
+    }
+    codes = {r["code"] for r in out["rejected"]}
+    assert {"mitigates_not_supported", "invalid_evidence_id", "invalid_relation_endpoint", "invalid_relation_kind_pair", "existing_only_relation"} <= codes
+    assert len(out["conflicts_preview"]) == 1 and all(r["type"] != "conflicts_with" for r in out["relations"])
+
+
+def test_v5_explicit_relations_only_verified_and_prior_applied(client, app):
+    ctx = app.state.ctx
+    _v5_seed_pool(ctx)
+    text = "甲任务需在3天内完成接口开发。乙任务需在7天内完成压测联调。丙任务需在5天内完成文档编写。"
+    cands = [
+        _v5_cand("tA", "task", "完成接口开发", "甲任务需在3天内完成接口开发。", 0, data_extra={"stage_id": 1}),
+        _v5_cand("tB", "task", "完成压测联调", "乙任务需在7天内完成压测联调。", 15, data_extra={"stage_id": 1}),
+        _v5_cand("tC", "task", "完成文档编写", "丙任务需在5天内完成文档编写。", 30, data_extra={"stage_id": 1}),
+    ]
+    job_rel = {"src": "tA", "dst": "tB", "type": "depends_on", "evidence_id": "ev_tA"}
+    jid = _v5_write_job(ctx, text, cands, [job_rel])
+
+    def cur_rev():
+        with engine.connection(ctx.db_path, readonly=True) as conn:
+            return int(engine.current_revision(conn))
+
+    # 未传 payload.relations -> 即使 job_result 有 relations 也不写边
+    r1 = client.post(
+        "/api/v2/ai/material/apply",
+        json={"job_id": jid, "selected": [{"candidate_id": "tA"}]},
+        headers={"If-Match": f'"rev-{cur_rev()}"', "Idempotency-Key": "v5-rel-batch1"},
+    )
+    assert r1.status_code == 200 and r1.json()["data"]["relation_applied_count"] == 0
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM record_links").fetchone()[0]) == 0
+
+    # 第二批显式提交 job 已验证关系，引用此前批次已 apply 的 tA -> 写边成功
+    r2 = client.post(
+        "/api/v2/ai/material/apply",
+        json={"job_id": jid, "selected": [{"candidate_id": "tB"}], "relations": [job_rel]},
+        headers={"If-Match": f'"rev-{cur_rev()}"', "Idempotency-Key": "v5-rel-batch2"},
+    )
+    assert r2.status_code == 200 and r2.json()["data"]["relation_applied_count"] == 1, r2.text
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM record_links").fetchone()[0]) == 1
+
+    # 第三批：未在 job 验证集中的新关系、篡改 evidence_id 的关系均拒绝
+    new_rel = {"src": "tB", "dst": "tA", "type": "depends_on", "evidence_id": "ev_tB"}
+    tampered = {**job_rel, "evidence_id": "ev_tB"}
+    r3 = client.post(
+        "/api/v2/ai/material/apply",
+        json={"job_id": jid, "selected": [{"candidate_id": "tC"}], "relations": [new_rel, tampered]},
+        headers={"If-Match": f'"rev-{cur_rev()}"', "Idempotency-Key": "v5-rel-batch3"},
+    )
+    assert r3.status_code == 200
+    d3 = r3.json()["data"]
+    assert d3["relation_applied_count"] == 0 and d3["relation_failed_count"] == 2
+    assert all(x["status"] == "failed" for x in d3["relation_results"])
+    assert any(x.get("error_code") == "relation_not_verified" for x in d3["relation_results"])
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM record_links").fetchone()[0]) == 1
+        assert int(conn.execute("SELECT COUNT(*) FROM ai_material_relation_evidences").fetchone()[0]) == 1
+
+    # 已验证且提交的关系若缺少本 job/端点的持久化证据 -> 拒绝写边及映射
+    with ctx.uow() as uow:
+        uow.execute("DELETE FROM ai_material_evidences WHERE job_id = ? AND evidence_id = 'ev_tA'", (jid,))
+    r4 = client.post(
+        "/api/v2/ai/material/apply",
+        json={"job_id": jid, "selected": [{"candidate_id": "tC"}], "relations": [job_rel]},
+        headers={"If-Match": f'"rev-{cur_rev()}"', "Idempotency-Key": "v5-rel-batch4"},
+    )
+    assert r4.status_code == 200
+    assert r4.json()["data"]["relation_applied_count"] == 0
+    assert any(x.get("error_code") == "missing_persisted_evidence" for x in r4.json()["data"]["relation_results"])
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM record_links").fetchone()[0]) == 1
+        assert int(conn.execute("SELECT COUNT(*) FROM ai_material_relation_evidences").fetchone()[0]) == 1
+
+
+def test_v5_requirement_link_reuses_target_without_save(client, app, monkeypatch):
+    ctx = app.state.ctx
+    _v5_seed_pool(ctx)
+
+    def forbidden_save(*args, **kwargs):
+        raise AssertionError("link 操作不得调用 save_requirement")
+
+    monkeypatch.setattr("app.modules.ai.material_store.save_requirement", forbidden_save)
+
+    text = "关联已有需求Q7的事项说明原文。"
+    pos = text.index("关联已有需求")
+    cands = [
+        _v5_cand("c_l1", "requirement", "关联1", text, pos, op="link", default_selected=False, data_extra={
+            "requirement_id": "Q7", "statement": "不应写入需求表的字段",
+        }),
+        _v5_cand("c_l2", "requirement", "关联2", text, pos, op="link", default_selected=False),
+        _v5_cand("c_l3", "requirement", "缺目标关联", text, pos, op="link"),
+        _v5_cand("c_l4", "requirement", "不存在目标关联", text, pos, op="link", data_extra={"target_requirement_id": "NO-SUCH-REQ"}),
+    ]
+    jid = _v5_write_job(ctx, text, cands)
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev = int(engine.current_revision(conn))
+        q7_before = tuple(conn.execute("SELECT title, description, updated_at, requester FROM requirements WHERE id='Q7'").fetchone())
+        n_req_before = int(conn.execute("SELECT COUNT(*) FROM requirements").fetchone()[0])
+
+    selected = [
+        {"candidate_id": "c_l1"},
+        {"candidate_id": "c_l2", "overrides": {"target_requirement_id": "Q7"}},
+        {"candidate_id": "c_l3"},
+        {"candidate_id": "c_l4"},
+    ]
+    r = client.post(
+        "/api/v2/ai/material/apply",
+        json={"job_id": jid, "selected": selected},
+        headers={"If-Match": f'"rev-{rev}"', "Idempotency-Key": "v5-link-apply"},
+    )
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["applied_count"] == 2 and d["failed_count"] == 2, d
+    by_cid = {x["candidate_id"]: x for x in d["results"]}
+    assert by_cid["c_l1"]["operation"] == "link" and by_cid["c_l1"]["id"] == "Q7"
+    assert by_cid["c_l2"]["id"] == "Q7"
+    assert by_cid["c_l3"]["status"] == "failed" and "target_requirement_id" in by_cid["c_l3"]["error"]
+    assert by_cid["c_l4"]["status"] == "failed" and "不存在" in by_cid["c_l4"]["error"]
+
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert int(conn.execute("SELECT COUNT(*) FROM requirements").fetchone()[0]) == n_req_before
+        assert tuple(conn.execute("SELECT title, description, updated_at, requester FROM requirements WHERE id='Q7'").fetchone()) == q7_before
+        ops = [row[0] for row in conn.execute("SELECT operation FROM ai_material_applications WHERE job_id=?", (jid,)).fetchall()]
+        assert sorted(ops) == ["link", "link"]
+
+    src = client.get("/api/v2/ai/material/sources/requirement/Q7").json()["data"]
+    linked_items = [it for it in src["items"] if it["operation"] == "link"]
+    assert len(linked_items) == 2
+    l2_item = next(it for it in linked_items if it["candidate_id"] == "c_l2")
+    assert l2_item["candidate_snapshot"]["overrides"] == {"target_requirement_id": "Q7"}
+    assert l2_item["candidate_snapshot"]["data"]["target_requirement_id"] == "Q7"

@@ -13,7 +13,7 @@ describe('commandPaletteLogic', () => {
   });
 
   it('检索词过滤固定动作避免遮挡检索结果，空检索词展示快速动作', () => {
-    expect(filterQuickActions('')).toHaveLength(9);
+    expect(filterQuickActions('')).toHaveLength(6);
     expect(filterQuickActions('开发')).toHaveLength(0);
     const items = buildPaletteItems('开发', {
       records: [{ id: 1, kind: 'task', title: '开发任务' }],
@@ -35,8 +35,8 @@ describe('commandPaletteLogic', () => {
     });
     expect(items.map((i) => i.ref ?? i.path)).toEqual([
       'risk:5',
-      '/table?module_id=3',
-      '/table?stage_id=8',
+      '/board?module_id=3',
+      '/board?stage_id=8',
       '/requirements?req_id=2',
     ]);
   });

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any
 
 MODULE_COLUMNS = (
-    "id, project_id, code, name, source, note, order_no, archived, created_at, updated_at"
+    "id, project_id, code, name, source, note, order_no, archived, created_at, updated_at, "
+    "CASE WHEN json_valid(extra_json) THEN CASE WHEN json_type(extra_json, '$.keyFeatures') = 'array' "
+    "THEN json_extract(extra_json, '$.keyFeatures') END END AS features_json"
 )
 STAGE_COLUMNS = (
     "id, module_id, seq, stage_key, name, status, plan_start, plan_end, actual_start, actual_end, "
@@ -20,17 +23,24 @@ def _rows(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict[s
     return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
+def _module(row: dict) -> dict:
+    raw = row.pop("features_json")
+    if raw:
+        row["keyFeatures"] = json.loads(raw)
+    return row
+
+
 def list_modules(conn: sqlite3.Connection, *, include_archived: bool = True) -> list[dict[str, Any]]:
-    sql = f"SELECT {MODULE_COLUMNS} FROM modules"
+    sql = f"SELECT {MODULE_COLUMNS} FROM modules WHERE kind = 'formal' AND deleted = 0"
     if not include_archived:
-        sql += " WHERE archived = 0"
+        sql += " AND archived = 0"
     sql += " ORDER BY order_no ASC, id ASC"
-    return _rows(conn, sql)
+    return [_module(row) for row in _rows(conn, sql)]
 
 
 def get_module(conn: sqlite3.Connection, module_id: int) -> dict[str, Any] | None:
     rows = _rows(conn, f"SELECT {MODULE_COLUMNS} FROM modules WHERE id = ?", (module_id,))
-    return rows[0] if rows else None
+    return _module(rows[0]) if rows else None
 
 
 def list_stages(

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue';
-import { apiClient, createUuid } from '../../api/client';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { createUuid } from '../../api/client';
 import { freshWorkspaceRevision } from '../../api/ai';
+import { fetchRecordDetail, trackWorkspaceRevision, updateRecord as patchRecord } from '../../api/modules';
 import { useHomeBoardStore, recordKey, type RelationEdge } from '../../stores/homeBoard';
 import type { HomeRisk, HomeTask } from './types';
 import V1MdField from './V1MdField.vue';
 import FieldAiReviewDialog from '../ai/FieldAiReviewDialog.vue';
+import MaterialSourcePanel from '../ai/MaterialSourcePanel.vue';
 import { useFieldAiReview } from '../ai/useFieldAiReview';
 import { groupFilteredPickerCandidates, type PickerCandidate, type PickerKind } from './relationPicker';
 import {
@@ -60,7 +62,6 @@ const emit = defineEmits<{
   'delete-record': [kind: RecordKind, id: number, title: string];
   toast: [msg: string, isErr?: boolean];
   'need-conflict': [handlers: { reloadMine: () => Promise<boolean>; latestMine: () => Promise<void> }];
-  'open-graph': [];
 }>();
 
 const store = useHomeBoardStore();
@@ -68,6 +69,7 @@ const editorUid = Math.random().toString(36).slice(2, 8);
 const fid = (name: string) => (props.active ? name : `ed-${editorUid}-${name}`);
 const dtid = (name: string) => (props.active ? name : undefined);
 const id = props.recordId || null;
+const sourceBlockOpen = ref(false);
 const task = props.kind === 'task';
 const risk = props.kind === 'risk';
 const agenda = props.kind === 'agenda';
@@ -132,7 +134,7 @@ const saving = ref(false);
 const rootRef = ref<HTMLElement | null>(null);
 
 const serverProgress = ref<Array<{ id?: number | string; date: string; body: string }>>(
-  task && record.value ? ((record.value as HomeTask).progress || []).map((p) => ({ id: p.id, date: p.date || p.entry_date || '', body: p.body })) : [],
+  record.value ? (((record.value as HomeTask).progress || []).map((p) => ({ id: p.id, date: p.date || p.entry_date || '', body: p.body }))) : [],
 );
 const pendingProgress = ref<Array<{ tmp: number; date: string; body: string }>>([]);
 let tmpSeq = 0;
@@ -268,7 +270,7 @@ function onModuleChange() {
 function setStatus(v: string) {
   form.status = v;
   if (task && v === 'done' && !form.actualDate) form.actualDate = store.today;
-  if (risk && v !== 'open' && !form.resolvedAt) form.resolvedAt = store.today;
+  if (risk && v !== 'open' && v !== 'doing' && !form.resolvedAt) form.resolvedAt = store.today;
 }
 
 function err(key: string) {
@@ -333,11 +335,106 @@ function stageProgressNow(keepOpen = false) {
 async function refreshProgress() {
   if (!id) return;
   try {
-    const res = await apiClient.get<{ progress?: Array<{ id: number | string; date?: string; entry_date?: string; body: string }> }>(`/records/${props.kind}/${id}`);
-    serverProgress.value = (res.data.progress || []).map((p) => ({ id: p.id, date: p.date || p.entry_date || '', body: p.body }));
+    const res = await fetchRecordDetail(props.kind, id, true);
+    serverProgress.value = (res.item.progress || []).map((p) => ({ id: String(p.id), date: p.date || p.entry_date || '', body: p.body }));
   } catch {
     // store task progress still refreshed via home-board
   }
+}
+
+onMounted(() => {
+  void refreshProgress();
+});
+
+const progressCardSaving = ref(false);
+const editingProgressId = ref<string | null>(null);
+const editProgressDate = ref('');
+const editProgressBody = ref('');
+const progressCardError = ref('');
+const progressDelDlgRef = ref<HTMLDialogElement | null>(null);
+const progressDeleteTargetId = ref<string | null>(null);
+const progressDeleteError = ref('');
+
+function startEditProgress(p: { id?: number | string; date: string; body: string }) {
+  if (progressCardSaving.value || p.id == null) return;
+  editingProgressId.value = String(p.id);
+  editProgressDate.value = p.date;
+  editProgressBody.value = p.body;
+  progressCardError.value = '';
+}
+
+function cancelEditProgress() {
+  editingProgressId.value = null;
+  progressCardError.value = '';
+}
+
+async function patchServerProgress(
+  changes: Record<string, unknown>,
+  progressUpdate?: Array<Record<string, unknown>>,
+): Promise<string> {
+  if (!id || progressCardSaving.value) return '进展正在保存，请稍候';
+  progressCardSaving.value = true;
+  try {
+    const rev = await freshWorkspaceRevision();
+    const res = await patchRecord(props.kind, id, changes, { progress_update: progressUpdate, ifMatch: rev });
+    serverProgress.value = (res.data.item.progress || []).map((p) => ({ id: String(p.id), date: p.date || p.entry_date || '', body: p.body }));
+    const wsRev = res.revision ?? rev;
+    store.revision = Math.max(store.revision, wsRev);
+    trackWorkspaceRevision(wsRev);
+    return '';
+  } catch (err) {
+    const e = err as { status?: number; message?: string };
+    if (e?.status === 412) {
+      await refreshProgress();
+      return '进展已被更新，已刷新列表，请重新操作';
+    }
+    return e?.message || '进展保存失败，请重试';
+  } finally {
+    progressCardSaving.value = false;
+  }
+}
+
+async function confirmEditProgress(): Promise<boolean> {
+  const eid = editingProgressId.value;
+  if (!eid || progressCardSaving.value) return !eid;
+  const body = editProgressBody.value.trim();
+  const date = editProgressDate.value;
+  if (!body || !date) {
+    progressCardError.value = !body ? '进展内容不能为空' : '请选择进展日期';
+    return false;
+  }
+  progressCardError.value = '';
+  const err = await patchServerProgress({}, [{ id: eid, date, body }]);
+  if (err) {
+    progressCardError.value = err;
+    return false;
+  }
+  editingProgressId.value = null;
+  return true;
+}
+
+function openDeleteProgress(p: { id?: number | string }) {
+  if (p.id == null || progressCardSaving.value) return;
+  progressDeleteTargetId.value = String(p.id);
+  progressDeleteError.value = '';
+  progressDelDlgRef.value?.showModal();
+}
+
+async function confirmDeleteProgress() {
+  const targetId = progressDeleteTargetId.value;
+  if (!targetId || progressCardSaving.value) return;
+  const kept = serverProgress.value
+    .filter((p) => String(p.id) !== targetId)
+    .map((p) => ({ id: String(p.id), date: p.date, body: p.body }));
+  progressDeleteError.value = '';
+  const err = await patchServerProgress({ progress: kept });
+  if (err) {
+    progressDeleteError.value = err;
+    return;
+  }
+  if (editingProgressId.value === targetId) cancelEditProgress();
+  progressDelDlgRef.value?.close();
+  progressDeleteTargetId.value = null;
 }
 
 function buildChanges(): Record<string, unknown> {
@@ -367,7 +464,7 @@ function buildChanges(): Record<string, unknown> {
       desc: form.desc, action: form.action, note: form.note,
       module_id: mid, stage_id: sid,
       due: form.due || null, due_date: form.due || null,
-      resolved_at: form.status === 'open' ? null : (form.resolvedAt || store.today),
+      resolved_at: form.status === 'open' || form.status === 'doing' ? null : (form.resolvedAt || store.today),
       task_id: form.taskId || null,
     };
   }
@@ -395,8 +492,8 @@ let createdRecordId = 0;
 
 async function doSave(acks?: Array<{ type: string; id: number }>): Promise<boolean> {
   const progressAdd = pendingProgress.value.map((p) => ({ id: createUuid(), date: p.date, body: p.body }));
-  if (progressOpen.value && progressBody.value.trim()) {
-    progressAdd.push({ id: createUuid(), date: progressDate.value || store.today, body: progressBody.value.trim() });
+  if (progressBody.value.trim()) {
+    progressAdd.push({ id: createUuid(), date: progressDate.value, body: progressBody.value.trim() });
   }
   const changes = buildChanges();
   let targetId = id || createdRecordId;
@@ -465,6 +562,15 @@ async function save(): Promise<boolean> {
   if (errs.length) {
     focusFirstError();
     return false;
+  }
+  if (progressBody.value.trim() && !progressDate.value) {
+    progressOpen.value = true;
+    emit('toast', '请选择进展日期', true);
+    return false;
+  }
+  if (editingProgressId.value) {
+    const ok = await confirmEditProgress();
+    if (!ok) return false;
   }
   saving.value = true;
   try {
@@ -541,6 +647,8 @@ function resetFormFromRecord() {
     form.taskIds = [...((a.taskIds as number[]) || [])]; form.riskIds = [...((a.riskIds as number[]) || [])];
   }
   pendingProgress.value = [];
+  editingProgressId.value = null;
+  progressCardError.value = '';
   baselineRef.value = JSON.stringify(snapshotForm());
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
 }
@@ -915,7 +1023,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
           </div>
           <V1MdField :id="fid('rk-desc')" label="风险描述" v-model="form.desc" required placeholder="可能影响什么，影响有多大" ai="desc" :can-restore="canRestore('desc', form.desc)" :error="err('desc')" error-key="desc" @ai-click="handleAiClick" @restore="restore('desc')" />
           <V1MdField :id="fid('rk-action')" label="避险举措" v-model="form.action" placeholder="如何规避或应对这个风险" ai="action" :can-restore="canRestore('action', form.action)" @ai-click="handleAiClick" @restore="restore('action')" />
-          <div :id="fid('rk-resolved-wrap')" class="record-outcome" v-show="form.status !== 'open'">
+          <div :id="fid('rk-resolved-wrap')" class="record-outcome" v-show="form.status === 'resolved' || form.status === 'ignored'">
             <label class="field"><span>{{ form.status === 'ignored' ? '判定日期' : '解决日期' }}</span><input :id="fid('rk-resolved')" type="date" v-model="form.resolvedAt" /></label>
             <V1MdField :id="fid('rk-note')" label="解决说明 / 忽略原因" v-model="form.note" placeholder="记录处理结果或忽略原因" ai="note" :can-restore="canRestore('note', form.note)" @ai-click="handleAiClick" @restore="restore('note')" />
           </div>
@@ -979,8 +1087,27 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
         <div data-rel-progress>
           <p v-if="!totalProgress" class="empty-mini">还没有进展。</p>
           <article v-for="(p, i) in serverProgress" :key="'srv-' + (p.id ?? i)" class="progress-entry" :data-progress-id="p.id" data-rel-entry>
-            <time>{{ fmtFull(p.date) }}</time>
-            <div class="md-content" v-html="mdBlock(p.body, store.mentionNames)"></div>
+            <div class="pe-head">
+              <time>{{ fmtFull(p.date) }}</time>
+              <div v-if="editingProgressId !== String(p.id)" class="pe-actions">
+                <button type="button" class="pe-icon-btn" aria-label="编辑进展" title="编辑进展" data-testid="progress-edit" @click="startEditProgress(p)">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button type="button" class="pe-icon-btn pe-del-btn" aria-label="删除进展" title="删除进展" data-testid="progress-delete" @click="openDeleteProgress(p)">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+            <template v-if="editingProgressId === String(p.id)">
+              <label class="field"><span>进展日期</span><input type="date" v-model="editProgressDate" aria-label="编辑进展日期"></label>
+              <V1MdField :id="fid(prefix + '-progress-edit-' + p.id)" label="进展内容" v-model="editProgressBody" :rows="3" placeholder="记录最新进展、反馈或决定" />
+              <div v-if="progressCardError" class="field-err" role="alert" data-testid="progress-edit-error">{{ progressCardError }}</div>
+              <div class="controls pe-edit-actions">
+                <button type="button" class="btn tiny primary" data-testid="progress-edit-save" :disabled="progressCardSaving || !editProgressBody.trim() || !editProgressDate" @click="confirmEditProgress">{{ progressCardSaving ? '保存中…' : '保存进展' }}</button>
+                <button type="button" class="btn tiny" data-testid="progress-edit-cancel" :disabled="progressCardSaving" @click="cancelEditProgress">取消</button>
+              </div>
+            </template>
+            <div v-else class="md-content" v-html="mdBlock(p.body, store.mentionNames)"></div>
           </article>
           <article v-for="p in pendingProgress" :key="'pend-' + p.tmp" class="progress-entry rel-draft" :data-rel-draft="p.tmp">
             <time>{{ fmtFull(p.date) }} · 待保存</time>
@@ -1065,7 +1192,6 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             </span>
           </div>
         </div>
-        <button v-if="task && id" type="button" :id="fid('tk-flow')" class="btn tiny ghost" @click="$emit('open-graph')">查看工作顺序</button>
       </section>
 
       <details v-if="task && id" class="record-owner" data-owner-block :open="ownerOpen" @toggle="ownerOpen = ($event.target as HTMLDetailsElement).open">
@@ -1078,6 +1204,17 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
           </div>
         </div>
         <button class="btn tiny" type="button" :id="fid('tk-risk-add')" data-add-owner-risk @click="emit('open-record', 'risk', 0, { taskId: id, stageId: form.stageId, moduleId: form.moduleId })">新增归属风险项</button>
+      </details>
+
+      <details
+        v-if="id"
+        :key="`${kind}-${id}`"
+        class="record-owner material-source-details"
+        data-testid="v1-record-source-details"
+        @toggle="sourceBlockOpen = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary>材料来源</summary>
+        <MaterialSourcePanel v-if="sourceBlockOpen" :target-kind="kind" :target-id="id" />
       </details>
 
       <div v-if="id" class="small muted" data-record-created>{{ createdText ? `创建于 ${createdText}` : '创建日期未知' }}</div>
@@ -1099,6 +1236,16 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
     </dialog>
 
     <FieldAiReviewDialog v-model:open="reviewOpen" v-bind="reviewProps" @apply="applyReview" />
+
+    <dialog ref="progressDelDlgRef" class="board-dialog" aria-label="删除进展">
+      <h2>删除进展</h2>
+      <p>确认删除这条进展？删除后不可直接恢复。</p>
+      <div v-if="progressDeleteError" class="field-err" role="alert" data-testid="progress-delete-error">{{ progressDeleteError }}</div>
+      <div class="controls" style="justify-content:flex-end">
+        <button type="button" class="btn" data-testid="progress-delete-cancel" :disabled="progressCardSaving" @click="progressDelDlgRef?.close()">取消</button>
+        <button type="button" class="btn danger" data-testid="progress-delete-confirm" :disabled="progressCardSaving" @click="confirmDeleteProgress">{{ progressCardSaving ? '删除中…' : '确认删除' }}</button>
+      </div>
+    </dialog>
 
     <dialog ref="relNewDlg" class="board-dialog" data-rel-new-dialog :aria-label="'新建' + newRecKindLabel" @cancel="onRelNewCancel">
       <h2>新建{{ newRecKindLabel }}</h2>
@@ -1154,4 +1301,15 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
 .pk-more-btn { width: 100%; margin: 4px 0 8px; }
 .pk-item { cursor: pointer; }
 [data-rel-new-dialog] .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.pe-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pe-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.progress-entry button.pe-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2, var(--muted));
+  cursor: pointer; font-weight: 400; text-decoration: none;
+}
+.progress-entry button.pe-icon-btn:hover { color: var(--primary); background: transparent; text-decoration: none; }
+.progress-entry button.pe-icon-btn.pe-del-btn:hover { color: var(--danger); background: transparent; }
+.progress-entry button.pe-icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pe-edit-actions { margin-top: 8px; }
 </style>

@@ -16,7 +16,7 @@ def rows_as_dicts(cur) -> list[dict[str, Any]]:
 
 
 def module_ids(conn) -> set[int]:
-    return {int(r[0]) for r in conn.execute("SELECT id FROM modules").fetchall()}
+    return {int(r[0]) for r in conn.execute("SELECT id FROM modules WHERE kind = 'formal'").fetchall()}
 
 
 def max_order_no(conn, table: str, where: str = "", params: tuple = ()) -> int:
@@ -27,25 +27,29 @@ def max_order_no(conn, table: str, where: str = "", params: tuple = ()) -> int:
 
 
 def insert_module(uow, r: dict, now: str) -> None:
+    extra = r.get("extra_json") if isinstance(r.get("extra_json"), str) else "{}"
+    if "keyFeatures" in r:
+        extra = json.dumps({**json.loads(extra), "keyFeatures": r["keyFeatures"]}, ensure_ascii=False)
     uow.execute(
         "INSERT INTO modules (id, project_id, code, name, source, note, order_no, archived, "
         "extra_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             r["id"], 1, r.get("code"), r["name"], r.get("source"), r.get("note"),
             int(r.get("order_no", 0)), int(r.get("archived", 0)),
-            r.get("extra_json") if isinstance(r.get("extra_json"), str) else "{}",
-            now, now,
+            extra, now, now,
         ),
     )
 
 
 def update_module_row(uow, mid: int, r: dict, now: str) -> None:
+    features = json.dumps(r["keyFeatures"], ensure_ascii=False) if "keyFeatures" in r else None
     uow.execute(
         "UPDATE modules SET code = ?, name = ?, source = ?, note = ?, order_no = ?, "
-        "archived = ?, updated_at = ? WHERE id = ?",
+        "archived = ?, updated_at = ?, extra_json = CASE WHEN ? IS NULL THEN extra_json "
+        "ELSE json_set(extra_json, '$.keyFeatures', json(?)) END WHERE id = ?",
         (
             r.get("code"), r["name"], r.get("source"), r.get("note"),
-            int(r.get("order_no", 0)), int(r.get("archived", 0)), now, mid,
+            int(r.get("order_no", 0)), int(r.get("archived", 0)), now, features, features, mid,
         ),
     )
 

@@ -52,7 +52,7 @@ def home_board_data(conn: sqlite3.Connection) -> dict:
     }
 
     modules = []
-    for m in _rows(conn, "SELECT * FROM modules ORDER BY order_no ASC, id ASC"):
+    for m in _rows(conn, "SELECT * FROM modules WHERE kind = 'formal' ORDER BY order_no ASC, id ASC"):
         base = {
             "id": m["id"],
             "projectId": m["project_id"],

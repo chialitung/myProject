@@ -27,8 +27,8 @@ from app.modules.workspace.infrastructure import repository as ws_repo
 
 RECORD_STATUSES = {
     "task": ("todo", "doing", "done"),
-    "risk": ("open", "resolved", "ignored"),
-    "agenda": ("open", "done"),
+    "risk": ("open", "doing", "resolved", "ignored"),
+    "agenda": ("open", "doing", "done"),
 }
 
 
@@ -870,7 +870,7 @@ def _filter_req_cycles(new_edges: list[dict], existing_links: set[tuple[str, str
 def load_current_state(conn) -> dict[str, Any]:
     modules = [
         {"id": int(r[0]), "name": r[1], "code": r[2]}
-        for r in conn.execute("SELECT id, name, code FROM modules").fetchall()
+        for r in conn.execute("SELECT id, name, code FROM modules WHERE kind = 'formal'").fetchall()
     ]
     stages = [
         {"id": int(r[0]), "module_id": int(r[1]), "name": r[2]}
@@ -927,7 +927,7 @@ def replace_clear_business(uow, current_records_meta: list[tuple[str, int, str]]
                 "INSERT OR IGNORE INTO tombstones (kind, entity_id, deleted_at, label) VALUES (?, ?, ?, ?)",
                 (kind, uid, now, label or ""),
             )
-    for m in conn.execute("SELECT id, name FROM modules").fetchall():
+    for m in conn.execute("SELECT id, name FROM modules WHERE kind = 'formal'").fetchall():
         conn.execute(
             "INSERT OR IGNORE INTO tombstones (kind, entity_id, deleted_at, label) VALUES ('module', ?, ?, ?)",
             (int(m[0]), now, str(m[1] or "")),

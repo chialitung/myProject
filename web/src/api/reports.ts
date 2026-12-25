@@ -72,6 +72,14 @@ export function getReportRun(runId: string) {
   return track(apiClient.get<ReportRunDetail>(`/reports/runs/${encodeURIComponent(runId)}`));
 }
 
+export function deleteReportRun(runId: string) {
+  return track(apiClient.del<{ id: string; deleted: boolean }>(
+    `/reports/runs/${encodeURIComponent(runId)}`,
+    undefined,
+    { skipIfMatch: true },
+  ));
+}
+
 export function patchReportSlot(runId: string, slotKey: string, narrativeMd: string, runRev: number) {
   return track(apiClient.patch<ReportSlot>(
     `/reports/runs/${encodeURIComponent(runId)}/slots/${encodeURIComponent(slotKey)}`,

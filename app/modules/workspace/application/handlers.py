@@ -37,7 +37,7 @@ def _check_new_id(uow, kind: str, table: str, data: dict, pool_kind: str) -> int
 
 
 def _all_module_ids(conn) -> set[int]:
-    return {int(r[0]) for r in conn.execute("SELECT id FROM modules").fetchall()}
+    return {int(r[0]) for r in conn.execute("SELECT id FROM modules WHERE kind = 'formal'").fetchall()}
 
 
 def create_module(uow, data: dict) -> dict:
@@ -58,7 +58,10 @@ def update_module(uow, module_id: int, changes: dict) -> dict:
     if not ident(module_id):
         raise field_error("id", "ID 须为正整数")
     prev = get_module(uow.conn, module_id)
-    if prev is None:
+    formal = uow.conn.execute(
+        "SELECT 1 FROM modules WHERE id = ? AND kind = 'formal' AND deleted = 0", (module_id,)
+    ).fetchone()
+    if prev is None or formal is None:
         raise AppError("not_found", "模块不存在", 404)
     r = validate_module(changes, prev=prev)
     repo.update_module_row(uow, module_id, r, _now())
@@ -267,14 +270,14 @@ def reorder_entities(uow, kind: str, ids: list[int], parent_id: int | None = Non
         raise field_error("parent_id", "parent_id 须为正整数")
 
     if kind == "module":
-        scope_ids = [r[0] for r in uow.conn.execute("SELECT id FROM modules").fetchall()]
+        scope_ids = [r[0] for r in uow.conn.execute("SELECT id FROM modules WHERE kind = 'formal'").fetchall()]
         if parent_id is not None:
             raise field_error("parent_id", "模块重排不支持 parent_id")
         table = "modules"
         where, params = "", ()
     elif kind == "stage":
         if parent_id is not None:
-            exists = uow.conn.execute("SELECT 1 FROM modules WHERE id = ?", (parent_id,)).fetchone()
+            exists = uow.conn.execute("SELECT 1 FROM modules WHERE id = ? AND kind = 'formal'", (parent_id,)).fetchone()
             if not exists:
                 raise field_error("parent_id", "所属模块不存在")
             scope_ids = [
@@ -289,7 +292,7 @@ def reorder_entities(uow, kind: str, ids: list[int], parent_id: int | None = Non
     else:
         if parent_id is not None:
             stage_hit = uow.conn.execute("SELECT 1 FROM stages WHERE id = ?", (parent_id,)).fetchone()
-            mod_hit = uow.conn.execute("SELECT 1 FROM modules WHERE id = ?", (parent_id,)).fetchone()
+            mod_hit = uow.conn.execute("SELECT 1 FROM modules WHERE id = ? AND kind = 'formal'", (parent_id,)).fetchone()
             if stage_hit:
                 where, params = "kind = 'task' AND stage_id = ?", (parent_id,)
             elif mod_hit:

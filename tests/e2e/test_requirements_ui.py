@@ -1,4 +1,4 @@
-"""2.0 需求池恢复 1.0 布局与交互的真实后端 E2E。"""
+"""2.0 需求管理恢复 1.0 布局与交互的真实后端 E2E。"""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def test_requirements_v1_layout_filters_selection_and_deeplink(req_seed, req_pag
     page = req_page
     base = req_seed["api"].base
     page.goto(f"{base}/requirements")
-    page.locator(".req-v1-page h1").filter(has_text="需求池").wait_for()
+    page.locator(".req-v1-page h1").filter(has_text="需求管理").wait_for()
     page.get_by_test_id("req-filter-module").select_option(str(req_seed["module"]["id"]))
     expect(page.locator(".app-shell, .sidebar-nav")).to_have_count(0)
     expect(page.locator("tr.req-item")).to_have_count(3)

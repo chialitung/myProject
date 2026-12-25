@@ -336,3 +336,40 @@ def test_hypothesis_agenda_completion_invariants_hold(ops):
             assert len(agenda["task_ids"]) == len(set(agenda["task_ids"]))
             assert agenda["completion_task_pending"] is False
             assert complete_work(cur_tasks[ref])
+
+
+def test_risk_and_agenda_doing_status_is_valid_without_completing():
+    ctx = base_ctx()
+    risk = validate_risk(
+        {"title": "进行中风险", "desc": "影响范围", "status": "doing", "due": "2026-04-05"},
+        ctx=ctx,
+    )
+    assert risk["status"] == "doing"
+    moved_back = validate_risk({"status": "open"}, prev=risk, ctx=ctx)
+    assert moved_back["status"] == "open"
+    expect_422(lambda: validate_risk({"title": "x", "desc": "d", "status": "todo"}, ctx=ctx), field="status")
+    expect_422(lambda: validate_risk({"title": "x", "desc": "d", "status": "done"}, ctx=ctx), field="status")
+
+    agenda = validate_agenda(
+        {"title": "推进中事项", "agenda_type": "communicate", "status": "doing"},
+        ctx=ctx,
+    )
+    assert agenda["status"] == "doing"
+    assert agenda["completion_task_id"] is None and agenda["completion_task_pending"] is False
+    moved_back_agenda = validate_agenda({"status": "open"}, prev=agenda, ctx=ctx)
+    assert moved_back_agenda["status"] == "open"
+    expect_422(lambda: validate_agenda({"title": "x", "agenda_type": "report", "status": "todo"}, ctx=ctx), field="status")
+    expect_422(lambda: validate_agenda({"title": "x", "agenda_type": "report", "status": "resolved"}, ctx=ctx), field="status")
+
+
+def test_doing_extension_keeps_completion_validation_intact():
+    ctx = base_ctx()
+    expect_422(
+        lambda: validate_agenda({"title": "事项", "agenda_type": "decide", "status": "done"}, ctx=ctx),
+        "已完成事项须填写完成日期与结论",
+    )
+    prev_task = validate_task(
+        {"title": "任务", "detail": "详情", "owner": "甲", "due_date": "2026-04-01", "stage_id": 11, "status": "todo"},
+        ctx=ctx,
+    )
+    expect_422(lambda: validate_task({"status": "done"}, prev=prev_task, ctx=ctx), "完成时须填写完成日期和结果")

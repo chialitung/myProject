@@ -31,9 +31,9 @@ GROUPS = {
     "app/api/": "__init__.py ai.py board_extras.py commands.py core.py data_mgmt.py database_admin.py deps.py diagnostics.py environment.py errors.py home_board.py knowledge.py records.py reminder_templates.py reminders.py reports.py requirements.py settings_ai.py settings_smtp.py views.py weekly_mail.py workspace.py",
     "app/bootstrap/": "__init__.py capabilities.py context.py environments.py",
     "app/modules/": "__init__.py",
-    "app/modules/ai/": "__init__.py adjudicator.py command_bus.py config.py errors.py evidence.py gateway.py integration.py jsonutil.py providers.py tools.py",
+    "app/modules/ai/": "__init__.py adjudicator.py command_bus.py config.py errors.py evidence.py gateway.py integration.py jsonutil.py material_links.py material_store.py providers.py tools.py",
     "app/modules/ai/pipeline/": "__init__.py copilot.py material.py narrative.py precheck.py",
-    "app/modules/ai/prompts/": "__init__.py copilot_chat.py copilot_plan.py material_extract.py material_gap_fill.py material_name_cluster.py narrative.py precheck_deep.py",
+    "app/modules/ai/prompts/": "__init__.py copilot_chat.py copilot_plan.py material_extract.py material_gap_fill.py material_link_extract.py material_merge_review.py material_name_cluster.py narrative.py precheck_deep.py",
     "app/modules/knowledge/": "__init__.py service.py vector_client.py",
     "app/modules/knowledge/infrastructure/": "__init__.py vector_client.py vector_worker.py",
     "app/modules/migration/": "__init__.py from_backup.py import_apply.py service.py",
@@ -66,7 +66,7 @@ GROUPS = {
     "app/platform/jobs/": "__init__.py queue.py runner.py scheduler.py",
     "app/platform/mail/": "__init__.py mailer.py",
     "app/platform/security/": "__init__.py concurrency.py csrf.py headers.py idempotency.py ratelimit.py",
-    "migrations/versions/": "v001_init.py v002_knowledge_ai.py v003_reports_reminders.py",
+    "migrations/versions/": "v001_init.py v002_knowledge_ai.py v003_reports_reminders.py v005_ai_material_evidence.py",
 }
 
 STATIC_FILES = {directory + name for directory, names in GROUPS.items() for name in names.split()}

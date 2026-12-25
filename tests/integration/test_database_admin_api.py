@@ -72,7 +72,7 @@ def test_tables_catalog_structure_and_no_business_values(db_client, app):
     body = resp.json()
     assert "revision" in body
     data = body["data"]
-    assert data["schema_version"] == 3
+    assert data["schema_version"] == 5
     assert secret_title not in resp.text
     assert secret_body not in resp.text
     assert "机密业务详情不应泄露SecretDetail" not in resp.text

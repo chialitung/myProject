@@ -24,6 +24,12 @@ describe('Pinia stores', () => {
     expect(document.documentElement.dataset.theme).toBe('cranberry');
     setActivePinia(createPinia());
     expect(useSessionStore().theme).toBe('cranberry');
+    localStorage.setItem('tm2.theme', 'jade-dark');
+    setActivePinia(createPinia());
+    expect(useSessionStore().theme).toBe('jade');
+    store.setTheme('cranberry-dark');
+    expect(store.theme).toBe('cranberry');
+    expect(localStorage.getItem('tm2.theme')).toBe('cranberry');
   });
 
   it('workspace applyBootstrap stores light dictionaries and monotonic lastKnownRevision', () => {

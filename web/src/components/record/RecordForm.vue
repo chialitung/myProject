@@ -16,7 +16,7 @@ import { AGENDA_TYPE_LABELS, localToday, STATUS_LABELS, statusesForKind } from '
 import { cacheRecordDetail, notifyRecordsChanged } from '../../features/records/recordCache';
 import { useDraftStore } from '../../stores/draft';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiButton, UiInput, UiSwitch, UiTag } from '../ui';
+import { UiButton, UiDialog, UiInput, UiSwitch, UiTag } from '../ui';
 import ConflictDialog from './ConflictDialog.vue';
 import PrecheckPanel from './PrecheckPanel.vue';
 
@@ -273,7 +273,7 @@ function discardDraft() {
   for (const k of Object.keys(baseValues)) delete baseValues[k];
   Object.assign(baseValues, values);
   pendingProgress.value = [];
-  currentProgress.value = Array.isArray(props.item?.progress) ? [...props.item.progress] : [];
+  editingProgressId.value = null;
   restoredDraft.value = false;
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
   errorBanner.value = '';
@@ -321,6 +321,108 @@ function addProgress() {
 function removePendingProgress(id: string) {
   pendingProgress.value = pendingProgress.value.filter((p) => p.id !== id);
   recomputeDirty();
+}
+
+const progressCardSaving = ref(false);
+const editingProgressId = ref<string | null>(null);
+const editProgressDate = ref('');
+const editProgressBody = ref('');
+const progressCardError = ref('');
+const progressDeleteOpen = ref(false);
+const progressDeleteTargetId = ref('');
+const progressDeleteError = ref('');
+
+function startEditProgress(entry: ProgressEntry) {
+  if (progressCardSaving.value) return;
+  editingProgressId.value = String(entry.id);
+  editProgressDate.value = entry.date || entry.entry_date || '';
+  editProgressBody.value = entry.body;
+  progressCardError.value = '';
+}
+
+function cancelEditProgress() {
+  editingProgressId.value = null;
+  progressCardError.value = '';
+}
+
+async function patchProgress(
+  changes: Record<string, unknown>,
+  progressUpdate?: Array<Record<string, unknown>>,
+): Promise<string> {
+  if (progressCardSaving.value) return '进展正在保存，请稍候';
+  progressCardSaving.value = true;
+  try {
+    const res = await updateRecord(kind.value, recordId.value, changes, {
+      progress_update: progressUpdate,
+      ifMatch: baseRevision.value || getWorkspaceRevision(),
+    });
+    const wsRev = res.revision ?? getWorkspaceRevision();
+    baseRevision.value = wsRev;
+    trackWorkspaceRevision(wsRev);
+    currentProgress.value = Array.isArray(res.data.item.progress) ? [...res.data.item.progress] : [];
+    cacheRecordDetail(res.data.item, wsRev);
+    notifyRecordsChanged({ upserts: [res.data.item], workspaceRevision: wsRev, source: 'progress-card' });
+    return '';
+  } catch (err) {
+    const apiErr = err as ApiError;
+    if (apiErr?.status === 412 || apiErr?.code === 'revision_conflict') {
+      try {
+        const fresh = await fetchRecordDetail(kind.value, recordId.value, true);
+        baseRevision.value = fresh.workspaceRevision;
+        currentProgress.value = Array.isArray(fresh.item.progress) ? [...fresh.item.progress] : [];
+        trackWorkspaceRevision(fresh.workspaceRevision);
+        return '进展已被更新，已刷新列表，请重新操作';
+      } catch {
+        return '数据版本冲突，请重试';
+      }
+    }
+    return apiErr?.message || '进展保存失败，请重试';
+  } finally {
+    progressCardSaving.value = false;
+  }
+}
+
+async function confirmEditProgress(): Promise<boolean> {
+  const eid = editingProgressId.value;
+  if (!eid || progressCardSaving.value) return !eid;
+  const body = editProgressBody.value.trim();
+  const date = editProgressDate.value;
+  if (!body || !date) {
+    progressCardError.value = !body ? '进展内容不能为空' : '进展日期不能为空';
+    return false;
+  }
+  progressCardError.value = '';
+  const err = await patchProgress({}, [{ id: eid, date, body }]);
+  if (err) {
+    progressCardError.value = err;
+    return false;
+  }
+  editingProgressId.value = null;
+  return true;
+}
+
+function openDeleteProgress(entry: ProgressEntry) {
+  if (progressCardSaving.value) return;
+  progressDeleteTargetId.value = String(entry.id);
+  progressDeleteError.value = '';
+  progressDeleteOpen.value = true;
+}
+
+async function confirmDeleteProgress() {
+  const targetId = progressDeleteTargetId.value;
+  if (!targetId || progressCardSaving.value) return;
+  const kept = currentProgress.value
+    .filter((p) => String(p.id) !== targetId)
+    .map((p) => ({ id: String(p.id), date: p.date || p.entry_date || '', body: p.body }));
+  progressDeleteError.value = '';
+  const err = await patchProgress({ progress: kept });
+  if (err) {
+    progressDeleteError.value = err;
+    return;
+  }
+  if (editingProgressId.value === targetId) cancelEditProgress();
+  progressDeleteOpen.value = false;
+  progressDeleteTargetId.value = '';
 }
 
 function buildChangesFromDirty(): Record<string, unknown> {
@@ -414,9 +516,19 @@ function validateLocally(): boolean {
 }
 
 async function handleSave() {
-  if (saving.value) return;
+  if (saving.value || progressCardSaving.value) return;
   await nextTick();
   if (!validateLocally()) return;
+
+  if (progressBody.value.trim() && !progressDate.value) {
+    progressError.value = '进展日期不能为空';
+    return;
+  }
+  if (editingProgressId.value) {
+    const ok = await confirmEditProgress();
+    if (!ok) return;
+  }
+  if (progressBody.value.trim()) addProgress();
 
   saveState.value = 'saving';
   errorBanner.value = '';
@@ -706,9 +818,32 @@ defineExpose({ save: handleSave, isDirty });
     <section class="progress-edit-section">
       <h3 class="section-heading">进展</h3>
       <ul class="progress-list">
-        <li v-for="entry in currentProgress" :key="String(entry.id)" class="progress-item">
-          <span class="tabular progress-date">{{ entry.date || entry.entry_date }}</span>
-          <div class="progress-body md-content" v-safe-html="entry.body"></div>
+        <li v-for="entry in currentProgress" :key="String(entry.id)" class="progress-item" :class="{ 'is-editing': editingProgressId === String(entry.id) }" :data-progress-id="entry.id">
+          <template v-if="editingProgressId === String(entry.id)">
+            <div class="progress-edit-head">
+              <input v-model="editProgressDate" type="date" class="date-input tabular progress-edit-date" aria-label="进展日期" />
+              <div class="progress-actions">
+                <button type="button" class="progress-icon-btn" aria-label="取消编辑" data-testid="progress-edit-cancel" :disabled="progressCardSaving" @click="cancelEditProgress">取消</button>
+              </div>
+            </div>
+            <RichTextEditor v-model="editProgressBody" format="markdown" label="进展内容" />
+            <p v-if="progressCardError" class="ui-field-error" role="alert" data-testid="progress-edit-error">{{ progressCardError }}</p>
+            <div class="progress-edit-foot">
+              <UiButton size="sm" variant="primary" data-testid="progress-edit-save" :loading="progressCardSaving" :disabled="progressCardSaving || !editProgressBody.trim() || !editProgressDate" @click="confirmEditProgress">保存进展</UiButton>
+            </div>
+          </template>
+          <template v-else>
+            <span class="tabular progress-date">{{ entry.date || entry.entry_date }}</span>
+            <div class="progress-body md-content" v-safe-html="entry.body"></div>
+            <div class="progress-actions">
+              <button type="button" class="progress-icon-btn" aria-label="编辑进展" title="编辑进展" data-testid="progress-edit" :disabled="progressCardSaving" @click="startEditProgress(entry)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button type="button" class="progress-icon-btn progress-delete-btn" aria-label="删除进展" title="删除进展" data-testid="progress-delete" :disabled="progressCardSaving" @click="openDeleteProgress(entry)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </template>
         </li>
         <li v-for="p in pendingProgress" :key="p.id" class="progress-item is-pending" :data-pending-progress="p.id">
           <span class="tabular progress-date">{{ p.date }}</span>
@@ -743,6 +878,15 @@ defineExpose({ save: handleSave, isDirty });
       <UiButton variant="secondary" :disabled="saving" @click="onCancelClick">取消</UiButton>
       <UiButton variant="primary" type="submit" :loading="saving" data-testid="form-save-btn">保存</UiButton>
     </div>
+
+    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" width="420px">
+      <p>确认删除这条进展？删除后不可直接恢复。</p>
+      <p v-if="progressDeleteError" class="ui-field-error" role="alert" data-testid="progress-delete-error">{{ progressDeleteError }}</p>
+      <template #footer>
+        <UiButton size="sm" variant="secondary" :disabled="progressCardSaving" @click="progressDeleteOpen = false">取消</UiButton>
+        <UiButton size="sm" variant="danger" :loading="progressCardSaving" data-testid="progress-delete-confirm" @click="confirmDeleteProgress">确认删除</UiButton>
+      </template>
+    </UiDialog>
 
     <ConflictDialog
       :open="conflictOpen"
@@ -795,6 +939,20 @@ defineExpose({ save: handleSave, isDirty });
   background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-sm);
 }
 .progress-item.is-pending { border-color: var(--primary); background-color: var(--accent-soft); }
+.progress-item.is-editing { flex-direction: column; align-items: stretch; }
+.progress-edit-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.progress-edit-date { width: 160px; }
+.progress-edit-foot { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+.progress-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex-shrink: 0; margin-left: auto; }
+.progress-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px;
+  padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--muted); cursor: pointer; font-size: var(--fs-xs);
+}
+.progress-icon-btn:hover { color: var(--primary); }
+.progress-icon-btn.progress-delete-btn:hover { color: var(--danger); }
+.progress-icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.progress-icon-btn:disabled { opacity: 0.5; cursor: default; }
 .progress-date { color: var(--muted); font-size: var(--fs-xs); flex-shrink: 0; }
 .progress-body { flex: 1; overflow-wrap: anywhere; }
 .link-btn { background: none; border: 0; color: var(--primary); font-size: var(--fs-xs); }

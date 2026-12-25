@@ -1,0 +1,651 @@
+{
+  "document": "友邦人力资源数字化项目方案汇报会-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "independent-second-pass",
+  "review_notes": "gold.v2第二标注员独立复核（未参考模型输出）。仲裁规则：一条一个核心事实，复合项按原ID-a/b/c拆分；供应商既有通用产品能力（如AI目标向导、测评中心/九宫格/选拔/IDP标准功能宣讲）、外部企业实践与SOW外建议不作为友邦新需求；已被当场答复的问题（UI/UX放置与案例、PM是否全职）不再作开放agenda；条件性提议标suspected；一般性项目延期经验与从头开发的销售假设不作为显式项目risk。将指标审批未决方式改为agenda，IP/10个月计划与交付清单等校正kind，补入4.5个月系统实现、业务顾问/架构师投入等明确遗漏。items仅保留origin=explicit，上下文推断风险保留在inferred_items且origin=inferred。start/end为原文Python字符偏移半开区间，均满足text[start:end]==evidence_quote且引文全文唯一。 删除原ID：it-002, it-016, it-019, it-024, it-025, it-026, it-027, it-028, it-029, it-030, it-043, it-045, it-059。",
+  "items": [
+    {
+      "id": "it-001",
+      "kind": "agenda",
+      "title": "汇报分为公司简介、项目需求理解与解决方案、案例分享和项目团队四部分",
+      "evidence_quote": "第一个是公司的简介，我们啊尽可能快一点的过，主要是第二第三第四我们的项目需求的理解以及我们的解决方案，那么还有我们的这个后面有案例分享，以及我们本次基于这个项目派出的这个安永的项目团队来介绍",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 969,
+      "end": 1064
+    },
+    {
+      "id": "it-003-a",
+      "kind": "requirement",
+      "title": "本期建设主要专业业务模块（编制和成本管理、绩效管理、人才管理）",
+      "evidence_quote": "第一个是完成主要专业业务模块的建设，啊主要就是我们编制和成本管理，我们的绩效管理和人才管理",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1965,
+      "end": 2010
+    },
+    {
+      "id": "it-003-b",
+      "kind": "requirement",
+      "title": "本期完成数字化人力资源平台建设",
+      "evidence_quote": "那其次是完成数字化人人力资源平台的这种建设",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2011,
+      "end": 2032
+    },
+    {
+      "id": "it-004",
+      "kind": "requirement",
+      "title": "编制管控模式支持配置为强管控或弱管控",
+      "evidence_quote": "那编制的管控模式呢我们是可以通过配置来实现去，可以设置为强管控或者弱管控",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2328,
+      "end": 2364
+    },
+    {
+      "id": "it-008-a",
+      "kind": "requirement",
+      "title": "职数基准由编制派生",
+      "evidence_quote": "那指数管理指数管理的基准呢指数是基准是由编制派生",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2365,
+      "end": 2389
+    },
+    {
+      "id": "it-008-b",
+      "kind": "requirement",
+      "title": "任职及占用超配时先冻结再调剂",
+      "evidence_quote": "那任职及占用超配的话先是冻结再调剂",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2390,
+      "end": 2407
+    },
+    {
+      "id": "it-005-a",
+      "kind": "requirement",
+      "title": "强管控下超编在岗位创建时直接阻断",
+      "evidence_quote": "强管控的话，比如说像我现在演示的岗位创建设置的是强管控，那如果是超编的情况下，直接就是在岗位创建的时候就会做阻断",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3369,
+      "end": 3425
+    },
+    {
+      "id": "it-005-b",
+      "kind": "requirement",
+      "title": "弱管控下超编在入职校验或审批时提示警告/弹窗",
+      "evidence_quote": "那像我的入职校验我设置的是弱管控，那在入职校验模块如果是超编的情况下，是是提示警告或者审批的时候会有一个警告的一个弹窗",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3426,
+      "end": 3485
+    },
+    {
+      "id": "it-006",
+      "kind": "requirement",
+      "title": "三年编制规划只产出报告，不做三年编制分解与下达",
+      "evidence_quote": "规划它最后的产出只是出一份整个公司的三年编制噢三年编制规划的一个报告，不会呃不会就是真正的进行三年编制的分解与下达",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3539,
+      "end": 3596
+    },
+    {
+      "id": "it-007-a",
+      "kind": "requirement",
+      "title": "年度编制方案经集团和公司管理层审核通过后发布",
+      "evidence_quote": "呃首先是我们集团集团层集团层面先进行编制的审核，编制，审核通过之后再交由我们公司的管理层进行审核，最后公司管理层审核通过之后，我们的年度编制编制就会进行就是发布",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3861,
+      "end": 3941
+    },
+    {
+      "id": "it-007-b",
+      "kind": "requirement",
+      "title": "年度编制方案发布后系统自动进行编制分解与下达",
+      "evidence_quote": "发布了之后系统会自动进行编制分解与下达",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3942,
+      "end": 3961
+    },
+    {
+      "id": "it-007-c",
+      "kind": "requirement",
+      "title": "编制下达向各Bo HRBP发待办，签收后方可被招聘等后续引用",
+      "evidence_quote": "编制下达之后会给各Bo的hrbb发送一条编制下达的一个代办通知，然后各Bo各Bo的hrbp签收之后，我们的签收签收状态会改为已签收，然后我们只会对已签收的这个编制情况进行就是后续的引用，比如说引用到我们的招聘系统",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4047,
+      "end": 4153
+    },
+    {
+      "id": "it-009-a",
+      "kind": "requirement",
+      "title": "可自动计算的人力成本科目需设置参数规则由系统自动计算",
+      "evidence_quote": "说我们的呃个人力呃人力成本科目有可以系统自动系统可以自动计算的，我们就需要设置人力成本参数规则",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4991,
+      "end": 5038
+    },
+    {
+      "id": "it-009-b",
+      "kind": "requirement",
+      "title": "无法自动计算的人力成本科目在预算下达时由各Bo HRBP手工填报",
+      "evidence_quote": "如果系统不能自动计算的，需要手动填报的，那就是在预算下达的时候有各Bo的hr bp来填写",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5039,
+      "end": 5083
+    },
+    {
+      "id": "it-010-a",
+      "kind": "requirement",
+      "title": "预算分类页签根据预算模板的预算分类自动生成",
+      "evidence_quote": "那我们的预算啊预算分类页页签是根据预算模板的预算分类自动生成的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5363,
+      "end": 5394
+    },
+    {
+      "id": "it-010-b",
+      "kind": "requirement",
+      "title": "预算页签支持点击月度明细拆解展示12个月预算信息",
+      "evidence_quote": "点击月度明细的时候，会拆解成12个月，展示每个月的预算信息",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5631,
+      "end": 5660
+    },
+    {
+      "id": "it-012",
+      "kind": "requirement",
+      "title": "预算执行分析需对接薪酬系统获取实际人力成本",
+      "evidence_quote": "那未来就是要跟我们的薪酬系统进做接口对接，然后对接薪酬系统，呃薪从系统薪酬系统那边实施就是实际的人力成本，然后对接到我们的预算噢，编制与预算平台，最后进行我们的呃预算与监控的一个分析",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5990,
+      "end": 6081
+    },
+    {
+      "id": "it-011",
+      "kind": "requirement",
+      "title": "配置中心支持配置各审批流的审批节点",
+      "evidence_quote": "配置中心可以配置各审批流的呃各审批流的审批节点",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6089,
+      "end": 6112
+    },
+    {
+      "id": "it-013",
+      "kind": "requirement",
+      "title": "绩效实施需结合友邦实际共同梳理业务架构，再输出应用架构及技术、数据架构",
+      "evidence_quote": "我们未来在做的时候也是跟大家一起去梳理一个业务架构，梳理完以后我们再生成这样的一个啊应用的一个架构与之往下落的话，有应用的架构的话，落到呃系统层面的话，可能会跟it上会有一些技术类的一个架构，包括我们的数据层面的一些架构",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6785,
+      "end": 6895
+    },
+    {
+      "id": "it-014-a",
+      "kind": "requirement",
+      "title": "指标库维度与分类标准结合友邦实际梳理设计",
+      "evidence_quote": "也会基于我们AI实际的一个指标库的一些维度，或者呃或者说我们区分的一些啊一些标准，然后去做设计一些指标库",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7612,
+      "end": 7664
+    },
+    {
+      "id": "it-014-b",
+      "kind": "requirement",
+      "title": "指标库系统功能需具备可扩展性",
+      "evidence_quote": "当然这个系统的一个功能的话，它一定是呃需要具备这种可扩展性的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7665,
+      "end": 7695
+    },
+    {
+      "id": "it-015",
+      "kind": "agenda",
+      "title": "指标审批方式待定：平台内审批或BPM/OA，落地前需分析哪种更适合友邦",
+      "evidence_quote": "一般我们做的时候要不就是在我们本身这次落地的这个呃平台上做这个相应的一个审批，这是一种方式。\n\n[28:11] 讲话人6：还有一种方式呢就是未来我们有bpm或者是OA也会作为一种审批的一种方式，啊就看我们怎么选择了，其实这个优劣势大家各都有啊，就是未来我我们真正在落地的时候就要去分析一下哪种可能更适合我们AA",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8380,
+      "end": 8535
+    },
+    {
+      "id": "it-018",
+      "kind": "requirement",
+      "title": "考核模板与评分标准需按员工属性差异化配置（如BSC/KPI/MBO、5分/7分/10分等）",
+      "evidence_quote": "可能有的他的这个绩效模板是用什么bsc的架构，有的可能直接就是KPI或者是mbo啊这个呃就取决于它的一个实际的一个业务的一个一个特点啊就是这是一个维度，还有就是它的一个评分的一些标准也是一个维度，就有的可能是5分，有的是7分，有的是10分，有的是百分",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8837,
+      "end": 8962
+    },
+    {
+      "id": "it-017",
+      "kind": "requirement",
+      "title": "考核方案的流程节点支持客户化配置",
+      "evidence_quote": "每个节每一个呃考核方案的里面的这些节点的话，是允许我们进行一些客户化的啊客户化",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9561,
+      "end": 9600
+    },
+    {
+      "id": "it-020",
+      "kind": "requirement",
+      "title": "考核关系支持配置各评价角色权重及矩阵经理与上级占比",
+      "evidence_quote": "他的一个角色的所占的权重又是什么样的，比如说还有一些矩阵的一些考核，他的矩阵经理占比是多少，然后他的上级占比是多少啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11606,
+      "end": 11664
+    },
+    {
+      "id": "it-021-a",
+      "kind": "requirement",
+      "title": "考核关系从核心人事矩阵关系引入并设定占比",
+      "evidence_quote": "我们啊会根据它的一个核心人士里面的那种矩阵的一些关系，然后引入进来，然后设定它对应的一个相应的一个占比啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11695,
+      "end": 11747
+    },
+    {
+      "id": "it-021-b",
+      "kind": "requirement",
+      "title": "考核关系未来可纳入部门负责人、项目经理等特殊角色",
+      "evidence_quote": "甚至于未来有可能还会除了刚才讲的那种直接上级的他的指挥经理以外，还会有一些其他的一些特殊的一些角色会参与进来，啊比如说部门的一些负责人，啊亦或者是一些什么项目管理层面的项目经理啊等等啊这些都可以把它作为考核关系把它纳入进来",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 11748,
+      "end": 11859
+    },
+    {
+      "id": "it-022",
+      "kind": "requirement",
+      "title": "绩效过程需记录目标修改及调整日志，供HR实时查看及审计使用",
+      "evidence_quote": "我目标的一些设定会有一些这种修改一些对应的记录，我老板我要让你在这个就是说这个你你你觉得不合适，你要注意调整，他要有一个相应的一个记录，啊是这样的一个管理啊对我们hr来说会所以能够实时的看到啊我的整个的一个绩效考核的一些日志类的一些文件啊，甚至于审计层面也会也有一些一些一些需求也可以去看到啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 12090,
+      "end": 12236
+    },
+    {
+      "id": "it-023-a",
+      "kind": "requirement",
+      "title": "绩效反馈、申诉、公示及结果反馈实现线上化",
+      "evidence_quote": "比如y玩媒体或者申诉或者绩效的一些公示结果的一个反馈，这些都是未来都是要做到线上的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 13215,
+      "end": 13256
+    },
+    {
+      "id": "it-023-b",
+      "kind": "requirement",
+      "title": "如有电子签要求，绩效结果确认可集成电子签",
+      "evidence_quote": "如果说我们有这种电子的电子签的一些要求的话，未来也是要也可以把它做成集成的，像我要确认这个结果，签订我的这个电子签",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 13258,
+      "end": 13315
+    },
+    {
+      "id": "it-031",
+      "kind": "requirement",
+      "title": "主数据需按全生命周期管理，涵盖识别建模、录入、下游分发、归档及审计回溯",
+      "evidence_quote": "那从它的这个整个生命周期啊，我们从最开始的我们去识别建模到到系统的应用的这录入管理，以及到我们下游应用的这个呃分发归档以及审计的一些回溯",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 18463,
+      "end": 18531
+    },
+    {
+      "id": "it-032",
+      "kind": "requirement",
+      "title": "后续绩效、培训、人才、人工成本等数据字典需与人事组织作为统一整体考虑",
+      "evidence_quote": "但是我们仍然在后续阶段我们的绩效培训人才啊等等这个一些呃这个人工成本之类的，这些都需要去考虑，跟我们人事组织啊作为一个统一的一个整体",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 18830,
+      "end": 18896
+    },
+    {
+      "id": "it-033",
+      "kind": "risk",
+      "title": "数据指标颗粒度细化会增加后台跑数任务代价与系统成本",
+      "evidence_quote": "但是我们的实际的管理过程中也是会有一些代价一些成本，比如说自动去生成啊后台任务去把这些数据指标跑出来啊要花多大的代价，这都是我们在系统设计辑的层面需要去考虑的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 19211,
+      "end": 19290
+    },
+    {
+      "id": "it-034",
+      "kind": "requirement",
+      "title": "移动应用需符合企业自身移动端门户及权限、安全管控要求",
+      "evidence_quote": "主要是还是我们啊符合企业自己的移动端的门户，啊符合自己的一些管权限管控，它的一些呃这些安全的一些管控等等啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 19462,
+      "end": 19515
+    },
+    {
+      "id": "it-035",
+      "kind": "requirement",
+      "title": "系统集成范围涉及PPM工作流、主/基础数据、薪酬、招聘、培训、SSO及工单等对接",
+      "evidence_quote": "一个是ppm的就是我们的工作流，第二个是跟国对是吧？他也是有这个\n\n[01:05:11] 讲话人4：呃一些主数据或者基础数据的一些对接，啊我们对薪酬系统获取人工成本，啊跟招聘系统的一些推出一些编制信息培训系统，当然我们还会有这个sso系统啊我们对工单的一些管理",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 20692,
+      "end": 20822
+    },
+    {
+      "id": "it-036",
+      "kind": "requirement",
+      "title": "系统集成需保证数据流向与数据安全，并纳入数据架构设计",
+      "evidence_quote": "最主要的是我们要保证第一个是数据的流向，啊就是数据流这个数据的安全。第三个同样还是涉及到一些数据的一些架构体系的设计",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 20848,
+      "end": 20906
+    },
+    {
+      "id": "it-038",
+      "kind": "requirement",
+      "title": "权限控制包含角色入口权限与按组织/人群的数据权限叠加",
+      "evidence_quote": "一个叫入口权限，啊就是你你有哪些应用的入口，比如专业业务人员专业业务平台，我们我们这个基于专业人力资源管理这个角色，它可以入口，第二个光有入口还不行。第二还有是叫我们叫结构化的数据或者叫数据权限，啊你负责不同的组织，不同的这个人群范围，它展现的不一样，啊这个是相当于是多重这一个权限的一个叠加应用",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 21830,
+      "end": 21978
+    },
+    {
+      "id": "it-037",
+      "kind": "risk",
+      "title": "权限平台与底层主数据架构紧密相关，新增人力资源数据可能导致权限体系混乱",
+      "evidence_quote": "我加了一个人力资源总数据，我的权限平台会不会乱，就以这个是非常重要的考虑点",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 22030,
+      "end": 22067
+    },
+    {
+      "id": "it-042",
+      "kind": "task",
+      "title": "供应商评估按上线口径约10个月完成本期任务（IP原计划13个月）",
+      "evidence_quote": "这个整体的实施计划就是我们IP里面列的是12月到12月是13个月，实际上我们看的就是从上线的话到上线，而我们的这个评估其实10个月10个月，啊能够做到我们本期任务的这个上限",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22776,
+      "end": 22862
+    },
+    {
+      "id": "it-039",
+      "kind": "task",
+      "title": "实施计划1-3个月完成蓝图设计，包含流程设计、流程再造与优化",
+      "evidence_quote": "我们1~3个月蓝图设计唉其中也涉及到我们的这个流程啊流程设计、流程再造啊流程优化到我们的系统的蓝图",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22863,
+      "end": 22912
+    },
+    {
+      "id": "it-040",
+      "kind": "task",
+      "title": "产品设计阶段约2.5至3个月完成细节设置、PRD/功能说明书及原型",
+      "evidence_quote": "包括我们另外的两个半月到三个月呢，呃是这个产品设计，就是我们具体的pd啊具体的这个产品的到非常细节的设置，产品开发功能说明书原型等等，在这个阶段全部完成",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22913,
+      "end": 22989
+    },
+    {
+      "id": "it-063",
+      "kind": "task",
+      "title": "实施计划4.5个月用于系统实现（开发、单元测试、集成测试）",
+      "evidence_quote": "那我们4个半月是做什么？\n\n[01:11:26] 讲话人4：做系统实现，就是我们的开发人员登场啊，我们的这个嗯单元测试集成测试等等",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22990,
+      "end": 23055
+    },
+    {
+      "id": "it-041",
+      "kind": "task",
+      "title": "上线准备约1个月完成数据初始化、数据权限、培训及UAT",
+      "evidence_quote": "一个月上线准备啊上线准备都负责我们的数据初始化数据权限，我们的培训等等都在这一个月啊，包括这些uat啊可能也还在这在这这一个上线准备的阶段去完成",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23056,
+      "end": 23128
+    },
+    {
+      "id": "it-044",
+      "kind": "requirement",
+      "title": "UI/UX设计的风格等元素要求在产品设计层面落实",
+      "evidence_quote": "在产品设计的层面就会有嗯啊就会就是他那个一些风格啊什么这个这些元素的一些要求啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23540,
+      "end": 23579
+    },
+    {
+      "id": "it-046",
+      "kind": "risk",
+      "title": "系统集成涉及两端业务口径差异，业务层面对齐耗时可能较多",
+      "evidence_quote": "它会涉及到两两两端，啊尤其涉及到一些口径业务啊等等往往会不太一样，啊这个是在业务层面可能要花的时间会会相对多一些啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 24911,
+      "end": 24968
+    },
+    {
+      "id": "it-047",
+      "kind": "risk",
+      "title": "业务变革过程中标准化等关键决策能否及时做出存在不确定性",
+      "evidence_quote": "在变革过程中啊会不会能够能够及时去决策相应的一些比如说标准化呀等等啊",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 24986,
+      "end": 25020
+    },
+    {
+      "id": "it-048",
+      "kind": "task",
+      "title": "建立周会/例会定期汇报及质量保证、项目计划沟通机制",
+      "evidence_quote": "我们周务会啊例会啊等等定期的这个汇报，啊我们一些质量保证项目计划啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25089,
+      "end": 25122
+    },
+    {
+      "id": "it-049",
+      "kind": "requirement",
+      "title": "培训贯穿项目全阶段，从设计与系统/业务流程梳理阶段即开始",
+      "evidence_quote": "培训是实际上这种培训是贯穿于我们整个项目阶段，啊不是说到最后啊，我们技术支持交接了，实际上是从最开始从设计从相应的那个呃系统和啊甚至是业务层面的一些流程，从那时候就已经开始",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25207,
+      "end": 25293
+    },
+    {
+      "id": "it-050",
+      "kind": "requirement",
+      "title": "项目交付清单需完整覆盖蓝图设计、产品设计、系统实现、运维及验收",
+      "evidence_quote": "我们的交付清单从设计蓝图设计、产品设计体现实现产品的运维以后验收啊完整的那那个交付的内容",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25294,
+      "end": 25338
+    },
+    {
+      "id": "it-051",
+      "kind": "requirement",
+      "title": "数据展示与报表下钻必须严格遵守权限管理，无权限数据不能查看",
+      "evidence_quote": "就是你能看到的或者能需要让你看到的，都要让你看到啊不能让你看到啊，就是那是权限管理绝对不能让你看到啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 26175,
+      "end": 26225
+    },
+    {
+      "id": "it-064",
+      "kind": "requirement",
+      "title": "业务顾问从项目启动到上线支持全程参与（含需求调研、业务访谈、方案研讨、产品设计及系统实现）",
+      "evidence_quote": "啊业务部分是从项目启动开始，他就要进入这个这个需求调研啊，业务访谈啊这个方案研讨啊等等，一直到产品设计，包括到后面的系统实现还要参与真的这个系统实现保证它的这个每个功能和\n\n[01:21:52] 讲话人6：产出\n\n[01:21:53] 讲话人4：啊一直到上线支持，这是业务部分是全程参与",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 26763,
+      "end": 26906
+    },
+    {
+      "id": "it-065",
+      "kind": "requirement",
+      "title": "架构师从产品设计阶段开始入场",
+      "evidence_quote": "首先是架构师架构师从这个产品设计阶段，已经就开始入场",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 27040,
+      "end": 27066
+    },
+    {
+      "id": "it-053",
+      "kind": "requirement",
+      "title": "系统实现至上线准备阶段需全职开发人员全部进场，上线后持续支持1至2个月",
+      "evidence_quote": "那到这个系统实现阶段我们还有全职的开发人员会全部进场，一直到系统实现上线准备，一直到这个技术支持后的后的一个月两个月啊都会是全程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 27149,
+      "end": 27213
+    },
+    {
+      "id": "it-052",
+      "kind": "requirement",
+      "title": "PM需全程参与项目，上线前重点保障进度、质量与业务标准化",
+      "evidence_quote": "那作为pm的话其实也是全程要参与这个项目，尤其是在前端就是在上线之前啊要保障这个项目的啊第一个是进度，第二个是质量，啊第三个其实也是把关我们业务本身业务的标准化的情况",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 27238,
+      "end": 27321
+    },
+    {
+      "id": "it-054",
+      "kind": "task",
+      "title": "明年系统上线后将编制配置规则与标准固化到平台作为测算核定基准",
+      "evidence_quote": "就是明年的一些上了系统之后呢，这套东西我们是把它固化下来，然后放到那个平台上面，这样以后去测算和核定的时候都是有这个基准嘛",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 29214,
+      "end": 29275
+    },
+    {
+      "id": "it-055",
+      "kind": "task",
+      "title": "编制模型业务逻辑复杂，业务顾问需在需求梳理阶段与客户深入交流理解具体需求",
+      "evidence_quote": "因为这里面刚刚看到那个时间轴里面前序可能去理解业务需求啊，包括说整个业务梳理的时候，可能我们的业务顾问这边还是会需要有一些这种比较深入的交流跟这个工作的过程，让他们能够理解我们具体需要做的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 29455,
+      "end": 29549
+    },
+    {
+      "id": "it-056",
+      "kind": "agenda",
+      "title": "编制管理定位做管控模型还是监控模型，需业务部与供应商后续共同碰定",
+      "evidence_quote": "就是你是做一个管控模型，还是作为一个监控模型，这个是可能到时候我要啊业务部可以跟咱们一起来去碰",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 29583,
+      "end": 29630
+    },
+    {
+      "id": "it-057",
+      "kind": "task",
+      "title": "如后续合作，过程中向友邦分享市场上较好的编制管理与预算管控案例",
+      "evidence_quote": "所以我们想看一下市场上，就比如说好一些的那个企业做过的啊编制管理啊，包括预算管控他们的例子，如果是后面有机会合作的话，可能过程当中也可以给我们一些分享",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 29780,
+      "end": 29855
+    },
+    {
+      "id": "it-058",
+      "kind": "task",
+      "title": "供应商补充1至2项新合作方向建议，其中包含一项基于数据与AI的人才管理合作建议",
+      "evidence_quote": "那回头能不能增加1~2项我们新的合作方向的建议，呃包含着一条咱们在AI领域方面的，基于数据的基于AI智能的这一块的人才管理这样一个领域的一个合作的一个建议",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 31819,
+      "end": 31896
+    },
+    {
+      "id": "it-060",
+      "kind": "requirement",
+      "title": "项目延期管理机制：优先抢回工期，无法抢回则调资源并制定替代计划",
+      "evidence_quote": "这个礼拜的这个时间能不能抢回来，如果不能真的抢也抢不回来，那么这个调资源看什么时候我们有个替代的一个计划是什么样的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 32921,
+      "end": 32978
+    },
+    {
+      "id": "it-061",
+      "kind": "requirement",
+      "title": "采购方期望项目在原定计划内完成",
+      "evidence_quote": "其实他应该是在原定的这个计划内完成",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 33307,
+      "end": 33324
+    },
+    {
+      "id": "it-062",
+      "kind": "requirement",
+      "title": "可在合同中约定全职投入项目的核心人员类型",
+      "evidence_quote": "就是你们可以约定就是哪些哪几个类型的人员，然后他是可以不time",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 33760,
+      "end": 33792
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "inf-002",
+      "kind": "risk",
+      "title": "10个月上线评估建立在成熟方案复用与蓝图/原型贴合友邦业务的前提上，若个性化差异大则进度存在压力",
+      "evidence_quote": "我们需要在蓝图设计和原型设计，更多的是贴合我们aia的这个业务的实际情况，它真正进入开发阶段以后，我们是可以基于我们的产品上面去做",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 24519,
+      "end": 24584
+    },
+    {
+      "id": "inf-001",
+      "kind": "risk",
+      "title": "方案包含继任、储备、梯队等SOW未提及内容，若未澄清范围边界可能引发范围或报价争议",
+      "evidence_quote": "就比如说咱们sow没有这个继任啊储备啊这些梯队啊这些内容其实是没有的",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 30412,
+      "end": 30446
+    }
+  ],
+  "notes": "基于方案汇报会转录逐字独立标注。涵盖友邦二期范围需求、模块功能与集成约束、实施里程碑、项目治理与延期机制、采购关注点及明确风险；范围边界与进度前提等推断风险放入inferred_items。引文均为原文连续子串，start/end为原文字符偏移（含时间戳与说话人前缀的原始文本）。"
+}

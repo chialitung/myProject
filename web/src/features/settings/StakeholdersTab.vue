@@ -26,6 +26,8 @@ const search = ref('');
 const reporterId = ref<number | null>(null);
 const prefRevision = ref(0);
 const reporterBusy = ref(false);
+const editingRow = ref<StakeholderRow | null>(null);
+const draft = ref<StakeholderRow>({ name: '', role: '', email: '', note: '', enabled: true });
 
 const filteredRows = computed(() => filterStakeholders(rows.value, search.value));
 const currentReporterId = computed(() => effectiveReporterId(rows.value, reporterId.value));
@@ -61,25 +63,61 @@ async function load() {
   await loadPrefs();
 }
 
-function addRow() {
-  rows.value.unshift({ name: '', role: '', email: '', note: '', enabled: true });
+function isEditing(row: StakeholderRow) {
+  return editingRow.value === row;
 }
 
-async function saveRow(row: StakeholderRow, idx: number) {
-  if (!row.name.trim()) {
+function startEdit(row: StakeholderRow) {
+  if (editingRow.value && !editingRow.value.id && editingRow.value !== row) {
+    rows.value = rows.value.filter((r) => r !== editingRow.value);
+  }
+  editingRow.value = row;
+  draft.value = { ...row };
+  errorMsg.value = '';
+}
+
+function cancelEdit(row: StakeholderRow) {
+  if (!row.id) {
+    rows.value = rows.value.filter((r) => r !== row);
+  }
+  editingRow.value = null;
+  errorMsg.value = '';
+}
+
+function clearSearch() {
+  search.value = '';
+}
+
+function addRow() {
+  search.value = '';
+  if (editingRow.value && !editingRow.value.id) return;
+  const created: StakeholderRow = { name: '', role: '', email: '', note: '', enabled: true };
+  rows.value.unshift(created);
+  startEdit(created);
+}
+
+async function saveRow(row: StakeholderRow) {
+  if (!draft.value.name.trim()) {
     errorMsg.value = '缺少名称';
     return;
   }
-  busyId.value = row.id ?? `new-${idx}`;
+  busyId.value = row.id ?? 'new';
   errorMsg.value = '';
   try {
-    const body = { name: row.name.trim(), role: row.role, email: row.email, note: row.note, enabled: row.enabled };
+    const body = {
+      name: draft.value.name.trim(),
+      role: draft.value.role,
+      email: draft.value.email,
+      note: draft.value.note,
+      enabled: draft.value.enabled,
+    };
     if (row.id) {
       const rev = await freshWorkspaceRevision();
       await apiClient.patch(`/stakeholders/${row.id}`, body, { ifMatch: rev });
     } else {
       await apiClient.post('/stakeholders', body);
     }
+    editingRow.value = null;
     await load();
     void workspace.applyRevision(await freshWorkspaceRevision());
   } catch (err) {
@@ -113,12 +151,14 @@ async function saveReporter(target: number | null) {
 
 function onSetReporter(row: StakeholderRow) {
   if (!row.id) return;
+  if (!row.enabled && reporterId.value !== row.id) return;
   void saveReporter(reporterId.value === row.id ? null : row.id);
 }
 
 function askDelete(row: StakeholderRow) {
   if (!row.id) {
     rows.value = rows.value.filter((r) => r !== row);
+    if (editingRow.value === row) editingRow.value = null;
     return;
   }
   deleteTarget.value = row;
@@ -132,6 +172,7 @@ async function confirmDelete() {
     const rev = await freshWorkspaceRevision();
     await apiClient.post(`/stakeholders/${deleteTarget.value.id}/delete`, {}, { ifMatch: rev, headers: { 'If-Match': `"rev-${rev}"` } });
     deleteOpen.value = false;
+    editingRow.value = null;
     await load();
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : '删除失败';
@@ -147,7 +188,7 @@ onMounted(() => { void load(); });
   <section class="tab-panel" aria-label="干系人管理">
     <div class="panel-head-row">
       <h2 class="panel-title">干系人</h2>
-      <UiButton size="sm" variant="primary" data-testid="stakeholder-add-btn" @click="addRow">新增干系人</UiButton>
+      <UiButton variant="primary" data-testid="stakeholder-add-btn" @click="addRow">新增干系人</UiButton>
     </div>
     <div class="search-row">
       <input v-model="search" type="search" class="search-input" placeholder="搜索姓名、角色、邮箱或备注" aria-label="搜索干系人" data-testid="stakeholder-search" />
@@ -156,40 +197,77 @@ onMounted(() => { void load(); });
     <p v-if="loading" class="status-text">加载中…</p>
 
     <UiEmptyState v-else-if="!rows.length" title="暂无干系人" action-label="新增干系人" @action="addRow" />
-    <div v-else class="table-wrap surface-card">
-      <table class="st-table">
-        <thead><tr><th scope="col">姓名</th><th scope="col">角色</th><th scope="col">邮箱</th><th scope="col">备注</th><th scope="col">启用</th><th scope="col">操作</th></tr></thead>
-        <tbody>
-          <tr v-for="row in filteredRows" :key="row.id ?? `new-${rows.indexOf(row)}`">
-            <td><input v-model="row.name" class="cell-input" aria-label="姓名" /></td>
-            <td><input v-model="row.role" class="cell-input" aria-label="角色" /></td>
-            <td><input v-model="row.email" type="email" class="cell-input" aria-label="邮箱" /></td>
-            <td><input v-model="row.note" class="cell-input" aria-label="备注" /></td>
-            <td><input v-model="row.enabled" type="checkbox" :aria-label="`启用 ${row.name || rows.indexOf(row)}`" /></td>
-            <td class="row-actions">
-              <UiButton size="sm" variant="secondary" :loading="busyId === (row.id ?? `new-${rows.indexOf(row)}`)" data-testid="stakeholder-save-btn" @click="saveRow(row, rows.indexOf(row))">保存</UiButton>
-              <UiButton size="sm" variant="ghost" data-testid="stakeholder-delete-btn" @click="askDelete(row)">删除</UiButton>
-              <template v-if="row.id">
-                <UiButton
-                  size="sm"
-                  variant="ghost"
-                  :loading="reporterBusy"
-                  :data-testid="`stakeholder-set-reporter-${row.id}`"
-                  @click="onSetReporter(row)"
-                >设为汇报人</UiButton>
-                <UiButton
-                  v-if="reporterId === row.id"
-                  size="sm"
-                  variant="ghost"
-                  :data-testid="`stakeholder-clear-reporter-${row.id}`"
-                  @click="saveReporter(null)"
-                >取消指定</UiButton>
-                <UiBadge v-if="currentReporterId === row.id" variant="primary" :data-testid="`stakeholder-reporter-badge-${row.id}`">每周汇报人</UiBadge>
-              </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <UiEmptyState
+      v-else-if="!filteredRows.length"
+      title="没有匹配的干系人"
+      action-label="清除搜索"
+      data-testid="stakeholder-search-empty"
+      @action="clearSearch"
+    />
+    <div v-else class="list-wrap surface-card">
+      <ul class="st-list">
+        <li v-for="row in filteredRows" :key="row.id ?? 'new'" class="st-row" :class="{ 'is-editing': isEditing(row) }">
+          <template v-if="!isEditing(row)">
+            <div class="row-info">
+              <div class="row-head">
+                <span class="row-name">{{ row.name }}</span>
+                <UiBadge
+                  v-if="row.id && currentReporterId === row.id"
+                  variant="primary"
+                  :data-testid="`stakeholder-reporter-badge-${row.id}`"
+                >每周汇报人</UiBadge>
+                <UiBadge v-if="!row.enabled" variant="neutral">已停用</UiBadge>
+              </div>
+              <div class="row-meta">
+                <p v-if="row.role" class="meta-line"><span class="meta-label">角色</span><span class="meta-value">{{ row.role }}</span></p>
+                <p v-if="row.email" class="meta-line"><span class="meta-label">邮箱</span><span class="meta-value">{{ row.email }}</span></p>
+                <p v-if="row.note" class="meta-line"><span class="meta-label">备注</span><span class="meta-value">{{ row.note }}</span></p>
+              </div>
+            </div>
+            <div class="row-actions">
+              <UiButton variant="secondary" data-testid="stakeholder-edit-btn" @click="startEdit(row)">编辑</UiButton>
+              <UiButton
+                v-if="row.id"
+                variant="ghost"
+                :loading="reporterBusy"
+                :disabled="!row.enabled && reporterId !== row.id"
+                :data-testid="`stakeholder-set-reporter-${row.id}`"
+                @click="onSetReporter(row)"
+              >{{ reporterId === row.id ? '取消汇报人' : '设为汇报人' }}</UiButton>
+              <UiButton variant="ghost" data-testid="stakeholder-delete-btn" @click="askDelete(row)">删除</UiButton>
+            </div>
+          </template>
+
+          <form v-else class="row-form" @submit.prevent="saveRow(row)">
+            <div class="form-grid">
+              <label class="form-field">
+                <span class="form-label">姓名</span>
+                <input v-model="draft.name" class="cell-input" aria-label="姓名" />
+              </label>
+              <label class="form-field">
+                <span class="form-label">角色</span>
+                <input v-model="draft.role" class="cell-input" aria-label="角色" />
+              </label>
+              <label class="form-field">
+                <span class="form-label">邮箱</span>
+                <input v-model="draft.email" type="email" class="cell-input" aria-label="邮箱" />
+              </label>
+              <label class="enabled-field">
+                <input v-model="draft.enabled" type="checkbox" :aria-label="`启用 ${row.name || '新干系人'}`" />
+                <span>启用</span>
+              </label>
+              <label class="form-field form-field--full">
+                <span class="form-label">备注</span>
+                <textarea v-model="draft.note" class="cell-textarea" rows="3" aria-label="备注" />
+              </label>
+            </div>
+            <div class="form-actions">
+              <UiButton variant="primary" :loading="busyId === (row.id ?? 'new')" data-testid="stakeholder-save-btn" @click="saveRow(row)">保存</UiButton>
+              <UiButton variant="secondary" data-testid="stakeholder-cancel-btn" @click="cancelEdit(row)">取消</UiButton>
+            </div>
+          </form>
+        </li>
+      </ul>
     </div>
 
     <UiDialog v-model:open="deleteOpen" title="确认删除干系人" width="380px">
@@ -203,18 +281,97 @@ onMounted(() => { void load(); });
 </template>
 
 <style scoped>
-.tab-panel { display: flex; flex-direction: column; gap: var(--space-3); }
-.panel-head-row { display: flex; align-items: center; justify-content: space-between; }
+.tab-panel { display: flex; flex-direction: column; gap: var(--space-6); font-size: 14px; line-height: 1.6; }
+.panel-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .panel-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); }
 .search-row { display: flex; align-items: center; }
-.search-input { width: 280px; max-width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
-.table-wrap { overflow-x: auto; padding: var(--space-2); }
-.st-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-.st-table th { text-align: left; padding: var(--space-2); color: var(--secondary); border-bottom: 1px solid var(--line); }
-.st-table td { padding: var(--space-2); border-bottom: 1px solid var(--line); vertical-align: middle; }
-.cell-input { width: 100%; min-width: 80px; box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
-.row-actions { white-space: nowrap; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-.error-banner { margin: 0; padding: var(--space-3); background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); border-radius: var(--radius-sm); font-size: var(--fs-sm); }
-.status-text { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.search-input {
+  width: 280px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.list-wrap { padding: 0 var(--space-6); }
+.st-list { list-style: none; margin: 0; padding: 0; }
+.st-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--line);
+}
+.st-row:last-child { border-bottom: none; }
+.st-row.is-editing { display: block; }
+
+.row-info { flex: 1 1 280px; min-width: 0; color: var(--text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.row-name { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.row-meta { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); }
+.meta-line { margin: 0; display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: var(--space-2); font-size: 14px; line-height: 1.6; }
+.meta-label { color: var(--secondary); }
+.meta-value { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-4); }
+
+.row-form { display: flex; flex-direction: column; gap: var(--space-6); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-6); }
+.form-field { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; font-size: 14px; }
+.form-field--full { grid-column: 1 / -1; }
+.form-label { color: var(--secondary); font-size: 14px; }
+.enabled-field { display: flex; align-items: center; gap: var(--space-4); font-size: 14px; color: var(--text); min-height: 40px; align-self: end; }
+.enabled-field input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+
+.cell-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.cell-textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.cell-input:focus-visible, .cell-textarea:focus-visible, .search-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+
+.tab-panel :deep(.ui-btn) { min-height: 40px; }
+
+.error-banner { margin: 0; padding: var(--space-4); background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); border-radius: var(--radius-sm); font-size: 14px; }
+.status-text { margin: 0; font-size: 14px; color: var(--muted); }
 .dialog-fact { margin: 0; font-size: var(--fs-sm); color: var(--text); }
+
+@media (max-width: 640px) {
+  .list-wrap { padding: 0 var(--space-4); }
+  .row-info, .row-actions, .row-form { flex: 1 1 100%; }
+  .row-actions, .form-actions { justify-content: flex-start; }
+}
 </style>

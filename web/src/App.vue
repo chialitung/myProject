@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watchEffect, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { apiClient } from './api/client';
 import AppShell from './components/layout/AppShell.vue';
 import CommandPalette from './components/layout/CommandPalette.vue';
-import CopilotDock from './features/ai/CopilotDock.vue';
 import { UiButton, UiToast } from './components/ui';
 import { useEnvironment } from './composables/useEnvironment';
 import { useHotkeys } from './composables/useHotkeys';
 import { useReducedMotion } from './composables/useMotion';
+import { regions, useMaterials } from './stores/materials';
 import { useSessionStore } from './stores/session';
 import { useWorkspaceStore } from './stores/workspace';
 
 const session = useSessionStore();
 const workspace = useWorkspaceStore();
+const materials = useMaterials();
+
+// Set these on the root so teleported dialogs and menus inherit them too.
+watchEffect(() => {
+  const style = document.documentElement.style;
+  for (const { key } of regions) {
+    const { opacity, blur } = materials.values[key];
+    style.setProperty(`--mat-${key}-opacity`, opacity + '%');
+    style.setProperty(`--mat-${key}-blur`, blur + 'px');
+    if (key === 'fields') style.setProperty('--field-filter', blur ? 'blur(var(--mat-fields-blur))' : 'none');
+  }
+});
+onMounted(() => window.addEventListener('storage', materials.sync));
+onUnmounted(() => window.removeEventListener('storage', materials.sync));
 const { isTest, loadEnvironment } = useEnvironment();
 const route = useRoute();
 const isBare = computed(() => Boolean(route.meta.bare));
@@ -102,7 +116,6 @@ onMounted(() => {
       </button>
     </div>
     <RouterView />
-    <CopilotDock />
   </template>
   <AppShell v-else @open-palette="paletteOpen = true">
     <div v-if="bootstrapError" class="bootstrap-banner" role="alert" data-testid="bootstrap-error">

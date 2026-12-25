@@ -1,7 +1,14 @@
 import type { ModuleNode, RecordKind, RecordSummary, StageNode } from '../../api/types';
-import { STATUS_LABELS, statusesForKind } from '../records/format';
+import { addDays, localToday } from '../records/format';
 
-export type KanbanGroupBy = 'stage' | 'status' | 'owner' | 'module';
+export function defaultKanbanDateRange(today: string = localToday()): { date_from: string; date_to: string } {
+  const [y, m, d] = today.slice(0, 10).split('-').map(Number);
+  const dayOfWeek = new Date(y, (m || 1) - 1, d || 1).getDay();
+  const weekMonday = addDays(today.slice(0, 10), -((dayOfWeek + 6) % 7));
+  return { date_from: addDays(weekMonday, -7), date_to: addDays(weekMonday, 13) };
+}
+
+export type KanbanGroupBy = 'status' | 'module';
 
 export interface KanbanColumnSpec {
   key: string;
@@ -20,62 +27,53 @@ export interface KanbanColumnData extends KanbanColumnSpec {
   renderLimit: number;
 }
 
-export const TASK_STATUS_ORDER = ['todo', 'doing', 'done'];
-export const ALL_STATUS_ORDER = ['todo', 'doing', 'done', 'open', 'resolved', 'ignored'];
+export const KANBAN_STATUS_ORDER = ['todo', 'doing', 'done'] as const;
+export type KanbanStatusColumn = (typeof KANBAN_STATUS_ORDER)[number];
+export const KANBAN_STATUS_LABELS: Record<KanbanStatusColumn, string> = {
+  todo: '待办',
+  doing: '进行中',
+  done: '已完成',
+};
+
+export function normalizeKanbanStatus(kind: string, status: string): KanbanStatusColumn {
+  if (status === 'doing') return 'doing';
+  if (status === 'done' || (kind === 'risk' && (status === 'resolved' || status === 'ignored'))) return 'done';
+  return 'todo';
+}
+
+export function statusesForKanbanColumn(colKey: string, kinds: RecordKind[]): string[] {
+  const values: string[] = [];
+  for (const kind of kinds.length ? kinds : (['task'] as RecordKind[])) {
+    const mapped = colKey === 'doing'
+      ? ['doing']
+      : colKey === 'done'
+        ? (kind === 'risk' ? ['resolved', 'ignored'] : ['done'])
+        : [kind === 'task' ? 'todo' : 'open'];
+    for (const s of mapped) if (!values.includes(s)) values.push(s);
+  }
+  return values;
+}
 
 export function buildKanbanColumns(
   groupBy: KanbanGroupBy,
-  kinds: RecordKind[],
+  _kinds: RecordKind[],
   modules: ModuleNode[],
-  apiGroups: Array<{ key: string | number | null; count: number }> = [],
 ): KanbanColumnSpec[] {
   if (groupBy === 'status') {
-    const statuses: string[] = [];
-    for (const kind of (kinds.length ? kinds : ['task'] as RecordKind[])) {
-      for (const s of statusesForKind(kind)) if (!statuses.includes(s)) statuses.push(s);
-    }
-    const ordered = ALL_STATUS_ORDER.filter((s) => statuses.includes(s));
-    const counts = new Map<string, number>();
-    for (const g of apiGroups) counts.set(String(g.key), g.count);
-    return ordered.map((s) => ({ key: s, label: STATUS_LABELS[s] ?? s, count: counts.get(s) }));
+    return KANBAN_STATUS_ORDER.map((key) => ({ key, label: KANBAN_STATUS_LABELS[key] }));
   }
-
-  const nonArchivedModules = modules.filter((m) => !m.archived);
-  if (groupBy === 'stage') {
-    const cols: KanbanColumnSpec[] = [];
-    for (const mod of nonArchivedModules) {
-      for (const st of (mod.stages ?? []) as StageNode[]) {
-        if (st.archived) continue;
-        cols.push({ key: String(st.id), label: st.name, sublabel: mod.name });
-      }
-    }
-    return cols;
-  }
-
-  if (groupBy === 'module') {
-    return nonArchivedModules.map((m) => ({ key: String(m.id), label: m.name, sublabel: '模块' }));
-  }
-
-  const seen = new Map<string, { key: string; label: string; count: number }>();
-  for (const g of apiGroups) {
-    const raw = g.key === null || g.key === undefined ? '' : String(g.key);
-    const key = raw || '__none__';
-    seen.set(key, { key, label: raw || '未分配', count: g.count });
-  }
-  return Array.from(seen.values()).sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+  return modules
+    .filter((m) => !m.archived)
+    .map((m) => ({ key: String(m.id), label: m.name, sublabel: '模块' }));
 }
 
-export function findStageOwnerModule(modules: ModuleNode[], stageId: number | null | undefined): ModuleNode | undefined {
-  if (stageId === null || stageId === undefined) return undefined;
-  return modules.find((m) => (m.stages ?? []).some((s) => Number(s.id) === Number(stageId)));
-}
-
-export function queryForColumn(groupBy: KanbanGroupBy, colKey: string): Record<string, string | number> {
-  if (groupBy === 'status') return { status: colKey };
-  if (groupBy === 'stage') return { stage_id: Number(colKey) };
-  if (groupBy === 'module') return { module_id: Number(colKey) };
-  if (colKey === '__none__') return {};
-  return { owner: colKey };
+export function queryForColumn(
+  groupBy: KanbanGroupBy,
+  colKey: string,
+  kinds: RecordKind[] = ['task', 'risk', 'agenda'],
+): Record<string, string | number> {
+  if (groupBy === 'status') return { status: statusesForKanbanColumn(colKey, kinds).join(',') };
+  return { module_id: Number(colKey) };
 }
 
 export type KanbanMovePlan =
@@ -89,43 +87,32 @@ export function buildKanbanMovePlan(
   modules: ModuleNode[],
 ): KanbanMovePlan {
   if (groupBy === 'status') {
-    const allowed = statusesForKind(item.kind);
-    if (!allowed.includes(targetKey)) {
-      return { ok: false, reason: `状态「${STATUS_LABELS[targetKey] ?? targetKey}」不适用于${item.kind === 'task' ? '工作项' : item.kind === 'risk' ? '风险' : '事项'}` };
+    if (!KANBAN_STATUS_ORDER.includes(targetKey as KanbanStatusColumn)) {
+      return { ok: false, reason: `未知目标列「${targetKey}」` };
     }
-    if (item.status === targetKey) return { ok: false, reason: '已在目标状态' };
-    return { ok: true, changes: { status: targetKey }, targetStatus: targetKey };
+    if (normalizeKanbanStatus(item.kind, item.status) === targetKey) {
+      return { ok: false, reason: '已在目标列' };
+    }
+    if (targetKey === 'done') {
+      return { ok: true, changes: item.kind === 'risk' ? {} : { status: 'done' }, targetStatus: 'done' };
+    }
+    const nextStatus = targetKey === 'doing' ? 'doing' : (item.kind === 'task' ? 'todo' : 'open');
+    return { ok: true, changes: { status: nextStatus }, targetStatus: nextStatus };
   }
-  if (groupBy === 'stage') {
-    const sid = Number(targetKey);
-    const mod = findStageOwnerModule(modules, sid);
-    const changes: Record<string, unknown> = { stage_id: sid };
-    if (mod) changes.module_id = mod.id;
-    if (Number(item.stage_id) === sid) return { ok: false, reason: '已在目标阶段' };
-    return { ok: true, changes };
-  }
-  if (groupBy === 'module') {
-    const mid = Number(targetKey);
-    if (Number(item.module_id) === mid) return { ok: false, reason: '已在目标模块' };
-    const targetMod = modules.find((m) => Number(m.id) === mid);
-    const stages = (targetMod?.stages ?? []).filter((s) => !s.archived);
-    const currentStageInTarget = stages.some((s) => Number(s.id) === Number(item.stage_id));
-    if (currentStageInTarget) return { ok: true, changes: { module_id: mid } };
-    return {
-      ok: false,
-      reason: '该工作项所属阶段不在目标模块，请选择目标阶段',
-      needsStagePick: { moduleId: mid, stages },
-    };
-  }
-  const nextOwner = targetKey === '__none__' ? '' : targetKey;
-  if (!nextOwner) return { ok: false, reason: '不能移入未分配列，请直接编辑负责人' };
-  if ((item.owner ?? '') === nextOwner) return { ok: false, reason: '负责人未变化' };
-  return { ok: true, changes: { owner: nextOwner } };
+  const mid = Number(targetKey);
+  if (Number(item.module_id) === mid) return { ok: false, reason: '已在目标模块' };
+  const targetMod = modules.find((m) => Number(m.id) === mid);
+  const stages = (targetMod?.stages ?? []).filter((s) => !s.archived);
+  const currentStageInTarget = stages.some((s) => Number(s.id) === Number(item.stage_id));
+  if (currentStageInTarget) return { ok: true, changes: { module_id: mid } };
+  return {
+    ok: false,
+    reason: '该工作项所属阶段不在目标模块，请选择目标阶段',
+    needsStagePick: { moduleId: mid, stages },
+  };
 }
 
 export function itemMatchesColumn(groupBy: KanbanGroupBy, colKey: string, item: RecordSummary): boolean {
-  if (groupBy === 'status') return item.status === colKey;
-  if (groupBy === 'stage') return Number(item.stage_id ?? -1) === Number(colKey);
-  if (groupBy === 'module') return Number(item.module_id ?? -1) === Number(colKey);
-  return (item.owner || '__none__') === (colKey || '__none__');
+  if (groupBy === 'status') return normalizeKanbanStatus(item.kind, item.status) === colKey;
+  return Number(item.module_id ?? -1) === Number(colKey);
 }

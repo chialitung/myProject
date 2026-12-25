@@ -42,8 +42,11 @@ def save_requirement(
     elif not create and existing is None:
         raise AppError("not_found", "需求不存在", 404, {"id": item.get("id")})
 
-    module_ids = {int(r[0]) for r in uow.conn.execute("SELECT id FROM modules").fetchall()}
-    clean_item = validate_item(item, prev=existing, create=create, module_ids=module_ids)
+    active_ids = {int(r[0]) for r in uow.conn.execute("SELECT id FROM modules WHERE deleted = 0").fetchall()}
+    allowed_ids = set(active_ids)
+    if existing is not None and not create:
+        allowed_ids.add(int(existing["module_id"]))
+    clean_item = validate_item(item, prev=existing, create=create, module_ids=allowed_ids)
 
     pool_items = [
         clean_item if r["id"] == clean_item["id"] else r
@@ -51,7 +54,8 @@ def save_requirement(
     ]
     if create:
         pool_items.append(clean_item)
-    checked = validate_pool(pool_items, links, module_ids)
+    pool_module_ids = active_ids | {int(r["module_id"]) for r in pool_items}
+    checked = validate_pool(pool_items, links, pool_module_ids)
 
     now = _now()
     if create:

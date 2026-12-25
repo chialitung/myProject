@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ApiError } from '../../api/client';
+import { computed, onMounted, ref } from 'vue';
 import {
   createReportRun,
-  exportReportEml,
+  deleteReportRun,
   finalizeReportRun,
   generateReportRun,
   getReportRun,
@@ -11,14 +10,11 @@ import {
   issueReportProof,
   listReportRuns,
   reportDownloadUrl,
-  reportHtmlUrl,
   sendReportArtifact,
-  triggerBlobDownload,
 } from '../../api/reports';
 import type { ReportRunDetail, ReportRunSummary } from '../../api/reports';
 import { getSmtpSettings } from '../../api/settings';
-import { UiButton, UiDialog } from '../../components/ui';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { UiButton, UiDialog, useToast } from '../../components/ui';
 import '../../styles/v1/reports.css';
 
 function localToday(): string {
@@ -26,328 +22,180 @@ function localToday(): string {
   return d.toISOString().slice(0, 10);
 }
 
-const workspace = useWorkspaceStore();
+const toast = useToast();
 const runs = ref<ReportRunSummary[]>([]);
-const currentRun = ref<ReportRunDetail | null>(null);
 const reportDate = ref(localToday());
-const loading = ref(true);
 const listLoading = ref(false);
+const listError = ref('');
 
-const genMode = ref<'local' | 'ai'>('local');
-const approveExternal = ref(false);
+const NEW_RUNS_STORAGE_KEY = 'tm2.reports.newRunIds';
+const genDialogOpen = ref(false);
 const genBusy = ref(false);
-const genMessage = ref('');
+const genError = ref('');
+const newRunIds = ref<string[]>(readStoredNewRunIds());
 
 const smtpAuthorized = ref<string[]>([]);
-const smtpFrom = ref('');
 const weeklyCc = ref<string[]>([]);
 const weeklyEnabled = ref(true);
 const weeklyRecipients = ref<string[]>([]);
-const deliveryMsg = ref('');
-const sendBanner = ref('');
-const sendBusy = ref(false);
-const refreshBusy = ref(false);
 
+const mailLoadingId = ref<string | null>(null);
+const downloadBusyId = ref<string | null>(null);
+const mailTarget = ref<ReportRunDetail | null>(null);
 const sendDialogOpen = ref(false);
 const sendRecipientsText = ref('');
-const sendConfirm = ref(false);
+const sendBusy = ref(false);
 const sendError = ref('');
 
-const mailDrawerOpen = ref(false);
-const draftTo = ref('');
-const draftCc = ref('');
-const draftStatus = ref('');
-const draftBusy = ref(false);
-
-const projectTitle = computed(() => `${workspace.project?.name || '项目进展看板'} · 周报`);
-
-const runStatusLabels: Record<string, string> = {
-  draft: '草稿',
-  generating: '生成中',
-  ready: '已生成',
-  finalized: '已定稿',
-  failed: '失败',
-};
+const deleteDialogOpen = ref(false);
+const deleteTarget = ref<ReportRunSummary | null>(null);
+const deleteBusy = ref(false);
+const deleteError = ref('');
 
 const sendStatusLabels: Record<string, string> = {
-  not_sent: '未投递',
-  sending: '投递中',
+  not_sent: '未发送',
+  sending: '发送中',
   sent: '已发送',
   failed: '发送失败',
   unknown: '结果未知',
 };
 
-function runStatusLabel(s: string): string {
-  return runStatusLabels[s] || s || '草稿';
+const visibleRuns = computed(() =>
+  runs.value
+    .filter((r) => (r.status === 'ready' || r.status === 'finalized') && (r.artifact_count ?? 0) > 0)
+    .slice(0, 10),
+);
+
+const targetArtifact = computed(() => mailTarget.value?.artifacts?.[0] || null);
+
+const canConfirmSend = computed(() =>
+  Boolean(
+    mailTarget.value
+      && targetArtifact.value
+      && weeklyEnabled.value
+      && targetArtifact.value.send_status === 'not_sent'
+      && sendRecipientsText.value.trim()
+      && !sendBusy.value,
+  ),
+);
+
+function formatGeneratedAt(run: ReportRunSummary): string {
+  const raw = run.updated_at || run.created_at;
+  if (!raw) return '—';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-const weekRangeText = computed(() => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(reportDate.value)) return '';
-  const d = new Date(`${reportDate.value}T00:00:00`);
-  const dow = d.getDay() || 7;
-  const mon = new Date(d);
-  mon.setDate(d.getDate() - dow + 1);
-  const sun = new Date(d);
-  sun.setDate(d.getDate() + (7 - dow));
-  const fmt = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  return `汇报周 ${fmt(mon)} 至 ${fmt(sun)}`;
-});
-
-const runForDate = computed(() =>
-  currentRun.value && currentRun.value.report_date === reportDate.value ? currentRun.value : null,
-);
-const primaryArtifact = computed(() => runForDate.value?.artifacts?.[0] || null);
-const overviewText = computed(() =>
-  runForDate.value?.slots.find((s) => s.slot_key === 'overview')?.narrative_md || '',
-);
-
-const scopeBadge = computed(() => {
-  if (genBusy.value) return { text: '正在生成', state: 'busy' };
-  const run = runForDate.value;
-  if (run?.status === 'finalized') return { text: '已定稿', state: 'done' };
-  if (run?.status === 'failed') return { text: '生成失败', state: 'error' };
-  if (run?.status === 'ready') return { text: '已生成', state: 'ready' };
-  if (run?.status === 'draft') return { text: '已有草稿', state: 'ready' };
-  if (!reportDate.value) return { text: '待选择日期', state: 'warn' };
-  return { text: '已选择日期', state: 'idle' };
-});
-
-const noticeText = computed(() => (overviewText.value ? overviewText.value : ''));
-
-const generateStateBadge = computed(() => {
-  if (genBusy.value) return { text: '生成中', state: 'busy' };
-  const run = runForDate.value;
-  if (!run) return { text: '待生成', state: 'idle' };
-  if (run.status === 'finalized') return { text: '已定稿', state: 'done' };
-  if (run.status === 'ready') return { text: '已生成', state: 'done' };
-  if (run.status === 'failed') return { text: '失败', state: 'error' };
-  if (run.status === 'generating') return { text: '生成中', state: 'busy' };
-  return { text: '待定稿', state: 'ready' };
-});
-
-const generateDisabled = computed(() =>
-  genBusy.value || !reportDate.value || (genMode.value === 'ai' && !approveExternal.value),
-);
-
-const hasResult = computed(() => Boolean(
-  runForDate.value && (runForDate.value.artifacts.length > 0 || ['ready', 'finalized'].includes(runForDate.value.status)),
-));
-
-const evidenceJson = computed(() => {
-  const run = runForDate.value;
-  if (!run) return '';
-  return JSON.stringify({
-    report_date: run.report_date,
-    status: run.status,
-    quality_review: run.quality_review,
-    scope_hash: run.scope_hash,
-    run_revision: run.revision,
-    artifacts: run.artifacts.map((a) => ({ id: a.id, sha256: a.artifact_sha })),
-    ungrounded_numbers: run.ungrounded_numbers || [],
-  }, null, 2);
-});
-
-const defaultRecipients = computed(() => {
-  if (weeklyRecipients.value.length) return weeklyRecipients.value;
-  if (smtpAuthorized.value.length) return smtpAuthorized.value;
-  return primaryArtifact.value?.recipient_snapshot || [];
-});
-
-const deliveryBadge = computed(() => {
-  const a = primaryArtifact.value;
-  if (!a) return { text: '待生成周报', state: 'idle' };
-  if (a.send_status === 'sent') return { text: '已发送', state: 'done' };
-  if (a.send_status === 'not_sent') return { text: '待投递', state: 'ready' };
-  if (a.send_status === 'failed') return { text: '发送失败', state: 'error' };
-  return { text: sendStatusLabels[a.send_status] || a.send_status, state: 'warn' };
-});
-
-const canSend = computed(() =>
-  Boolean(weeklyEnabled.value && primaryArtifact.value && primaryArtifact.value.send_status === 'not_sent' && !sendBusy.value),
-);
-
-const weeklyStatusText = computed(() => {
-  const a = primaryArtifact.value;
-  const prefix = weeklyEnabled.value ? '' : '周报邮件投递未启用，请在配置中心开启';
-  if (!a) return [prefix, deliveryMsg.value].filter(Boolean).join(' · ');
-  const label = `投递状态：${sendStatusLabels[a.send_status] || a.send_status}`;
-  return [prefix, label, deliveryMsg.value].filter(Boolean).join(' · ');
-});
-
-const receiptTimeText = computed(() => {
-  const sentAt = primaryArtifact.value?.sent_at;
-  return sentAt ? `完成时间：${sentAt}` : '';
-});
-
-const mailSubject = computed(() => `项目进展周报 ${reportDate.value}`);
-const mailAttachmentName = computed(() =>
-  primaryArtifact.value ? `report-${reportDate.value}-${primaryArtifact.value.id.slice(0, 8)}.html` : '',
-);
-const mailBodyPreview = computed(() =>
-  overviewText.value || `本期周报 ${reportDate.value} 已定稿，附件为独立 HTML 文件。`,
-);
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
 
 function parseList(raw: string): string[] {
   return Array.from(new Set(raw.split(/[,;\n，；\s]+/).map((s) => s.trim()).filter(Boolean)));
 }
 
+function readStoredNewRunIds(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(NEW_RUNS_STORAGE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveNewRunIds(ids: string[]) {
+  newRunIds.value = ids;
+  try {
+    localStorage.setItem(NEW_RUNS_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    return;
+  }
+}
+
+function clearNewRun(id: string) {
+  if (newRunIds.value.includes(id)) {
+    saveNewRunIds(newRunIds.value.filter((item) => item !== id));
+  }
+}
+
 async function loadRunList() {
   listLoading.value = true;
+  listError.value = '';
   try {
     const res = await listReportRuns();
     runs.value = res.data.items || [];
+    const existingIds = new Set(runs.value.map((r) => r.id));
+    const remainingNewIds = newRunIds.value.filter((id) => existingIds.has(id));
+    if (remainingNewIds.length !== newRunIds.value.length) {
+      saveNewRunIds(remainingNewIds);
+    }
   } catch (err) {
-    genMessage.value = err instanceof Error ? err.message : '历史周报读取失败';
+    listError.value = errorMessage(err, '周报清单加载失败');
   } finally {
     listLoading.value = false;
   }
 }
 
-async function loadRunDetail(id: string) {
-  const res = await getReportRun(id);
-  currentRun.value = res.data;
-  return res.data;
+function openGenerateDialog() {
+  if (genBusy.value || !reportDate.value) return;
+  genError.value = '';
+  genDialogOpen.value = true;
 }
 
-async function selectRunIntoPage(item: ReportRunSummary) {
-  genMessage.value = '';
-  sendBanner.value = '';
-  deliveryMsg.value = '';
-  reportDate.value = item.report_date;
-  await loadRunDetail(item.id);
+function onGenerateDialogOpenChange(value: boolean) {
+  if (!value && genBusy.value) return;
+  genDialogOpen.value = value;
 }
 
-function triggerHtmlDownload() {
-  const artifact = primaryArtifact.value;
-  const run = runForDate.value;
-  if (!run) return;
-  const a = document.createElement('a');
-  a.href = artifact ? reportDownloadUrl(artifact.id) : reportHtmlUrl(run.id);
-  a.download = `report-${run.report_date}.html`;
-  a.target = '_self';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-async function onGenerateAndDownload() {
-  if (generateDisabled.value) return;
+async function runGenerate() {
+  if (genBusy.value || !reportDate.value) return;
+  const targetDate = reportDate.value;
   genBusy.value = true;
-  genMessage.value = '正在汇总看板事实并生成…';
+  genError.value = '';
   try {
-    const reusable = currentRun.value
-      && currentRun.value.report_date === reportDate.value
-      && currentRun.value.status === 'draft';
-    let runId: string;
-    if (reusable && currentRun.value) {
-      runId = currentRun.value.id;
-    } else {
-      const created = await createReportRun(reportDate.value);
-      runId = created.data.id;
-    }
-    genMessage.value = '正在生成周报内容…';
-    const beforeGen = await getReportRun(runId);
-    const genRes = await generateReportRun(
+    const created = await createReportRun(targetDate);
+    const runId = created.data.id;
+    const generated = await generateReportRun(
       runId,
-      { use_ai: genMode.value === 'ai', approve_external: approveExternal.value },
-      beforeGen.data.revision,
+      { use_ai: true, approve_external: true },
+      created.data.revision,
     );
-    genMessage.value = '正在定稿并生成 HTML…';
-    await finalizeReportRun(runId, genRes.data.revision, { scope_hash: genRes.data.scope_hash });
-    await loadRunDetail(runId);
+    await finalizeReportRun(runId, generated.data.revision, { scope_hash: generated.data.scope_hash });
     await loadRunList();
-    triggerHtmlDownload();
-    genMessage.value = '已生成、定稿并下载独立 HTML 周报';
+    saveNewRunIds(Array.from(new Set([...newRunIds.value, runId])));
+    genDialogOpen.value = false;
+    toast.success('周报已生成');
   } catch (err) {
-    genMessage.value = err instanceof ApiError ? err.message : (err instanceof Error ? err.message : '生成失败');
+    genError.value = errorMessage(err, '周报生成失败');
   } finally {
     genBusy.value = false;
   }
 }
 
-function openSendDialog() {
-  if (!canSend.value) return;
-  sendRecipientsText.value = defaultRecipients.value.join(', ');
-  sendConfirm.value = false;
-  sendError.value = '';
-  sendDialogOpen.value = true;
-}
-
-async function onSendConfirm() {
-  const run = runForDate.value;
-  const artifact = primaryArtifact.value;
-  if (!run || !artifact || sendBusy.value) return;
-  const recipients = parseList(sendRecipientsText.value);
-  if (!recipients.length) {
-    sendError.value = '收件人列表不能为空';
-    return;
-  }
-  if (!sendConfirm.value) {
-    sendError.value = '请先勾选确认发送';
-    return;
-  }
-  sendBusy.value = true;
-  sendError.value = '';
-  sendBanner.value = '';
+async function onDownload(item: ReportRunSummary) {
+  if (downloadBusyId.value) return;
+  downloadBusyId.value = item.id;
   try {
-    const cc = [...weeklyCc.value];
-    const proof = await issueReportProof(run.id, { artifact_id: artifact.id, kind: 'send', recipients, cc });
-    const res = await sendReportArtifact(artifact.id, {
-      confirm_send: true,
-      send_proof: proof.data.proof,
-      recipients,
-      cc,
-    });
-    sendDialogOpen.value = false;
-    sendBanner.value = `投递结果：${res.data.send_status}（${sendStatusLabels[res.data.send_status] || res.data.send_status}）`;
-    await loadRunDetail(run.id);
-    await loadRunList();
-  } catch (err) {
-    sendError.value = err instanceof Error ? err.message : '发送失败';
-    await loadRunDetail(run.id);
-    const freshStatus = primaryArtifact.value?.send_status || '';
-    if (freshStatus && freshStatus !== 'not_sent') {
-      sendDialogOpen.value = false;
-      sendBanner.value = `投递状态：${sendStatusLabels[freshStatus] || freshStatus}（${sendError.value}）`;
-      deliveryMsg.value = sendError.value;
-      sendError.value = '';
+    const res = await getReportRun(item.id);
+    const artifact = res.data.artifacts[0];
+    if (!artifact) {
+      toast.error('该周报暂无下载产物');
+      return;
     }
-  } finally {
-    sendBusy.value = false;
-  }
-}
-
-function openCompose() {
-  if (!primaryArtifact.value) return;
-  draftTo.value = defaultRecipients.value.join(', ');
-  draftCc.value = weeklyCc.value.join(', ');
-  draftStatus.value = '';
-  mailDrawerOpen.value = true;
-}
-
-async function downloadDraftEml() {
-  const run = runForDate.value;
-  const artifact = primaryArtifact.value;
-  if (!run || !artifact || draftBusy.value) return;
-  const toList = parseList(draftTo.value);
-  if (!toList.length) {
-    draftStatus.value = '请至少填写一个收件邮箱';
-    return;
-  }
-  draftBusy.value = true;
-  draftStatus.value = '正在生成邮件草稿…';
-  try {
-    const proof = await issueReportProof(run.id, { artifact_id: artifact.id, kind: 'eml' });
-    const blob = await exportReportEml(artifact.id, proof.data.proof, {
-      recipients: toList,
-      cc: parseList(draftCc.value),
-    });
-    triggerBlobDownload(blob, `report-${reportDate.value}.eml`);
-    draftStatus.value = `邮件草稿已下载（${blob.size} 字节）`;
+    const link = document.createElement('a');
+    link.href = reportDownloadUrl(artifact.id);
+    link.download = `report-${res.data.report_date}.html`;
+    link.target = '_self';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    clearNewRun(item.id);
   } catch (err) {
-    draftStatus.value = err instanceof Error ? err.message : '邮件草稿生成失败';
+    toast.error(errorMessage(err, '周报下载失败'));
   } finally {
-    draftBusy.value = false;
+    downloadBusyId.value = null;
   }
 }
 
@@ -355,7 +203,6 @@ async function loadDeliveryRouting() {
   try {
     const smtp = await getSmtpSettings();
     smtpAuthorized.value = smtp.data.authorized_recipients || [];
-    smtpFrom.value = smtp.data.from_addr || smtp.data.user || '';
   } catch {
     smtpAuthorized.value = [];
   }
@@ -373,223 +220,300 @@ async function loadDeliveryRouting() {
   }
 }
 
-async function refreshDelivery() {
-  if (!currentRun.value || refreshBusy.value) return;
-  refreshBusy.value = true;
-  deliveryMsg.value = '';
+async function openSendDialog(item: ReportRunSummary) {
+  if (mailLoadingId.value || sendBusy.value) return;
+  mailLoadingId.value = item.id;
   try {
-    await loadRunDetail(currentRun.value.id);
-    await loadDeliveryRouting();
-    deliveryMsg.value = '已刷新投递状态';
+    const [detailRes] = await Promise.all([getReportRun(item.id), loadDeliveryRouting()]);
+    const detail = detailRes.data;
+    const artifact = detail.artifacts[0];
+    if (!artifact) {
+      toast.error('该周报暂无邮件产物');
+      return;
+    }
+    mailTarget.value = detail;
+    const defaults = weeklyRecipients.value.length
+      ? weeklyRecipients.value
+      : smtpAuthorized.value.length
+        ? smtpAuthorized.value
+        : artifact.recipient_snapshot || [];
+    sendRecipientsText.value = defaults.join(', ');
+    sendError.value = '';
+    sendDialogOpen.value = true;
   } catch (err) {
-    deliveryMsg.value = err instanceof Error ? err.message : '刷新失败';
+    toast.error(errorMessage(err, '周报信息读取失败'));
   } finally {
-    refreshBusy.value = false;
+    mailLoadingId.value = null;
   }
 }
 
-onMounted(async () => {
+async function refreshAfterSend(runId: string) {
+  await Promise.all([
+    getReportRun(runId)
+      .then((res) => { mailTarget.value = res.data; })
+      .catch(() => undefined),
+    loadRunList(),
+  ]);
+}
+
+async function onSendConfirm() {
+  const run = mailTarget.value;
+  const artifact = targetArtifact.value;
+  if (!run || !artifact || sendBusy.value) return;
+  const recipients = parseList(sendRecipientsText.value);
+  if (!recipients.length) {
+    sendError.value = '收件人列表不能为空';
+    return;
+  }
+  sendBusy.value = true;
+  sendError.value = '';
+  try {
+    const cc = [...weeklyCc.value];
+    const proof = await issueReportProof(run.id, { artifact_id: artifact.id, kind: 'send', recipients, cc });
+    const res = await sendReportArtifact(artifact.id, {
+      confirm_send: true,
+      send_proof: proof.data.proof,
+      recipients,
+      cc,
+    });
+    if (res.data.send_status === 'sent') clearNewRun(run.id);
+    sendDialogOpen.value = false;
+    toast.success(res.data.send_status === 'sent' ? '周报邮件已发送' : `投递状态：${sendStatusLabels[res.data.send_status] || res.data.send_status}`);
+    await refreshAfterSend(run.id);
+  } catch (err) {
+    sendError.value = errorMessage(err, '发送失败');
+    await refreshAfterSend(run.id);
+  } finally {
+    sendBusy.value = false;
+  }
+}
+
+function openDeleteDialog(item: ReportRunSummary) {
+  deleteTarget.value = item;
+  deleteError.value = '';
+  deleteDialogOpen.value = true;
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value;
+  if (!target || deleteBusy.value) return;
+  deleteBusy.value = true;
+  deleteError.value = '';
+  try {
+    await deleteReportRun(target.id);
+    clearNewRun(target.id);
+    deleteDialogOpen.value = false;
+    if (mailTarget.value?.id === target.id) {
+      mailTarget.value = null;
+      sendDialogOpen.value = false;
+    }
+    toast.success('周报已删除');
+    await loadRunList();
+  } catch (err) {
+    deleteError.value = errorMessage(err, '删除失败');
+  } finally {
+    deleteBusy.value = false;
+  }
+}
+
+onMounted(() => {
   document.title = '周报中心 · 项目进展看板';
-  window.addEventListener('keydown', onKeydown);
-  await loadDeliveryRouting();
-  await loadRunList();
-  const runParam = new URLSearchParams(window.location.search).get('run');
-  const found = runParam ? runs.value.find((r) => r.id === runParam) : undefined;
-  if (found) {
-    reportDate.value = found.report_date;
-    await loadRunDetail(found.id);
-  }
-  loading.value = false;
-});
-
-function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || e.isComposing) return;
-  if (sendDialogOpen.value) sendDialogOpen.value = false;
-  else if (mailDrawerOpen.value) mailDrawerOpen.value = false;
-}
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown);
+  void loadDeliveryRouting();
+  void loadRunList();
 });
 </script>
 
 <template>
   <div class="rep-v1-page" data-view="reports">
-    <header class="site-header"><div><h1>周报中心</h1><RouterLink to="/">返回项目看板</RouterLink></div></header>
-    <main>
-      <ol class="workflow" aria-label="周报生成与投递流程">
-        <li class="step">
-          <section class="step-card" aria-labelledby="project">
-            <header class="step-head">
-              <span class="step-number" aria-hidden="true">1</span>
-              <div class="step-heading"><h2 id="project">{{ projectTitle }}</h2></div>
-              <span class="step-badge" id="scope-state" :data-state="scopeBadge.state" data-testid="scope-state">{{ scopeBadge.text }}</span>
-            </header>
-            <form id="make" @submit.prevent="onGenerateAndDownload">
-              <label for="report-date">汇报日期
-                <input type="date" id="report-date" v-model="reportDate" min="1900-01-01" max="9997-12-31" required data-testid="report-date">
-              </label>
-              <div id="range" class="muted"><span id="week-range">{{ weekRangeText }}</span><span id="mark">{{ reportDate ? `橙线 ${reportDate}` : '' }}</span></div>
-            </form>
-            <div class="scope-box" id="scope-box" :data-active="genMode === 'ai'">
-              <p id="notice">{{ noticeText }}</p>
-              <details id="scope">
-                <summary id="scope-label">生成方式与外发设置</summary>
-                <div class="gen-options">
-                  <label class="gen-radio"><input type="radio" name="gen-mode" value="local" v-model="genMode" data-testid="gen-mode-local"> 本地事实模板（不上传外部）</label>
-                  <label class="gen-radio"><input type="radio" name="gen-mode" value="ai" v-model="genMode" data-testid="gen-mode-ai"> AI 叙事生成（DeepSeek）</label>
-                  <label v-if="genMode === 'ai'" class="gen-consent" data-testid="gen-consent-required">
-                    <input type="checkbox" v-model="approveExternal"> 同意将本期事实摘要发送至 DeepSeek（按量计费）
-                  </label>
-                </div>
-                <p id="scope-info">{{ genMode === 'ai' ? '选择 AI 生成后需勾选同意外发，生成内容仍需通过质量核对才能定稿。' : '本地模式根据本期看板事实直接生成四个段落骨架，不上传任何内容。' }}</p>
-                <pre id="payload">{{ runForDate ? JSON.stringify({ slots: runForDate.slots.map((s) => s.title), facts_keys: Object.keys(runForDate.facts || {}) }, null, 2) : '将在生成时按所选日期汇总看板事实。' }}</pre>
-              </details>
-            </div>
-          </section>
-        </li>
+    <main class="rep-shell">
+      <div class="rep-titlebar">
+        <h1>周报中心</h1>
+        <RouterLink to="/" class="rep-back-link">返回项目看板</RouterLink>
+      </div>
 
-        <li class="step">
-          <section class="step-card" aria-labelledby="generate-step-title">
-            <header class="step-head">
-              <span class="step-number" aria-hidden="true">2</span>
-              <div class="step-heading"><h2 id="generate-step-title">生成与下载</h2></div>
-              <span class="step-badge" id="generate-state" :data-state="generateStateBadge.state" data-testid="generate-state">{{ generateStateBadge.text }}</span>
-            </header>
-            <div class="generate-bar">
-              <button id="generate" type="button" data-testid="generate-weekly-btn" :aria-describedby="genMessage ? 'message' : undefined" :disabled="generateDisabled" @click="onGenerateAndDownload">生成并下载周报</button>
-              <p id="message" role="status" aria-live="polite">{{ genMessage || (loading ? '正在读取历史周报…' : '选择汇报日期后生成并下载') }}</p>
-            </div>
-            <section v-if="hasResult && runForDate" id="result" class="result-panel" aria-labelledby="title" data-testid="result-panel">
-              <div class="row result-head"><h3 id="title">{{ mailSubject }}</h3><a id="view" :href="reportHtmlUrl(runForDate.id)" target="_blank" rel="noopener noreferrer" data-testid="view-html-link">打开周报 ↗</a></div>
-              <p id="summary">{{ overviewText }}</p>
-              <p class="muted" id="origin">模型：{{ runForDate.model || '本地事实模板' }} · 状态：{{ runStatusLabel(runForDate.status) }} · 质量核对 {{ runForDate.quality_review }}</p>
-              <div class="row separator result-actions">
-                <a v-if="primaryArtifact" id="download" class="result-download" :href="reportDownloadUrl(primaryArtifact.id)" :download="mailAttachmentName" data-testid="download-html-link">下载独立 HTML</a>
-              </div>
-              <details id="audit"><summary>查看生成依据</summary><pre id="evidence">{{ evidenceJson }}</pre></details>
-            </section>
-          </section>
-        </li>
-
-        <li class="step">
-          <section class="step-card" aria-labelledby="delivery-title">
-            <header class="step-head">
-              <span class="step-number" aria-hidden="true">3</span>
-              <div class="step-heading"><h2 id="delivery-title" tabindex="-1">核对名单并投递</h2></div>
-              <span class="step-badge" id="delivery-state" :data-state="deliveryBadge.state" data-testid="delivery-state">{{ deliveryBadge.text }}</span>
-            </header>
-            <div class="step-tools"><RouterLink to="/settings?tab=smtp">设置投递与名单</RouterLink></div>
-            <p v-if="!primaryArtifact" id="delivery-empty" class="empty-hint">尚未选择周报。</p>
-            <div v-else id="delivery-body">
-              <dl class="weekly-delivery-info">
-                <dt>默认收件人</dt><dd id="weekly-to">{{ defaultRecipients.join(', ') || '未配置默认收件人' }}</dd>
-                <dt>默认抄送</dt><dd id="weekly-cc">{{ weeklyCc.join(', ') || '—' }}</dd>
-                <dt>主题</dt><dd id="subject">{{ mailSubject }}</dd>
-                <dt>附件</dt><dd id="attachment">{{ mailAttachmentName }}</dd>
-              </dl>
-              <p id="weekly-note">地址对所有收件人可见。</p>
-              <p v-if="!weeklyEnabled" id="weekly-disabled-note" class="weekly-disabled-note" data-testid="weekly-disabled-note">周报邮件投递未启用，请在配置中心开启（仍可下载 .eml 草稿）</p>
-              <div class="row weekly-actions">
-                <button type="button" id="send-weekly" data-testid="send-email-btn" aria-describedby="weekly-note" :disabled="!canSend" @click="openSendDialog">发送周报邮件</button>
-                <button type="button" class="weekly-secondary" id="compose" data-testid="eml-compose-btn" :disabled="!primaryArtifact" @click="openCompose">编辑邮件草稿</button>
-                <button type="button" class="weekly-secondary" id="weekly-refresh" data-testid="delivery-refresh-btn" :disabled="!currentRun || refreshBusy" @click="refreshDelivery">刷新投递状态</button>
-              </div>
-              <div class="receipt-box" id="receipt-box" :data-tone="primaryArtifact?.send_status === 'failed' ? 'error' : 'info'">
-                <p class="weekly-status" id="weekly-status" role="status" aria-live="polite" data-testid="weekly-status">{{ weeklyStatusText }}</p>
-                <div v-if="sendBanner" class="send-banner" data-testid="send-status-banner">{{ sendBanner }}</div>
-                <small v-if="receiptTimeText" id="weekly-receipt-time">{{ receiptTimeText }}</small>
-              </div>
-              <details id="delivery-preview"><summary>查看邮件正文</summary><p id="body">{{ mailBodyPreview }}</p></details>
-            </div>
-          </section>
-        </li>
-      </ol>
-
-      <details v-if="runs.length" id="recent" data-testid="recent-runs">
-        <summary>历史周报</summary>
-        <div id="history">
-          <div v-for="r in runs" :key="r.id" class="row separator" :data-run-id="r.id">
-            <span class="history-label">{{ r.report_date }} · {{ runStatusLabel(r.status) }}</span>
-            <div class="row history-actions">
-              <a :href="reportHtmlUrl(r.id)" target="_blank" rel="noopener noreferrer">打开周报 ↗</a>
-              <button type="button" class="weekly-secondary" :data-testid="'load-run-' + r.id" @click="selectRunIntoPage(r)">查看与投递</button>
-            </div>
+      <section class="surface-card rep-card gen-card" aria-labelledby="gen-title">
+        <h2 id="gen-title">生成周报</h2>
+        <form class="gen-form" @submit.prevent="openGenerateDialog">
+          <div class="date-field">
+            <label for="report-date">汇报日期</label>
+            <input
+              id="report-date"
+              v-model="reportDate"
+              type="date"
+              min="1900-01-01"
+              max="9997-12-31"
+              required
+              :disabled="genBusy"
+              data-testid="report-date"
+            >
           </div>
+          <button
+            type="submit"
+            class="rep-primary-btn"
+            :disabled="genBusy || !reportDate"
+            :aria-busy="genBusy || undefined"
+            data-testid="generate-weekly-btn"
+          >
+            生成周报
+          </button>
+        </form>
+      </section>
+
+      <section class="surface-card rep-card list-card" aria-labelledby="list-title" :aria-busy="listLoading || undefined">
+        <div class="list-head">
+          <h2 id="list-title">周报清单</h2>
+          <span v-if="listLoading && visibleRuns.length" class="list-sync" role="status">正在刷新…</span>
         </div>
-      </details>
-      <details id="report-guide">
-        <summary>周报说明</summary>
-        <p>选择汇报日期后，点击「生成并下载周报」会自动汇总本期看板事实、核对质量并定稿，产出可离线阅读的独立 HTML。</p>
-        <p>直接发送使用 SMTP 设置中保存的授权收件人名单，可在邮件草稿抽屉单独下载 .eml 文件。展开「历史周报」可载入过往周报查看投递状态。</p>
-      </details>
+
+        <div v-if="listError" class="list-error" role="alert" data-testid="list-error">
+          <span>{{ listError }}</span>
+          <UiButton variant="secondary" size="sm" class="rep-action-btn" :loading="listLoading" data-testid="list-retry-btn" @click="loadRunList">重试</UiButton>
+        </div>
+
+        <div v-if="listLoading && !visibleRuns.length" class="list-feedback" role="status" data-testid="list-loading">
+          正在加载周报…
+        </div>
+        <p v-else-if="!listError && !visibleRuns.length" class="list-feedback empty-text" data-testid="report-empty">暂无周报</p>
+
+        <table v-if="visibleRuns.length" class="rep-table" data-testid="recent-runs">
+          <thead>
+            <tr><th scope="col">汇报日期</th><th scope="col">生成时间</th><th scope="col">操作</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in visibleRuns" :key="r.id" :data-run-id="r.id">
+              <td class="date-cell" data-label="汇报日期">{{ r.report_date }}</td>
+              <td class="time-cell" data-label="生成时间">{{ formatGeneratedAt(r) }}</td>
+              <td class="ops-cell" data-label="操作">
+                <div class="rep-actions">
+                  <UiButton
+                    variant="secondary"
+                    size="sm"
+                    class="rep-action-btn"
+                    :loading="downloadBusyId === r.id"
+                    :disabled="!r.artifact_count"
+                    aria-label="下载"
+                    :data-testid="'download-run-' + r.id"
+                    @click="onDownload(r)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
+                    下载
+                  </UiButton>
+                  <UiButton
+                    variant="secondary"
+                    size="sm"
+                    class="rep-action-btn"
+                    :loading="mailLoadingId === r.id"
+                    aria-label="邮件"
+                    :data-testid="'email-run-' + r.id"
+                    @click="openSendDialog(r)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+                    邮件
+                  </UiButton>
+                  <UiButton
+                    variant="secondary"
+                    size="sm"
+                    class="rep-action-btn rep-delete-btn"
+                    :aria-label="'删除 ' + r.report_date"
+                    :data-testid="'delete-run-' + r.id"
+                    @click="openDeleteDialog(r)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" /></svg>
+                    删除
+                  </UiButton>
+                  <span
+                    v-if="newRunIds.includes(r.id)"
+                    class="new-run-badge"
+                    aria-label="新周报，尚未下载或发送"
+                    :data-testid="'new-run-' + r.id"
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l1.7 4.1 4.3.3-3.3 2.8 1.1 4.2L8 11l-3.8 2.4 1.1-4.2L2 6.4l4.3-.3L8 2z" /></svg>
+                    NEW
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
     </main>
 
-    <div v-if="mailDrawerOpen" id="mail" class="mp-drawer is-open" role="dialog" aria-labelledby="mail-title" data-testid="mail-drawer">
-      <header class="mp-head">
-        <div class="mp-heading">
-          <h2 id="mail-title" tabindex="-1">编辑邮件草稿</h2>
-          <p class="muted">仅下载 .eml 草稿，不通过看板发送</p>
-        </div>
-        <button type="button" class="weekly-secondary drawer-x" id="mail-close" aria-label="关闭" @click="mailDrawerOpen = false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-      </header>
-      <div class="mp-scroll">
-        <form id="send-form" @submit.prevent="downloadDraftEml">
-          <p class="muted">多个邮箱用逗号或换行分隔。这里的修改只用于本次下载的草稿。</p>
-          <dl class="draft-summary">
-            <dt>主题</dt><dd id="draft-subject">{{ mailSubject }}</dd>
-            <dt>附件</dt><dd id="draft-attachment">{{ mailAttachmentName }}</dd>
-          </dl>
-          <label for="to">收件人</label>
-          <textarea id="to" v-model="draftTo" required rows="3" maxlength="26000" placeholder="name@example.com" autocomplete="off" spellcheck="false" data-testid="draft-to"></textarea>
-          <label for="cc">抄送人（选填）</label>
-          <textarea id="cc" v-model="draftCc" rows="2" maxlength="26000" autocomplete="off" spellcheck="false" data-testid="draft-cc"></textarea>
-        </form>
-      </div>
-      <footer class="mp-foot">
-        <p id="mail-status" role="status" aria-live="polite" data-testid="eml-notice">{{ draftStatus }}</p>
-        <div class="controls">
-          <button type="button" class="weekly-secondary" id="mail-cancel" @click="mailDrawerOpen = false">取消</button>
-          <button id="send" type="submit" form="send-form" data-testid="eml-download-btn" :disabled="draftBusy || !draftTo.trim()">下载邮件草稿</button>
-        </div>
-      </footer>
-    </div>
-
-    <UiDialog v-model:open="sendDialogOpen" title="发送周报邮件" width="460px">
-      <div class="send-dialog-body">
-        <label class="send-label">收件人（须在 SMTP 授权名单内）
-          <textarea v-model="sendRecipientsText" rows="3" data-testid="send-recipients"></textarea>
-        </label>
-        <label class="send-check"><input type="checkbox" v-model="sendConfirm" data-testid="send-confirm-check"> 确认向以上名单发送定稿周报邮件</label>
-        <p v-if="sendError" class="send-error" data-testid="send-error" role="alert">{{ sendError }}</p>
+    <UiDialog
+      :open="genDialogOpen"
+      title="生成周报"
+      width="440px"
+      :close-on-overlay="false"
+      @update:open="onGenerateDialogOpenChange"
+    >
+      <div
+        class="rep-dialog-body generate-dialog-body"
+        :class="{ 'gen-busy': genBusy }"
+        :aria-busy="genBusy"
+        data-testid="generate-dialog"
+      >
+        <template v-if="genBusy">
+          <p class="generate-date">汇报日期：{{ reportDate }}</p>
+          <p class="generate-busy-text" role="status">
+            <svg class="rep-spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
+            正在生成周报，请稍候…
+          </p>
+        </template>
+        <template v-else-if="genError">
+          <p class="generate-date">汇报日期：{{ reportDate }}</p>
+          <p class="rep-error-text" role="alert" data-testid="generate-error">{{ genError }}</p>
+        </template>
+        <p v-else class="generate-date">汇报日期：{{ reportDate }}</p>
       </div>
       <template #footer>
-        <UiButton variant="secondary" size="sm" :disabled="sendBusy" @click="sendDialogOpen = false">取消</UiButton>
-        <UiButton variant="primary" size="sm" :loading="sendBusy" :disabled="!sendConfirm || !sendRecipientsText.trim()" data-testid="send-confirm-btn" @click="onSendConfirm">确认发送</UiButton>
+        <template v-if="genError && !genBusy">
+          <UiButton variant="secondary" data-testid="generate-close-btn" @click="onGenerateDialogOpenChange(false)">关闭</UiButton>
+          <UiButton variant="primary" data-testid="generate-retry-btn" @click="runGenerate">重试</UiButton>
+        </template>
+        <template v-else>
+          <UiButton variant="secondary" :disabled="genBusy" @click="onGenerateDialogOpenChange(false)">取消</UiButton>
+          <UiButton variant="primary" :disabled="genBusy" data-testid="generate-confirm-btn" @click="runGenerate">确认生成</UiButton>
+        </template>
+      </template>
+    </UiDialog>
+
+    <UiDialog v-model:open="sendDialogOpen" title="发送周报邮件" width="480px" :close-on-overlay="!sendBusy">
+      <div class="rep-dialog-body send-dialog-body">
+        <label class="rep-field-label" for="send-recipients-input">
+          收件人（须在 SMTP 授权名单内）
+          <textarea
+            id="send-recipients-input"
+            v-model="sendRecipientsText"
+            rows="3"
+            maxlength="26000"
+            autocomplete="off"
+            spellcheck="false"
+            :disabled="sendBusy"
+            data-testid="send-recipients"
+          ></textarea>
+        </label>
+        <p v-if="targetArtifact && targetArtifact.send_status !== 'not_sent'" class="rep-dialog-note" role="status">
+          投递状态：{{ sendStatusLabels[targetArtifact.send_status] || targetArtifact.send_status }}
+        </p>
+        <p v-if="!weeklyEnabled" class="rep-error-text" role="alert">周报邮件投递未启用，请在配置中心开启</p>
+        <p v-if="sendError" class="rep-error-text" role="alert" data-testid="send-error">{{ sendError }}</p>
+      </div>
+      <template #footer>
+        <UiButton variant="secondary" :disabled="sendBusy" data-testid="send-cancel-btn" @click="sendDialogOpen = false">取消</UiButton>
+        <UiButton variant="primary" :loading="sendBusy" :disabled="!canConfirmSend" data-testid="send-confirm-btn" @click="onSendConfirm">确认发送</UiButton>
+      </template>
+    </UiDialog>
+
+    <UiDialog v-model:open="deleteDialogOpen" title="删除周报" width="440px" :close-on-overlay="!deleteBusy">
+      <div class="rep-dialog-body delete-dialog-body">
+        <p>确定删除以下周报吗？</p>
+        <p class="delete-date">汇报日期：{{ deleteTarget?.report_date }}</p>
+        <p class="delete-warning">删除后无法恢复。</p>
+        <p v-if="deleteError" class="rep-error-text" role="alert" data-testid="delete-error">{{ deleteError }}</p>
+      </div>
+      <template #footer>
+        <UiButton variant="secondary" :disabled="deleteBusy" data-testid="delete-cancel-btn" @click="deleteDialogOpen = false">取消</UiButton>
+        <UiButton variant="danger" :loading="deleteBusy" data-testid="delete-confirm-btn" @click="confirmDelete">确认删除</UiButton>
       </template>
     </UiDialog>
   </div>
 </template>
-
-<style>
-.rep-v1-page .gen-options { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.rep-v1-page .gen-options label.gen-radio, .rep-v1-page .gen-options label.gen-consent {
-  display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer;
-}
-.rep-v1-page .gen-options input[type="radio"], .rep-v1-page .gen-options input[type="checkbox"] {
-  width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; padding: 0;
-}
-.rep-v1-page .send-banner { margin-top: 6px; font-size: 13px; color: var(--ok); font-weight: 600; }
-.send-dialog-body { display: flex; flex-direction: column; gap: 10px; }
-.send-label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
-.send-label textarea {
-  width: 100%; padding: 8px 12px; border: 1px solid var(--line-strong, #6b7f87); border-radius: 8px;
-  background: var(--surface, #fff); color: var(--text, #162e37); font: inherit; line-height: 1.5;
-}
-.send-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.send-check input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
-.send-error { color: var(--danger, #b12f39); margin: 0; font-size: 13px; }
-.rep-v1-page .history-actions a { font-weight: 600; }
-</style>

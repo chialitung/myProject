@@ -369,7 +369,7 @@ class AiGateway:
             return None
         return body if isinstance(body, dict) and "data" in body else None
 
-    def complete_structured(self, req: LlmRequest) -> LlmResult:
+    def complete_structured(self, req: LlmRequest, *, max_attempts: int | None = None) -> LlmResult:
         start = time.perf_counter()
         _ensure_db_migrated(self.db_path)
         cfg = load_ai_config(self.db_path)
@@ -426,7 +426,8 @@ class AiGateway:
 
         is_external_target = self._external_target(provider, cfg)
         last_error: AiProviderError | None = None
-        for attempt in range(1, max(1, self.max_attempts) + 1):
+        attempt_limit = max(1, int(max_attempts)) if max_attempts is not None else max(1, self.max_attempts)
+        for attempt in range(1, attempt_limit + 1):
             if is_external_target and not _EXTERNAL_RATE_LIMIT.allow():
                 last_error = AiProviderError("外部模型调用频率已达本机安全上限（30 次/分钟），请稍后重试", retryable=True)
             else:
@@ -442,7 +443,7 @@ class AiGateway:
                     last_error = AiProviderError("模型服务请求超时", retryable=True)
                     last_error.__cause__ = exc
 
-            if last_error.retryable and attempt < self.max_attempts:
+            if last_error.retryable and attempt < attempt_limit:
                 conn = engine.connect(self.db_path)
                 try:
                     conn.execute(

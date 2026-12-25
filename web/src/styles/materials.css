@@ -1,0 +1,47 @@
+/* Keep the solid fallback and high-contrast system styles in control. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) {
+    .board-tools::before {
+      background-color: rgba(var(--glass-rgb), var(--mat-toolbar-opacity));
+      -webkit-backdrop-filter: blur(var(--mat-toolbar-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-toolbar-blur)) saturate(1.2);
+    }
+    .settings-links, .shell-sidebar .sidebar-nav {
+      background-color: var(--sidebar-glass);
+      -webkit-backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
+    }
+    @media (max-width: 839px) {
+      .settings-v1 #settings-nav {
+        background-color: var(--sidebar-glass);
+        -webkit-backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
+        backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
+      }
+    }
+    body :is(.batch-bar, .gantt-confirm-bar, .copilot-minibar, .studio-action-bar) {
+      --glass-bg: rgba(var(--glass-rgb), var(--mat-floating-opacity));
+      --glass-strong: var(--glass-bg);
+      --glass-blur: blur(var(--mat-floating-blur)) saturate(1.2);
+    }
+    body :is(.action-panel, .gantt-actions, .more-pop, .contact-options, .ui-menu,
+             .ui-popover-panel, .ui-menu-list, .ui-select-menu) {
+      background-color: rgba(var(--glass-rgb), var(--mat-menu-opacity));
+      -webkit-backdrop-filter: blur(var(--mat-menu-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-menu-blur)) saturate(1.2);
+    }
+    body :is(dialog[open], .ui-dialog-panel, .palette-panel, .mini-confirm) {
+      background-color: rgba(var(--glass-rgb), var(--mat-dialog-opacity));
+      -webkit-backdrop-filter: blur(var(--mat-dialog-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-dialog-blur)) saturate(1.2);
+    }
+    body :is(#ws-current, #ws-source, .module-drawer, .mp-drawer, .req-v1-drawer,
+             .ui-drawer-panel, .record-drawer, .copilot-dock) {
+      background-color: rgba(var(--glass-rgb), var(--mat-drawer-opacity));
+      -webkit-backdrop-filter: blur(var(--mat-drawer-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-drawer-blur)) saturate(1.2);
+    }
+    #workspace .dr-scroll, .record-drawer .drawer-body {
+      background-color: color-mix(in srgb, var(--surface) 86%, transparent);
+    }
+  }
+}

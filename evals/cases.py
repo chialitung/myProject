@@ -159,3 +159,73 @@ def make_long_material(target_chars: int = 5600) -> str:
         chars += len(p) + 2
         idx += 1
     return "\n\n".join(paragraphs)
+
+
+def make_material_v4_eval_cases() -> list[dict[str, Any]]:
+    """Offline scripted cases for kind hard-filter, multi-evidence retention and PRF comparison.
+
+    v3_items / v4_items are fixed scripted responses, not live model outputs.
+    """
+    q_req1 = "系统必须支持批量导入校验并生成错误明细"
+    q_ta1 = "张三需在5天内完成批量导入校验开发"
+    q_tb1 = "批量导入校验开发需覆盖错误明细字段完整性"
+    q_risk1 = "第三方接口在高并发下存在超时风险"
+    case1_text = "\n\n".join((
+        f"需求说明：{q_req1}。",
+        f"行动安排：{q_ta1}。",
+        f"验收补充：{q_tb1}。",
+        f"风险提示：{q_risk1}。",
+    ))
+
+    q_req2 = "报表导出必须在10秒内完成且数据准确"
+    q_risk2 = "导出文件过大可能导致内存溢出并中断任务"
+    q_risk3 = "外部存储服务响应变慢可能拖慢导出进度"
+    q_task2_leak = "王五需在3天内整理导出日志模板"
+    case2_text = "\n\n".join((
+        f"约束目标：{q_req2}。",
+        f"已知风险：{q_risk2}。",
+        f"依赖隐患：{q_risk3}。",
+        f"杂项任务：{q_task2_leak}。",
+    ))
+
+    return [
+        {
+            "case_id": "req_task_with_leaked_risk",
+            "text": case1_text,
+            "requested_kinds": ["requirement", "task"],
+            "gold": [
+                {"kind": "requirement", "evidence_quote": q_req1},
+                {"kind": "task", "evidence_quote": q_ta1},
+                {"kind": "risk", "evidence_quote": q_risk1},
+            ],
+            "v4_items": [
+                {"title": "批量导入校验需求", "kind": "requirement", "statement": "支持批量导入校验", "evidences": [{"quote": q_req1}]},
+                {"title": "完成批量导入校验开发", "kind": "task", "evidences": [q_ta1]},
+                {"title": "完成批量导入校验开发。", "kind": "task", "evidences": [{"quote": q_tb1}]},
+                {"title": "第三方接口超时风险", "kind": "risk", "evidence_quote": q_risk1},
+            ],
+            "v3_items": [
+                {"title": "完成批量导入校验开发", "kind": "task", "evidence_quote": q_ta1},
+                {"title": "第三方接口超时风险", "kind": "risk", "evidence_quote": q_risk1},
+            ],
+        },
+        {
+            "case_id": "req_risk_with_leaked_task",
+            "text": case2_text,
+            "requested_kinds": ["requirement", "risk"],
+            "gold": [
+                {"kind": "requirement", "evidence_quote": q_req2},
+                {"kind": "risk", "evidence_quote": q_risk2},
+                {"kind": "risk", "evidence_quote": q_risk3},
+            ],
+            "v4_items": [
+                {"title": "报表快速导出需求", "kind": "requirement", "statement": "报表导出快速完成", "evidence_quote": q_req2},
+                {"title": "内存溢出风险", "kind": "risk", "desc": "导出文件过大导致内存溢出风险", "evidences": [{"quote": q_risk2}]},
+                {"title": "外部存储拖慢进度风险", "kind": "risk", "origin": "inferred", "reasoning": "外部存储变慢影响导出", "evidences": [q_risk3]},
+                {"title": "整理导出日志模板", "kind": "task", "evidence_quote": q_task2_leak},
+            ],
+            "v3_items": [
+                {"title": "导出超时风险", "kind": "risk", "evidence_quote": q_risk2},
+            ],
+        },
+    ]

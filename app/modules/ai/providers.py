@@ -171,9 +171,23 @@ class DeepSeekProvider:
         allowed_hosts: list[str] | None = None,
         transport: httpx.BaseTransport | None = None,
         use_response_format: bool = True,
+        temperature: float | None = None,
+        top_p: float | None = None,
     ) -> None:
         import os
 
+        if temperature is not None and (
+            isinstance(temperature, bool) or not isinstance(temperature, (int, float))
+            or not math.isfinite(float(temperature)) or not 0.0 <= float(temperature) <= 2.0
+        ):
+            raise ValueError("temperature 必须是 0..2 之间的有限数值")
+        if top_p is not None and (
+            isinstance(top_p, bool) or not isinstance(top_p, (int, float))
+            or not math.isfinite(float(top_p)) or not 0.0 <= float(top_p) <= 1.0
+        ):
+            raise ValueError("top_p 必须是 0..1 之间的有限数值")
+        self.temperature = float(temperature) if temperature is not None else None
+        self.top_p = float(top_p) if top_p is not None else None
         self.api_key = api_key if api_key is not None else (os.environ.get(KEY_ENV_VAR) or "")
         self.base_url = base_url or DEFAULT_BASE_URL
         self.model = model or DEFAULT_MODEL
@@ -214,6 +228,10 @@ class DeepSeekProvider:
         }
         if self.use_response_format:
             body["response_format"] = {"type": "json_object"}
+        if self.temperature is not None:
+            body["temperature"] = self.temperature
+        if self.top_p is not None:
+            body["top_p"] = self.top_p
 
         timeout = max(1.0, float(req.timeout_s))
         try:

@@ -94,6 +94,7 @@ export function getFocusable(container: HTMLElement | null): HTMLElement[] {
 
 let scrollLockCount = 0;
 let savedOverflow = '';
+const overlayStack: symbol[] = [];
 
 function acquireBodyLock() {
   if (scrollLockCount === 0) {
@@ -115,9 +116,11 @@ export function useOverlayFocus(
 ) {
   let previousActive: HTMLElement | null = null;
   let active = false;
+  let stackToken: symbol | null = null;
 
   function onKeydown(event: KeyboardEvent) {
     if (!active || !panelRef.value) return;
+    if (overlayStack[overlayStack.length - 1] !== stackToken) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -146,6 +149,11 @@ export function useOverlayFocus(
   function deactivate() {
     if (!active) return;
     active = false;
+    if (stackToken) {
+      const index = overlayStack.indexOf(stackToken);
+      if (index >= 0) overlayStack.splice(index, 1);
+      stackToken = null;
+    }
     document.removeEventListener('keydown', onKeydown, true);
     releaseBodyLock();
     const target = previousActive;
@@ -160,6 +168,8 @@ export function useOverlayFocus(
     (value) => {
       if (value && !active) {
         active = true;
+        stackToken = Symbol('overlay');
+        overlayStack.push(stackToken);
         previousActive = (document.activeElement as HTMLElement | null) ?? null;
         acquireBodyLock();
         document.addEventListener('keydown', onKeydown, true);

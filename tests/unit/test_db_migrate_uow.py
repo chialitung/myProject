@@ -144,6 +144,47 @@ def test_migration_checksum_mismatch_and_pre_migrate_backup(tmp_path):
         migrate(db, migrations_dir=migs, backup_dir=backups)
 
 
+def test_v003_to_v004_future_modules_preserves_formal_data(tmp_path):
+    from app.modules.workspace.queries import list_modules
+
+    real_migs = Path(__file__).resolve().parents[2] / "migrations" / "versions"
+    migs = tmp_path / "migs"
+    migs.mkdir()
+    for fname in ("v001_init.py", "v002_knowledge_ai.py", "v003_reports_reminders.py"):
+        shutil.copy2(real_migs / fname, migs / fname)
+
+    db = tmp_path / "db" / "board.sqlite3"
+    assert migrate(db, migrations_dir=migs, backup_dir=tmp_path / "backups") == 3
+    conn = engine.connect(db)
+    try:
+        conn.execute("INSERT INTO modules (id, name) VALUES (10, '既有正式模块')")
+        conn.execute(
+            "INSERT INTO requirements (id, module_id, title, requester, proposed_at, description, "
+            "status, updated_at) VALUES ('REQ-V3', 10, '既有需求', '张三', '2026-12-01', '描述', 'review', '2026-12-01')"
+        )
+    finally:
+        conn.close()
+
+    shutil.copy2(real_migs / "v004_future_modules.py", migs / "v004_future_modules.py")
+    assert migrate(db, migrations_dir=migs, backup_dir=tmp_path / "backups") == 4
+
+    conn = engine.connect(db)
+    try:
+        row = conn.execute("SELECT name, kind, deleted FROM modules WHERE id = 10").fetchone()
+        assert tuple(row) == ("既有正式模块", "formal", 0)
+        req = conn.execute("SELECT title, module_id FROM requirements WHERE id = 'REQ-V3'").fetchone()
+        assert tuple(req) == ("既有需求", 10)
+        conn.execute("INSERT INTO modules (id, name, kind) VALUES (11, '未来模块', 'future')")
+        assert [m["id"] for m in list_modules(conn)] == [10]
+        with pytest.raises(Exception):
+            conn.execute("INSERT INTO modules (id, name, kind) VALUES (12, '坏类型', 'unknown')")
+        with pytest.raises(Exception):
+            conn.execute("INSERT INTO modules (id, name, deleted) VALUES (13, '坏标记', 2)")
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        conn.close()
+
+
 def test_backup_restore_check_verification(tmp_path):
     db = tmp_path / "a" / "board.sqlite3"
     migrate(db)

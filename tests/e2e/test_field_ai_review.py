@@ -148,6 +148,8 @@ def apply_current_review(dialog, expected_count: int = 1) -> None:
 def test_requirement_title_desc_progress_ai_apply_and_restore(board_seed, field_ai_page, ai_mock) -> None:
     page = field_ai_page
     api: FieldAiApi = board_seed["api"]
+    requester_name = f"AI提出人{board_seed['tag']}"
+    api.post("/api/v2/stakeholders", {"name": requester_name, "role": "测试", "enabled": True})
     page.goto(f"{api.base}/requirements")
     page.get_by_test_id("req-new-btn").click()
     drawer = page.get_by_test_id("req-drawer")
@@ -231,11 +233,13 @@ def test_requirement_title_desc_progress_ai_apply_and_restore(board_seed, field_
     expect(page.locator("#entries")).to_contain_text("50%")
 
     module_select = page.get_by_test_id("req-module")
-    if not module_select.input_value():
-        module_select.select_option(index=1)
-    page.get_by_test_id("req-requester").fill("测试人")
+    expect(module_select).to_be_visible()
+    if "请选择模块" in module_select.inner_text():
+        module_select.click()
+        page.locator('[data-testid^="req-module-formal-option-"]').first.click()
+    page.get_by_test_id("req-requester").select_option(requester_name)
     page.get_by_test_id("req-save-btn").click()
-    expect(page.get_by_test_id("req-saved-notice")).to_contain_text("需求已保存", timeout=15000)
+    expect(page.get_by_test_id("req-drawer")).to_have_count(0, timeout=15000)
 
     items = api.get("/api/v2/requirements")["items"]
     matched = [it for it in items if it["title"] == "优化后标题"]

@@ -8,6 +8,7 @@ import AiSettingsTab from '../features/settings/AiSettingsTab.vue';
 import AppearanceTab from '../features/settings/AppearanceTab.vue';
 import DataSettingsTab from '../features/settings/DataSettingsTab.vue';
 import DiagnosticsTab from '../features/settings/DiagnosticsTab.vue';
+import SystemSettingsTab from '../features/settings/SystemSettingsTab.vue';
 import RemindersTab from '../features/settings/RemindersTab.vue';
 import SmtpSettingsTab from '../features/settings/SmtpSettingsTab.vue';
 import StakeholdersTab from '../features/settings/StakeholdersTab.vue';
@@ -65,6 +66,7 @@ const tabs = [
   { key: 'database', label: '数据库自检', icon: 'M12 3c5 0 8 1.5 8 3s-3 3-8 3-8-1.5-8-3 3-3 8-3zM4 6v12c0 1.5 3 3 8 3s8-1.5 8-3V6' },
   { key: 'knowledge', label: '知识库', icon: 'M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z' },
   { key: 'diagnostics', label: '运行诊断', icon: 'M3 12h4l3-8 4 16 3-8h4' },
+  { key: 'system', label: '系统设置', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1' },
 ] as const;
 
 type TabKey = (typeof tabs)[number]['key'];
@@ -73,7 +75,7 @@ const navGroups: Array<{ label: string; keys: readonly TabKey[] }> = [
   { label: 'AI 与知识', keys: ['ai', 'report-context', 'knowledge'] },
   { label: '看板与数据', keys: ['stakeholders', 'appearance', 'data', 'database'] },
   { label: '邮件与提醒', keys: ['smtp', 'weekly-mail', 'reminders', 'templates'] },
-  { label: '系统', keys: ['diagnostics'] },
+  { label: '系统', keys: ['system', 'diagnostics'] },
 ];
 
 const groups = computed(() =>
@@ -187,6 +189,7 @@ function selectTab(key: string) {
         <div v-else-if="activeTab === 'knowledge'" data-testid="settings-knowledge">
           <KnowledgePanel />
         </div>
+        <SystemSettingsTab v-else-if="activeTab === 'system'" />
         <DiagnosticsTab v-else-if="activeTab === 'diagnostics'" />
       </main>
     </div>

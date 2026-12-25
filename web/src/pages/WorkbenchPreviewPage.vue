@@ -23,7 +23,7 @@ const notify = ref(true);
 const tab = ref('board');
 const sessionReady = ref(false);
 const tabs = [
-  { key: 'board', label: '看板' },
+  { key: 'board', label: '工作看板' },
   { key: 'table', label: '表格' },
   { key: 'gantt', label: '甘特' },
 ];

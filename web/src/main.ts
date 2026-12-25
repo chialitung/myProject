@@ -10,6 +10,7 @@ import './styles/v1/settings.css';
 import './styles/v1/board.css';
 import './styles/v1/rich-text.css';
 import './styles/v1/overrides.css';
+import './styles/materials.css';
 import App from './App.vue';
 import router from './router';
 import { vSafeHtml } from './directives/safeHtml';

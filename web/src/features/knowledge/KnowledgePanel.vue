@@ -316,7 +316,7 @@ onMounted(() => {
 .kb-control-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .kb-confirm-text { margin: 0; font-size: var(--fs-sm); color: var(--text); }
 .kb-label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-xs); color: var(--secondary); }
-.kb-input, .kb-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; font-family: inherit; }
+.kb-input, .kb-textarea { width: 100%; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; font-family: inherit; }
 .kb-input { height: 38px; }
 .kb-textarea { padding: 7px 11px; }
 .kb-input:focus-visible, .kb-textarea:focus-visible { border-color: var(--primary); outline: 2px solid var(--focus-ring); outline-offset: 1px; }

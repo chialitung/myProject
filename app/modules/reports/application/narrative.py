@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from app.modules.ai.errors import AiDisabledError
 from app.modules.reports.domain.facts import (
     SLOT_DEFINITIONS,
     build_slot_skeleton,
@@ -11,8 +12,21 @@ from app.modules.reports.domain.facts import (
 )
 
 PROMPT_VERSION = "weekly-narrative-v1"
+SLOT_OUTPUT_INSTRUCTIONS: dict[str, str] = {
+    "overview": (
+        "生成一句中文周报摘要标题，聚焦本期关键交付/待决策/风险，"
+        "不超过80个汉字，不用Markdown/列表，不罗列全部KPI。"
+    ),
+    "progress": (
+        "生成一句甘特图下方排期点评，概括阶段进展与后续重点，"
+        "不超过80个汉字，不用Markdown/列表，不逐模块罗列。"
+    ),
+    "risks": "沿用原有风险与阻塞摘要行为（可含要点列表），不新增数字。",
+    "next_plan": "沿用原有下周计划摘要行为（可含要点列表），不新增数字。",
+}
 SYSTEM_PROMPT = (
     "你是项目周报编辑。只能把输入事实骨架改写为流畅中文，不得新增或修改任何数字、日期、比例或事实。"
+    "每个槽位必须严格遵循其 output_instruction 的句式、篇幅与排版要求。"
     "输出 JSON：{slots:[{slot_key, narrative_md, cited_fact_ids:[...]}]}。保留槽位原有含义，手改槽位不输出。"
 )
 
@@ -48,6 +62,7 @@ def generate_narratives(
     Returns {slots: [...], quality_review, ungrounded_numbers, model, prompt_version}.
     """
     ordered = list(slots)
+    facts = {key: value for key, value in facts.items() if key != "gantt"}
     skeletons = {s["slot_key"]: build_slot_skeleton(s["slot_key"], facts) for s in ordered}
     for s in ordered:
         if "skeleton" in s and s["skeleton"]:
@@ -96,6 +111,7 @@ def generate_narratives(
                     "title": s.get("title") or dict(SLOT_DEFINITIONS).get(s["slot_key"], s["slot_key"]),
                     "facts": s.get("facts") or facts,
                     "skeleton": skeletons[s["slot_key"]],
+                    "output_instruction": SLOT_OUTPUT_INSTRUCTIONS.get(s["slot_key"], ""),
                 }
                 for s in target_slots
             ],
@@ -137,6 +153,8 @@ def generate_narratives(
     try:
         first_resp = llm_call(SYSTEM_PROMPT, payload_for(targets), RESPONSE_SCHEMA)
         first_ok, bad = check_slots(targets, index_response(first_resp))
+    except AiDisabledError:
+        raise
     except Exception:
         first_ok, bad = {}, {s["slot_key"]: ["<llm_error>"] for s in targets}
 
@@ -147,6 +165,8 @@ def generate_narratives(
         try:
             second_resp = llm_call(SYSTEM_PROMPT, payload_for(retry_targets, feedback), RESPONSE_SCHEMA)
             retry_ok, still_bad = check_slots(retry_targets, index_response(second_resp))
+        except AiDisabledError:
+            raise
         except Exception:
             retry_ok, still_bad = {}, {s["slot_key"]: ["<llm_error>"] for s in retry_targets}
         for s in retry_targets:

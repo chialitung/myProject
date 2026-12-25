@@ -1,8 +1,8 @@
 :root {
-  --motion-instant: 80ms;
-  --motion-fast: 140ms;
+  --motion-instant: 150ms;
+  --motion-fast: 150ms;
   --motion-base: 200ms;
-  --motion-slow: 280ms;
+  --motion-slow: 220ms;
   --motion-slide: 180ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);

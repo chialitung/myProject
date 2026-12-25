@@ -295,6 +295,14 @@
   font-size: var(--fs-sm);
 }
 
+.ui-popover-panel, .ui-menu-list, .ui-select-menu {
+  background-color: var(--glass-strong);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  animation: window-in var(--motion-slide) var(--ease-standard);
+}
+
 .ui-tooltip {
   background-color: var(--ink);
   color: var(--surface);
@@ -315,8 +323,7 @@
 .ui-menu-list {
   min-width: 180px;
   padding: var(--space-2);
-  background-color: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-pop);
   z-index: var(--z-dropdown);
@@ -357,6 +364,11 @@
 }
 
 .ui-dialog-panel {
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(32px) saturate(1.2);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  animation: window-in var(--motion-slide) var(--ease-standard);
   width: min(100%, 480px);
   max-height: calc(100vh - 64px);
   display: flex;
@@ -385,12 +397,15 @@
 
 .ui-dialog-body,
 .ui-drawer-body {
+  background-color: color-mix(in srgb, var(--surface) 86%, transparent);
   padding: var(--space-6);
   overflow-y: auto;
   flex: 1;
 }
 
 .ui-dialog-footer {
+  min-height: 60px;
+  align-items: center;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-4);
@@ -515,7 +530,7 @@
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-md);
   border-left: 3px solid var(--info);
-  background-color: var(--glass-strong);
+  background-color: var(--surface);
   box-shadow: var(--shadow-pop);
   color: var(--text);
   font-size: var(--fs-md);

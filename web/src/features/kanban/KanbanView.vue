@@ -9,18 +9,23 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import CompletionDialog from '../../components/record/CompletionDialog.vue';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
 import { UiBadge, UiButton, UiDialog, UiSkeleton, UiSwitch, UiTag } from '../../components/ui';
-import { openCreateDialog } from '../records/createBus';
-import { KIND_LABELS, localToday, statusBadgeVariant, STATUS_LABELS, statusesForKind } from '../records/format';
+import { AGENDA_TYPE_LABELS, isRecordDone, KIND_LABELS, localToday, statusBadgeVariant } from '../records/format';
 import { cacheRecordSummaries, notifyRecordsChanged, onRecordsChanged } from '../records/recordCache';
 import { useCompletionDialog } from '../records/useCompletionDialog';
 import {
   buildKanbanColumns,
   buildKanbanMovePlan,
+  defaultKanbanDateRange,
   itemMatchesColumn,
+  KANBAN_STATUS_LABELS,
+  normalizeKanbanStatus,
   queryForColumn,
   type KanbanColumnData,
   type KanbanGroupBy,
+  type KanbanStatusColumn,
 } from './kanbanLogic';
+
+const emit = defineEmits<{ create: [kind: RecordKind] }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -30,17 +35,45 @@ const { push } = useDrawerStack();
 const { flip } = useMotion();
 
 const GROUP_LABELS: Record<KanbanGroupBy, string> = {
-  status: '状态', stage: '阶段', owner: '负责人', module: '模块',
+  status: '状态', module: '模块',
 };
 
-const initialGroup = route.query.group;
-const groupBy = ref<KanbanGroupBy>(
-  initialGroup === 'stage' || initialGroup === 'owner' || initialGroup === 'module' ? initialGroup : 'status',
-);
+function normalizeGroup(val: unknown): KanbanGroupBy {
+  return val === 'module' ? 'module' : 'status';
+}
+
+const groupBy = ref<KanbanGroupBy>(normalizeGroup(route.query.group));
+function queryText(val: unknown): string {
+  if (Array.isArray(val)) return String(val[0] ?? '');
+  return val === undefined || val === null ? '' : String(val);
+}
+
+function queryId(val: unknown): number | undefined {
+  const n = Number(queryText(val));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 const kinds = ref<RecordKind[]>(['task']);
-const compact = ref(false);
 const hideArchived = ref(true);
-const localSearch = ref('');
+const localSearch = ref(queryText(route.query.q));
+const moduleId = ref<number | undefined>(queryId(route.query.module_id));
+const stageId = ref<number | undefined>(queryId(route.query.stage_id));
+
+function routeDateRange(): { date_from: string; date_to: string } {
+  if (route.query.date_from === undefined && route.query.date_to === undefined) {
+    return defaultKanbanDateRange();
+  }
+  return { date_from: queryText(route.query.date_from), date_to: queryText(route.query.date_to) };
+}
+
+const initialDateRange = routeDateRange();
+const dateFrom = ref(initialDateRange.date_from);
+const dateTo = ref(initialDateRange.date_to);
+const dateRangeError = computed(() =>
+  dateFrom.value && dateTo.value && dateFrom.value > dateTo.value
+    ? '开始日期不能晚于结束日期'
+    : '',
+);
 const columns = ref<KanbanColumnData[]>([]);
 const initialLoading = ref(false);
 const columnError = ref('');
@@ -63,25 +96,29 @@ function queryBase() {
   const params: Record<string, string | number | undefined> = {
     kind: kinds.value.join(','),
     archived: hideArchived.value ? 0 : undefined,
+    q: localSearch.value.trim() || undefined,
+    module_id: moduleId.value,
+    stage_id: stageId.value,
+    date_from: dateFrom.value || undefined,
+    date_to: dateTo.value || undefined,
   };
   return params;
 }
 
 async function loadColumnItems(col: KanbanColumnData, append = false) {
-  if (col.loading) return;
+  if (col.loading || dateRangeError.value) return;
   col.loading = true;
   try {
     const res = await fetchRecords({
       ...queryBase(),
-      ...queryForColumn(groupBy.value, col.key),
+      ...queryForColumn(groupBy.value, col.key, kinds.value),
       sort: 'order_no',
       order: 'asc',
       limit: 100,
       cursor: append ? col.nextCursor : undefined,
     });
-    let items = res.data.items ?? [];
-    cacheRecordSummaries(items, res.revision ?? 0);
-    if (groupBy.value === 'owner' && col.key === '__none__') items = items.filter((i) => !i.owner);
+    const items = (res.data.items ?? []).filter((i) => itemMatchesColumn(groupBy.value, col.key, i));
+    cacheRecordSummaries(res.data.items ?? [], res.revision ?? 0);
     if (append) {
       const seen = new Set(col.items.map((i) => `${i.kind}:${i.id}`));
       col.items = [...col.items, ...items.filter((i) => !seen.has(`${i.kind}:${i.id}`))];
@@ -121,20 +158,17 @@ function observeColumns() {
 }
 
 async function rebuildColumns() {
+  if (dateRangeError.value) {
+    colLoadSeq += 1;
+    initialLoading.value = false;
+    return;
+  }
   const seq = ++colLoadSeq;
   initialLoading.value = true;
   columnError.value = '';
   observer?.disconnect();
   try {
-    let apiGroups: Array<{ key: string | number | null; count: number }> = [];
-    try {
-      const gRes = await fetchRecords({ ...queryBase(), group_by: groupBy.value, limit: 1 });
-      apiGroups = gRes.data.groups ?? [];
-    } catch {
-      apiGroups = [];
-    }
-    if (seq !== colLoadSeq) return;
-    const specs = buildKanbanColumns(groupBy.value, kinds.value, workspace.modules, apiGroups);
+    const specs = buildKanbanColumns(groupBy.value, kinds.value, workspace.modules);
     columns.value = specs.map((s) => ({
       ...s,
       items: [],
@@ -161,6 +195,52 @@ watch([groupBy, kinds, hideArchived], () => {
   void router.replace({ path: route.path, query: q });
   void rebuildColumns();
 });
+
+watch(() => route.query.group, (val) => {
+  const normalized = normalizeGroup(queryText(val));
+  if (groupBy.value !== normalized) groupBy.value = normalized;
+  else if (queryText(val) !== normalized) {
+    void router.replace({ path: route.path, query: { ...route.query, group: normalized } });
+  }
+});
+
+let searchSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(localSearch, (val) => {
+  const q = val.trim();
+  if (q === queryText(route.query.q)) return;
+  if (searchSyncTimer) clearTimeout(searchSyncTimer);
+  searchSyncTimer = setTimeout(() => {
+    const next = { ...route.query };
+    if (q) next.q = q;
+    else delete next.q;
+    void router.replace({ path: route.path, query: next });
+  }, 250);
+});
+
+watch([dateFrom, dateTo], ([from, to]) => {
+  if (route.query.date_from !== undefined || route.query.date_to !== undefined) {
+    if (from === queryText(route.query.date_from) && to === queryText(route.query.date_to)) return;
+  }
+  void router.replace({
+    path: route.path,
+    query: { ...route.query, date_from: from, date_to: to },
+  });
+});
+
+watch(
+  () => [route.query.q, route.query.module_id, route.query.stage_id, route.query.date_from, route.query.date_to] as const,
+  () => {
+    const q = queryText(route.query.q);
+    if (localSearch.value !== q) localSearch.value = q;
+    moduleId.value = queryId(route.query.module_id);
+    stageId.value = queryId(route.query.stage_id);
+    const range = routeDateRange();
+    dateFrom.value = range.date_from;
+    dateTo.value = range.date_to;
+    void rebuildColumns();
+  },
+);
 
 function toggleKind(k: RecordKind) {
   if (kinds.value.includes(k)) {
@@ -211,11 +291,122 @@ function runFlipBeforeRects(before: Map<string, DOMRect>) {
 }
 
 function isOverdue(card: RecordSummary): boolean {
-  return Boolean(card.due_date && card.due_date < localToday() && card.status !== 'done');
+  return Boolean(card.due_date && card.due_date < localToday() && !isRecordDone(card.kind, card.status));
 }
 
 function cardStatusLabel(card: RecordSummary): string {
-  return STATUS_LABELS[card.status] ?? card.status;
+  return KANBAN_STATUS_LABELS[normalizeKanbanStatus(card.kind, card.status)];
+}
+
+function cardKindLabel(card: RecordSummary): string {
+  if (card.kind === 'agenda') return AGENDA_TYPE_LABELS[String(card.agenda_type ?? '')] || '事项';
+  return card.kind === 'risk' ? '风险项' : '工作项';
+}
+
+const createMenuOpen = ref(false);
+const createMenuPinned = ref(false);
+const createMenuRef = ref<HTMLElement | null>(null);
+const createBtnRef = ref<{ focus: () => void } | null>(null);
+let createCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearCreateCloseTimer() {
+  if (createCloseTimer) {
+    clearTimeout(createCloseTimer);
+    createCloseTimer = null;
+  }
+}
+
+function focusCreateTrigger() {
+  createBtnRef.value?.focus();
+}
+
+function closeCreateMenu(returnFocus = false) {
+  clearCreateCloseTimer();
+  createMenuOpen.value = false;
+  createMenuPinned.value = false;
+  if (returnFocus) void nextTick(focusCreateTrigger);
+}
+
+function openCreateMenu(pin = false) {
+  clearCreateCloseTimer();
+  createMenuOpen.value = true;
+  if (pin) createMenuPinned.value = true;
+}
+
+function onCreateMouseEnter() {
+  openCreateMenu(false);
+}
+
+function onCreateMouseLeave() {
+  if (createMenuPinned.value) return;
+  clearCreateCloseTimer();
+  createCloseTimer = setTimeout(() => {
+    createCloseTimer = null;
+    if (!createMenuPinned.value) createMenuOpen.value = false;
+  }, 180);
+}
+
+function onCreateToggle() {
+  if (createMenuOpen.value && createMenuPinned.value) closeCreateMenu(false);
+  else openCreateMenu(true);
+}
+
+function onCreateFocusout(event: FocusEvent) {
+  const next = event.relatedTarget as Node | null;
+  if (next && createMenuRef.value?.contains(next)) return;
+  closeCreateMenu(false);
+}
+
+function createMenuItems(): HTMLElement[] {
+  return Array.from(createMenuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+}
+
+function focusMenuItem(index: number) {
+  const items = createMenuItems();
+  if (!items.length) return;
+  items[(index + items.length) % items.length]?.focus();
+}
+
+function onCreateMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    if (!createMenuOpen.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeCreateMenu(true);
+    return;
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const wasOpen = createMenuOpen.value;
+    const currentBefore = createMenuItems().indexOf(document.activeElement as HTMLElement);
+    openCreateMenu(true);
+    void nextTick(() => {
+      const items = createMenuItems();
+      if (!wasOpen || currentBefore < 0) focusMenuItem(event.key === 'ArrowDown' ? 0 : items.length - 1);
+      else focusMenuItem(currentBefore + (event.key === 'ArrowDown' ? 1 : -1));
+    });
+    return;
+  }
+  if (!createMenuOpen.value) return;
+  if (event.key === 'Home' || event.key === 'End') {
+    event.preventDefault();
+    focusMenuItem(event.key === 'Home' ? 0 : createMenuItems().length - 1);
+  }
+}
+
+function onCreateDocClick(event: MouseEvent) {
+  const target = event.target as Node | null;
+  if (createMenuOpen.value && target && !createMenuRef.value?.contains(target)) closeCreateMenu(false);
+}
+
+function pickCreate(kind: RecordKind) {
+  closeCreateMenu(false);
+  focusCreateTrigger();
+  emit('create', kind);
+}
+
+function normalizedStatus(card: RecordSummary): KanbanStatusColumn {
+  return normalizeKanbanStatus(card.kind, card.status);
 }
 
 // Drag & drop
@@ -288,16 +479,11 @@ async function moveCardTo(card: RecordSummary, fromCol: KanbanColumnData, target
     return;
   }
 
-  if (plan.targetStatus === 'done' || (groupBy.value === 'status' && targetCol.key === 'done' && (card.kind === 'task' || card.kind === 'agenda'))) {
+  if (groupBy.value === 'status' && targetCol.key === 'done') {
     requestCompletion(card, {}, (updated) => {
       const before = captureCardRects();
       removeFromColumn(fromCol, card);
-      const merged = { ...card, ...plan.changes, ...updated };
-      if (!itemMatchesColumn(groupBy.value, targetCol.key, merged)) {
-        addToColumn(targetCol, merged);
-      } else {
-        addToColumn(targetCol, merged);
-      }
+      addToColumn(targetCol, updated);
       notifyRecordsChanged({ upserts: [updated], workspaceRevision: getWorkspaceRevision() });
       runFlipBeforeRects(before);
     });
@@ -314,9 +500,6 @@ async function performOptimisticMove(card: RecordSummary, fromCol: KanbanColumnD
   const optimistic = { ...card, ...changes };
 
   removeFromColumn(fromCol, card);
-  if (!itemMatchesColumn(groupBy.value, targetCol.key, optimistic)) {
-    // Keep in target optimistically so user sees landing feedback immediately.
-  }
   addToColumn(targetCol, optimistic);
   runFlipBeforeRects(beforeRects);
 
@@ -362,40 +545,6 @@ function confirmStagePick() {
   void performOptimisticMove(card, fromCol, targetCol, { module_id: stagePick.moduleId, stage_id: stagePick.chosenStageId });
 }
 
-const statusMoveMap = computed(() => {
-  const m = new Map<string, Array<{ value: string; label: string }>>();
-  for (const k of ['task', 'risk', 'agenda']) {
-    for (const st of statusesForKind(k)) {
-      m.set(`${k}:${st}`, statusesForKind(k).filter((s) => s !== st).map((s) => ({ value: s, label: STATUS_LABELS[s] ?? s })));
-    }
-  }
-  return m;
-});
-
-const nonStatusMoveMap = computed(() => {
-  const m = new Map<string, Array<{ value: string; label: string }>>();
-  for (const col of columns.value) {
-    m.set(col.key, columns.value.filter((c) => c.key !== col.key).map((c) => ({ value: c.key, label: c.label })));
-  }
-  return m;
-});
-
-function moveOptionsFor(card: RecordSummary, col: KanbanColumnData): Array<{ value: string; label: string }> {
-  if (groupBy.value === 'status') {
-    return statusMoveMap.value.get(`${card.kind}:${card.status}`) ?? [];
-  }
-  return nonStatusMoveMap.value.get(col.key) ?? [];
-}
-
-function onMenuMove(event: Event, card: RecordSummary, fromCol: KanbanColumnData) {
-  const sel = event.target as HTMLSelectElement;
-  const key = sel.value;
-  sel.value = '';
-  if (!key) return;
-  const targetCol = columns.value.find((c) => c.key === key);
-  if (targetCol) void moveCardTo(card, fromCol, targetCol);
-}
-
 const stopRecordSync = onRecordsChanged((event) => {
   if (event.source === 'kanban-move') return;
   if (event.deletedKeys?.length) {
@@ -414,7 +563,14 @@ const stopRecordSync = onRecordsChanged((event) => {
   }
 });
 
+defineExpose({ reload: rebuildColumns });
+
 onMounted(() => {
+  document.addEventListener('click', onCreateDocClick);
+  const rawGroup = queryText(route.query.group);
+  if (rawGroup && rawGroup !== groupBy.value) {
+    void router.replace({ path: route.path, query: { ...route.query, group: groupBy.value } });
+  }
   if (!workspace.modules.length) {
     // App.vue bootstrap may still be in flight; rebuild when it arrives.
     const stop = watch(() => workspace.modules.length, (len) => {
@@ -431,6 +587,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearCreateCloseTimer();
+  document.removeEventListener('click', onCreateDocClick);
+  if (searchSyncTimer) clearTimeout(searchSyncTimer);
   stopRecordSync();
   observer?.disconnect();
 });
@@ -440,10 +599,11 @@ onBeforeUnmount(() => {
   <div class="kanban-view" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
     <div class="kanban-topbar">
       <div class="kanban-title-row">
-        <h1 class="view-title">看板</h1>
+        <RouterLink to="/" class="board-back">‹ 返回项目看板</RouterLink>
+        <h1 class="view-title">工作看板</h1>
         <div class="group-switch" role="group" aria-label="分组方式">
           <button
-            v-for="g in (['status', 'stage', 'owner', 'module'] as KanbanGroupBy[])"
+            v-for="g in (['status', 'module'] as KanbanGroupBy[])"
             :key="g"
             type="button"
             class="group-btn"
@@ -467,6 +627,26 @@ onBeforeUnmount(() => {
             @click="toggleKind(k)"
           >{{ KIND_LABELS[k] }}</button>
         </div>
+        <div class="date-range-filter" role="group" aria-label="截止日期筛选">
+          <span class="date-range-label">截止</span>
+          <input
+            v-model="dateFrom"
+            type="date"
+            class="date-input"
+            data-testid="kanban-date-from"
+            aria-label="开始日期"
+            :aria-invalid="dateRangeError ? 'true' : 'false'"
+          />
+          <span class="date-range-sep" aria-hidden="true">至</span>
+          <input
+            v-model="dateTo"
+            type="date"
+            class="date-input"
+            data-testid="kanban-date-to"
+            aria-label="结束日期"
+            :aria-invalid="dateRangeError ? 'true' : 'false'"
+          />
+        </div>
         <input
           v-model="localSearch"
           type="search"
@@ -475,13 +655,45 @@ onBeforeUnmount(() => {
           aria-label="搜索看板卡片"
           placeholder="搜索看板卡片"
         />
-        <UiSwitch v-model="compact" label="紧凑" />
         <UiSwitch v-model="hideArchived" label="隐藏归档" />
         <UiButton size="sm" variant="secondary" @click="rebuildColumns">刷新</UiButton>
-        <UiButton size="sm" variant="primary" data-testid="kanban-new-btn" @click="openCreateDialog('task')">新建</UiButton>
+        <div
+          ref="createMenuRef"
+          class="create-menu"
+          data-testid="kanban-create-menu"
+          @mouseenter="onCreateMouseEnter"
+          @mouseleave="onCreateMouseLeave"
+          @focusout="onCreateFocusout"
+          @keydown="onCreateMenuKeydown"
+        >
+          <UiButton
+            ref="createBtnRef"
+            size="sm"
+            variant="primary"
+            class="create-trigger"
+            data-testid="kanban-new-btn"
+            aria-haspopup="menu"
+            :aria-expanded="createMenuOpen"
+            aria-controls="kanban-create-menu-list"
+            @click="onCreateToggle"
+          >
+            新建
+            <svg class="create-caret" :class="{ 'is-open': createMenuOpen }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </UiButton>
+          <div v-if="createMenuOpen" class="create-menu-pop">
+            <div id="kanban-create-menu-list" class="create-menu-panel" role="menu" aria-label="新建类型" data-testid="kanban-create-menu-list">
+              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-task" @click="pickCreate('task')">新建工作项</button>
+              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-risk" @click="pickCreate('risk')">新建风险项</button>
+              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-agenda" @click="pickCreate('agenda')">新建事项</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
+    <p v-if="dateRangeError" class="kanban-date-error" data-testid="kanban-date-error" role="alert">{{ dateRangeError }}</p>
     <p v-if="columnError" class="kanban-error" role="alert">{{ columnError }}</p>
 
     <div class="kanban-board-scroll" data-testid="kanban-board-scroll">
@@ -493,9 +705,17 @@ onBeforeUnmount(() => {
         :data-column-key="col.key"
         :data-testid="`kanban-col-${col.key}`"
       >
-        <header class="kanban-col-header">
+        <header
+          class="kanban-col-header"
+          :data-drop-key="col.key"
+          @dragover.prevent="onDragOver($event, col)"
+          @drop.prevent="onDrop($event, col)"
+        >
           <div class="col-title-wrap">
-            <span class="col-title">{{ col.label }}</span>
+            <div class="col-title-line">
+              <span v-if="groupBy === 'status'" class="col-status-dot" :class="`is-${col.key}`" aria-hidden="true" />
+              <span class="col-title">{{ col.label }}</span>
+            </div>
             <span v-if="col.sublabel" class="col-sub">{{ col.sublabel }}</span>
           </div>
           <span class="col-count tabular" :data-count-for="col.key">{{ col.items.length }}</span>
@@ -503,17 +723,18 @@ onBeforeUnmount(() => {
 
         <div
           class="kanban-drop-zone"
-          :class="{ 'is-compact': compact, 'is-over': dragOverKey === col.key }"
-          :data-drop-key="col.key"
+          :class="{ 'is-over': dragOverKey === col.key }"
           @dragover.prevent="onDragOver($event, col)"
+          @dragleave="(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) dragOverKey = null; }"
           @drop.prevent="onDrop($event, col)"
         >
           <article
             v-for="card in displayedItems.get(col.key) || []"
             :key="`${card.kind}:${card.id}`"
             class="kanban-card surface-card"
-            :class="{ 'is-compact': compact, 'is-dragging': draggingKey === `${card.kind}:${card.id}`, 'has-error': cardErrors[`${card.kind}:${card.id}`] }"
+            :class="[`kind-${card.kind}`, { 'is-dragging': draggingKey === `${card.kind}:${card.id}`, 'has-error': cardErrors[`${card.kind}:${card.id}`] }]"
             draggable="true"
+            :data-kind="card.kind"
             :data-card-key="`${card.kind}:${card.id}`"
             tabindex="0"
             @dragstart="onDragStart($event, card, col)"
@@ -522,30 +743,43 @@ onBeforeUnmount(() => {
             @keydown.enter.self="openCard(card)"
           >
             <div class="card-top">
-              <UiBadge variant="neutral">{{ KIND_LABELS[card.kind] }}</UiBadge>
+              <span class="kind-badge" :data-kind-badge="card.kind">{{ cardKindLabel(card) }}</span>
               <UiBadge v-if="groupBy !== 'status'" :variant="statusBadgeVariant(card.status)">{{ cardStatusLabel(card) }}</UiBadge>
               <UiTag v-if="card.need_info">待补</UiTag>
-              <select
-                class="card-move-select"
-                :aria-label="`移动 ${card.title}`"
-                @click.stop
-                @change="onMenuMove($event, card, col)"
-              >
-                <option value="" disabled selected>移动</option>
-                <option v-for="opt in moveOptionsFor(card, col)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-              </select>
             </div>
             <p class="card-title">{{ card.title }}</p>
-            <div class="card-meta tabular">
-              <span v-if="card.owner" class="card-owner">{{ card.owner }}</span>
-              <span v-if="groupBy !== 'stage' && card.stage_name" class="card-stage">{{ card.stage_name }}</span>
-              <span v-if="card.due_date" class="card-due" :class="{ 'is-overdue': isOverdue(card) }">
-                <span v-if="isOverdue(card)" class="overdue-icon" aria-label="逾期">!</span>{{ card.due_date.slice(5) }}
+            <p v-if="cardErrors[`${card.kind}:${card.id}`]" class="card-inline-error" role="alert">{{ cardErrors[`${card.kind}:${card.id}`] }}</p>
+            <div class="card-bottom">
+              <div class="card-meta tabular">
+                <span v-if="card.owner" class="card-owner">{{ card.owner }}</span>
+                <span v-if="card.stage_name" class="card-stage">{{ card.stage_name }}</span>
+                <span v-if="card.due_date" class="card-due" :class="{ 'is-overdue': isOverdue(card) }">
+                  <span v-if="isOverdue(card)" class="overdue-icon" aria-label="逾期">!</span>{{ card.due_date.slice(5) }}
+                </span>
+              </div>
+              <span
+                class="status-glyph"
+                :class="`is-${normalizedStatus(card)}`"
+                role="img"
+                :aria-label="KANBAN_STATUS_LABELS[normalizedStatus(card)]"
+                :title="cardStatusLabel(card)"
+              >
+                <svg v-if="normalizedStatus(card) === 'todo'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />
+                </svg>
+                <svg v-else-if="normalizedStatus(card) === 'doing'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" /><path d="M10 8.5l5.2 3.5-5.2 3.5z" fill="currentColor" stroke="none" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="8.5" /><path d="M8 12.2l2.7 2.7 5.5-5.8" />
+                </svg>
               </span>
             </div>
-            <p v-if="cardErrors[`${card.kind}:${card.id}`]" class="card-inline-error" role="alert">{{ cardErrors[`${card.kind}:${card.id}`] }}</p>
           </article>
           <div v-if="col.loading && !col.loaded" class="col-skeleton"><UiSkeleton :lines="4" /></div>
+          <div v-else-if="col.loaded && !visibleCount(col)" class="col-empty" :data-empty-for="col.key">
+            {{ localSearch.trim() ? '无匹配卡片' : '暂无卡片' }}
+          </div>
         </div>
 
         <footer class="kanban-col-footer">
@@ -590,47 +824,90 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.kanban-view { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--space-4) var(--space-6); gap: var(--space-3); }
-.kanban-topbar { display: flex; flex-direction: column; gap: var(--space-2); }
-.kanban-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
-.view-title { margin: 0; font-size: var(--fs-xl); color: var(--ink); font-weight: 600; }
-.group-switch { display: flex; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
-.group-btn { height: 30px; padding: 0 var(--space-4); border: 0; background-color: var(--surface); color: var(--secondary); font-size: var(--fs-sm); }
+.kanban-view { display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box; padding: var(--space-5) var(--space-7) var(--space-6); gap: var(--space-5); }
+.kanban-topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
+.kanban-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-5); min-width: 0; }
+.board-back { display: inline-flex; align-items: center; color: var(--primary); text-decoration: none; font-size: var(--fs-sm); line-height: 32px; white-space: nowrap; }
+.board-back:hover { text-decoration: underline; }
+.board-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.view-title { margin: 0; font-size: 20px; line-height: 28px; color: var(--ink); font-weight: 600; }
+.group-switch { display: flex; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
+.group-btn { height: 30px; padding: 0 var(--space-5); border: 0; background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.group-btn:hover { color: var(--primary); background: var(--accent-soft); }
 .group-btn.is-active { background-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+.group-btn:focus-visible, .kind-chip:focus-visible, .board-search:focus-visible, .date-input:focus-visible, .create-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .kanban-filters { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .kind-toggles { display: flex; gap: var(--space-2); }
-.kind-chip { height: 28px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font-size: var(--fs-xs); }
+.kind-chip { height: 30px; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .kind-chip.is-active { background-color: var(--accent-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
-.board-search { height: 30px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); font-size: var(--fs-sm); min-width: 180px; }
+.date-range-filter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; max-width: 100%; }
+.date-range-label, .date-range-sep { color: var(--secondary); font-size: var(--fs-sm); white-space: nowrap; }
+.date-input { width: 130px; min-width: 0; max-width: 100%; height: 30px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.date-input[aria-invalid="true"] { border-color: var(--danger); }
+.board-search { height: 30px; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 150px; min-width: 0; }
+.kanban-date-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+.create-menu { position: relative; flex: none; }
+.create-caret { margin-left: 2px; transition: transform var(--motion-fast) var(--ease-standard); }
+.create-caret.is-open { transform: rotate(180deg); }
+.create-menu-pop { position: absolute; top: 100%; right: 0; z-index: var(--z-dropdown); padding-top: 4px; }
+.create-menu-panel { min-width: 156px; padding: var(--space-2); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-pop); }
+.create-menu-item { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 var(--space-5); border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; white-space: nowrap; }
+.create-menu-item:hover, .create-menu-item:focus-visible { background: var(--accent-soft); color: var(--primary); outline-offset: -2px; }
 .kanban-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
-.kanban-board-scroll { flex: 1; display: flex; align-items: stretch; gap: var(--space-3); overflow-x: auto; overflow-y: hidden; min-height: 480px; padding-bottom: var(--space-2); }
-.kanban-column { flex: 0 0 264px; width: 264px; display: flex; flex-direction: column; max-height: calc(100vh - 210px); transition: background-color var(--motion-fast) var(--ease-standard); }
-.kanban-column.is-drag-over { background-color: var(--accent-soft); border-color: var(--primary); }
-.kanban-col-header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); }
-.col-title-wrap { min-width: 0; display: flex; flex-direction: column; }
+.kanban-board-scroll { display: flex; align-items: stretch; gap: var(--space-5); overflow: visible; padding-bottom: var(--space-4); }
+.kanban-column { flex: 1 1 0; min-width: 0; background: var(--neutral-soft); border-radius: 14px; display: flex; flex-direction: column; height: auto; max-height: none; overflow: visible; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
+.kanban-column.is-drag-over { background-color: color-mix(in srgb, var(--accent-soft) 65%, var(--neutral-soft)); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.kanban-col-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: var(--surface); }
+.col-title-wrap { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.col-title-line { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.col-status-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--secondary); }
+.col-status-dot.is-todo { background: var(--warn); }
+.col-status-dot.is-doing { background: var(--info); }
+.col-status-dot.is-done { background: var(--ok); }
 .col-title { font-size: var(--fs-md); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-sub { font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-count { font-size: var(--fs-xs); color: var(--secondary); background-color: var(--neutral-soft); padding: 1px 8px; border-radius: var(--radius-pill); }
-.kanban-drop-zone { flex: 1; overflow-y: auto; padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); min-height: 300px; }
-.kanban-card { padding: var(--space-3); cursor: grab; transition: transform var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard); }
-.kanban-card.is-compact { padding: var(--space-2); }
+.col-sub { font-size: var(--fs-xs); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-count { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--secondary); background-color: var(--neutral-soft); border: 1px solid var(--line); padding: 2px 9px; border-radius: var(--radius-pill); }
+.kanban-drop-zone { flex: 1 1 auto; overflow: visible; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); min-height: 120px; border-radius: 0 0 13px 13px; transition: background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
+.kanban-drop-zone.is-over { background: color-mix(in srgb, var(--primary) 6%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.kanban-card { border-radius: 14px; padding: var(--space-5) var(--space-6); background-color: var(--surface); border-color: var(--line); cursor: grab; transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
+.kanban-card:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--primary) 48%, var(--line)); box-shadow: var(--shadow-pop); }
+.kanban-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .kanban-card:active { cursor: grabbing; }
 .kanban-card.is-dragging { opacity: 0.45; }
-.kanban-card.has-error { border-left: 3px solid var(--danger); background-color: var(--danger-soft); }
-.card-top { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
-.card-move-select { margin-left: auto; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); height: 22px; max-width: 64px; }
-.card-title { margin: var(--space-2) 0; font-size: var(--fs-sm); font-weight: 500; color: var(--text); line-height: 1.4; }
+.kanban-card.has-error { border-color: var(--danger); background-color: var(--danger-soft); }
+.card-top { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.kind-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 1px var(--space-4); border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
+.kind-task .kind-badge { color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--surface)); }
+.kind-risk .kind-badge { color: var(--danger); background: color-mix(in srgb, var(--danger) 11%, var(--surface)); }
+.kind-agenda .kind-badge { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
+.card-title { margin: var(--space-4) 0 0; font-size: var(--fs-md); font-weight: 500; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
 .kanban-card:hover .card-title { color: var(--primary); }
-.card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); }
+.card-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); min-height: 28px; }
+.card-meta { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--fs-xs); color: var(--secondary); }
 .card-due.is-overdue { color: var(--danger); font-weight: 600; }
 .overdue-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background-color: var(--danger); color: var(--on-danger); font-size: 10px; margin-right: 3px; }
-.card-inline-error { margin: var(--space-1) 0 0; font-size: var(--fs-xs); color: var(--danger); }
-.kanban-col-footer { padding: var(--space-2); border-top: 1px solid var(--line); display: flex; justify-content: center; gap: var(--space-2); min-height: 38px; }
-.kanban-empty { padding: var(--space-6); color: var(--muted); }
+.status-glyph { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.status-glyph svg { width: 19px; height: 19px; }
+.status-glyph.is-todo { color: var(--warn); background: color-mix(in srgb, var(--warn) 13%, var(--surface)); }
+.status-glyph.is-doing { color: var(--info); background: color-mix(in srgb, var(--info) 13%, var(--surface)); }
+.status-glyph.is-done { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--surface)); }
+.card-inline-error { margin: var(--space-3) 0 0; font-size: var(--fs-xs); color: var(--danger); }
+.col-skeleton { padding: var(--space-3); }
+.col-empty { margin: var(--space-3); min-height: 96px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--secondary); font-size: var(--fs-xs); }
+.kanban-col-footer { margin-top: auto; padding: var(--space-2) var(--space-5); border-top: 1px solid var(--line); border-radius: 0 0 13px 13px; background: var(--surface); display: flex; justify-content: center; gap: var(--space-2); min-height: 38px; }
+.kanban-col-footer:empty { display: none; }
+.kanban-empty { padding: var(--space-6); color: var(--secondary); }
 .sp-label { display: block; font-size: var(--fs-xs); color: var(--secondary); margin-bottom: var(--space-2); }
 .sp-select { width: 100%; height: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); padding: 0 var(--space-2); }
 @media (max-width: 767px) {
-  .kanban-column { flex-basis: 84vw; width: 84vw; }
-  .kanban-board-scroll { flex-direction: row; min-height: 60vh; }
+  .kanban-view { padding: var(--space-4); gap: var(--space-4); }
+  .kanban-topbar { flex-direction: column; align-items: stretch; gap: var(--space-4); }
+  .kanban-title-row { gap: var(--space-3) var(--space-4); }
+  .group-switch { width: 100%; }
+  .group-btn { flex: 1 1 0; padding: 0 var(--space-2); }
+  .kanban-filters { gap: var(--space-3) var(--space-4); }
+  .board-search { flex: 1 1 140px; min-width: 0; width: auto; }
+  .kanban-board-scroll { flex-direction: row; gap: var(--space-4); overflow-x: auto; overflow-y: visible; }
+  .kanban-column { flex: 0 0 84vw; width: 84vw; max-width: none; }
 }
 </style>

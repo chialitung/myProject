@@ -9,6 +9,9 @@ import tempfile
 import time
 from pathlib import Path
 
+import pytest
+
+from app.modules.ai.errors import AiDisabledError
 from app.modules.reports.application.facts import build_facts
 from app.modules.reports.application.narrative import generate_narratives
 from app.modules.reports.domain.facts import (
@@ -137,6 +140,38 @@ def test_narrative_local_template_passed():
     assert all("narrative_md" in s and s["narrative_md"] for s in res["slots"])
 
 
+def test_narrative_slot_output_instructions():
+    from app.modules.reports.application.narrative import (
+        SLOT_OUTPUT_INSTRUCTIONS,
+        SYSTEM_PROMPT,
+    )
+
+    seen: list[tuple[str, dict]] = []
+
+    def llm(system, payload, schema):
+        seen.append((system, payload))
+        return {
+            "slots": [
+                {"slot_key": s["slot_key"], "narrative_md": f"{s['slot_key']} 一句总结"}
+                for s in payload["slots"]
+            ]
+        }
+
+    res = generate_narratives({"metrics": []}, _slots(), llm)
+    assert res["quality_review"] == "passed"
+    system, payload = seen[0]
+    assert "output_instruction" in system and "不得新增或修改任何数字" in system
+    by_key = {s["slot_key"]: s for s in payload["slots"]}
+    assert set(by_key) == {"overview", "progress", "risks", "next_plan"}
+    for s in payload["slots"]:
+        assert s["output_instruction"] == SLOT_OUTPUT_INSTRUCTIONS[s["slot_key"]]
+    ov = by_key["overview"]["output_instruction"]
+    assert "一句中文周报摘要标题" in ov and "80个汉字" in ov and "不用Markdown/列表" in ov and "不罗列全部KPI" in ov
+    pr = by_key["progress"]["output_instruction"]
+    assert "一句甘特图下方排期点评" in pr and "80个汉字" in pr and "不逐模块罗列" in pr
+    assert "原有" in by_key["risks"]["output_instruction"] and "原有" in by_key["next_plan"]["output_instruction"]
+
+
 def test_narrative_ungrounded_retry_then_pass():
     facts = {"metrics": [{"fact_id": "F-CNT", "value": 5}]}
     calls = []
@@ -195,3 +230,33 @@ def test_narrative_llm_exception_falls_back():
     res = generate_narratives(facts, _slots(), llm)
     assert res["quality_review"] == "review_required"
     assert len(res["slots"]) == 4
+
+
+def test_narrative_ai_disabled_error_propagates_without_retry():
+    calls = []
+
+    def llm(*a):
+        calls.append(1)
+        raise AiDisabledError("未配置模型 API Key")
+
+    facts = {"metrics": []}
+    with pytest.raises(AiDisabledError, match="未配置模型 API Key") as exc_info:
+        generate_narratives(facts, _slots(), llm)
+    assert exc_info.value.code == "ai_not_configured"
+    assert exc_info.value.status_code == 409
+    assert len(calls) == 1
+
+
+def test_narrative_ai_disabled_error_on_retry_propagates():
+    calls = []
+
+    def llm(*a):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("transient")
+        raise AiDisabledError("AI 功能已在设置中被停用")
+
+    facts = {"metrics": []}
+    with pytest.raises(AiDisabledError, match="AI 功能已在设置中被停用"):
+        generate_narratives(facts, _slots(), llm)
+    assert len(calls) == 2

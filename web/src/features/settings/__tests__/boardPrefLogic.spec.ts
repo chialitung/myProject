@@ -1,36 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOARD_PREF_STORAGE_KEY,
-  normalizeBoardPrefs,
-  parseStoredBoardPrefs,
-  readStoredBoardPrefs,
-  serializeStoredBoardPrefs,
-} from '../boardPrefLogic';
 import { effectiveReporterId, filterStakeholders } from '../stakeholderLogic';
-
-describe('boardPrefLogic', () => {
-  it('normalizes values with whitelist fallback to defaults', () => {
-    expect(normalizeBoardPrefs({ workScope: 'week', agendaOrder: 'due' })).toEqual({
-      workScope: 'week', agendaOrder: 'due',
-    });
-    expect(normalizeBoardPrefs({ workScope: 'bad', agendaOrder: 1 })).toEqual({
-      workScope: 'all', agendaOrder: 'new',
-    });
-    expect(normalizeBoardPrefs(null)).toEqual({ workScope: 'all', agendaOrder: 'new' });
-  });
-
-  it('parses and serializes localStorage payloads safely', () => {
-    expect(parseStoredBoardPrefs('not-json')).toBeNull();
-    expect(parseStoredBoardPrefs('[1,2]')).toBeNull();
-    const raw = serializeStoredBoardPrefs({ workScope: 'late', agendaOrder: 'due' }, '{"keep":"yes"}');
-    expect(JSON.parse(raw)).toEqual({ keep: 'yes', workScope: 'late', agendaOrder: 'due' });
-    const fakeStorage = {
-      getItem: (key: string) => (key === BOARD_PREF_STORAGE_KEY ? raw : null),
-    };
-    expect(readStoredBoardPrefs(fakeStorage)).toEqual({ workScope: 'late', agendaOrder: 'due' });
-    expect(readStoredBoardPrefs({ getItem: () => { throw new Error('denied'); } })).toBeNull();
-  });
-});
 
 describe('stakeholderLogic', () => {
   const rows = [

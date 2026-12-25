@@ -5,10 +5,15 @@ import { buildHighlightSegments, mergeMaterialCandidates, resolveEvidenceRange }
 import { reasonLabel } from '../ai/reasonLabels';
 import {
   applyRequirementStatusChange,
+  buildRequesterOptions,
   buildRequirementSavePayload,
   generateRequirementId,
+  LAST_REQ_MODULE_STORAGE_KEY,
+  readLastCreatedModuleId,
   requirementFieldRules,
+  resolveNewRequirementModuleId,
   validateRequirementForm,
+  writeLastCreatedModuleId,
 } from '../requirements/requirementLogic';
 
 describe('material evidence & merge logic', () => {
@@ -110,5 +115,46 @@ describe('requirement mutual exclusion & validation', () => {
     expect('progress' in payload).toBe(false);
     expect(payload.version).toBe('');
     expect(generateRequirementId(1700000000000)).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+  });
+
+  it('merges enabled stakeholders with existing requesters without duplicates', () => {
+    const options = buildRequesterOptions(
+      [
+        { name: ' 张三 ', enabled: 1 },
+        { name: '王工', enabled: true },
+        { name: '停用人员', enabled: 0 },
+        { name: '', enabled: 1 },
+      ],
+      ['王工', '产品部'],
+    );
+    expect(options).toEqual([...new Set(['张三', '王工', '产品部'])].sort((a, b) => a.localeCompare(b, 'zh-CN')));
+  });
+
+  it('persists and resolves last created module with safe fallback', () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => { data.set(k, v); },
+    };
+    expect(readLastCreatedModuleId(storage)).toBeNull();
+    writeLastCreatedModuleId(21, storage);
+    expect(data.get(LAST_REQ_MODULE_STORAGE_KEY)).toBe('21');
+    expect(readLastCreatedModuleId(storage)).toBe(21);
+    writeLastCreatedModuleId(-1, storage);
+    expect(readLastCreatedModuleId(storage)).toBe(21);
+
+    const formal = [{ id: 1 }, { id: 2 }];
+    const future = [{ id: 21, deleted: false }];
+    expect(resolveNewRequirementModuleId(readLastCreatedModuleId(storage), formal, future)).toBe(21);
+    expect(resolveNewRequirementModuleId(2, formal, future)).toBe(2);
+    expect(resolveNewRequirementModuleId(21, formal, [{ id: 21, deleted: true }])).toBe(1);
+    expect(resolveNewRequirementModuleId(999, formal, future)).toBe(1);
+    expect(resolveNewRequirementModuleId(999, [], future)).toBeNull();
+
+    data.set(LAST_REQ_MODULE_STORAGE_KEY, 'abc');
+    expect(readLastCreatedModuleId(storage)).toBeNull();
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+    expect(readLastCreatedModuleId(broken)).toBeNull();
+    expect(() => writeLastCreatedModuleId(2, broken)).not.toThrow();
   });
 });

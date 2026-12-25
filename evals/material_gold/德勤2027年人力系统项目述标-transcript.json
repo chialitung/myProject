@@ -1,0 +1,982 @@
+{
+  "document": "docs/德勤2027年人力系统项目述标-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "second-annotator",
+  "items": [
+    {
+      "id": "D1-001-a",
+      "kind": "task",
+      "title": "27年团队延续现有项目主体顾问资源",
+      "evidence_quote": "我们的建议还是我们延续现有项目的这个主体的顾问资源",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1464,
+      "end": 1489
+    },
+    {
+      "id": "D1-001-b",
+      "kind": "task",
+      "title": "新增顾问罗晓东承接编制与人力成本新增需求",
+      "evidence_quote": "我们增加了一名顾问罗晓东呃来去承接相关的这个新增的这个需求",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1579,
+      "end": 1608
+    },
+    {
+      "id": "D1-002",
+      "kind": "task",
+      "title": "讲话人2未来继续作为项目总监及PMO成员推进德勤方协调",
+      "evidence_quote": "未来还会作为项目总监，也是现在咱们pm o的一一个成员来继续推进德新方的相关的一个协调",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1702,
+      "end": 1745
+    },
+    {
+      "id": "D1-003",
+      "kind": "task",
+      "title": "秦波作为业务架构师参与未来系统平台完善和迭代的建议工作",
+      "evidence_quote": "他会参与到未来我们这个整个系统平台的一个完善和迭代的一个相关建议工作中",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1801,
+      "end": 1836
+    },
+    {
+      "id": "D1-004",
+      "kind": "task",
+      "title": "赵永生担任现场项目经理及人才管理产品经理，负责人才管理模块推进",
+      "evidence_quote": "他未来会作为我们的现场的项目经理，以及我们人才管理的产品经理来负责人才管理模块一个推进",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1869,
+      "end": 1912
+    },
+    {
+      "id": "D1-005",
+      "kind": "task",
+      "title": "罗晓东担任编制与人力成本管理产品经理（经理级别）",
+      "evidence_quote": "他会负责编制和人才成本人力成本管理的产品经理",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1954,
+      "end": 1976
+    },
+    {
+      "id": "D1-006",
+      "kind": "task",
+      "title": "云清继续负责绩效管理产品及已上线产品的支持工作",
+      "evidence_quote": "云清这边呢会继续负责我们这个绩效管理的产品体，以及相关我们已经做好的已经上线的产品的一个支持工作",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2095,
+      "end": 2143
+    },
+    {
+      "id": "D1-007",
+      "kind": "requirement",
+      "title": "2027年项目核心定位：4+1功能闭环（编制、人力成本、绩效、人才+平台）与平台能力迭代提升",
+      "evidence_quote": "我们其实把我们的这个项目目标定义为4+1的这样一个核心功能的闭环，加上平台能力迭代提升这样一个目标",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7200,
+      "end": 7249
+    },
+    {
+      "id": "D1-008",
+      "kind": "requirement",
+      "title": "平台机制提升：通用组件与权限形成工程化管理机制，支持新模块一体化部署",
+      "evidence_quote": "我的通用组件，我的权限未来能不能形成一些工程化的管理机制，在我的新模块进入的时候能更好的一体化的去部署",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 6349,
+      "end": 6400
+    },
+    {
+      "id": "D1-009",
+      "kind": "requirement",
+      "title": "27年底编制目标：编制有序、看得明白",
+      "evidence_quote": "就是真正把我们的编制这个逻辑好，我能编制有序看得明白",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7333,
+      "end": 7359
+    },
+    {
+      "id": "D1-010",
+      "kind": "requirement",
+      "title": "27年底人力成本目标：建立更好的计算机制、计算清晰",
+      "evidence_quote": "我的人工成本呢我能有更好的计算机制，我能计算清晰",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7362,
+      "end": 7386
+    },
+    {
+      "id": "D1-011",
+      "kind": "requirement",
+      "title": "绩效目标定位：从记录过程结果转向支持填写辅导的智能平台",
+      "evidence_quote": "从原来的只是记录过程，记录结果变成我是一个智能平台，我既能记录过程，又能辅导大家去填去写",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7417,
+      "end": 7461
+    },
+    {
+      "id": "D1-012",
+      "kind": "requirement",
+      "title": "编制与人力成本三年规划线上化：线上流程节点完成并留痕可追溯",
+      "evidence_quote": "就是可以在整在线上通过我们的一些流程节点，然后去将整个三年规划的所有事情都是在线上去完成，然后有整体有留痕可以追溯",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9066,
+      "end": 9123
+    },
+    {
+      "id": "D1-013-a",
+      "kind": "requirement",
+      "title": "编制测算基础数据录入保存（岗位模型、测算依据与结果）",
+      "evidence_quote": "岗位岗位模型啊测算依测算依据，然后一些测算结果的一些录入",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8870,
+      "end": 8898
+    },
+    {
+      "id": "D1-013-b",
+      "kind": "requirement",
+      "title": "人力成本影响因子录入保存（各地社保、预算、带宽与薪资政策）",
+      "evidence_quote": "城市保金啊，那个条件预算啊一些带宽啊，包括一些那个薪资政策的一些信息的一些录入和保存",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8940,
+      "end": 8982
+    },
+    {
+      "id": "D1-014-a",
+      "kind": "requirement",
+      "title": "年度计划支持全链路线上完成",
+      "evidence_quote": "我们的一个整体的年度计划也是支持就是嗯全那个全链路线上的那个完成的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9157,
+      "end": 9190
+    },
+    {
+      "id": "D1-014-b",
+      "kind": "requirement",
+      "title": "年度计划与三年规划强关联，确保不超出三年规划范围",
+      "evidence_quote": "以确保也以确保我整个那个年度计划是在三年规划的范围内不会超出这个范围",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9249,
+      "end": 9283
+    },
+    {
+      "id": "D1-015",
+      "kind": "requirement",
+      "title": "季度审阅聚焦本季度偏差及其原因，支持用户直接发现问题",
+      "evidence_quote": "更加关注的是在这个季度的在这个本季度的过程中它有哪些偏差，然后偏差的原因是什么",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9357,
+      "end": 9396
+    },
+    {
+      "id": "D1-016-a",
+      "kind": "requirement",
+      "title": "执行过程实时偏差跟踪与编制执行总览（可查看超编偏差）",
+      "evidence_quote": "会有一个编制那个执行的一个总览，比如说像我们这边某个部门，他这边出现超编了",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9497,
+      "end": 9534
+    },
+    {
+      "id": "D1-016-b",
+      "kind": "requirement",
+      "title": "人力成本偏差原因归因到具体部门与具体人员",
+      "evidence_quote": "还可以去将这个偏差出现的原因直接归因到具体的部门，具体的部门后具体人这边去",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9597,
+      "end": 9634
+    },
+    {
+      "id": "D1-017-a",
+      "kind": "requirement",
+      "title": "支持周期外/临时调整申请",
+      "evidence_quote": "我们这边也是支持各种类型的临时调临时调整的申请",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9958,
+      "end": 9981
+    },
+    {
+      "id": "D1-017-b",
+      "kind": "requirement",
+      "title": "临时调整过程状态与操作全流程留痕",
+      "evidence_quote": "然后将将整个调整的过程状态以及操作去做一个全流程的一个嗯留痕",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10196,
+      "end": 10226
+    },
+    {
+      "id": "D1-018",
+      "kind": "requirement",
+      "title": "临时调整提供规则一致性校验，确保符合规则和数据要求",
+      "evidence_quote": "我们这边也会根据一些规则去给他做这种调整的一些一致性校验",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10098,
+      "end": 10126
+    },
+    {
+      "id": "D1-019",
+      "kind": "risk",
+      "title": "编制测算缺少工具，主要靠线下表单完成且耗时多",
+      "evidence_quote": "第一痛点呢就是整个编制管理的测算，它其实是呃缺少工具的，主要靠线下的表单一些去做，然后呃需要花很多时间",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10612,
+      "end": 10663
+    },
+    {
+      "id": "D1-020",
+      "kind": "risk",
+      "title": "编制流程主要靠人推动，审批依赖邮件",
+      "evidence_quote": "咱们主要流程是靠人去推动嘛，然后审批的话主要是依赖邮件这一块",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10846,
+      "end": 10876
+    },
+    {
+      "id": "D1-021-a",
+      "kind": "requirement",
+      "title": "编制测算线上化，支持产能预测与产能检视确认提交",
+      "evidence_quote": "它可以去确认提交或者确认提交，或者说查看我们整个各个部门之间的一些产能预测产能检视",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10707,
+      "end": 10748
+    },
+    {
+      "id": "D1-021-b",
+      "kind": "requirement",
+      "title": "编制校准与沟通过程提供核对、复检功能",
+      "evidence_quote": "然后这边我们也是提供相关的一些呃那个核对啊复检的一些一些功能",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10785,
+      "end": 10815
+    },
+    {
+      "id": "D1-022",
+      "kind": "risk",
+      "title": "手工预算重算数据处理量大，影响因子变化后重算工作量大",
+      "evidence_quote": "因为数据处理的处理量比较大，然后影响这块因子，影响因子发生变化之后的话，它重算工具重算量工作量比较大嘛",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11120,
+      "end": 11171
+    },
+    {
+      "id": "D1-023",
+      "kind": "requirement",
+      "title": "三年规划成本预算提供保守、基准、增长等不同基准预估以节约工作量",
+      "evidence_quote": "就比如说像这种就是你保守预估整个成本应该是什么样子的，基准预估是什么样子的，增长预估是什么样子的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11257,
+      "end": 11305
+    },
+    {
+      "id": "D1-024",
+      "kind": "risk",
+      "title": "年度预算拆表变表比较费时间",
+      "evidence_quote": "然后人力成本这块的第二个重点呢就是年度预算在拆表的时候，拆表变表的时候比较费时间嘛",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11380,
+      "end": 11421
+    },
+    {
+      "id": "D1-025",
+      "kind": "requirement",
+      "title": "年度计划可直接查看各部门数据，避免逐个拆表",
+      "evidence_quote": "他可以直接去嗯查看各部门之间的相关的一些数据，然后就不用再去一个个拆",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11451,
+      "end": 11485
+    },
+    {
+      "id": "D1-026",
+      "kind": "risk",
+      "title": "执行偏差分析涉及不同口径与维度、耗时多，且无法精准定位问题",
+      "evidence_quote": "因为它是涉及到不同的口径，然后不同的维度数据，然后他在分析的时候花会花很多时间，对，而且没办法去精准的跟那个去定位这个问题",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11642,
+      "end": 11703
+    },
+    {
+      "id": "D1-027",
+      "kind": "requirement",
+      "title": "执行偏差分析支持按组织架构、分公司、编制等多维度实时下钻，查看偏差详情与涉及人员",
+      "evidence_quote": "他就可以去从不同纬度组织架构，或者说那个这些分公司那个分公司，或者说像一些按照编按照编制等从不同的纬度，它可以去实时的去下转",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 11810,
+      "end": 11872
+    },
+    {
+      "id": "D1-029",
+      "kind": "risk",
+      "title": "模型测算参数配置与数据导入耗时，客户担忧影响27年编制上线",
+      "evidence_quote": "这个可能还是比较耗时间要去配里面的一些测算的那个参数啊",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 12290,
+      "end": 12317
+    },
+    {
+      "id": "D1-030",
+      "kind": "requirement",
+      "title": "客户建议27年先上退阶版：通过类似Excel导入模型数据先跑出27年编制数",
+      "evidence_quote": "可能先有个退阶版，比方说我们先是有一个就是类似于Excel导入这个模型的数据",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 12351,
+      "end": 12389
+    },
+    {
+      "id": "D1-031",
+      "kind": "task",
+      "title": "后续与德勤探讨分阶段workaround，确保上线时间节点满足要求并确定退阶版功能展示形式",
+      "evidence_quote": "就要探讨一下怎么样去一是确保上线的时间节点满足足我们要求。二是就是把这个要有的功能模块，就是哪怕是退阶的版本，怎么样去形形式的那个展示出来会比较好一点",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 12660,
+      "end": 12735
+    },
+    {
+      "id": "D1-032",
+      "kind": "requirement",
+      "title": "客户要求在明年编制与预算模块流程设计中直接考虑AI原生替代重复手工/半手工工作",
+      "evidence_quote": "对，就是明年的这个模块的设计过程当中，就希望能够直接就是考虑到这一块",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 14533,
+      "end": 14567
+    },
+    {
+      "id": "D1-034-a",
+      "kind": "requirement",
+      "title": "绩效目标设定阶段：KPI指标库设计",
+      "evidence_quote": "就是我们的一个整体的KPI的一个指标库的设计",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15154,
+      "end": 15176
+    },
+    {
+      "id": "D1-034-b",
+      "kind": "requirement",
+      "title": "绩效目标设定阶段：绩效目标对接及与上级、同级对齐",
+      "evidence_quote": "我们的绩效目标的一个对接，以及和上上级和同级的一个对齐",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15195,
+      "end": 15222
+    },
+    {
+      "id": "D1-035",
+      "kind": "requirement",
+      "title": "目标设定阶段优化现有Workday（转写乌克/口碑）填写体验并引入AI辅助",
+      "evidence_quote": "在目前乌克的承接上可能有一些填写的啊一些优化以及一些AI点的一些呃辅助，是需要我们去进行一个介入的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15229,
+      "end": 15278
+    },
+    {
+      "id": "D1-036",
+      "kind": "risk",
+      "title": "绩效三个大阶段之间的流转和追踪存在缺失（流程断点）",
+      "evidence_quote": "就是我们的绩效从三个大阶段出发，但是在每个阶段之间的这个流转和追踪其实是有一些缺失的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15417,
+      "end": 15459
+    },
+    {
+      "id": "D1-037-a",
+      "kind": "requirement",
+      "title": "目标追踪支持季度、月度配置",
+      "evidence_quote": "目标追踪的季度月度的配置",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15529,
+      "end": 15541
+    },
+    {
+      "id": "D1-037-b",
+      "kind": "requirement",
+      "title": "经理可实时查看团队绩效目标完成情况并给出反馈",
+      "evidence_quote": "manager可以去实时的看团队的绩效目标的完成的情况给出反馈",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15544,
+      "end": 15575
+    },
+    {
+      "id": "D1-038-a",
+      "kind": "requirement",
+      "title": "年终总结环节推进员工自评与主管评价的AI介入",
+      "evidence_quote": "员工自评和主管评价，它的一个呃AI的介入",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15831,
+      "end": 15851
+    },
+    {
+      "id": "D1-038-b",
+      "kind": "requirement",
+      "title": "年终总结环节提升系统层面的使用体验",
+      "evidence_quote": "或者说我们在系统层面上的一个使用体验的提升",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 15852,
+      "end": 15873
+    },
+    {
+      "id": "D1-039",
+      "kind": "risk",
+      "title": "结果校准目前依赖线下导入表，且无法做多维度校准",
+      "evidence_quote": "现在的一些线下的导入表啊或者说啊无法去做多维度校准",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16119,
+      "end": 16144
+    },
+    {
+      "id": "D1-040",
+      "kind": "requirement",
+      "title": "结果校准线上化并贴合现有三级校准流程灵活落地",
+      "evidence_quote": "去让它更灵活活的落到我们系统中，来贴合我们现在的三级校准的一个流程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16080,
+      "end": 16113
+    },
+    {
+      "id": "D1-041",
+      "kind": "requirement",
+      "title": "本期绩效上线打通员工绩效达成与业务系统数据（现状需HRBP手工关联）",
+      "evidence_quote": "也是希望在这一期的这个呃绩效模块的上线去把这个数据去做一个打通",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16251,
+      "end": 16282
+    },
+    {
+      "id": "D1-042",
+      "kind": "requirement",
+      "title": "绩效目标：从Workday与线下分散模式转为口碑平台全流程闭环流转",
+      "evidence_quote": "改变成啊在整个口碑平台去实现啊全流程的流转",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16723,
+      "end": 16744
+    },
+    {
+      "id": "D1-043",
+      "kind": "requirement",
+      "title": "绩效评定引入往期绩效结果及生产、销售等业务数据关联，提供数据支持实现全方位评定",
+      "evidence_quote": "结合其他的一些生产啊等等等等这些啊销售的相关的数据去做一个全方位的一个评定",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 16972,
+      "end": 17009
+    },
+    {
+      "id": "D1-044-a",
+      "kind": "requirement",
+      "title": "员工侧一站式体验：明确填写要求并获AI与数据辅助填写",
+      "evidence_quote": "员工可以知道什么时候填怎么填，然后AI辅助他去填，啊结合一些数据去填",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17218,
+      "end": 17252
+    },
+    {
+      "id": "D1-044-b",
+      "kind": "requirement",
+      "title": "经理侧在员工提交后实时追踪团队成员绩效进度",
+      "evidence_quote": "在员工填写提交之后，可以去结合他的有一个整体的一个团队成员的这样的进度追踪",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17259,
+      "end": 17296
+    },
+    {
+      "id": "D1-045-a",
+      "kind": "requirement",
+      "title": "业务类监管指标库全部搭建",
+      "evidence_quote": "业务类监管的全部都要去做一个指标库的一个搭建",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17679,
+      "end": 17701
+    },
+    {
+      "id": "D1-045-b",
+      "kind": "requirement",
+      "title": "结合AI闪记及现有模型辅助生成绩效评语",
+      "evidence_quote": "结合我们的AI闪记啊，结合我们的AI的一些现在已有的一些呃模型去做一些辅助生成评语等等啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17741,
+      "end": 17785
+    },
+    {
+      "id": "D1-046",
+      "kind": "requirement",
+      "title": "今年完善校准工具与员工、经理目标追踪填写体验",
+      "evidence_quote": "比如说能够啊完善我们的校准工具，啊完善员工啊经理啊他的这个目标追踪过程中的一个填写的体呃体验啊",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17899,
+      "end": 17946
+    },
+    {
+      "id": "D1-047",
+      "kind": "risk",
+      "title": "客户担忧28年智能化AI设计反过来颠覆27年已设计的流程而需改动",
+      "evidence_quote": "会不会反过来颠覆我27年设计的一些流程啊什么要去做改动？",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 18280,
+      "end": 18308
+    },
+    {
+      "id": "D1-048",
+      "kind": "requirement",
+      "title": "客户建议今年流程设计提前结合AI概念及相关非功能性要求",
+      "evidence_quote": "如果已经可以结合AI的概念，就是把一些相应的一些或非要求的流程考虑进去的话，可能会更好一点",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 19140,
+      "end": 19185
+    },
+    {
+      "id": "D1-050",
+      "kind": "requirement",
+      "title": "供应商建议二期27年AI建设以Agent（转写a卷）提效与功能丰富为主",
+      "evidence_quote": "可能我们二期的核心还是先建a卷为主",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 20482,
+      "end": 20499
+    },
+    {
+      "id": "D1-051",
+      "kind": "requirement",
+      "title": "绩效模块与薪酬、人才及看板形成多方面数据联动，打通绩效到人才到薪酬业务链",
+      "evidence_quote": "它其其实是要和薪酬要和人才啊要和我们的一些甚至一些他的一些绩效的数据要和看板这边去形成多方面的联动",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 20776,
+      "end": 20825
+    },
+    {
+      "id": "D1-053",
+      "kind": "task",
+      "title": "计划27年1月底输出整体需求清单及初版功能规划/UI",
+      "evidence_quote": "其实是想在呃27年的这个1月底去出一版就是整体的一个需求的清单，以及一个出版的一个功能规划或者u二啊",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 21434,
+      "end": 21484
+    },
+    {
+      "id": "D1-054",
+      "kind": "risk",
+      "title": "业务调整引发绩效需求变更风险：校准等模式仍在调整，需求范围可能随之修改",
+      "evidence_quote": "那结合业务需求的这个变化，我们可能可能还要去做一些调整啊",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 21618,
+      "end": 21646
+    },
+    {
+      "id": "D1-055",
+      "kind": "risk",
+      "title": "项目上线时间紧张：客户强调需求已写明上线时间表、时间不够",
+      "evidence_quote": "呃因为我们上线时间表什么，我在需求里都写清楚了，因为我们时间不够了，能不能继续往下？",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 21786,
+      "end": 21828
+    },
+    {
+      "id": "D1-056",
+      "kind": "requirement",
+      "title": "27年人才管理在盘点之外聚焦技能培养（人才培养）与选拔任用两个业务流程",
+      "evidence_quote": "那我们在27年会聚焦在这个技能培养和选拔任用这两个流程上面",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22185,
+      "end": 22214
+    },
+    {
+      "id": "D1-057",
+      "kind": "requirement",
+      "title": "测评工具集成：在现有SHL集成基础上，27年新增一个测评工具对接（原文“后跟”）",
+      "evidence_quote": "那么我们会在明年27年会啊增加一个新的后跟测评工具的一个对比对接",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22344,
+      "end": 22376
+    },
+    {
+      "id": "D1-058",
+      "kind": "requirement",
+      "title": "配套建设测评报告的解读复核以及面谈功能",
+      "evidence_quote": "那同时我们会有相应的一个报告的解读复核，那以及相应的一个面谈",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22377,
+      "end": 22407
+    },
+    {
+      "id": "D1-059",
+      "kind": "requirement",
+      "title": "多元发展支持IDP等个人发展计划制定，并同步匹配课程与导师",
+      "evidence_quote": "我们在制定相应的一个个人发展计划的同时，同时会给这个人去匹配他的一个课程，匹配他的导师",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22441,
+      "end": 22484
+    },
+    {
+      "id": "D1-060",
+      "kind": "requirement",
+      "title": "人才数据基座包含岗位画像和人员画像",
+      "evidence_quote": "我们会包括岗位的画像和人员的画像",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22517,
+      "end": 22533
+    },
+    {
+      "id": "D1-061",
+      "kind": "requirement",
+      "title": "人才模块流程按L1到L4层级拆解（如盘点拆为定义、评估、校准），培养与选拔晋升同样拆解",
+      "evidence_quote": "我们会按照这个啊这样的l1到l4的一个层级会进行打开",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22603,
+      "end": 22629
+    },
+    {
+      "id": "D1-062",
+      "kind": "requirement",
+      "title": "明年重点考量经理人AI助手与AI教练（覆盖评估、发展计划、选拔提名面谈等AI结合点）",
+      "evidence_quote": "像是有AI的助手啊或者是AI的教练，那么我们会在明年建设的过程中去重点的予以考量",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 22978,
+      "end": 23018
+    },
+    {
+      "id": "D1-063-a",
+      "kind": "requirement",
+      "title": "人才评估定义现状为线下编写，27年实现线上化",
+      "evidence_quote": "我们在定义的时候啊主要还是在线下去进行编写，27年我们会实实现线上化",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23108,
+      "end": 23142
+    },
+    {
+      "id": "D1-063-b",
+      "kind": "requirement",
+      "title": "27年结合测评工具（后跟、SHL）辅助评估判断、提升客观性",
+      "evidence_quote": "那我们27年会结合我们的测评工具，后跟shl去进行一个辅助判断，帮助他的决策去更更客观",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23184,
+      "end": 23227
+    },
+    {
+      "id": "D1-064",
+      "kind": "requirement",
+      "title": "发展行动27年线上化，让经理人清晰查看导师资源与资质、课程资源并灵活选择",
+      "evidence_quote": "首先会在27年把它做到线上，让导师在匹配计划的时候很清晰我有哪些啊导师的资源",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23372,
+      "end": 23410
+    },
+    {
+      "id": "D1-065",
+      "kind": "requirement",
+      "title": "27年实现人才看板，追踪个人发展计划（转写APP）执行、继任执行及待办动态提醒",
+      "evidence_quote": "我们会在27年实现整个一个人才的一个看板，能够追踪他的一个APP的执行的一个计划，我们的那个继任的一个执行情况，以及相应的一些代办动动态的一个提醒",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23573,
+      "end": 23646
+    },
+    {
+      "id": "D1-066",
+      "kind": "risk",
+      "title": "AI能力招标范围口径现场不一致：一方称含开发、一方称买的是产品设计",
+      "evidence_quote": "开发也包括呀就跟今年一样",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 23884,
+      "end": 23896
+    },
+    {
+      "id": "D1-067",
+      "kind": "requirement",
+      "title": "本期平台架构承接一期技术架构迭代交付二期，复用原有通用能力与组件",
+      "evidence_quote": "我们更多是在承接一期的这样的一个技术架构基础上呢，我们怎么去啊迭代去交付二期的这样的一些就本期的这样的服务范畴",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25074,
+      "end": 25129
+    },
+    {
+      "id": "D1-068",
+      "kind": "risk",
+      "title": "技术层重复建设风险：不仅增加技术侧投入，还会影响业务侧与表现体验侧",
+      "evidence_quote": "一旦技术层的出现一些重复建设过程，它的投入不仅仅是在我们技术侧，可能在业务侧和和表表现的这个体验测都会有一些相应的这个影响",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 25314,
+      "end": 25375
+    },
+    {
+      "id": "D1-069-a",
+      "kind": "requirement",
+      "title": "本期建设重中之重：复用原有功能和组件",
+      "evidence_quote": "第一个是我们去复用原有的原有的一些功能和组件，那这个时候重中之重",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 25463,
+      "end": 25495
+    },
+    {
+      "id": "D1-069-b",
+      "kind": "requirement",
+      "title": "流程维护从技术上维护转向业务上维护，并优化领导审核体验",
+      "evidence_quote": "那我们怎么去从原来的技术上的维护转变到业务上的维护，然后从我们的这个领导上的这个体验上能不能去做一些更多的优化",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 25574,
+      "end": 25629
+    },
+    {
+      "id": "D1-070",
+      "kind": "requirement",
+      "title": "新增模块规则需支持灵活响应业务变化",
+      "evidence_quote": "那这样的规则上我们怎么去在技术上面做一些成绩和支持，让我们的业务在各种的一些变化下能够更好的去响应",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 25780,
+      "end": 25829
+    },
+    {
+      "id": "D1-071",
+      "kind": "requirement",
+      "title": "建议本期引入规则引擎，支撑预算环节大量规则运算",
+      "evidence_quote": "就是我看到秦波你这边写建议本期引入规则引擎这一块内容",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 26693,
+      "end": 26719
+    },
+    {
+      "id": "D1-072",
+      "kind": "requirement",
+      "title": "为AI native（chat交互）应用演进做技术铺垫与夯实",
+      "evidence_quote": "我们在这个阶段是不是应该去做更多的一些铺垫和夯实，不要让最后我们去做这个c洽谈的这个交互的时候，我们技术层面上的支持还要做大量的一个调整",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 25927,
+      "end": 25995
+    },
+    {
+      "id": "D1-073",
+      "kind": "requirement",
+      "title": "建设原有系统本体数据库与未来应用本体的映射，保障数据组质量与数据质量以支撑AI意图识别",
+      "evidence_quote": "它的原有系统的这个本体的数据库的建设和未来的应用本体之间的一个映射",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 26319,
+      "end": 26352
+    },
+    {
+      "id": "D1-074",
+      "kind": "requirement",
+      "title": "AI与传统系统交互除API网关外还需全面考虑合规性与权限性",
+      "evidence_quote": "不仅仅只是说我们有了一个API的网关过程，还要考虑它的合规性权限性这些东西的各方面都考虑到",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 26584,
+      "end": 26629
+    },
+    {
+      "id": "D1-075",
+      "kind": "requirement",
+      "title": "绩效模块总体以12月份上线为时间节点（当前以7月份为阶段节点）",
+      "evidence_quote": "总体上还是以这个呃12月份上线的这个时间节点的话，呃现在以7月份为一个就是最终的一个带子办",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 21647,
+      "end": 21692
+    },
+    {
+      "id": "D1-076",
+      "kind": "requirement",
+      "title": "实现业务类绩效上线并完善整体框架",
+      "evidence_quote": "那就是我们不仅要实现业务类绩效的上线，还要去把啊今年的一些呃整体的大的框架实现一个完善",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 17623,
+      "end": 17666
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "D1-I01",
+      "kind": "risk",
+      "title": "推断风险：绩效原型/需求初稿时间口径内部不一致（1月底需求清单与“暂定月底完成初稿”），叠加12月上线目标，后续排期可能失准",
+      "evidence_quote": "现在暂定是在月底能完成这样的一个初稿的设计",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 21704,
+      "end": 21725
+    },
+    {
+      "id": "D1-I02",
+      "kind": "risk",
+      "title": "推断风险：AI能力招标口径分歧若未在合同或启动前澄清，易引发范围与报价争议",
+      "evidence_quote": "就是范围里边，咱们现在招标范围里边有AI的这块东西一直在介绍",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 24029,
+      "end": 24059
+    }
+  ],
+  "notes": "独立人工gold标注。origin=explicit表示原文明确陈述（含客户要求、拟建方案功能目标、明确计划与痛点）；供应商既有通用产品能力、品牌介绍与外部案例未作为新项目需求标入。inferred_items为综合上下文推断的风险，不计入显式items。start/end为原文Python字符偏移（0基，左闭右开），满足text[start:end]==evidence_quote。ASR转写原词（如口碑、乌克、后跟、APP、a卷）按原文保留。",
+  "review_notes": {
+    "version": "gold.v2",
+    "method": "第二标注员仅依据转写原文独立复核v1 gold，未查看或参考任何模型输出",
+    "count_summary": {
+      "explicit_before": 74,
+      "explicit_after": 85,
+      "inferred_before": 2,
+      "inferred_after": 2,
+      "removed_explicit": 4,
+      "removed_inferred": 0,
+      "split_source_items": 13,
+      "split_added_children_net": 13,
+      "new_added_items": 2,
+      "kind_changes_count": 1,
+      "certainty_changes_count": 7
+    },
+    "removed": {
+      "D1-028": "供应商在其他客户既往实施的AI应用案例，非本项目新需求",
+      "D1-033": "供应商通用AI设计原则及外部项目经验，非本项目客户明确需求",
+      "D1-049": "供应商关于AI上下文与一步到位难度的一般性观点，非本项目具体风险事件",
+      "D1-052": "评委关于绩效原型与上线时间的提问已当场作答，不作为开放agenda"
+    },
+    "splits": {
+      "D1-001": [
+        "D1-001-a",
+        "D1-001-b"
+      ],
+      "D1-013": [
+        "D1-013-a",
+        "D1-013-b"
+      ],
+      "D1-014": [
+        "D1-014-a",
+        "D1-014-b"
+      ],
+      "D1-016": [
+        "D1-016-a",
+        "D1-016-b"
+      ],
+      "D1-017": [
+        "D1-017-a",
+        "D1-017-b"
+      ],
+      "D1-021": [
+        "D1-021-a",
+        "D1-021-b"
+      ],
+      "D1-034": [
+        "D1-034-a",
+        "D1-034-b"
+      ],
+      "D1-037": [
+        "D1-037-a",
+        "D1-037-b"
+      ],
+      "D1-038": [
+        "D1-038-a",
+        "D1-038-b"
+      ],
+      "D1-044": [
+        "D1-044-a",
+        "D1-044-b"
+      ],
+      "D1-045": [
+        "D1-045-a",
+        "D1-045-b"
+      ],
+      "D1-063": [
+        "D1-063-a",
+        "D1-063-b"
+      ],
+      "D1-069": [
+        "D1-069-a",
+        "D1-069-b"
+      ]
+    },
+    "added": {
+      "D1-075": "绩效模块总体以12月份上线为时间节点（当前以7月份为阶段节点）",
+      "D1-076": "实现业务类绩效上线并完善整体框架"
+    },
+    "kind_changes": {
+      "D1-070": "risk->requirement"
+    },
+    "certainty_changes": {
+      "D1-029": "confirmed->suspected",
+      "D1-030": "confirmed->suspected",
+      "D1-031": "confirmed->suspected",
+      "D1-054": "confirmed->suspected",
+      "D1-069-a": "suspected->confirmed",
+      "D1-070": "confirmed->suspected",
+      "D1-071": "confirmed->suspected"
+    },
+    "arbitration_rules": [
+      "原子一事实：标题合并多个独立事实或引文只覆盖部分事实的条目拆分（id后缀-a/b）或收窄标题至引文事实；拆分项各自配独立引文。",
+      "已完成/当前进展状态不标未来task；本次仅删除明确错标，原文已完成事项（如一期人事功能上线、监管绩效已上线）不补为task。",
+      "供应商既有能力、外部客户案例与通用设计原则不作为新项目requirement（删D1-028、D1-033）。",
+      "已当场作答的问题不保留为开放agenda（删D1-052）；12月上线与7月节点改由显式requirement D1-075承载。",
+      "一般观点不标项目risk：一般AI落地难度观点删除（D1-049），金融行业规则变化的一般背景改写为对应系统弹性规则requirement（D1-070）。",
+      "显式事实只进items且origin=explicit，跨上下文推断风险只进inferred_items且origin=inferred；同一问题显式口径冲突（D1-066）与推断商务后果（D1-I02）分开并配不同引文。",
+      "所有evidence_quote均为原文逐字子串、全文唯一（count==1），start/end按0基左闭右开重新计算并满足text[start:end]==evidence_quote。"
+    ]
+  }
+}

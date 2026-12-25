@@ -110,6 +110,21 @@ export function getDiagnostics() {
   return track(apiClient.get<DiagnosticsData>('/diagnostics'));
 }
 
+export interface AutostartStatus {
+  enabled: boolean;
+  supported: boolean;
+  platform: string;
+  method: string;
+}
+
+export function getAutostartSettings() {
+  return apiClient.get<AutostartStatus>('/settings/autostart');
+}
+
+export function putAutostartSettings(enabled: boolean) {
+  return apiClient.put<AutostartStatus>('/settings/autostart', { enabled }, { skipIfMatch: true });
+}
+
 export function createExport(fmt: 'json' | 'xlsx') {
   return track(apiClient.post<{ file_name: string; download_url: string; size: number }>(`/exports/${fmt}`, {}));
 }

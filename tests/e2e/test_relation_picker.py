@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import time
 import uuid
 from datetime import date, timedelta
@@ -353,7 +352,7 @@ def test_new_task_drawer_links_existing_and_new_risk_drafts(draft_seed, picker_p
     expect(page.locator("[data-rel-count]")).to_have_text("2")
 
     page.locator("#tk-save").click()
-    page.wait_for_url(re.compile(r"rec=task:\d+"), timeout=15000)
+    expect(page.locator("#workspace")).to_be_hidden(timeout=15000)
 
     def created_ids():
         b = api.board()
@@ -371,6 +370,7 @@ def test_new_task_drawer_links_existing_and_new_risk_drafts(draft_seed, picker_p
     )), "保存后关联未统一提交"
     assert not api.has_link(t_src, f"task:{draft_seed['target_b']['id']}", "related")
 
+    page.goto(f"{api.base}/?rec=task:{new_tid}")
     expect(page.locator("#tk-title")).to_have_value(task_title)
     expect(rel_section.locator("[data-rel-row]")).to_have_count(2)
 
@@ -395,7 +395,9 @@ def test_existing_unlink_draft_and_risk_agenda_picker_enabled(draft_seed, picker
     assert api.has_link(src_key, next_key, "next")
 
     page.locator("[data-ws-save]").click()
+    expect(page.locator("#workspace")).to_be_hidden(timeout=15000)
     assert wait_until(lambda: not api.has_link(src_key, risk_key, "related") and not api.has_link(src_key, next_key, "next"))
+    page.goto(f"{api.base}/?rec={src_key}")
     expect(rel_section.locator("[data-rel-draft]")).to_have_count(0)
     expect(page.locator("[data-ws-save]")).to_be_hidden()
 

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <defs>
+    <!-- 基础色 -->
+    <radialGradient id="deepCrimson" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1250">
+      <stop offset="0" stop-color="#8C0A2C" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#A60D36" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#D31145" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="roseGlow" gradientUnits="userSpaceOnUse" cx="1320" cy="1500" r="1050">
+      <stop offset="0" stop-color="#FF5C86" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#F03563" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#D31145" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 白色多向渐变 -->
+    <radialGradient id="whitePool" gradientUnits="userSpaceOnUse" cx="2050" cy="240" r="1360">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="0.22" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0.82"/>
+      <stop offset="0.56" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="0.72" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.88" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="whiteSoft" gradientUnits="userSpaceOnUse" cx="90" cy="1520" r="1060">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="0.32" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="0.56" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="centerLift" gradientUnits="userSpaceOnUse" cx="1300" cy="720" r="860">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="diagVeil" gradientUnits="userSpaceOnUse" x1="120" y1="1440" x2="1960" y2="180">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="accentDot" cx="0.35" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#F8577F"/>
+      <stop offset="0.55" stop-color="#D31145"/>
+      <stop offset="1" stop-color="#A50D36"/>
+    </radialGradient>
+    <filter id="blur40" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="40"/>
+    </filter>
+    <filter id="blur18" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <!-- 基础色底 -->
+  <rect width="2560" height="1440" fill="#D31145"/>
+  <rect width="2560" height="1440" fill="url(#deepCrimson)"/>
+  <rect width="2560" height="1440" fill="url(#roseGlow)"/>
+
+  <!-- 多方向白色渐变 -->
+  <rect width="2560" height="1440" fill="url(#whitePool)"/>
+  <rect width="2560" height="1440" fill="url(#whiteSoft)"/>
+  <rect width="2560" height="1440" fill="url(#diagVeil)"/>
+  <rect width="2560" height="1440" fill="url(#centerLift)"/>
+
+  <!-- 柔和光斑，增加层次 -->
+  <ellipse cx="640" cy="330" rx="360" ry="230" fill="#FFFFFF" opacity="0.10" filter="url(#blur40)"/>
+  <ellipse cx="2260" cy="1120" rx="420" ry="260" fill="#FF6B90" opacity="0.16" filter="url(#blur40)"/>
+
+  <!-- 装饰：右上角同心圆环（白色区域，莓红细线） -->
+  <g fill="none" stroke="#D31145" stroke-linecap="round">
+    <circle cx="2130" cy="310" r="470" stroke-opacity="0.08" stroke-width="2.5"/>
+    <circle cx="2130" cy="310" r="368" stroke-opacity="0.13" stroke-width="2.5" stroke-dasharray="2 18"/>
+    <circle cx="2130" cy="310" r="262" stroke-opacity="0.16" stroke-width="3"/>
+    <circle cx="2130" cy="310" r="170" stroke-opacity="0.24" stroke-width="3"/>
+  </g>
+  <circle cx="2130" cy="310" r="40" fill="url(#accentDot)"/>
+  <circle cx="2130" cy="310" r="12" fill="#FFFFFF" opacity="0.92"/>
+
+  <!-- 装饰：左下白色区域中的莓红细线弧 -->
+  <g fill="none" stroke="#D31145" stroke-linecap="round" opacity="0.16">
+    <path d="M -40 1230 C 240 1180, 470 1060, 640 880" stroke-width="2.5"/>
+    <path d="M -40 1300 C 280 1240, 520 1120, 700 930" stroke-width="2.5" stroke-dasharray="2 16"/>
+  </g>
+
+  <!-- 装饰：左侧莓红区的白色进度折线与节点（呼应时间轴/里程碑） -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 60 780 L 372 780 L 520 930 L 800 930" stroke-opacity="0.42" stroke-width="2.5"/>
+    <path d="M 60 840 L 330 840 L 478 990 L 690 990" stroke-opacity="0.16" stroke-width="2.5" stroke-dasharray="2 16"/>
+    <circle cx="60" cy="780" r="9" fill="#FFFFFF" fill-opacity="0.9" stroke="none"/>
+    <circle cx="372" cy="780" r="9" fill="#FFFFFF" fill-opacity="0.9" stroke="none"/>
+    <circle cx="520" cy="930" r="9" fill="#FFFFFF" fill-opacity="0.9" stroke="none"/>
+    <circle cx="800" cy="930" r="9" fill="#FFFFFF" fill-opacity="0.9" stroke="none"/>
+    <circle cx="520" cy="930" r="24" stroke-opacity="0.45" stroke-width="2.5"/>
+  </g>
+
+  <!-- 装饰：半透明圆角方块（漂浮的玻璃片） -->
+  <g>
+    <rect x="1516" y="742" width="230" height="230" rx="30" transform="rotate(-14 1631 857)" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="2.5"/>
+    <rect x="1706" y="676" width="128" height="128" rx="22" transform="rotate(18 1770 740)" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2.5"/>
+    <rect x="852" y="392" width="168" height="168" rx="26" transform="rotate(-12 936 476)" fill="#FFFFFF" fill-opacity="0.10" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="2.5"/>
+    <rect x="1806" y="470" width="120" height="120" rx="20" transform="rotate(14 1866 530)" fill="#D31145" fill-opacity="0.07" stroke="#D31145" stroke-opacity="0.28" stroke-width="2.5"/>
+  </g>
+
+  <!-- 装饰：点阵（右下莓红区白色圆点） -->
+  <g fill="#FFFFFF" opacity="0.36">
+    <circle cx="2052" cy="1152" r="3.6"/><circle cx="2092" cy="1152" r="3.6"/><circle cx="2132" cy="1152" r="3.6"/><circle cx="2172" cy="1152" r="3.6"/><circle cx="2212" cy="1152" r="3.6"/><circle cx="2252" cy="1152" r="3.6"/><circle cx="2292" cy="1152" r="3.6"/>
+    <circle cx="2052" cy="1192" r="3.6"/><circle cx="2092" cy="1192" r="3.6"/><circle cx="2132" cy="1192" r="3.6"/><circle cx="2172" cy="1192" r="3.6"/><circle cx="2212" cy="1192" r="3.6"/><circle cx="2252" cy="1192" r="3.6"/><circle cx="2292" cy="1192" r="3.6"/>
+    <circle cx="2052" cy="1232" r="3.6"/><circle cx="2092" cy="1232" r="3.6"/><circle cx="2132" cy="1232" r="3.6"/><circle cx="2172" cy="1232" r="3.6"/><circle cx="2212" cy="1232" r="3.6"/><circle cx="2252" cy="1232" r="3.6"/><circle cx="2292" cy="1232" r="3.6"/>
+    <circle cx="2052" cy="1272" r="3.6"/><circle cx="2092" cy="1272" r="3.6"/><circle cx="2132" cy="1272" r="3.6"/><circle cx="2172" cy="1272" r="3.6"/><circle cx="2212" cy="1272" r="3.6"/><circle cx="2252" cy="1272" r="3.6"/><circle cx="2292" cy="1272" r="3.6"/>
+    <circle cx="2052" cy="1312" r="3.6"/><circle cx="2092" cy="1312" r="3.6"/><circle cx="2132" cy="1312" r="3.6"/><circle cx="2172" cy="1312" r="3.6"/><circle cx="2212" cy="1312" r="3.6"/><circle cx="2252" cy="1312" r="3.6"/><circle cx="2292" cy="1312" r="3.6"/>
+  </g>
+  <!-- 点阵：左上莓红区 -->
+  <g fill="#FFFFFF" opacity="0.30">
+    <circle cx="150" cy="170" r="3.6"/><circle cx="190" cy="170" r="3.6"/><circle cx="230" cy="170" r="3.6"/><circle cx="270" cy="170" r="3.6"/><circle cx="310" cy="170" r="3.6"/>
+    <circle cx="150" cy="210" r="3.6"/><circle cx="190" cy="210" r="3.6"/><circle cx="230" cy="210" r="3.6"/><circle cx="270" cy="210" r="3.6"/><circle cx="310" cy="210" r="3.6"/>
+    <circle cx="150" cy="250" r="3.6"/><circle cx="190" cy="250" r="3.6"/><circle cx="230" cy="250" r="3.6"/><circle cx="270" cy="250" r="3.6"/><circle cx="310" cy="250" r="3.6"/>
+    <circle cx="150" cy="290" r="3.6"/><circle cx="190" cy="290" r="3.6"/><circle cx="230" cy="290" r="3.6"/><circle cx="270" cy="290" r="3.6"/><circle cx="310" cy="290" r="3.6"/>
+  </g>
+
+  <!-- 装饰：加号与空心小圆 -->
+  <g stroke-linecap="round" stroke-width="3">
+    <g stroke="#FFFFFF" opacity="0.5">
+      <path d="M 420 520 h 26 M 433 507 v 26"/>
+      <path d="M 1180 1180 h 26 M 1193 1167 v 26"/>
+      <path d="M 880 1100 h 22 M 891 1089 v 22"/>
+    </g>
+    <g stroke="#D31145" opacity="0.3">
+      <path d="M 1420 210 h 26 M 1433 197 v 26"/>
+      <path d="M 2330 880 h 26 M 2343 867 v 26"/>
+      <path d="M 1650 150 h 22 M 1661 139 v 22"/>
+    </g>
+  </g>
+  <g fill="none" stroke-width="2.5">
+    <circle cx="140" cy="560" r="14" stroke="#FFFFFF" stroke-opacity="0.5"/>
+    <circle cx="2380" cy="1040" r="16" stroke="#FFFFFF" stroke-opacity="0.4"/>
+    <circle cx="1900" cy="230" r="12" stroke="#D31145" stroke-opacity="0.35"/>
+  </g>
+</svg>

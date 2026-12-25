@@ -15,6 +15,7 @@ export interface HomeModule {
   name: string;
   source?: string | null;
   note?: string | null;
+  keyFeatures?: string[];
   orderNo?: number | null;
   archived?: boolean | number;
 }

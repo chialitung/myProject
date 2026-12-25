@@ -5,8 +5,14 @@ import {
   parseTableQuery,
   serializeTableQuery,
 } from '../table/filterCodec';
-import { buildKanbanMovePlan, buildKanbanColumns } from '../kanban/kanbanLogic';
-import { addDays, localToday } from '../records/format';
+import {
+  buildKanbanMovePlan,
+  buildKanbanColumns,
+  defaultKanbanDateRange,
+  itemMatchesColumn,
+  queryForColumn,
+} from '../kanban/kanbanLogic';
+import { addDays, isRecordDone, localToday, statusesForKind } from '../records/format';
 import {
   barGeometry,
   computeVisibleRows,
@@ -17,7 +23,7 @@ import {
 import { computeNeighborSet, filterEdgesByTypes } from '../graph/graphLogic';
 import { moveColumnKey, normalizeColumnConfig, replaceRowByKey } from '../table/columnConfig';
 import type { GanttRowData } from '../../api/modules';
-import type { ModuleNode } from '../../api/types';
+import type { ModuleNode, RecordStatus } from '../../api/types';
 
 describe('filterCodec', () => {
   it('round-trips canonical filter state', () => {
@@ -41,22 +47,105 @@ describe('kanbanLogic', () => {
     { id: 2, name: 'M2', order_no: 2, stages: [{ id: 21, module_id: 2, stage_key: 'st', name: '测试', status: 'not_started', progress: 0, order_no: 1 }] },
   ];
 
-  it('builds stage columns excluding archived modules and maps stage move with module_id', () => {
-    const cols = buildKanbanColumns('stage', ['task'], modules);
-    expect(cols.map((c) => c.key)).toEqual(['11', '21']);
-    const plan = buildKanbanMovePlan('stage', '21', { id: 1, kind: 'task', title: 'a', status: 'todo', stage_id: 11, module_id: 1, revision: 1 }, modules);
-    expect(plan).toMatchObject({ ok: true, changes: { stage_id: 21, module_id: 2 } });
+  it('defaults to the 21-day range from previous Monday to next Sunday starting on Monday', () => {
+    expect(defaultKanbanDateRange('2026-12-25')).toEqual({ date_from: '2026-12-14', date_to: '2027-01-03' });
+    expect(defaultKanbanDateRange('2026-12-21')).toEqual({ date_from: '2026-12-14', date_to: '2027-01-03' });
+    expect(defaultKanbanDateRange('2026-12-27')).toEqual({ date_from: '2026-12-14', date_to: '2027-01-03' });
+    const crossYear = defaultKanbanDateRange('2027-01-04');
+    expect(crossYear).toEqual({ date_from: '2026-12-28', date_to: '2027-01-17' });
+    const spanDays = (Date.parse(`${crossYear.date_to}T00:00:00Z`) - Date.parse(`${crossYear.date_from}T00:00:00Z`)) / 86_400_000 + 1;
+    expect(spanDays).toBe(21);
   });
 
-  it('asks for stage pick on cross-module stage mismatch and validates status by kind', () => {
+  it('builds only status or module columns and queries and matches module columns', () => {
+    const withArchived: ModuleNode[] = [
+      ...modules,
+      { id: 3, name: 'M3', order_no: 3, archived: true, stages: [] },
+    ];
+    expect(buildKanbanColumns('module', ['task'], withArchived)).toEqual([
+      { key: '1', label: 'M1', sublabel: '模块' },
+      { key: '2', label: 'M2', sublabel: '模块' },
+    ]);
+    expect(queryForColumn('module', '2')).toEqual({ module_id: 2 });
+    const item = { id: 1, kind: 'task' as const, title: 'a', status: 'todo' as const, stage_id: 11, module_id: 1, revision: 1 };
+    expect(itemMatchesColumn('module', '1', item)).toBe(true);
+    expect(itemMatchesColumn('module', '2', item)).toBe(false);
+    expect(buildKanbanMovePlan('module', '1', item, modules)).toMatchObject({ ok: false, reason: '已在目标模块' });
+    expect(buildKanbanMovePlan('module', '3', item, modules)).toMatchObject({ ok: false });
+  });
+
+  it('asks for stage pick on cross-module stage mismatch and builds normalized status moves', () => {
     const item = { id: 1, kind: 'task' as const, title: 'a', status: 'todo' as const, stage_id: 11, module_id: 1, revision: 1 };
     const cross = buildKanbanMovePlan('module', '2', item, modules);
     expect(cross.ok).toBe(false);
     if (!cross.ok) expect(cross.needsStagePick?.moduleId).toBe(2);
-    const badStatus = buildKanbanMovePlan('status', 'resolved', item, modules);
-    expect(badStatus.ok).toBe(false);
-    const donePlan = buildKanbanMovePlan('status', 'done', item, modules);
-    expect(donePlan).toMatchObject({ ok: true, targetStatus: 'done' });
+    expect(buildKanbanMovePlan('status', 'resolved', item, modules).ok).toBe(false);
+    expect(buildKanbanMovePlan('status', 'done', item, modules)).toMatchObject({ ok: true, changes: { status: 'done' }, targetStatus: 'done' });
+  });
+
+  it('keeps current stage inside target module without stage pick', () => {
+    const item = { id: 2, kind: 'task' as const, title: 'b', status: 'todo' as const, stage_id: 11, module_id: 1, revision: 1 };
+    const dualStageModules: ModuleNode[] = [
+      modules[0],
+      { id: 2, name: 'M2', order_no: 2, stages: [{ id: 11, module_id: 1, stage_key: 'uat', name: '共享', status: 'in_progress', progress: 10, order_no: 1 }] },
+    ];
+    const plan = buildKanbanMovePlan('module', '2', { ...item, stage_id: 11 }, dualStageModules);
+    expect(plan).toEqual({ ok: true, changes: { module_id: 2 } });
+  });
+
+  it('always builds exactly the three normalized status columns', () => {
+    for (const kinds of [['task'] as const, ['risk'] as const, ['task', 'risk', 'agenda'] as const]) {
+      expect(buildKanbanColumns('status', [...kinds], modules)).toEqual([
+        { key: 'todo', label: '待办' },
+        { key: 'doing', label: '进行中' },
+        { key: 'done', label: '已完成' },
+      ]);
+    }
+  });
+
+  it('queries status unions per selected kinds so task-only never queries open or resolved', () => {
+    expect(queryForColumn('status', 'todo', ['task'])).toEqual({ status: 'todo' });
+    expect(queryForColumn('status', 'done', ['task'])).toEqual({ status: 'done' });
+    expect(queryForColumn('status', 'todo', ['risk'])).toEqual({ status: 'open' });
+    expect(queryForColumn('status', 'done', ['risk'])).toEqual({ status: 'resolved,ignored' });
+    expect(queryForColumn('status', 'todo', ['task', 'risk', 'agenda'])).toEqual({ status: 'todo,open' });
+    expect(queryForColumn('status', 'doing', ['task', 'risk', 'agenda'])).toEqual({ status: 'doing' });
+    expect(queryForColumn('status', 'done', ['task', 'risk', 'agenda'])).toEqual({ status: 'done,resolved,ignored' });
+  });
+
+  it('normalizes itemMatchesColumn by kind and completion status', () => {
+    const row = (kind: 'task' | 'risk' | 'agenda', status: RecordStatus) => ({ id: 1, kind, title: 'x', status, revision: 1 });
+    expect(itemMatchesColumn('status', 'todo', row('risk', 'open'))).toBe(true);
+    expect(itemMatchesColumn('status', 'todo', row('agenda', 'open'))).toBe(true);
+    expect(itemMatchesColumn('status', 'todo', row('task', 'todo'))).toBe(true);
+    expect(itemMatchesColumn('status', 'doing', row('risk', 'doing'))).toBe(true);
+    expect(itemMatchesColumn('status', 'doing', row('agenda', 'doing'))).toBe(true);
+    expect(itemMatchesColumn('status', 'done', row('risk', 'resolved'))).toBe(true);
+    expect(itemMatchesColumn('status', 'done', row('risk', 'ignored'))).toBe(true);
+    expect(itemMatchesColumn('status', 'done', row('risk', 'open'))).toBe(false);
+    expect(statusesForKind('risk')).toEqual(['open', 'doing', 'resolved', 'ignored']);
+    expect(statusesForKind('agenda')).toEqual(['open', 'doing', 'done']);
+    expect(isRecordDone('risk', 'resolved')).toBe(true);
+    expect(isRecordDone('risk', 'ignored')).toBe(true);
+    expect(isRecordDone('risk', 'doing')).toBe(false);
+  });
+
+  it('maps todo/doing by kind, leaves risk done choice to dialog, and ignores same-column drops', () => {
+    const row = (kind: 'task' | 'risk' | 'agenda', status: RecordStatus) => ({ id: 1, kind, title: 'x', status, revision: 1 });
+    expect(buildKanbanMovePlan('status', 'doing', row('risk', 'open'), modules)).toMatchObject({ ok: true, changes: { status: 'doing' } });
+    expect(buildKanbanMovePlan('status', 'todo', row('risk', 'doing'), modules)).toMatchObject({ ok: true, changes: { status: 'open' } });
+    expect(buildKanbanMovePlan('status', 'todo', row('agenda', 'doing'), modules)).toMatchObject({ ok: true, changes: { status: 'open' } });
+    expect(buildKanbanMovePlan('status', 'todo', row('task', 'doing'), modules)).toMatchObject({ ok: true, changes: { status: 'todo' } });
+
+    const riskDone = buildKanbanMovePlan('status', 'done', row('risk', 'doing'), modules);
+    expect(riskDone).toMatchObject({ ok: true, changes: {}, targetStatus: 'done' });
+    if (riskDone.ok) expect('status' in riskDone.changes).toBe(false);
+    expect(buildKanbanMovePlan('status', 'done', row('agenda', 'open'), modules)).toMatchObject({ ok: true, changes: { status: 'done' } });
+
+    for (const [kind, status] of [['task', 'todo'], ['risk', 'open'], ['agenda', 'open']] as const) {
+      expect(buildKanbanMovePlan('status', 'todo', row(kind, status), modules)).toMatchObject({ ok: false, reason: expect.stringMatching(/^已在/) });
+    }
+    expect(buildKanbanMovePlan('status', 'done', row('risk', 'resolved'), modules)).toMatchObject({ ok: false, reason: expect.stringMatching(/^已在/) });
   });
 });
 

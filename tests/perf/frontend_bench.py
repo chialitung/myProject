@@ -189,65 +189,9 @@ def run_pf1(browser, base: str, samples: int, warmup: int) -> list[float]:
     return out
 
 
-def run_pf2(browser, base: str, samples: int, warmup: int) -> list[float]:
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
-    page = ctx.new_page()
-    out: list[float] = []
-    try:
-        page.goto(f"{base}/table?kind=task&sort=order_no&order=asc")
-        page.locator(".vt-row").first.wait_for(timeout=15000)
-        rows = page.locator(".vt-row")
-        first_key = rows.nth(0).get_attribute("data-row-key")
-        second_key = rows.nth(1).get_attribute("data-row-key")
-        for i in range(samples + warmup):
-            target_key = first_key if i % 2 == 0 else second_key
-            row = page.locator(f'[data-row-key="{target_key}"]')
-            title = row.get_by_test_id("cell-title").inner_text()
-            page.evaluate(
-                """(title) => {
-                    window.__pf2Result = null;
-                    let t0 = 0;
-                    const findOpen = () => {
-                        const drawers = Array.from(document.querySelectorAll('.record-drawer'));
-                        for (const d of drawers) {
-                            const t = d.querySelector('.drawer-title');
-                            const btn = d.querySelector('button[aria-label="关闭抽屉"]');
-                            if (t && t.textContent.trim() === title && btn && !btn.disabled) return true;
-                        }
-                        return false;
-                    };
-                    const onDown = () => { t0 = performance.now(); };
-                    document.addEventListener('mousedown', onDown, { once: true, capture: true });
-                    const obs = new MutationObserver(() => {
-                        if (t0 && findOpen()) {
-                            obs.disconnect();
-                            window.__pf2Result = performance.now() - t0;
-                        }
-                    });
-                    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
-                    setTimeout(() => obs.disconnect(), 5000);
-                }""",
-                title,
-            )
-            row.get_by_test_id("cell-title").click()
-            page.wait_for_function("() => window.__pf2Result !== null", timeout=8000)
-            dur = float(page.evaluate("() => window.__pf2Result"))
-            if i >= warmup:
-                out.append(dur)
-            page.keyboard.press("Escape")
-            page.locator(".record-drawer").wait_for(state="detached", timeout=5000)
-            page.wait_for_timeout(40)
-    finally:
-        ctx.close()
-    return out
-
-
 VIEW_TAB_PATHS = [
     ("/board", "board", 1),
-    ("/table", "table", 2),
-    ("/gantt", "gantt", 3),
-    ("/graph", "graph", 4),
-    ("/dashboard", "dashboard", 5),
+    ("/gantt", "gantt", 2),
 ]
 
 
@@ -319,78 +263,10 @@ def run_pf3(browser, base: str, samples: int, warmup: int) -> tuple[list[float],
         ctx.close()
 
 
-def run_pf4(browser, base: str, samples: int, warmup: int) -> dict:
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
-    page = ctx.new_page()
-    fps_list: list[float] = []
-    lt_list: list[int] = []
-    try:
-        page.goto(f"{base}/table?kind=task&sort=order_no&order=asc")
-        page.locator(".vt-row").first.wait_for(timeout=15000)
-        page.get_by_test_id("table-load-all").click()
-        page.wait_for_function(
-            "() => { const t = document.querySelector('.loaded-text'); const m = t && t.textContent.match(/\\d+/); return m && parseInt(m[0], 10) >= 1500; }",
-            timeout=30000,
-        )
-        for i in range(samples + warmup):
-            res = page.evaluate(
-                """() => new Promise(resolve => {
-                    const sc = document.querySelector('[data-testid="table-scroll"]');
-                    sc.scrollTop = 0;
-                    const durations = [];
-                    let obs = null;
-                    try {
-                        obs = new PerformanceObserver(list => {
-                            for (const e of list.getEntries()) durations.push(e.duration);
-                        });
-                        obs.observe({ type: 'longtask', buffered: false });
-                    } catch (e) {}
-                    let frames = 0;
-                    const t0 = performance.now();
-                    let dir = 1;
-                    const tick = (now) => {
-                        frames += 1;
-                        if (now - t0 < 2000) {
-                            sc.scrollTop += 24 * dir;
-                            if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) dir = -1;
-                            if (sc.scrollTop <= 1) dir = 1;
-                            requestAnimationFrame(tick);
-                        } else {
-                            if (obs) obs.disconnect();
-                            const elapsed = (now - t0) / 1000;
-                            const longCount = durations.filter(d => d > 50).length;
-                            resolve({ fps: frames / elapsed, longTasks: longCount, maxLt: Math.max(0, ...durations) });
-                        }
-                    };
-                    requestAnimationFrame(tick);
-                })"""
-            )
-            if i >= warmup:
-                fps_list.append(float(res["fps"]))
-                lt_list.append(int(res["longTasks"]))
-        fps_p50 = round(statistics.median(fps_list), 2)
-        lt_p95 = sorted(lt_list)[min(len(lt_list) - 1, math.ceil(0.95 * len(lt_list)) - 1)] if lt_list else 0
-        passed = fps_p50 >= 50 and lt_p95 <= 1
-        return {
-            "p50": fps_p50,
-            "p95": lt_p95,
-            "unit": "p50=FPS, p95=LongTasks(>50ms count)",
-            "min_fps": round(min(fps_list), 2),
-            "mean_long_tasks": round(statistics.mean(lt_list), 3),
-            "max_long_tasks": max(lt_list) if lt_list else 0,
-            "n": len(fps_list),
-            "budget": {"fps_min": 50, "long_task_p95_max": 1},
-            "passed": passed,
-        }
-    finally:
-        ctx.close()
-
-
-def run_pf5(browser, base: str, samples: int, warmup: int) -> tuple[list[float], list[float]]:
+def run_pf5(browser, base: str, samples: int, warmup: int) -> list[float]:
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
     page = ctx.new_page()
     local_out: list[float] = []
-    server_out: list[float] = []
     try:
         page.goto(f"{base}/board?group=status")
         page.locator(".kanban-card").first.wait_for(timeout=15000)
@@ -430,136 +306,7 @@ def run_pf5(browser, base: str, samples: int, warmup: int) -> tuple[list[float],
             if i >= warmup:
                 local_out.append(dur)
 
-        page.goto(f"{base}/table?kind=task&sort=order_no&order=asc")
-        page.locator(".vt-row").first.wait_for(timeout=15000)
-        qinput = page.get_by_test_id("table-filter-q")
-        for i in range(samples + warmup):
-            term = f"工作项{100 + (i % 30):04d}"
-            page.evaluate(
-                """(term) => {
-                    window.__pf5bResult = null;
-                    const t0 = performance.now();
-                    const poll = () => {
-                        const entries = performance.getEntriesByType('resource').filter(e => e.name.includes('/api/v2/records?') && e.name.includes(encodeURIComponent(term)));
-                        if (entries.length) {
-                            const last = entries[entries.length - 1];
-                            if (last.responseEnd > t0) {
-                                requestAnimationFrame(() => {
-                                    const v = document.querySelector('[data-testid="table-view"]');
-                                    if (v && v.dataset.loading === 'false') window.__pf5bResult = performance.now() - last.startTime;
-                                    else requestAnimationFrame(poll);
-                                });
-                                return;
-                            }
-                        }
-                        if (performance.now() - t0 < 8000) requestAnimationFrame(poll);
-                    };
-                    requestAnimationFrame(poll);
-                }""",
-                term,
-            )
-            qinput.fill(term)
-            page.wait_for_function("() => window.__pf5bResult !== null", timeout=10000)
-            dur = float(page.evaluate("() => window.__pf5bResult"))
-            if i >= warmup:
-                server_out.append(dur)
-        return local_out, server_out
-    finally:
-        ctx.close()
-
-
-def run_pf6(browser, base: str, samples: int, warmup: int) -> tuple[list[float], list[float]]:
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
-    page = ctx.new_page()
-    opt_out: list[float] = []
-    rb_out: list[float] = []
-    try:
-        page.goto(f"{base}/table?kind=task&sort=order_no&order=asc")
-        first_row = page.locator(".vt-row").first
-        first_row.wait_for(timeout=15000)
-        row_key = first_row.get_attribute("data-row-key")
-        tid = row_key.split(":")[1]
-        row_sel = f'[data-row-key="{row_key}"]'
-        for i in range(samples + warmup):
-            owner_val = f"乐观测员{i % 17}"
-            page.evaluate(
-                """(args) => {
-                    window.__pf6OptResult = null;
-                    const input = document.querySelector('.cell-editor');
-                    const root = document.querySelector(args.sel);
-                    let t0 = 0;
-                    document.addEventListener('keydown', function onKey(e) {
-                        if (e.key === 'Enter' && e.target && e.target.classList.contains('cell-editor')) {
-                            t0 = performance.now();
-                        }
-                    }, { once: false, capture: true });
-                    const obs = new MutationObserver(() => {
-                        if (t0 && root.textContent.includes(args.val)) {
-                            obs.disconnect();
-                            window.__pf6OptResult = performance.now() - t0;
-                        }
-                    });
-                    obs.observe(root, { childList: true, subtree: true, characterData: true });
-                    setTimeout(() => obs.disconnect(), 4000);
-                }""",
-                {"sel": row_sel, "val": owner_val},
-            )
-            row = page.locator(row_sel)
-            row.get_by_test_id("edit-cell-owner").click()
-            editor = page.locator(".cell-editor").first
-            editor.fill(owner_val)
-            editor.press("Enter")
-            page.wait_for_function("() => window.__pf6OptResult !== null", timeout=6000)
-            dur = float(page.evaluate("() => window.__pf6OptResult"))
-            if i >= warmup:
-                opt_out.append(dur)
-            # Wait PATCH complete so next edit starts from saved state
-            page.wait_for_timeout(80)
-
-        # Rollback test with invalid empty owner -> real 422
-        for i in range(max(5, min(samples, 10)) + (1 if warmup else 0)):
-            cur_owner = f"回滚基线{i}"
-            row = page.locator(row_sel)
-            row.get_by_test_id("edit-cell-owner").click()
-            editor = page.locator(".cell-editor").first
-            editor.fill(cur_owner)
-            editor.press("Enter")
-            page.wait_for_function(
-                "(val) => { const r = document.querySelector('.vt-row[data-row-id]'); return true; }",
-                arg=cur_owner,
-            )
-            page.wait_for_timeout(120)
-            page.evaluate(
-                """(args) => {
-                    window.__pf6RbResult = null;
-                    const t0 = performance.now();
-                    const poll = () => {
-                        const entries = performance.getEntriesByType('resource').filter(e => e.name.includes('/api/v2/records/task/' + args.id) && e.responseEnd > t0);
-                        const root = document.querySelector(args.sel);
-                        const hasErr = root && root.querySelector('.cell-error-overlay');
-                        const restored = root && root.textContent.includes(args.prevOwner) && !root.textContent.includes('');
-                        if (entries.length && hasErr) {
-                            const last = entries[entries.length - 1];
-                            const cellText = root.querySelector('[data-testid="cell-title"]');
-                            window.__pf6RbResult = Math.max(0, performance.now() - last.responseEnd);
-                            return;
-                        }
-                        if (performance.now() - t0 < 8000) requestAnimationFrame(poll);
-                    };
-                    requestAnimationFrame(poll);
-                }""",
-                {"id": tid, "sel": row_sel, "prevOwner": cur_owner},
-            )
-            row.get_by_test_id("edit-cell-owner").click()
-            editor2 = page.locator(".cell-editor").first
-            editor2.fill("")
-            editor2.press("Enter")
-            page.wait_for_function("() => window.__pf6RbResult !== null", timeout=8000)
-            rb_dur = float(page.evaluate("() => window.__pf6RbResult"))
-            if i >= 1 and i - 1 < samples:
-                rb_out.append(rb_dur)
-            page.wait_for_timeout(60)
-        return opt_out, rb_out
+        return local_out
     finally:
         ctx.close()
 
@@ -586,8 +333,7 @@ def run_pf7(browser, base: str, samples: int, warmup: int) -> list[float]:
                     window.__pf7Result = null;
                     const tStartWait = performance.now();
                     const obs = new MutationObserver(() => {
-                        const flag = document.querySelector('[data-testid="drawer-saved-flag"]');
-                        if (flag && window.__lastPatchStart > 0) {
+                        if (!document.querySelector('.record-drawer') && window.__lastPatchStart > 0) {
                             obs.disconnect();
                             window.__pf7Result = performance.now() - window.__lastPatchStart;
                         }
@@ -598,46 +344,17 @@ def run_pf7(browser, base: str, samples: int, warmup: int) -> list[float]:
             )
             drawer.get_by_test_id("form-title").locator("input").fill(new_title)
             drawer.get_by_test_id("form-save-btn").click()
-            # Form switches back to view on saved; click edit again for next round after measuring
+            # Drawer closes on save; reopen it for the next round after measuring
             page.wait_for_function("() => window.__pf7Result !== null", timeout=10000)
             dur = float(page.evaluate("() => window.__pf7Result"))
             if i >= warmup:
                 out.append(dur)
-            drawer.get_by_test_id("drawer-saved-flag").wait_for(timeout=5000)
-            # Reopen edit for next iteration
+            page.locator("#app .queue-open").first.click()
+            drawer = page.locator(".record-drawer").last
+            drawer.get_by_test_id("drawer-edit-btn").wait_for()
             drawer.get_by_test_id("drawer-edit-btn").click()
             drawer.get_by_test_id("record-form").wait_for()
         return out
-    finally:
-        ctx.close()
-
-
-def run_pf8(browser, base: str, samples: int, warmup: int, graph_limit: int = 500) -> tuple[list[float], dict]:
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
-    page = ctx.new_page()
-    out: list[float] = []
-    extra: dict = {}
-    try:
-        page.goto(f"{base}/graph?graph_limit={graph_limit}")
-        page.get_by_test_id("graph-view").wait_for(timeout=20000)
-        page.wait_for_function("() => document.querySelector('[data-testid=\"graph-view\"]').dataset.layoutReady === 'true'", timeout=20000)
-        page.wait_for_function("() => (window.__graphRenderCounter || 0) >= 1", timeout=10000)
-        initial_ms = float(page.evaluate("() => window.__lastGraphRenderMs"))
-        extra["cold_initial_load_ms"] = round(initial_ms, 2)
-        for i in range(samples + warmup):
-            prev = int(page.evaluate("() => window.__graphRenderCounter || 0"))
-            page.get_by_test_id("graph-reload-subgraph").click()
-            page.wait_for_function(f"() => (window.__graphRenderCounter || 0) > {prev}", timeout=20000)
-            ms = float(page.evaluate("() => window.__lastGraphRenderMs"))
-            node_count = int(page.get_by_test_id("graph-view").get_attribute("data-node-count"))
-            svg_nodes = page.locator(".graph-node").count()
-            if i >= warmup:
-                out.append(ms)
-            extra["node_count"] = node_count
-            extra["dom_svg_node_count"] = svg_nodes
-            extra["renderer"] = "canvas" if svg_nodes == 0 else "svg"
-        extra["dom_svg_le_400"] = extra.get("dom_svg_node_count", 99999) <= 400
-        return out, extra
     finally:
         ctx.close()
 
@@ -673,7 +390,7 @@ def run_pf9(browser, base: str) -> dict:
     page = ctx.new_page()
     offenders: list[str] = []
     try:
-        for path in ("/", "/board", "/table", "/gantt"):
+        for path in ("/", "/board", "/gantt"):
             page.goto(f"{base}{path}")
             page.wait_for_timeout(350)
             items = page.evaluate(
@@ -746,44 +463,18 @@ def run_group(db_kind: str, db_dir: Path, samples: int, warmup: int, keep_db: bo
                 group["metrics"]["P-F1"] = stats(pf1, {"p50_max": 600, "p95_max": 900})
                 print(f"[{db_kind}] P-F1", group["metrics"]["P-F1"], flush=True)
 
-                pf2 = run_pf2(browser, bs.base_url, samples, warmup)
-                group["metrics"]["P-F2"] = stats(pf2, {"p95_max": 150})
-                print(f"[{db_kind}] P-F2", group["metrics"]["P-F2"], flush=True)
-
                 pf3, pf3_break = run_pf3(browser, bs.base_url, samples, warmup)
                 group["metrics"]["P-F3"] = stats(pf3, {"p95_max": 250})
                 group["metrics"]["P-F3"]["per_view"] = pf3_break
                 print(f"[{db_kind}] P-F3", group["metrics"]["P-F3"], flush=True)
 
-                pf4 = run_pf4(browser, bs.base_url, samples, warmup)
-                group["metrics"]["P-F4"] = pf4
-                print(f"[{db_kind}] P-F4", group["metrics"]["P-F4"], flush=True)
-
-                pf5_local, pf5b = run_pf5(browser, bs.base_url, samples, warmup)
+                pf5_local = run_pf5(browser, bs.base_url, samples, warmup)
                 group["metrics"]["P-F5"] = stats(pf5_local, {"p95_max": 50})
-                group["metrics"]["P-F5b"] = stats(pf5b, {"p95_max": 120})
-                print(f"[{db_kind}] P-F5", group["metrics"]["P-F5"]["p95"], "P-F5b", group["metrics"]["P-F5b"]["p95"], flush=True)
-
-                pf6_opt, pf6_rb = run_pf6(browser, bs.base_url, samples, warmup)
-                group["metrics"]["P-F6"] = stats(pf6_opt, {"p95_max": 50})
-                group["metrics"]["P-F6"]["rollback"] = stats(pf6_rb, {"p95_max": 50})
-                group["metrics"]["P-F6"]["rollback_passed"] = group["metrics"]["P-F6"]["rollback"]["passed"]
-                group["metrics"]["P-F6"]["passed"] = group["metrics"]["P-F6"]["passed"] and group["metrics"]["P-F6"]["rollback_passed"]
-                print(f"[{db_kind}] P-F6 opt p95={group['metrics']['P-F6']['p95']} rb p95={group['metrics']['P-F6']['rollback']['p95']}", flush=True)
+                print(f"[{db_kind}] P-F5", group["metrics"]["P-F5"]["p95"], flush=True)
 
                 pf7 = run_pf7(browser, bs.base_url, samples, warmup)
                 group["metrics"]["P-F7"] = stats(pf7, {"p95_max": 80})
                 print(f"[{db_kind}] P-F7", group["metrics"]["P-F7"], flush=True)
-
-                pf8, pf8_extra = run_pf8(browser, bs.base_url, samples, warmup, graph_limit=500)
-                group["metrics"]["P-F8"] = stats(pf8, {"p95_max": 800})
-                group["metrics"]["P-F8"].update(pf8_extra)
-                group["metrics"]["P-F8"]["passed"] = group["metrics"]["P-F8"]["passed"] and pf8_extra.get("dom_svg_le_400", False)
-                print(f"[{db_kind}] P-F8 (500-node canvas subgraph)", group["metrics"]["P-F8"], flush=True)
-                pf8x, pf8x_extra = run_pf8(browser, bs.base_url, max(10, samples), 2, graph_limit=2000)
-                group["extended"]["P-F8_2000node_subgraph"] = stats(pf8x, {"p95_max": 800})
-                group["extended"]["P-F8_2000node_subgraph"].update(pf8x_extra)
-                print(f"[{db_kind}] P-F8 extended 2000-node P95={group['extended']['P-F8_2000node_subgraph'].get('p95')}", flush=True)
 
                 pf9 = run_pf9(browser, bs.base_url)
                 group["metrics"]["P-F9"] = pf9
@@ -802,7 +493,7 @@ def run_group(db_kind: str, db_dir: Path, samples: int, warmup: int, keep_db: bo
         if not keep_db:
             pass
 
-    pf_budget_keys = ["P-F1", "P-F2", "P-F3", "P-F4", "P-F5", "P-F5b", "P-F6", "P-F7", "P-F8", "P-F9"]
+    pf_budget_keys = ["P-F1", "P-F3", "P-F5", "P-F7", "P-F9"]
     group["all_passed"] = all(group["metrics"][k]["passed"] for k in pf_budget_keys)
     return group
 
@@ -837,10 +528,7 @@ def main() -> int:
         "samples_per_metric": args.samples,
         "warmup": args.warmup,
         "notes": {
-            "P-F8": "Measured per §12.5 default interactive subgraph scale (500 nodes, triggers Canvas since >400) from response data arrival to worker 120-tick convergence + canvas paint (rAF). An additional extended 2000-node backend-cap group is recorded under extended.P-F8_2000node_subgraph without failing the main gate.",
-            "P-F5b": "Server filter latency measured from /records? request startTime to rows re-render (excludes UI 180ms debounce).",
-            "P-F3": "Warm tab switch after visiting all five views once; end requires root visible, data-loading false, and graph layoutReady.",
-            "P-F6": "Optimistic measured from Enter keydown to new cell text in DOM; rollback measured from failed PATCH responseEnd to old value restored and inline error shown.",
+            "P-F3": "Warm tab switch after visiting remaining workspace views once; end requires root visible and data-loading false.",
         },
     }
 

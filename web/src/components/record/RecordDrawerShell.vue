@@ -16,6 +16,7 @@ import { UiBadge, UiButton, UiSkeleton, UiTag } from '../ui';
 import { parseEndpoint } from '../layout/drawerStackUtils';
 import DeletePreviewDialog from './DeletePreviewDialog.vue';
 import RecordForm from './RecordForm.vue';
+import MaterialSourcePanel from '../../features/ai/MaterialSourcePanel.vue';
 
 const props = defineProps<{
   endpoint: string;
@@ -36,6 +37,7 @@ const editing = ref(false);
 const formDirty = ref(false);
 const deleteOpen = ref(false);
 const justSaved = ref(false);
+const sourceBlockOpen = ref(false);
 let savedBadgeTimer: ReturnType<typeof setTimeout> | null = null;
 
 const state = reactive<{
@@ -91,6 +93,7 @@ watch(
     if (prev && formDirty.value) toast.info('未保存草稿已保留在本地');
     editing.value = false;
     formDirty.value = false;
+    sourceBlockOpen.value = false;
     const cached = getCachedRecord(next);
     state.item = cached?.item ?? null;
     state.wsRevision = cached?.workspaceRevision ?? 0;
@@ -183,6 +186,7 @@ function onFormSaved(updated: RecordDetail, wsRev: number) {
   justSaved.value = true;
   if (savedBadgeTimer) clearTimeout(savedBadgeTimer);
   savedBadgeTimer = setTimeout(() => { justSaved.value = false; }, 3000);
+  emit('close');
 }
 
 function focusPanel() {
@@ -341,6 +345,16 @@ defineExpose({ focusPanel, panelRef });
             >{{ link.label }}</UiButton>
           </div>
         </section>
+
+        <details
+          :key="endpoint"
+          class="drawer-section material-source-details"
+          data-testid="record-source-details"
+          @toggle="sourceBlockOpen = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary class="source-summary">材料来源</summary>
+          <MaterialSourcePanel v-if="sourceBlockOpen" :target-kind="item.kind" :target-id="item.id" />
+        </details>
       </template>
     </div>
 
@@ -380,7 +394,7 @@ defineExpose({ focusPanel, panelRef });
 .drawer-title-wrap { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .drawer-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
-.drawer-body { flex: 1; overflow-y: auto; padding: var(--space-5) var(--space-6); position: relative; }
+.drawer-body { background: var(--surface); flex: 1; overflow-y: auto; padding: var(--space-5) var(--space-6); position: relative; }
 .drawer-status-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); flex-wrap: wrap; }
 .drawer-ref { font-size: var(--fs-xs); color: var(--muted); }
 .drawer-rev { font-size: var(--fs-xs); color: var(--secondary); margin-left: auto; }
@@ -397,6 +411,8 @@ defineExpose({ focusPanel, panelRef });
 .related-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .rich-summary { padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); line-height: 1.6; font-size: var(--fs-md); }
 .empty-inline { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.source-summary { font-size: var(--fs-md); color: var(--ink); font-weight: 600; cursor: pointer; }
+.source-summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 @media (max-width: 767px) {
   .record-drawer { width: 100vw !important; left: 0; }
   .drawer-header { padding: var(--space-3) var(--space-4); }

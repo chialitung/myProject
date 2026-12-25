@@ -1,0 +1,574 @@
+{
+  "document": "docs/周五汇报及HR测评系统相关事宜沟通-transcript.txt",
+  "schema_version": "gold.v2",
+  "reviewer": "second-annotator",
+  "review_notes": "第二标注员独立复核（未参考模型输出）。v1显式31条/推断2条 -> v2显式53条/推断1条。主要变更：1) 拆分复合项：FRI-02、FRI-06、FRI-07、FRI-08、FRI-14、FRI-18、FRI-21、FRI-30、FRI-31拆为子项（带split_from；FRI-18拆为进度材料、IDP页面流程、Hogan流程、AI设想PPT四项任务；FRI-31拆为灰掉线下环节、画完整并标上模块范围、标与IDP连接关系三项图面修改任务），FRI-20拆为确认任务FRI-20-1与时间偏好FRI-20-2。2) 修kind/certainty：FRI-03 Hogan申请链接链路说明原误标agenda，改为requirement；FRI-15 AI呈现形式与summary重复是会上未答的开放决策点，risk改为agenda；FRI-21由agenda拆改为开学季资源补充task与测评链接学习资源requirement；FRI-25由task改为功能requirement；FRI-05简化版范围排除改negated，FRI-14-2保密不看标negated，FRI-22（讲话人原话“那够了”）、FRI-24（“大概想的是”）下调为suspected。3) 删错标：删除FRI-19（“18号上线”是已答事实，非开放agenda）；删除FRI-09（summary由Nancy接口直传属既有传输机制，非新需求）；删除推断项FRI-I02（AI呈现形式不确定已作为显式agenda FRI-15收录，不再重复列推断task）。4) 补明显漏标：FRI-32测评中心Hogan入口跳转、FRI-33中台收齐/查阅/开放页面、FRI-34原招标不含AI开发且开发方未定风险、FRI-35提需求给唐倩联络、FRI-36供应商打demo打磨、FRI-37梳理空缺学习资源、FRI-38/39 AI对话内部规则约束需求与人才标准嵌合难点风险、FRI-40 AI读报告提问能力、FRI-41晚点与艾米谈宣传、FRI-45保存三类推送报告数据。",
+  "items": [
+    {
+      "id": "FRI-01",
+      "kind": "agenda",
+      "title": "周五下午1:30与Stephanie汇报，原定上周的IDP填写流程顺延到本周一并汇报",
+      "evidence_quote": "就是这周五的下午1:30，我们和Stephanie有一个汇报的时间，那么上周是准备汇报的，上周准备汇报的是idp的这个填写流程，那这个仍然放在这周一并汇报",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 158,
+      "end": 235
+    },
+    {
+      "id": "FRI-02-1",
+      "kind": "requirement",
+      "title": "Hogan覆盖盘点和选拔任用两个场景，申请两类测评问卷",
+      "evidence_quote": "一个是盘点的场景，一个是选拔任用的场景，所以我们向后跟那边再去申请这个测评问卷的时候，他其实是两类问卷",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 488,
+      "end": 539,
+      "split_from": "FRI-02"
+    },
+    {
+      "id": "FRI-02-2",
+      "kind": "requirement",
+      "title": "设置两个不同白名单控制两类测评场景（前端呈现本质是一个工具）",
+      "evidence_quote": "那我们在这边就要去做两个不同的白名单来控制两个工具了，可以理解成是两个工具，其实是本质上前端看的，是一个工具",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 540,
+      "end": 594,
+      "split_from": "FRI-02"
+    },
+    {
+      "id": "FRI-32",
+      "kind": "requirement",
+      "title": "员工在测评中心看到Hogan工具入口，并由入口引导进入Hogan完成测评",
+      "evidence_quote": "员工就能够在我们的测评中心看到一个工具的入口，那这个工具入口将会引导他进入到后跟那边去完成测评",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 656,
+      "end": 703
+    },
+    {
+      "id": "FRI-03",
+      "kind": "requirement",
+      "title": "测评申请链路：我方找Empower申请，Empower找Hogan拿链接，我方再把链接给用户完成测评",
+      "evidence_quote": "我们找power，power找后跟，后跟给链接，那最终我们能拿到这个链接给到用户，用户就能够进入到后跟的页面上去完成这个测评了。",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 934,
+      "end": 998
+    },
+    {
+      "id": "FRI-45",
+      "kind": "requirement",
+      "title": "测评完成后接收并保存Hogan推送的标准报告、定制报告和摘要数据",
+      "evidence_quote": "他就会把所有的标准报告、定制报告、呃摘要的数据都会推送到我们这边来，我们这边先去做保存这个动作",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1183,
+      "end": 1230
+    },
+    {
+      "id": "FRI-04",
+      "kind": "requirement",
+      "title": "报告收到后不第一时间开放给用户，需先安排解读人和解读时间后再开放查看下载",
+      "evidence_quote": "我们拿到这些报告并不会第一时间把这些报告开放给用户，而是在交易这边，他会先去做过程中的一个业务动作，就是安排哪个人去做解读，什么时间去做解读，双方协商好了，有一个大概时间了，他才会去把这个报告开放给用户，那用户才能在前端他就会在前端看到报告，并且能够下载报告，是这样一个过程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1252,
+      "end": 1389
+    },
+    {
+      "id": "FRI-33",
+      "kind": "requirement",
+      "title": "中台页面支持查看报告是否收齐、查阅/下载报告以及开放给用户",
+      "evidence_quote": "去看到这个报告有没有收齐，可以查阅和下载报告，然后也可以把这个报告开放给用户",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1439,
+      "end": 1477
+    },
+    {
+      "id": "FRI-05",
+      "kind": "requirement",
+      "title": "本期Hogan为简化版流程，不含解读资质管理、解读分配和解读工具",
+      "evidence_quote": "这个测评流程其实是一个简化版的流程，他给咱们最初去做那个完整版的里边缺少了呃什么那个解读资质管理，解读的分配，然后那个解读的工具像这些东西在这里面都没有，所以这个是尽可能的去简化了我们的需求",
+      "origin": "explicit",
+      "certainty": "negated",
+      "start": 1509,
+      "end": 1604
+    },
+    {
+      "id": "FRI-06-1",
+      "kind": "task",
+      "title": "向IT提申请补做SHR报告数据下载页面（下载以前报告数据）",
+      "evidence_quote": "要做一个下载数据的页面",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1684,
+      "end": 1695,
+      "split_from": "FRI-06"
+    },
+    {
+      "id": "FRI-06-2",
+      "kind": "task",
+      "title": "补做SHR白名单后台管理页面，替代人工给IT导入白名单",
+      "evidence_quote": "第二个是我s hr的白名单，现在是靠我人靠我们人工的去运维，把白名单给到it，it导进去，那未来我想把这个页面给它做到后台上去做",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 1760,
+      "end": 1824,
+      "split_from": "FRI-06"
+    },
+    {
+      "id": "FRI-07-1",
+      "kind": "requirement",
+      "title": "若经理人仅做下载动作，可将现有页面权限同步开放给经理人",
+      "evidence_quote": "如果纯粹是一个下载的动作，那我们现有的这个页面开给他们，把权限同步的开给他们是完全没问题的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2079,
+      "end": 2124,
+      "split_from": "FRI-07"
+    },
+    {
+      "id": "FRI-07-2",
+      "kind": "task",
+      "title": "研究设计经理人需做点评或后续流程时的报告权限与流程方案",
+      "evidence_quote": "那如果有额外的，比如说他要要对这个东西做点评，或者说有后续的流程，那我们需要再研究一下，看看怎么设计这个流程了",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 2125,
+      "end": 2180,
+      "split_from": "FRI-07"
+    },
+    {
+      "id": "FRI-08-1",
+      "kind": "requirement",
+      "title": "提供经理人固定入口查看下属报告清单（下属谁做了哪些测评、如何点开报告）",
+      "evidence_quote": "第二步其实我是要有一个固定的入口给到经理人，让经理人知道他想看他下属的报告他要去哪看，就是他看到的应该是一个清单，员工的清单，然后知道哪些他下属的员工哪些人做了什么样的测评，然后这个测评的报告怎么点开",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2517,
+      "end": 2617,
+      "split_from": "FRI-08"
+    },
+    {
+      "id": "FRI-08-2",
+      "kind": "task",
+      "title": "将经理人报告查看入口与经理人自助/控制台做整合设计",
+      "evidence_quote": "经理资助那个东西还是要重新做一下整合设计的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 2723,
+      "end": 2744,
+      "split_from": "FRI-08"
+    },
+    {
+      "id": "FRI-10",
+      "kind": "risk",
+      "title": "对AI自主解读报告暂不敢打包票，因为具体怎么解读的方法尚不了解",
+      "evidence_quote": "嗯现在不敢打包票，因为解读到底怎么解读我还不太了解。",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 3191,
+      "end": 3217
+    },
+    {
+      "id": "FRI-11",
+      "kind": "risk",
+      "title": "现有报告摘要/解读内容太简陋，看不出关键信息",
+      "evidence_quote": "因为他现在写的东西太太简陋了吧，就是看不出任何东西",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3587,
+      "end": 3612
+    },
+    {
+      "id": "FRI-40",
+      "kind": "requirement",
+      "title": "AI能力支持读取测评报告并允许用户向AI提问互动",
+      "evidence_quote": "如果这边可以build的一个小AI的话，那AI可以读，然后你也可以问AI很多问题",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3613,
+      "end": 3653
+    },
+    {
+      "id": "FRI-12",
+      "kind": "task",
+      "title": "给IT提具体需求时加入AI解读功能，让AI直接出一份解读简报",
+      "evidence_quote": "我把AI的这个解读的功能放进去，让他直接出一份解读的简报出来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 3774,
+      "end": 3804
+    },
+    {
+      "id": "FRI-14-1",
+      "kind": "requirement",
+      "title": "性格驱动和风险因子维度对员工开放可见",
+      "evidence_quote": "如果是纯性格驱动，还有风险因因子的这些，其实啊Nancy那边的话都是员工也可以看的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4107,
+      "end": 4148,
+      "split_from": "FRI-14"
+    },
+    {
+      "id": "FRI-14-2",
+      "kind": "requirement",
+      "title": "选拔任用场景的任用建议维度对员工保密、不开放",
+      "evidence_quote": "任用的建议，就是围绕岗啊什么，那个是specific for这个选拔任用场景的，所以这个是员工不看的。",
+      "origin": "explicit",
+      "certainty": "negated",
+      "start": 4155,
+      "end": 4206,
+      "split_from": "FRI-14"
+    },
+    {
+      "id": "FRI-13",
+      "kind": "requirement",
+      "title": "员工端报告页计划放三大块内容，左右结构（左子项评分视图、右大维度summary文案）",
+      "evidence_quote": "三部分其实在右边也是分成左右结构了，左边是视图，右边是文字，视图是它里边的子项的评分，文字是基于它这几个子维度的评分，然后再汇总成一个大维度，给它一段summary的语言文案出来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4253,
+      "end": 4342
+    },
+    {
+      "id": "FRI-15",
+      "kind": "agenda",
+      "title": "待定：AI解读在报告页的呈现形式（文字型或其他形式）以及是否与既有summary文案重复",
+      "evidence_quote": "我们AI让他出的东西是文字型的东西，还是想变成一个其他的更有表现形式的东西？如果是文字型的东西，是刚跟刚才我们说的东西是不是会有重复？那还要不要用AI在这个地方再去做一遍？",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 4463,
+      "end": 4549
+    },
+    {
+      "id": "FRI-39",
+      "kind": "risk",
+      "title": "AI对话内容与AIA人才标准嵌合并约束聊天范围是最难的部分",
+      "evidence_quote": "我们怎么样让AI的标准来约束他要聊的内容，这是最难的部分",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 4963,
+      "end": 4991
+    },
+    {
+      "id": "FRI-38",
+      "kind": "requirement",
+      "title": "AI对话须受底层规则约束，优先调用内部智库资源而非随意外部调用",
+      "evidence_quote": "不能天马行空的到处去调用它resource，它要调用的resource就是我们内部的一些智库，就是背后还是要将建一套规则的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5171,
+      "end": 5232
+    },
+    {
+      "id": "FRI-37",
+      "kind": "task",
+      "title": "梳理盘点空缺学习资源，明确哪些后续能给、哪些现在已有",
+      "evidence_quote": "然后把我们空缺的资源先排一排，哪些东西后续能给到，哪些东西现在已经有",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5702,
+      "end": 5736
+    },
+    {
+      "id": "FRI-34",
+      "kind": "risk",
+      "title": "原招标范围不含AI开发，具体由谁开发尚未确定（暂定hyper，也可能换其他人）",
+      "evidence_quote": "当时说是不含的，不含的具体谁来做也不知道，那现在只是说呃我们暂定哈就是先说是hyper这个人，那也可能是其他的人",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5885,
+      "end": 5941
+    },
+    {
+      "id": "FRI-35",
+      "kind": "task",
+      "title": "把AI需求先提给唐倩，请她帮忙联络AI开发方",
+      "evidence_quote": "先提给唐倩吧，我先提给唐倩，让她帮我们联络一下",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 5974,
+      "end": 5997
+    },
+    {
+      "id": "FRI-36",
+      "kind": "task",
+      "title": "请未来AI开发供应商先打一个demo，再基于demo打磨调优",
+      "evidence_quote": "到时候请我们未来能帮我们开发这个的供应商，先给我们打个demo出来，我们基于demo再去打磨这个东西",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6074,
+      "end": 6124
+    },
+    {
+      "id": "FRI-16",
+      "kind": "task",
+      "title": "周三与凯文梳理迷你校准内容并列出存在问题，先与IT做一轮沟通",
+      "evidence_quote": "我们先等到周三，我和凯文我们两个先把这个呃内容再去梳理一遍，把它存在的问题列出来，和it做一轮沟通",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6468,
+      "end": 6517
+    },
+    {
+      "id": "FRI-17",
+      "kind": "task",
+      "title": "迷你校准关键页面先截图做成PPT提前预审并指出问题（不等IT修复完再演示）",
+      "evidence_quote": "我们把它现有的那个页面里边的关键页面先截图做成一个PPT给到你看一下，先可以可以，好的，嗯有问题的我们就在页面上先指出来，然后回头我们这个东西还要跟it再沟通",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6669,
+      "end": 6748
+    },
+    {
+      "id": "FRI-18-2",
+      "kind": "task",
+      "title": "准备周五IDP填写流程及填写页面汇报",
+      "evidence_quote": "idp的填写看流程，然后看我们填写的页面",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6796,
+      "end": 6816,
+      "split_from": "FRI-18"
+    },
+    {
+      "id": "FRI-18-3",
+      "kind": "task",
+      "title": "准备周五Hogan流程汇报",
+      "evidence_quote": "第二组是看后跟的流程",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6823,
+      "end": 6833,
+      "split_from": "FRI-18"
+    },
+    {
+      "id": "FRI-18-4",
+      "kind": "task",
+      "title": "制作一页AI设想PPT表达构思框架（不看真正设计页面）",
+      "evidence_quote": "那页面这一块我们先把我们的这个AI设想我做一页PPT先表达出来，然后先不看真正设计的页面了，就是先把我们的构思那个框架先整出来好吧",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6834,
+      "end": 6899,
+      "split_from": "FRI-18"
+    },
+    {
+      "id": "FRI-18-1",
+      "kind": "task",
+      "title": "准备项目进度汇报材料，周二周三先拿出来看",
+      "evidence_quote": "进度的东西大概周二周三拿出来给您看一下",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 6951,
+      "end": 6970,
+      "split_from": "FRI-18"
+    },
+    {
+      "id": "FRI-20-1",
+      "kind": "task",
+      "title": "确认PDD里development plan的填写情况/位置",
+      "evidence_quote": "那你们confirm一下",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7516,
+      "end": 7528,
+      "split_from": "FRI-20"
+    },
+    {
+      "id": "FRI-20-2",
+      "kind": "requirement",
+      "title": "SHL测评推动节奏期望配合development plan周期，若放在明年2-3月更好",
+      "evidence_quote": "如果是明年两三月份就更好一点",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 7563,
+      "end": 7577,
+      "split_from": "FRI-20"
+    },
+    {
+      "id": "FRI-21-1",
+      "kind": "task",
+      "title": "明年3月开学季补充线上、AI、专业课及领导力学院资源",
+      "evidence_quote": "明年3月份我们做那个开学季，我会补很多的线上资源嘛，包括AI的，包括什么各个这个专业课的，还有领导力学院的",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7631,
+      "end": 7684,
+      "split_from": "FRI-21"
+    },
+    {
+      "id": "FRI-21-2",
+      "kind": "requirement",
+      "title": "测评完成后需链接TD后续配置的学习资源（测评后要link with something）",
+      "evidence_quote": "我们不能只是让人家去测评，测评完之后some要link with something。那这个something就是TD后面配置的资源",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 7687,
+      "end": 7753,
+      "split_from": "FRI-21"
+    },
+    {
+      "id": "FRI-22",
+      "kind": "risk",
+      "title": "SHL剩余375个账号扣除关键岗位必做人群后，可分给IC的余量存在不确定性",
+      "evidence_quote": "现在还剩下总共还剩下375个，\n\n[21:15] 讲话人2：那够了，你想375我们一共也4500，其实10%就可以cover了，除非我们这375当中有一些你得扣掉哪些是必做的",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 8008,
+      "end": 8095
+    },
+    {
+      "id": "FRI-23",
+      "kind": "task",
+      "title": "盘点核算扣除关键岗位必做后的可用SHL账号数，测算能否留约100个给IC",
+      "evidence_quote": "你就算一算你cover完之后还剩下多少账号，比如说如果你可以留个100个账号给到IC的话，那我那些IC就可以去联合着这个TD的东西做一些活动了。\n\n[21:44] 讲话人3：Ok好的，那我盘一下能拿出多少个",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8213,
+      "end": 8316
+    },
+    {
+      "id": "FRI-24",
+      "kind": "task",
+      "title": "初步设想与艾米联合做SHL后续宣传抽奖活动（专家解读/课程名额），前提员工先完成测评",
+      "evidence_quote": "你这边就跟艾米一起去做那个就是后面的一些宣传，我现在我现在大概想的是啊就是我明年会让他去做一个类似像这种抽就是上次让你们抽那个宾馆的东西，就里面呢会跟他说，你可能有一些是抽中的是找专家来给你解读，有可能是你有可能会找一些s hl的专家或后跟的专家嗯。然后这个弄完之后呢，还有一些就是给你去一些这个课程的名额whatever，但是你的前提是你自己先先得要去做完这个测评，你才可以做后面的一系列的动作",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 8339,
+      "end": 8537
+    },
+    {
+      "id": "FRI-41",
+      "kind": "task",
+      "title": "晚点与艾米沟通联合测评宣传活动",
+      "evidence_quote": "好，那我晚点跟他跟他谈一下嗯",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 8599,
+      "end": 8613
+    },
+    {
+      "id": "FRI-26",
+      "kind": "requirement",
+      "title": "测评解读系统化管理今年上不了、明年无资源，排到后年（2028年）再开发",
+      "evidence_quote": "首先提这个需求，今年肯定也上不了，然后呢你今年anyway300个人都要上了，所以其实这个cycle口l就浪费掉了，再弄就是两年后了，我可以排到28年去开发这个",
+      "origin": "explicit",
+      "certainty": "negated",
+      "start": 8941,
+      "end": 9021
+    },
+    {
+      "id": "FRI-25",
+      "kind": "requirement",
+      "title": "为解读notes加一个简单上传/存储窗口（不要做得复杂）",
+      "evidence_quote": "你就开一个窗口这边可可不可以upload的一个东西啊，就是upload的一个存储空间，但不要去把它做得很复杂",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9117,
+      "end": 9171
+    },
+    {
+      "id": "FRI-28",
+      "kind": "task",
+      "title": "12月底之前提供SHR解读notes的结构和样本，以便尽快补进设计",
+      "evidence_quote": "你在12月底之前你要告诉我notes是什么结构的，大概是样本是什么样子，嗯那这样我才能尽快的把这个设计补进去",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9467,
+      "end": 9521
+    },
+    {
+      "id": "FRI-29",
+      "kind": "task",
+      "title": "12月底之前与Nancy把Hogan定制化报告的结构定下来，以完善产品且不影响后续设计和签UR",
+      "evidence_quote": "我要在12月底之前，你要和Nancy那边把那个定制化报告的结构定下来，这样我就能完善这个产品，才能不影响咱们那个后续的设计和签ur。",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9578,
+      "end": 9644
+    },
+    {
+      "id": "FRI-27",
+      "kind": "risk",
+      "title": "解读notes等关键信息靠人工管理存在风险，希望归拢到一个地方统一管理",
+      "evidence_quote": "就是我在想这两个关键信息，哪个地方反正就是归拢的管理一下，我觉得好像我人工管理总会有点风险",
+      "origin": "explicit",
+      "certainty": "suspected",
+      "start": 9664,
+      "end": 9709
+    },
+    {
+      "id": "FRI-30-2",
+      "kind": "requirement",
+      "title": "IDP模块计划明年6月上线（目标）",
+      "evidence_quote": "idp的模块是明年的3呃6月份上线",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9793,
+      "end": 9810,
+      "split_from": "FRI-30"
+    },
+    {
+      "id": "FRI-30-1",
+      "kind": "task",
+      "title": "明年1月底之前签出IDP模块UR并交给IT开发",
+      "evidence_quote": "我们今明年1月底之前把ur签出来，然后给到it去开发",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 9811,
+      "end": 9837,
+      "split_from": "FRI-30"
+    },
+    {
+      "id": "FRI-31-1",
+      "kind": "task",
+      "title": "流程图中将线下先操作的解读环节灰掉标示",
+      "evidence_quote": "解读的放上，但是你就灰掉，你说的这些东西是线下先操作",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10084,
+      "end": 10110,
+      "split_from": "FRI-31"
+    },
+    {
+      "id": "FRI-31-2",
+      "kind": "task",
+      "title": "Hogan汇报流程画完整版，并标出哪些环节上模块",
+      "evidence_quote": "流程把它画完整，但是哪些是上模块的你留出来",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10130,
+      "end": 10151,
+      "split_from": "FRI-31"
+    },
+    {
+      "id": "FRI-31-3",
+      "kind": "task",
+      "title": "在流程图上标出与后续IDP等模块的连接关系",
+      "evidence_quote": "然后你也要标出这个东西是跟后续的什么IP啊是怎么个去进行cnac iion o的你也得标上",
+      "origin": "explicit",
+      "certainty": "confirmed",
+      "start": 10216,
+      "end": 10261,
+      "split_from": "FRI-31"
+    }
+  ],
+  "inferred_items": [
+    {
+      "id": "FRI-I01",
+      "kind": "risk",
+      "title": "推断风险：申请测评链接链路经过我方-Empower-Hogan多方转手（原文自述中间有点绕），可能影响链接发放时效与体验",
+      "evidence_quote": "这个中间有一点绕",
+      "origin": "inferred",
+      "certainty": "suspected",
+      "start": 920,
+      "end": 928
+    }
+  ],
+  "notes": "gold.v2 第二标注员复核版。items全部为origin=explicit，推断内容单列于inferred_items且origin=inferred。start/end为原文Python字符索引半开区间[s,e)，evidence_quote==text[start:end]且在全文唯一出现。拆分项带split_from指向v1原ID。"
+}

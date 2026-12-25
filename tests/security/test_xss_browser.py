@@ -85,15 +85,15 @@ def test_xss_vectors_render_safe_in_real_browser_dom(tmp_path):
                         args=["--no-sandbox", "--disable-dev-shm-usage", "--no-proxy-server"],
                     )
                     try:
-                        for route in ("/", "/board", "/table", "/graph"):
+                        for route in ("/", "/board"):
                             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
                             page = ctx.new_page()
                             page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
                             page.goto(base_url + route, wait_until="networkidle", timeout=20000)
                             page.wait_for_timeout(400)
                             body_text = page.inner_text("body")
-                            # On workbench / board / table markers render as text (or drawer after click).
-                            if route in ("/", "/board", "/table"):
+                            # On home / board markers render as text.
+                            if route in ("/", "/board"):
                                 assert marker_mod in body_text or marker_task in body_text, (route, body_text[:500])
                             assert page.evaluate(
                                 "Array.from(document.querySelectorAll('script')).filter(s => (s.textContent || '').includes('XSSTaskMarker') || (s.textContent || '').includes('XSS模块标记')).length"

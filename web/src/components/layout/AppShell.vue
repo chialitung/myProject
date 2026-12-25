@@ -7,7 +7,6 @@ import type { RecordKind } from '../../api/types';
 import DrawerStack from './DrawerStack.vue';
 import SidebarNav from './SidebarNav.vue';
 import TopContextBar from './TopContextBar.vue';
-import CopilotDock from '../../features/ai/CopilotDock.vue';
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'tm2.sidebar.collapsed';
 
@@ -115,7 +114,6 @@ defineExpose({ collapsed, mobileOpen });
       <slot />
     </main>
 
-    <CopilotDock />
     <DrawerStack />
     <CreateRecordDialog />
   </div>
@@ -130,7 +128,7 @@ defineExpose({ collapsed, mobileOpen });
   height: 100vh;
   width: 100%;
   overflow: hidden;
-  background-color: var(--bg);
+  background: var(--chrome-base);
 }
 .app-shell.is-collapsed { --shell-sidebar-w: 56px; }
 .shell-sidebar {
@@ -147,13 +145,15 @@ defineExpose({ collapsed, mobileOpen });
 }
 .app-main {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1 / 3;
+  scroll-padding-top: 48px;
   overflow-y: auto;
   min-width: 0;
   min-height: 0;
   outline: none;
-  background-color: var(--bg);
+  background: linear-gradient(transparent 48px, var(--bg) 48px);
 }
+.app-main::before { content: ""; display: block; height: 48px; }
 .app-main:focus-visible { outline: none; }
 .mobile-nav-backdrop { display: none; }
 @media (max-width: 767px) {

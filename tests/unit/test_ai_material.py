@@ -9,7 +9,12 @@ from app.bootstrap.context import AppContext
 from app.modules.ai.errors import AiProviderError
 from app.modules.ai.gateway import AiGateway, FakeProvider
 from app.modules.ai.integration import register_ai_jobs
-from app.modules.ai.pipeline.material import chunk_material, merge_canonical, run_material_pipeline
+from app.modules.ai.pipeline.material import (
+    apply_merge_review,
+    chunk_material,
+    merge_canonical,
+    run_material_pipeline,
+)
 from app.modules.ai.providers import RawProviderResponse
 from app.platform.config import paths_for_db
 from app.platform.db import engine
@@ -131,7 +136,7 @@ def test_step_checkpoint_resume_no_duplicate_requests(material_ctx):
         return {"items": [{"title": quote[:14], "kind": "task", "evidence_quote": quote}]}
 
     gw = _gw(db_path, FakeProvider(by_purpose={"material_extract": flaky}))
-    r1 = run_material_pipeline(material_ctx, text=text, job_id=job_id, gateway=gw, chunk_chars=60, do_gap_fill=False, do_cluster_naming=False)
+    r1 = run_material_pipeline(material_ctx, text=text, job_id=job_id, gateway=gw, chunk_chars=60, do_gap_fill=False, do_cluster_naming=False, do_merge_review=False, do_link_extract=False)
     assert r1["status"] == "succeeded"
     assert len(r1["failed_chunks"]) >= 1
     with engine.connection(db_path, readonly=True) as conn:
@@ -141,10 +146,11 @@ def test_step_checkpoint_resume_no_duplicate_requests(material_ctx):
     # Resume: already succeeded steps must make 0 new requests; only failed chunk re-runs
     fp2 = FakeProvider(by_purpose={"material_extract": flaky})
     gw2 = _gw(db_path, fp2)
-    r2 = run_material_pipeline(material_ctx, text=text, job_id=job_id, gateway=gw2, chunk_chars=60, do_gap_fill=False, do_cluster_naming=False)
+    r2 = run_material_pipeline(material_ctx, text=text, job_id=job_id, gateway=gw2, chunk_chars=60, do_gap_fill=False, do_cluster_naming=False, do_merge_review=False, do_link_extract=False)
     assert r2["status"] == "succeeded"
     assert r2["failed_chunks"] == []
-    assert fp2.call_count == 1  # only the previously failed chunk re-executed
+    extract_calls = [c for c in fp2.calls if c.purpose == "material_extract"]
+    assert len(extract_calls) == 1  # only the previously failed extraction chunk re-executed
     assert len(r2["candidates"]) > len(r1["candidates"])
 
 
@@ -226,3 +232,219 @@ def test_job_cancel_and_progress_events(material_ctx):
     finally:
         material_ctx.job_runner.stop(timeout=3.0)
         material_ctx.close_services()
+
+
+def test_multi_evidence_merge_keeps_all_evidence_ids_and_absolute_offsets(material_ctx):
+    text = (
+        "支付网关联调事项：张三需在7天内完成支付网关接口联调。\n\n"
+        "财务部门另行提出同一事项：支付网关接口联调须覆盖退款场景并尽快验证。"
+    )
+    q1 = "张三需在7天内完成支付网关接口联调"
+    q2 = "支付网关接口联调须覆盖退款场景并尽快验证"
+
+    def extract(req):
+        if q1 in req.user_payload["text"]:
+            return {"items": [{
+                "title": "完成支付网关接口联调", "kind": "task",
+                "evidences": [{"quote": q1}, {"quote": "张三需在7天内完成支付网关接口联调。"}],
+            }]}
+        return {"items": [{
+            "title": "完成支付网关接口联调，", "kind": "task",
+            "evidences": [{"quote": q2}],
+        }]}
+
+    fp = FakeProvider(by_purpose={"material_extract": extract})
+    res = run_material_pipeline(
+        material_ctx, text=text, gateway=_gw(material_ctx.db_path, fp),
+        chunk_chars=32, do_gap_fill=False, do_cluster_naming=False, do_merge_review=False,
+    )
+    assert len(res["candidates"]) == 1
+    c = res["candidates"][0]
+    assert len(c["evidences"]) >= 3  # distinct offsets/quotes all preserved
+    ids = [ev["evidence_id"] for ev in c["evidences"]]
+    assert all(ids) and len(set(ids)) == len(ids)
+    for ev in c["evidences"]:
+        assert res["text"][ev["start"] : ev["end"]].strip() in ev["quote"] or ev["quote"] in res["text"][ev["start"] : ev["end"]]
+
+
+def test_requested_kinds_hard_filter_heading_path_and_cache_hash(material_ctx):
+    body = "张三需在5天内完成模块联调并提交验收报告。"
+    text_a = f"# 甲章节\n\n{body}"
+    text_b = f"# 乙章节\n\n{body}"
+    chunks = chunk_material(f"{text_a}\n\n## 子章节\n\n另一段内容。\n\n# 乙章节\n\n{body}", max_chars=30)
+    paths = [ch.heading_path for ch in chunks]
+    assert any("甲章节" in p for p in paths) and any("乙章节" in p for p in paths)
+    assert any(p == "甲章节 > 子章节" for p in paths)
+
+    job_id = "job_heading_hash_test"
+
+    def extract_factory(fp):
+        def _extract(req):
+            hp = req.user_payload.get("document_context", {}).get("heading_path", "")
+            return {"items": [
+                {"title": f"{hp}任务", "kind": "task", "evidence_quote": body[:12]},
+                {"title": f"{hp}风险", "kind": "risk", "evidence_quote": body[:12]},
+                {"title": f"{hp}需求", "kind": "requirement", "evidence_quote": body[:12]},
+            ]}
+        return _extract
+
+    fp1 = FakeProvider(by_purpose={"material_extract": extract_factory(None)})
+    r1 = run_material_pipeline(
+        material_ctx, text=text_a, job_id=job_id, kinds=["task"],
+        gateway=_gw(material_ctx.db_path, fp1), chunk_chars=100,
+        do_gap_fill=False, do_cluster_naming=False, do_merge_review=False,
+    )
+    assert fp1.call_count >= 1
+    first_extract = next(c for c in fp1.calls if c.purpose == "material_extract")
+    assert first_extract.user_payload["requested_kinds"] == ["task"]
+    assert {c["kind"] for c in r1["candidates"]} == {"task"}
+
+    # Same chunk body (same step_key) under a different heading_path must miss step cache
+    fp2 = FakeProvider(by_purpose={"material_extract": extract_factory(None)})
+    r2 = run_material_pipeline(
+        material_ctx, text=text_b, job_id=job_id, kinds=["task"],
+        gateway=_gw(material_ctx.db_path, fp2), chunk_chars=100,
+        do_gap_fill=False, do_cluster_naming=False, do_merge_review=False,
+    )
+    assert fp2.call_count >= 1
+    assert any("乙章节" in c["title"] for c in r2["candidates"])
+
+
+def test_gap_fill_only_adds_new_items_and_readjudicates(material_ctx):
+    src = "张三需在7天内完成核心功能开发并提交报告。\n另外，财务部门务必在12月20日前完成年度预算审计签字并归档。"
+
+    def extract(req):
+        return {"items": [{
+            "title": "完成核心功能开发", "kind": "task",
+            "evidence_quote": "张三需在7天内完成核心功能开发并提交报告。",
+        }]}
+
+    def gap(req):
+        assert "existing_candidate_summaries" in req.user_payload
+        assert req.user_payload["requested_kinds"] == ["task"]
+        return {"items": [
+            {"title": "完成核心功能开发", "kind": "task", "evidence_quote": "张三需在7天内完成核心功能开发并提交报告。"},
+            {"title": "务必完成年度预算审计签字", "kind": "task", "evidence_quote": "财务部门务必在12月20日前完成年度预算审计签字"},
+            {"title": "编造的新任务", "kind": "task", "evidence_quote": "原文里根本没有这句话"},
+            {"title": "新增风险不应混入", "kind": "risk", "evidence_quote": "年度预算审计签字"},
+        ]}
+
+    fp = FakeProvider(by_purpose={"material_extract": extract, "material_gap_fill": gap})
+    res = run_material_pipeline(
+        material_ctx, text=src, kinds=["task"], gateway=_gw(material_ctx.db_path, fp),
+        chunk_chars=500, do_gap_fill=True, do_cluster_naming=False, do_merge_review=False,
+    )
+    assert res["status"] == "succeeded"
+    assert res["gap_fill"]["attempted"] is True and res["gap_fill"]["added"] == 2
+    titles = [c["title"] for c in res["candidates"]]
+    assert titles.count("完成核心功能开发") == 1
+    assert all(c["kind"] == "task" for c in res["candidates"])
+    fabricated = next(c for c in res["candidates"] if c["title"] == "编造的新任务")
+    assert fabricated["status"] == "needs_review" and "evidence_not_found" in fabricated["reason_codes"]
+
+
+def test_apply_merge_review_in_cluster_only_and_conflict_preserved():
+    base = {
+        "status": "accepted", "default_selected": True, "kind": "task",
+        "reasons": [], "reason_codes": [], "evidences": [],
+    }
+    cands = [
+        {**base, "candidate_id": "c0", "title": "支付联调", "data": {"title": "支付联调", "kind": "task", "due_date": "2026-12-01"},
+         "evidences": [{"quote": "证据0", "start": 0, "end": 3, "evidence_id": "ev0"}]},
+        {**base, "candidate_id": "c1", "title": "支付联调", "data": {"title": "支付联调", "kind": "task", "due_date": "2026-12-15"},
+         "evidences": [{"quote": "证据1", "start": 5, "end": 8, "evidence_id": "ev1"}]},
+        {**base, "candidate_id": "c2", "title": "库存核对", "data": {"title": "库存核对", "kind": "task"},
+         "evidences": [{"quote": "证据2", "start": 10, "end": 13, "evidence_id": "ev2"}]},
+        {**base, "candidate_id": "c3", "title": "库存核对", "data": {"title": "库存核对", "kind": "task"},
+         "evidences": [{"quote": "证据3", "start": 15, "end": 18, "evidence_id": "ev3"}]},
+        {**base, "candidate_id": "c4", "title": "外部候选", "data": {"title": "外部候选", "kind": "task", "due_date": "2026-12-31"},
+         "evidences": [{"quote": "证据4", "start": 20, "end": 23, "evidence_id": "ev4"}]},
+    ]
+    cluster_map = {"CL1": [0, 1], "CL2": [2, 3]}
+    info = apply_merge_review(cands, cluster_map, {
+        "decisions": [
+            {"cluster_id": "CL1", "verdict": "conflict", "conflict_fields": ["due_date"]},
+            {"cluster_id": "CL2", "verdict": "duplicate", "candidate_ids": ["c2", "c3"], "title": "LLM改写标题"},
+            {"cluster_id": "CL1", "verdict": "conflict", "candidate_ids": ["c4"]},  # 跨组 candidate_id 忽略
+            {"cluster_id": "CL_UNKNOWN", "verdict": "conflict"},
+        ]
+    })
+    assert info["conflicts"] == 1 and info["duplicates"] == 1
+    # 冲突双方字段与证据原样保留，状态 needs_review
+    assert cands[0]["data"]["due_date"] == "2026-12-01" and cands[1]["data"]["due_date"] == "2026-12-15"
+    assert cands[0]["status"] == "needs_review" and cands[1]["status"] == "needs_review"
+    assert cands[0]["default_selected"] is False and cands[1]["default_selected"] is False
+    assert "merge_conflict" in cands[0]["reason_codes"]
+    assert len(cands[0]["evidences"]) == 1 and len(cands[1]["evidences"]) == 1
+    # duplicate 合并全部 evidence_id 但不采纳模型改写标题
+    assert {ev["evidence_id"] for ev in cands[2]["evidences"]} == {"ev2", "ev3"}
+    assert {ev["evidence_id"] for ev in cands[3]["evidences"]} == {"ev2", "ev3"}
+    assert cands[2]["data"]["title"] == "库存核对"
+    # 外部候选不受影响
+    assert cands[4]["status"] == "accepted" and cands[4]["data"]["due_date"] == "2026-12-31"
+    assert "merge_review" not in cands[4]
+
+    import copy
+    snapshot = copy.deepcopy(cands)
+    apply_merge_review(cands, cluster_map, {"decisions": "bad-shape"})
+    assert cands == snapshot
+
+
+def test_pipeline_merge_review_failure_does_not_change_candidates(material_ctx):
+    text = "支付接口联调任务需在7天内完成并验收\n支付接口联调任务需在7天内完成和验收确认"
+
+    def extract(req):
+        t = req.user_payload["text"]
+        return {"items": [
+            {"title": line[:22], "kind": "task", "evidence_quote": line}
+            for line in t.splitlines() if line.strip()
+        ]}
+
+    fp_err = FakeProvider(by_purpose={
+        "material_extract": extract,
+        "material_merge_review": [AiProviderError("判重服务不可用", retryable=False)],
+    })
+    r_err = run_material_pipeline(
+        material_ctx, text=text, gateway=_gw(material_ctx.db_path, fp_err),
+        chunk_chars=200, do_gap_fill=False, do_cluster_naming=False, do_merge_review=True,
+    )
+    r_off = run_material_pipeline(
+        material_ctx, text=text, gateway=_gw(material_ctx.db_path, FakeProvider(by_purpose={"material_extract": extract})),
+        chunk_chars=200, do_gap_fill=False, do_cluster_naming=False, do_merge_review=False,
+    )
+    assert r_err["merge_review"]["attempted"] is True and "error" in r_err["merge_review"]
+    assert [(c["title"], c["status"], c["data"]) for c in r_err["candidates"]] == [
+        (c["title"], c["status"], c["data"]) for c in r_off["candidates"]
+    ]
+
+    fp_ok = FakeProvider(by_purpose={
+        "material_extract": extract,
+        "material_merge_review": lambda req: {
+            "decisions": [{
+                "cluster_id": g["cluster_id"], "verdict": "conflict", "conflict_fields": ["title"],
+            } for g in req.user_payload["groups"]]
+        },
+    })
+    r_ok = run_material_pipeline(
+        material_ctx, text=text, gateway=_gw(material_ctx.db_path, fp_ok),
+        chunk_chars=200, do_gap_fill=False, do_cluster_naming=False, do_merge_review=True,
+    )
+    assert r_ok["merge_review"]["conflicts"] >= 1
+    reviewed = [c for c in r_ok["candidates"] if c.get("merge_review") == "conflict"]
+    assert reviewed and all(c["status"] == "needs_review" for c in reviewed)
+
+
+def test_material_v4_offline_eval_gate_and_scoring(tmp_path):
+    from evals.runner import measure_material_v4_replay
+    from evals.scoring import prf_from_counts
+
+    g = measure_material_v4_replay(tmp_path)
+    assert g["pass"] is True, g
+    d = g["details"]
+    assert d["requested_kind_leak_count"] == 0 and d["scripted_unrequested_items"] >= 2
+    assert d["multi_evidence_retention_rate"] == 1.0 and d["multi_evidence_merged_candidates"] >= 1
+    assert set(d["v3_vs_v4"]) >= {"v4", "v3_format_script", "note"}
+    assert d["v3_vs_v4"]["v4"]["requirement"]["recall"] == 1.0
+    assert d["v3_vs_v4"]["v3_format_script"]["requirement"]["recall"] == 0.0
+    assert prf_from_counts(2, 0, 0)["f1"] == 1.0
+    assert prf_from_counts(0, 0, 2)["recall"] == 0.0

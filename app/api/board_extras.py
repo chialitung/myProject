@@ -21,6 +21,7 @@ from app.modules.reports.application.context_store import (
     store_lock,
     write_json_config,
 )
+from app.platform.autostart import get_autostart, set_autostart
 from app.platform.db import engine
 from app.platform.security.concurrency import parse_if_match
 
@@ -176,3 +177,15 @@ def put_report_context(
         }
         write_json_config(ctx.db_path, REPORT_CONTEXT_FILENAME, saved)
     return _json_result(saved)
+
+
+@router.get("/api/v2/settings/autostart")
+def get_autostart_settings():
+    return {"data": get_autostart()}
+
+
+@router.put("/api/v2/settings/autostart")
+def put_autostart_settings(body: Any = Body(...)):
+    if not isinstance(body, dict) or set(body) != {"enabled"} or not isinstance(body["enabled"], bool):
+        raise field_error("enabled", "仅支持传入布尔值 enabled", code="field_error")
+    return {"data": set_autostart(body["enabled"])}

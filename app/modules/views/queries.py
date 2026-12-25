@@ -72,7 +72,7 @@ def gantt_data(
         raise field_error("module_id", "module_id 须为正整数")
 
     mod_params: list[Any] = []
-    mod_sql = "SELECT id, name, code, order_no, archived FROM modules WHERE archived = 0"
+    mod_sql = "SELECT id, name, code, order_no, archived FROM modules WHERE archived = 0 AND kind = 'formal'"
     if module_id is not None:
         mod_sql += " AND id = ?"
         mod_params.append(module_id)
@@ -431,7 +431,7 @@ def search_data(conn: sqlite3.Connection, q: str | None, limit: int = 20) -> dic
         }
         for r in _dicts(
             conn.execute(
-                "SELECT id, name, note, archived FROM modules WHERE name LIKE ? ESCAPE '\\' OR COALESCE(note, '') LIKE ? ESCAPE '\\' "
+                "SELECT id, name, note, archived FROM modules WHERE kind = 'formal' AND (name LIKE ? ESCAPE '\\' OR COALESCE(note, '') LIKE ? ESCAPE '\\') "
                 "ORDER BY archived ASC, order_no ASC LIMIT ?",
                 (like, like, limit),
             )

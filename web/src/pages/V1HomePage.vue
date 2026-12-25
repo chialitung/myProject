@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { autoUpdate, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
-import { useHomeBoardStore, recordKey, type KeyPeriod, type RiskPeriod } from '../stores/homeBoard';
-import { useSessionStore } from '../stores/session';
-import { openCopilot } from '../features/ai/copilotBus';
+import { useHomeBoardStore, recordKey } from '../stores/homeBoard';
+import { useHomeBackground } from '../features/settings/homeBackground';
 import V1Gantt from '../features/home-v1/V1Gantt.vue';
 import V1RecordEditor from '../features/home-v1/V1RecordEditor.vue';
 import V1RecordListView from '../features/home-v1/V1RecordListView.vue';
 import V1StageEditor from '../features/home-v1/V1StageEditor.vue';
-import type { HomeRisk, HomeStage, HomeTask } from '../features/home-v1/types';
+import type { HomeModule, HomeRisk, HomeStage, HomeTask } from '../features/home-v1/types';
 
 const MaterialStudio = defineAsyncComponent(() => import('../features/ai/MaterialStudio.vue'));
 import {
-  AGENDA_TYPE, RISK_STATUS, STAGE_MAP, STATUS_TEXT, TASK_TEXT, addDays, escapeHtml, fmtFull, fmtMD, mdBlock, mdInline, mdText, riskTitle, stageName, taskAlertLabels, taskAlerts, taskScheduleText,
+  AGENDA_TYPE, RISK_STATUS, STAGE_MAP, STATUS_TEXT, TASK_TEXT, escapeHtml, fmtFull, mdBlock, mdText, riskTitle, stageName, taskAlertLabels, taskScheduleText,
 } from '../features/home-v1/v1Utils';
 import {
   createModule, deleteModule, deleteRecord, deleteStage, reorderModules, updateModule,
@@ -40,19 +40,18 @@ interface StackEntry {
 }
 
 const store = useHomeBoardStore();
-const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
 
+const { background, src: wallpaper } = useHomeBackground();
 const mainRef = ref<HTMLElement | null>(null);
 const wsRef = ref<HTMLElement | null>(null);
-const insightsGroupRef = ref<HTMLElement | null>(null);
 const metricDlgRef = ref<HTMLDialogElement | null>(null);
 const aiMaterialDlgRef = ref<HTMLDialogElement | null>(null);
 const aiMaterialOpen = ref(false);
 
 function openAiMaterialModal() {
-  insightsOpen.value = false;
+  closeInsights();
   aiMaterialOpen.value = true;
   void nextTick(() => {
     const dlg = aiMaterialDlgRef.value;
@@ -75,7 +74,31 @@ const deleteDlgRef = ref<HTMLDialogElement | null>(null);
 const leaveDlgRef = ref<HTMLDialogElement | null>(null);
 const conflictDlgRef = ref<HTMLDialogElement | null>(null);
 const moduleDlgRef = ref<HTMLDialogElement | null>(null);
-const messagesDlgRef = ref<HTMLDialogElement | null>(null);
+const messagesTriggerRef = ref<HTMLElement | null>(null);
+const messagesPopoverRef = ref<HTMLElement | null>(null);
+const { floatingStyles: messagesFloatingStyles } = useFloating(messagesTriggerRef, messagesPopoverRef, {
+  placement: 'bottom-end',
+  strategy: 'fixed',
+  middleware: [
+    offset(8),
+    size({
+      padding: 12,
+      apply({ availableHeight, elements }) {
+        elements.floating.style.maxHeight = `${Math.min(window.innerHeight * 0.88, availableHeight)}px`;
+      },
+    }),
+    shift({ padding: 12 }),
+    {
+      name: 'alignMessagesToGantt',
+      fn({ x, y, rects }) {
+        const gantt = document.querySelector<HTMLElement>('.gantt-wrap');
+        if (!gantt) return { x, y };
+        return { x: gantt.getBoundingClientRect().right - rects.floating.width, y };
+      },
+    },
+  ],
+  whileElementsMounted: autoUpdate,
+});
 
 const toastText = ref('');
 const toastErr = ref(false);
@@ -90,7 +113,92 @@ function toast(msg: string, isErr = false) {
   toastTimer = setTimeout(() => { toastVisible.value = false; }, 2800);
 }
 
-const insightsOpen = ref(false);
+function createActionMenu(onOpen: () => void, closeDelay = 0) {
+  const open = ref(false);
+  const pinned = ref(false);
+  const groupRef = ref<HTMLElement | null>(null);
+  let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function cancelClose() {
+    if (closeTimer) clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+  function close() {
+    cancelClose();
+    open.value = false;
+    pinned.value = false;
+  }
+  function onMouseenter() {
+    cancelClose();
+    if (open.value) return;
+    onOpen();
+    open.value = true;
+  }
+  function onMouseleave() {
+    if (pinned.value) return;
+    cancelClose();
+    if (!closeDelay) {
+      open.value = false;
+      return;
+    }
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      if (!pinned.value) open.value = false;
+    }, closeDelay);
+  }
+  function toggle() {
+    cancelClose();
+    if (pinned.value) {
+      close();
+    } else {
+      if (!open.value) onOpen();
+      open.value = true;
+      pinned.value = true;
+    }
+  }
+  function onFocusout(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (next && groupRef.value?.contains(next)) return;
+    close();
+  }
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !open.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    groupRef.value?.querySelector<HTMLElement>('.action-toggle')?.focus();
+  }
+
+  onBeforeUnmount(cancelClose);
+
+  return { open, groupRef, close, onMouseenter, onMouseleave, toggle, onFocusout, onKeydown };
+}
+
+const {
+  open: insightsOpen, groupRef: insightsGroupRef, close: closeInsights,
+  onMouseenter: onInsightsEnter, onMouseleave: onInsightsLeave,
+  toggle: toggleInsights, onFocusout: onInsightsFocusout, onKeydown: onInsightsKeydown,
+} = createActionMenu(() => { closeProjectMenu(); closeMessages(); });
+const {
+  open: projectMenuOpen, groupRef: projectMenuGroupRef, close: closeProjectMenu,
+  onMouseenter: onProjectMenuEnter, onMouseleave: onProjectMenuLeave,
+  toggle: toggleProjectMenu, onFocusout: onProjectMenuFocusout, onKeydown: onProjectMenuKeydown,
+} = createActionMenu(() => { closeInsights(); closeMessages(); });
+const {
+  open: messagesOpen, groupRef: messagesGroupRef, close: closeMessages,
+  onMouseenter: onMessagesEnter, onMouseleave: onMessagesLeave,
+  toggle: toggleMessages, onFocusout: onMessagesFocusout, onKeydown: onMessagesKeydown,
+} = createActionMenu(() => {
+  msgFilter.value = 'all';
+  closeInsights();
+  closeProjectMenu();
+}, 200);
+
+function dismissMessages() {
+  closeMessages();
+  messagesTriggerRef.value?.focus({ preventScroll: true });
+}
+
 const stack = ref<StackEntry[]>([]);
 const isDrawerOpen = computed(() => stack.value.length > 0);
 const topEntry = computed(() => stack.value[stack.value.length - 1]);
@@ -111,26 +219,17 @@ let metricOrigin: number | null = null;
 
 const names = computed(() => store.mentionNames);
 const metricsBundle = computed(() => store.indexes.metricsBundle);
-const kwRows = computed(() => store.indexes.taskBuckets[store.keyPeriod]);
-const riskRows = computed(() => store.indexes.riskBuckets[store.riskPeriod]);
+const kwRows = computed(() => store.indexes.workTasks);
+const riskRows = computed(() => store.indexes.openRisks);
 const agendaRows = computed(() => store.indexes.pendingAgendas);
 
 const kwLimit = ref(12);
 const riskLimit = ref(12);
 const agendaLimit = ref(12);
-watch(() => store.keyPeriod, () => { kwLimit.value = 12; });
-watch(() => store.riskPeriod, () => { riskLimit.value = 12; });
-watch(() => store.agendaByDue, () => { agendaLimit.value = 12; });
 
 const kwShown = computed(() => kwRows.value.slice(0, kwLimit.value));
 const riskShown = computed(() => riskRows.value.slice(0, riskLimit.value));
 const agendaShown = computed(() => agendaRows.value.slice(0, agendaLimit.value));
-
-const kwEmptyText = computed(() => ({
-  all: '截至下周末没有待办工作项。', late: '没有逾期工作项。', week: '本周没有即将到期的工作项。', next: '下周没有到期的工作项。',
-}[store.keyPeriod]));
-
-const kwTitleTip = computed(() => `已逾期 / 本周 ${store.today} 至 ${store.indexes.sunday} / 下周 ${addDays(store.indexes.sunday, 1)} 至 ${store.indexes.until}`);
 
 const messageCount = computed(() => store.indexes.alertItems.length);
 const msgFilter = ref<'all' | 'late' | 'start' | 'pending'>('all');
@@ -156,24 +255,18 @@ function taskFlags(task: HomeTask) {
 function taskAlertTags(task: HomeTask) {
   return taskAlertLabels(task, store.today);
 }
-function riskSummaryBody(r: HomeRisk) {
+function riskDescriptionHtml(r: HomeRisk) {
   const description = String(r.desc || '').trim();
-  return {
-    text: description,
-    long: description.length > 48 || description.includes('\n'),
-    inlineHtml: mdInline(description, names.value),
-    blockHtml: mdBlock(description, names.value),
-  };
+  return description ? mdBlock(description, names.value) : '';
 }
-function onRiskSummaryToggle(id: number, event: Event) {
-  const open = (event.target as HTMLDetailsElement).open;
-  if (open) store.openRiskDetails.add(id);
-  else store.openRiskDetails.delete(id);
+function overdueLabel(due?: string | null): string {
+  if (!due || due >= store.today) return '';
+  const days = Math.round((Date.parse(store.today) - Date.parse(due)) / 86400000);
+  return days > 0 ? `已逾期 ${days} 天` : '已逾期';
 }
 function onMiniRowClick(event: MouseEvent, kind: RecordKind, id: number) {
   const target = event.target as HTMLElement | null;
-  if (target?.closest('summary, a, .more-menu, details .controls')) return;
-  if (target?.closest('details[open]') && !target?.closest('.mini-title')) return;
+  if (target?.closest('a, .more-menu')) return;
   openRecordDrawer(kind, id);
 }
 function agendaMetaHtml(x: { id: number; moduleId?: number | null; stageId?: number | null; owner?: string }) {
@@ -206,11 +299,6 @@ function openStageDrawer(stageId: number, pushChild = false) {
 function openAddStageDrawer(moduleId: number) {
   const entry: StackEntry = { uid: makeUid(), kind: 'add-stage', moduleId, label: '新增阶段', width: 480 };
   stack.value = [...stack.value, entry];
-}
-
-function openMessagesDrawer() {
-  msgFilter.value = 'all';
-  messagesDlgRef.value?.showModal();
 }
 
 function entryIsDirty(): boolean {
@@ -274,10 +362,11 @@ function onLeaveDiscard() {
 }
 
 async function onLeaveSave() {
+  const savingUid = topEntry.value?.uid;
   const ok = await entrySave();
   if (ok) {
     leaveDlgRef.value?.close();
-    leaveCallback?.();
+    if (stack.value.some((entry) => entry.uid === savingUid)) leaveCallback?.();
     leaveCallback = null;
   }
 }
@@ -291,12 +380,22 @@ watch(isDrawerOpen, (open) => {
   }
 });
 
-function onRecordSaved(payload: { kind: RecordKind; id: number; isNew: boolean }) {
-  if (payload.isNew && topEntry.value) {
-    const top = topEntry.value;
-    const replaced: StackEntry = { ...top, recordKind: payload.kind, recordId: payload.id, preset: undefined, uid: makeUid() };
-    stack.value = [...stack.value.slice(0, -1), replaced];
-    void router.replace({ query: { ...route.query, rec: recordKey(payload.kind, payload.id) } }).catch(() => undefined);
+function onRecordSaved() {
+  const top = topEntry.value;
+  if (!top || top.kind !== 'record') return;
+  if (stack.value.length > 1) {
+    const nextStack = stack.value.slice(0, -1);
+    stack.value = nextStack;
+    const parentTop = nextStack[nextStack.length - 1];
+    const nextQuery = { ...route.query };
+    if (parentTop?.kind === 'record' && parentTop.recordKind && parentTop.recordId) {
+      nextQuery.rec = recordKey(parentTop.recordKind, parentTop.recordId);
+    } else {
+      delete nextQuery.rec;
+    }
+    void router.replace({ query: nextQuery }).catch(() => undefined);
+  } else {
+    closeAllImmediate();
   }
 }
 
@@ -559,10 +658,63 @@ async function toggleArchiveModule(m: { id: number; archived?: boolean | number 
   await onModuleOp(() => updateModule(m.id, { archived: !m.archived }, store.revision), m.archived ? '模块已重新激活' : '模块已归档');
 }
 
-async function moveModuleOrder(index: number, step: number) {
+const dragIndex = ref(-1);
+const dropIndex = ref(-1);
+
+function resetDrag() {
+  dragIndex.value = dropIndex.value = -1;
+}
+
+function startDrag(event: DragEvent, index: number) {
+  if (!event.dataTransfer || moduleBusy.value) return;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', activeModulesList.value[index].name);
+  dragIndex.value = index;
+}
+
+function dropModule(index: number) {
+  const from = dragIndex.value;
+  resetDrag();
+  void moveModuleOrder(from, index);
+}
+
+const featureDialog = ref<HTMLDialogElement | null>(null);
+const featureModule = ref<HomeModule | null>(null);
+const featureText = ref('');
+const featureScroll = ref(0);
+const featureError = ref('');
+
+async function editFeatures(m: HomeModule) {
+  featureModule.value = m;
+  featureText.value = (m.keyFeatures || []).join('\n');
+  featureError.value = '';
+  featureScroll.value = 0;
+  await nextTick();
+  featureDialog.value?.showModal();
+}
+
+function closeFeatures() {
+  if (moduleBusy.value) return;
+  if (featureText.value !== (featureModule.value?.keyFeatures || []).join('\n')
+      && !window.confirm('放弃未保存的关键功能？')) return;
+  featureDialog.value?.close();
+}
+
+async function saveFeatures() {
+  const m = featureModule.value;
+  if (!m || moduleBusy.value) return;
+  const keyFeatures = featureText.value.split('\n').map(line => line.trim()).filter(Boolean);
+  featureError.value = '';
+  if (await onModuleOp(() => updateModule(m.id, { keyFeatures }, store.revision), '已保存关键功能')) {
+    featureDialog.value?.close();
+  } else {
+    featureError.value = '保存失败，输入已保留。请检查连接和数据版本后重试。';
+  }
+}
+
+async function moveModuleOrder(index: number, j: number) {
   const list = [...activeModulesList.value];
-  const j = index + step;
-  if (j < 0 || j >= list.length) return;
+  if (!list[index] || !list[j] || j === index) return;
   const swapped = list.slice();
   const [item] = swapped.splice(index, 1);
   swapped.splice(j, 0, item);
@@ -576,6 +728,11 @@ async function moveModuleOrder(index: number, step: number) {
 // Global events and deep link
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || (event as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
+  if (messagesOpen.value) {
+    event.preventDefault();
+    dismissMessages();
+    return;
+  }
   if (document.querySelector('dialog[open]')) return;
   const palette = document.querySelector('[data-testid="command-palette"]');
   if (palette && (palette as HTMLElement).offsetParent !== null) return;
@@ -592,9 +749,10 @@ function onTm2Save() {
 
 function onDocClick(event: MouseEvent) {
   const target = event.target as Node | null;
-  if (insightsOpen.value && insightsGroupRef.value && target && !insightsGroupRef.value.contains(target)) {
-    insightsOpen.value = false;
-  }
+  if (!target) return;
+  if (insightsGroupRef.value && !insightsGroupRef.value.contains(target)) closeInsights();
+  if (projectMenuGroupRef.value && !projectMenuGroupRef.value.contains(target)) closeProjectMenu();
+  if (messagesGroupRef.value && !messagesGroupRef.value.contains(target)) closeMessages();
 }
 
 function applyRouteRec() {
@@ -615,16 +773,8 @@ watch(() => route.query.rec, (val, old) => {
   if (val !== old) applyRouteRec();
 });
 
-watch(() => session.theme, (theme) => {
-  if (theme === 'jade-dark' || theme === 'cranberry-dark') {
-    session.setTheme(theme === 'jade-dark' ? 'jade' : 'cranberry');
-  }
-}, { immediate: true });
-
 onMounted(async () => {
   document.body.classList.add('v1-home-body');
-  const wanted = session.theme === 'cranberry' ? 'cranberry' : 'jade';
-  if (document.documentElement.dataset.theme !== wanted) session.setTheme(wanted);
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('tm2:save', onTm2Save);
   document.addEventListener('click', onDocClick);
@@ -650,7 +800,8 @@ void mdText;
 </script>
 
 <template>
-  <main ref="mainRef" class="v1-main" :class="{ 'no-data': false }">
+  <img v-if="wallpaper" :src="wallpaper" class="home-wallpaper" :class="{ horizon: background.mode === 'earth' }" alt="" :style="{ filter: 'blur(' + background.blur + 'px) saturate(.72)' }" />
+  <main ref="mainRef" class="v1-main" :class="{ 'with-wallpaper': wallpaper }">
     <header class="page-meta">
       <section class="stats" id="stats" aria-label="项目概览">
         <button
@@ -670,30 +821,68 @@ void mdText;
         </button>
       </section>
       <div class="board-tools">
-        <div class="board-state">
-          <time id="project-date" :datetime="store.today">{{ store.today }}</time>
-          <span id="sync-status" role="status" aria-live="polite" :data-state="store.syncDotState">{{ store.syncLabel }}</span>
-        </div>
         <nav class="board-actions" aria-label="项目工具">
-          <button id="board-messages" class="action-toggle action-direct" type="button" aria-haspopup="dialog" :title="'角标按工作项去重，不含风险或已发送邮件'" :aria-label="`工作项提醒，${messageCount} 项`" @click="openMessagesDrawer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20a3 3 0 0 0 4 0" /></svg>
-            工作项提醒<b id="board-message-count">{{ messageCount || '' }}</b>
-          </button>
-          <RouterLink class="action-toggle action-direct" id="requirements-link" to="/requirements">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
-            需求池
-          </RouterLink>
-          <div class="action-group" ref="insightsGroupRef">
-            <button id="menu-insights" class="action-toggle" type="button" :aria-expanded="insightsOpen" aria-controls="insights-panel" @click="insightsOpen = !insightsOpen">
+          <div
+            class="action-group"
+            ref="messagesGroupRef"
+            @mouseenter="onMessagesEnter"
+            @mouseleave="onMessagesLeave"
+            @focusout="onMessagesFocusout"
+            @keydown="onMessagesKeydown"
+          >
+            <button id="board-messages" ref="messagesTriggerRef" class="action-toggle action-direct" type="button" aria-haspopup="dialog" aria-controls="messages-dialog" :aria-expanded="messagesOpen" :title="'角标按工作项去重，不含风险或已发送邮件'" :aria-label="`工作项提醒，${messageCount} 项`" @click="toggleMessages">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3zM10 20a3 3 0 0 0 4 0" /></svg>
+              工作项提醒<b id="board-message-count">{{ messageCount || '' }}</b>
+            </button>
+            <div v-if="messagesOpen" ref="messagesPopoverRef" class="board-dialog messages-popover" id="messages-dialog" role="dialog" aria-labelledby="messages-dialog-title" :style="messagesFloatingStyles">
+              <header class="dr-head"><h2 id="messages-dialog-title">工作项提醒 · {{ msgCounts.all }} 项</h2><button type="button" class="dr-x" aria-label="关闭" @click="dismissMessages">×</button></header>
+              <div class="seg" role="group" aria-label="消息筛选" style="margin:10px 0 12px">
+                <button v-for="item in [['all','全部'],['late','已逾期'],['start','应开工'],['pending','待补信息']]" :key="item[0]" type="button" class="seg-btn" :class="{ on: msgFilter === item[0] }" :aria-pressed="msgFilter === item[0]" @click="msgFilter = item[0] as typeof msgFilter">{{ item[1] }} {{ msgCounts[item[0] as keyof typeof msgCounts] }}</button>
+              </div>
+              <div class="messages-popover-list" data-msg-list>
+                <button v-for="{ task, alerts } in msgShown" :key="task.id" type="button" class="board-message-row" :data-message-task="task.id" @click="dismissMessages(); openRecordDrawer('task', task.id)">
+                  <span class="msg-title">{{ task.title }}</span>
+                  <span class="task-alerts">
+                    <span v-for="r in taskAlertTags(task)" :key="r" class="task-alert" :class="{ pending: r === '待补信息' }">{{ r }}</span>
+                  </span>
+                  <small class="small muted">{{ [alerts.shouldStart ? '计划开始 ' + fmtFull(task.planStart) : '', store.taskPath(task), task.owner || ''].filter(Boolean).join(' · ') }}</small>
+                </button>
+                <p v-if="!msgShown.length" class="empty-mini">当前筛选下没有提醒。</p>
+              </div>
+            </div>
+          </div>
+          <div
+            class="action-group"
+            ref="projectMenuGroupRef"
+            @mouseenter="onProjectMenuEnter"
+            @mouseleave="onProjectMenuLeave"
+            @focusout="onProjectMenuFocusout"
+            @keydown="onProjectMenuKeydown"
+          >
+            <button id="menu-project-mgmt" class="action-toggle" type="button" :aria-expanded="projectMenuOpen" aria-controls="project-mgmt-panel" @click="toggleProjectMenu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 9h16M9 9v11" /></svg>
+              项目管理
+            </button>
+            <div id="project-mgmt-panel" class="action-panel" role="group" aria-labelledby="menu-project-mgmt" :hidden="!projectMenuOpen">
+              <RouterLink id="board-page-link" to="/board" @click="closeProjectMenu">工作看板</RouterLink>
+              <RouterLink id="requirements-link" to="/requirements" @click="closeProjectMenu">需求管理</RouterLink>
+            </div>
+          </div>
+          <div
+            class="action-group"
+            ref="insightsGroupRef"
+            @mouseenter="onInsightsEnter"
+            @mouseleave="onInsightsLeave"
+            @focusout="onInsightsFocusout"
+            @keydown="onInsightsKeydown"
+          >
+            <button id="menu-insights" class="action-toggle" type="button" :aria-expanded="insightsOpen" aria-controls="insights-panel" @click="toggleInsights">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M9 15v-5m5 5V5m5 10V8" /></svg>
               项目分析
             </button>
             <div id="insights-panel" class="action-panel" role="group" aria-labelledby="menu-insights" :hidden="!insightsOpen">
               <button id="ai-material" type="button" @click="openAiMaterialModal">AI资料录入</button>
-              <button id="project-relations" type="button" @click="insightsOpen = false; router.push('/graph')">全部关系</button>
               <a href="/reports" target="_blank" rel="noopener" id="report-center" title="在新标签页打开周报中心">周报中心 <span aria-hidden="true">↗</span></a>
-              <button id="copilot-open" type="button" @click="insightsOpen = false; openCopilot()">AI 助手</button>
-              <button id="table-view-link" type="button" @click="insightsOpen = false; router.push('/table')">表格视图</button>
             </div>
           </div>
           <RouterLink id="settings-link" class="action-toggle action-direct" to="/settings">
@@ -716,16 +905,11 @@ void mdText;
       <section class="card" aria-labelledby="kw-title">
         <div class="panel-head">
           <div class="panel-head-top">
-            <h2 id="kw-title">下周关键工作</h2><span class="panel-note muted" id="kw-note">截至 {{ fmtMD(store.indexes.until) }}</span>
+            <h2 id="kw-title">工作</h2>
             <span class="head-actions">
               <button type="button" class="btn tiny" id="kw-all" aria-label="全部工作项" @click="openListDialog('task')">全部</button>
               <button type="button" class="btn tiny primary" id="kw-add" title="新增工作项" aria-label="新增工作项" @click="openRecordDrawer('task', null)">＋</button>
             </span>
-          </div>
-          <div class="panel-head-filter">
-            <div id="kw-period" role="group" aria-label="按工作项截止时间筛选" :title="kwTitleTip">
-              <button v-for="(labelText, p) in { all: '合计', late: '逾期', week: '本周', next: '下周' }" :key="p" type="button" :data-period="p" :aria-pressed="store.keyPeriod === p" @click="store.keyPeriod = p as KeyPeriod">{{ labelText }} <b>{{ store.indexes.taskBuckets[p as KeyPeriod].length }}</b></button>
-            </div>
           </div>
         </div>
         <div id="keywork-list" class="panel-list">
@@ -746,10 +930,10 @@ void mdText;
                 <span v-for="t in taskAlertTags(x)" :key="t" class="task-alert" :class="{ pending: t === '待补信息' }">{{ t }}</span>
               </div>
             </div>
-            <span class="mini-date" :class="taskAlerts(x, store.today).lateDays ? 'late' : 'plain'">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}</span>
+            <span class="mini-date plain">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}</span>
           </div>
           <div v-if="!kwRows.length" class="empty-mini">
-            <span>{{ kwEmptyText }}</span><button type="button" class="btn tiny" data-empty-add="task" @click="openRecordDrawer('task', null)">＋ 新增工作项</button>
+            <span>没有未完成的工作项。</span><button type="button" class="btn tiny" data-empty-add="task" @click="openRecordDrawer('task', null)">＋ 新增工作项</button>
           </div>
           <button v-if="kwShown.length < kwRows.length" type="button" class="btn tiny show-more" @click="kwLimit += 12">继续查看（余 {{ kwRows.length - kwShown.length }} 项）</button>
         </div>
@@ -764,11 +948,6 @@ void mdText;
               <button type="button" class="btn tiny primary" id="risk-add" title="新增风险点" aria-label="新增风险点" @click="openRecordDrawer('risk', null)">＋</button>
             </span>
           </div>
-          <div class="panel-head-filter">
-            <div id="risk-period" role="group" aria-label="按风险到期时间筛选">
-              <button v-for="(labelText, p) in { all: '全部', late: '逾期', soon: '7 天内' }" :key="p" type="button" :data-risk-period="p" :aria-pressed="store.riskPeriod === p" @click="store.riskPeriod = p as RiskPeriod">{{ labelText }} <b>{{ store.indexes.riskBuckets[p as RiskPeriod].length }}</b></button>
-            </div>
-          </div>
         </div>
         <div id="risk-list" class="panel-list">
           <div
@@ -779,24 +958,19 @@ void mdText;
             title="点击编辑这个风险点"
             @click="onMiniRowClick($event, 'risk', r.id)"
           >
-            <span class="pill st-open mini-tag">{{ RISK_STATUS.open }}</span>
+            <span class="tag risk mini-tag" :class="r.status">{{ RISK_STATUS[r.status] || '待解决' }}</span>
             <div class="mini-main">
               <button type="button" class="mini-title entry-heading" @click.stop="openRecordDrawer('risk', r.id)">{{ riskTitle(r) }}</button>
-              <template v-if="riskSummaryBody(r).text">
-                <details v-if="riskSummaryBody(r).long" class="risk-summary mini-meta" :open="store.openRiskDetails.has(r.id)" @toggle="onRiskSummaryToggle(r.id, $event)">
-                  <summary>
-                    <span class="excerpt" v-html="riskSummaryBody(r).inlineHtml"></span><span class="expand">展开</span><span class="collapse">收起描述</span>
-                  </summary>
-                  <div class="mini-meta risk-description md-content" v-html="riskSummaryBody(r).blockHtml"></div>
-                </details>
-                <div v-else class="mini-meta risk-description md-content" v-html="riskSummaryBody(r).blockHtml"></div>
-              </template>
+              <div v-if="riskDescriptionHtml(r)" class="mini-meta risk-description md-content" v-html="riskDescriptionHtml(r)"></div>
               <div class="mini-meta" v-html="store.homePathHtml(r)"></div>
+              <div v-if="overdueLabel(r.due)" class="mini-flags">
+                <span class="task-alert">{{ overdueLabel(r.due) }}</span>
+              </div>
             </div>
-            <span class="mini-date" :class="r.due && r.due < store.today ? 'late' : 'plain'">{{ r.due ? fmtFull(r.due) : '未定' }}<small v-if="r.due && r.due < store.today">已逾期</small></span>
+            <span class="mini-date plain">{{ r.due ? fmtFull(r.due) : '未定' }}</span>
           </div>
           <div v-if="!riskRows.length" class="empty-mini">
-            <span>{{ store.riskPeriod === 'all' ? '没有待解决的风险点。' : '当前筛选下没有风险点。' }}</span><button type="button" class="btn tiny" data-empty-add="risk" @click="openRecordDrawer('risk', null)">＋ 新增风险点</button>
+            <span>没有待解决的风险点。</span><button type="button" class="btn tiny" data-empty-add="risk" @click="openRecordDrawer('risk', null)">＋ 新增风险点</button>
           </div>
           <button v-if="riskShown.length < riskRows.length" type="button" class="btn tiny show-more" @click="riskLimit += 12">继续查看（余 {{ riskRows.length - riskShown.length }} 项）</button>
         </div>
@@ -811,18 +985,12 @@ void mdText;
               <button type="button" class="btn tiny primary" id="agenda-add" title="新增事项" aria-label="新增事项" @click="openRecordDrawer('agenda', null)">＋</button>
             </span>
           </div>
-          <div class="panel-head-filter">
-            <div class="agenda-sort">
-              <button id="agenda-priority" class="btn tiny" type="button" :aria-pressed="store.agendaByDue" aria-controls="agenda-list" @click="store.agendaByDue = !store.agendaByDue">到期优先</button>
-            </div>
-            <span class="panel-count muted" id="agenda-count">{{ agendaRows.length }} 项待处理</span>
-          </div>
         </div>
         <div id="agenda-list" class="panel-list">
           <div
             v-for="x in agendaShown"
             :key="x.id"
-            class="mini-row compact"
+            class="mini-row"
             :data-agenda="x.id"
             title="点击编辑这条事项"
             @click="onMiniRowClick($event, 'agenda', x.id)"
@@ -831,8 +999,11 @@ void mdText;
             <div class="mini-main">
               <button type="button" class="mini-title entry-heading" @click.stop="openRecordDrawer('agenda', x.id)">{{ x.title }}</button>
               <div v-if="agendaMetaHtml(x)" class="mini-meta" v-html="agendaMetaHtml(x)"></div>
+              <div v-if="overdueLabel(x.dueDate)" class="mini-flags">
+                <span class="task-alert">{{ overdueLabel(x.dueDate) }}</span>
+              </div>
             </div>
-            <span class="mini-date" :class="x.dueDate && x.dueDate < store.today ? 'late' : 'plain'">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}<small v-if="x.dueDate && x.dueDate < store.today">已逾期</small></span>
+            <span class="mini-date plain">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}</span>
           </div>
           <div v-if="!agendaRows.length" class="empty-mini">
             <span>没有待处理的事项。</span><button type="button" class="btn tiny" data-empty-add="agenda" @click="openRecordDrawer('agenda', null)">＋ 新增事项</button>
@@ -884,7 +1055,6 @@ void mdText;
               @delete-record="promptDeleteRecord"
               @toast="toast"
               @need-conflict="onNeedConflict"
-              @open-graph="router.push('/graph')"
             />
             <V1StageEditor
               v-else-if="entry.kind === 'stage' || entry.kind === 'add-stage'"
@@ -978,24 +1148,7 @@ void mdText;
       </div>
     </dialog>
 
-    <dialog ref="messagesDlgRef" class="board-dialog" id="messages-dialog" style="width:min(720px,calc(100% - 24px))" aria-labelledby="messages-dialog-title">
-      <header class="dr-head"><h2 id="messages-dialog-title">工作项提醒 · {{ msgCounts.all }} 项</h2><button type="button" class="dr-x" aria-label="关闭" @click="messagesDlgRef?.close()">×</button></header>
-      <div class="seg" role="group" aria-label="消息筛选" style="margin:10px 0 12px">
-        <button v-for="item in [['all','全部'],['late','已逾期'],['start','应开工'],['pending','待补信息']]" :key="item[0]" type="button" class="seg-btn" :class="{ on: msgFilter === item[0] }" :aria-pressed="msgFilter === item[0]" @click="msgFilter = item[0] as typeof msgFilter">{{ item[1] }} {{ msgCounts[item[0] as keyof typeof msgCounts] }}</button>
-      </div>
-      <div style="max-height:60dvh;overflow:auto" data-msg-list>
-        <button v-for="{ task, alerts } in msgShown" :key="task.id" type="button" class="board-message-row" :data-message-task="task.id" @click="messagesDlgRef?.close(); openRecordDrawer('task', task.id)">
-          <span class="msg-title">{{ task.title }}</span>
-          <span class="task-alerts">
-            <span v-for="r in taskAlertTags(task)" :key="r" class="task-alert" :class="{ pending: r === '待补信息' }">{{ r }}</span>
-          </span>
-          <small class="small muted">{{ [alerts.shouldStart ? '计划开始 ' + fmtFull(task.planStart) : '', store.taskPath(task), task.owner || ''].filter(Boolean).join(' · ') }}</small>
-        </button>
-        <p v-if="!msgShown.length" class="empty-mini">当前筛选下没有提醒。</p>
-      </div>
-    </dialog>
-
-    <dialog ref="moduleDlgRef" class="board-dialog" id="module-manager-dialog" style="width:min(680px,calc(100% - 24px))" aria-labelledby="module-manager-title" data-testid="module-manager-dialog">
+    <dialog ref="moduleDlgRef" class="board-dialog module-drawer" id="module-manager-dialog" aria-labelledby="module-manager-title" data-testid="module-manager-dialog">
       <header class="dr-head"><h2 id="module-manager-title">管理模块</h2><button type="button" class="dr-x" aria-label="关闭" @click="moduleDlgRef?.close()">×</button></header>
       <div class="dr-sect" style="border-top:0;padding-top:0">
         <form id="module-add-form" class="module-add-row" novalidate @submit.prevent="addModule">
@@ -1008,12 +1161,15 @@ void mdText;
       </div>
       <div class="dr-sect">
         <div class="tl-head"><span>甘特图模块</span></div>
-        <div v-for="(m, index) in activeModulesList" :key="m.id" class="fl-item" :data-module-row="m.id" style="flex-wrap:wrap">
-          <input type="text" :value="moduleRenameDrafts[m.id] ?? ''" :placeholder="m.name" :aria-label="'重命名 ' + m.name" style="flex:1;min-width:140px" @input="moduleRenameDrafts[m.id] = ($event.target as HTMLInputElement).value" />
+        <div v-for="(m, index) in activeModulesList" :key="m.id" class="fl-item" :data-module-row="m.id" style="flex-wrap:wrap"
+          :draggable="!moduleBusy" :class="{ dragging: dragIndex === index, before: dropIndex === index && dragIndex > index, after: dropIndex === index && dragIndex >= 0 && dragIndex < index }"
+          @dragstart="startDrag($event, index)" @dragover.prevent="dropIndex = index" @dragend="resetDrag" @drop.prevent="dropModule(index)">
+          <button type="button" class="grip" :aria-label="'拖动排序 ' + m.name" title="拖动排序，或按上下方向键" :disabled="moduleBusy"
+            @keydown.up.prevent="moveModuleOrder(index, index - 1)" @keydown.down.prevent="moveModuleOrder(index, index + 1)">⠿</button>
+          <input type="text" @dragstart.stop.prevent :value="moduleRenameDrafts[m.id] ?? ''" :placeholder="m.name" :aria-label="'重命名 ' + m.name" style="flex:1;min-width:140px" @input="moduleRenameDrafts[m.id] = ($event.target as HTMLInputElement).value" />
           <span class="mini-note">{{ m.stages.length ? `${m.completedCount}/${m.stages.length} 已完成` : '暂无阶段' }}</span>
           <button type="button" class="btn tiny" :disabled="moduleBusy" :aria-label="'保存名称 ' + m.name" @click="renameModule(m)">重命名</button>
-          <button type="button" class="btn tiny" :disabled="index === 0 || moduleBusy" @click="moveModuleOrder(index, -1)">上移</button>
-          <button type="button" class="btn tiny" :disabled="index === activeModulesList.length - 1 || moduleBusy" @click="moveModuleOrder(index, 1)">下移</button>
+          <button type="button" class="btn tiny" :disabled="moduleBusy" :aria-label="'关键功能 ' + m.name" @click="editFeatures(m)">功能</button>
           <button type="button" class="btn tiny" :disabled="moduleBusy" @click="toggleArchiveModule(m)">归档</button>
           <button type="button" class="btn tiny danger" :disabled="moduleBusy" :aria-label="'删除模块 ' + m.name" @click="moduleDlgRef?.close(); promptDeleteModule(m.id, m.name)">删除</button>
         </div>
@@ -1027,10 +1183,86 @@ void mdText;
         </div>
       </div>
     </dialog>
+    <dialog ref="featureDialog" class="board-dialog module-drawer feature-drawer" aria-labelledby="features-title"
+      @cancel.prevent="closeFeatures" @close="featureModule = null">
+      <header class="dr-head"><h2 id="features-title">关键功能</h2>
+        <button type="button" class="dr-x" aria-label="关闭关键功能" @click="closeFeatures">×</button>
+      </header>
+      <p class="feature-name">{{ featureModule?.name }}</p>
+      <div class="feature-input">
+        <div aria-hidden="true" class="markers" :style="{ transform: 'translateY(-' + featureScroll + 'px)' }">
+          <div v-for="(_, i) in featureText.split('\n')" :key="i">•</div>
+        </div>
+        <textarea v-if="featureModule" v-model="featureText" autofocus aria-label="关键功能" wrap="off" placeholder="一行一条，回车换行"
+          :disabled="moduleBusy" @scroll="featureScroll = ($event.target as HTMLTextAreaElement).scrollTop"></textarea>
+      </div>
+      <p v-if="featureError" class="field-err" role="alert">{{ featureError }}</p>
+      <div class="feature-actions">
+        <button type="button" class="btn" :disabled="moduleBusy" @click="closeFeatures">取消</button>
+        <button type="button" class="btn primary" :disabled="moduleBusy" @click="saveFeatures">保存</button>
+      </div>
+    </dialog>
   </Teleport>
 </template>
 
 <style scoped>
+.messages-popover.board-dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 24px));
+  max-width: none;
+  height: 88dvh;
+  margin: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(color-mix(in srgb, var(--surface) 86%, transparent), color-mix(in srgb, var(--surface) 86%, transparent)),
+    var(--theme-glass-strong);
+  -webkit-backdrop-filter: blur(var(--theme-blur-sm)) saturate(1.2);
+  backdrop-filter: blur(var(--theme-blur-sm)) saturate(1.2);
+}
+.messages-popover::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  right: 0;
+  left: 0;
+  height: 10px;
+}
+.messages-popover:not([hidden]) { animation: messages-popover-in .18s ease-out; }
+.messages-popover .dr-head, .messages-popover .seg { flex-shrink: 0; }
+.messages-popover-list { flex: 1; min-height: 0; overflow: auto; }
+@keyframes messages-popover-in {
+  from { opacity: 0; translate: 0 -4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.module-drawer.board-dialog {
+  width: min(680px, calc(100% - 24px)); height: 100dvh; max-height: none; max-width: none;
+  inset: 0 0 0 auto; margin: 0; border-radius: 0; box-sizing: border-box;
+}
+.module-drawer[open] { animation: drawer-in .18s ease-out; }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .module-drawer[open] { animation: none; } }
+.module-drawer .grip { color: var(--text-3); background: transparent; border: none; font-size: 21px; padding: 2px; }
+.module-drawer .grip, .module-drawer [draggable=true] { cursor: grab; }
+.dragging { opacity: .45; }
+.before { box-shadow: inset 0 2px var(--primary); }
+.after { box-shadow: inset 0 -2px var(--primary); }
+.module-drawer.feature-drawer { right: 680px; width: min(440px, calc(100% - 680px)); }
+.feature-drawer::backdrop { background: transparent; backdrop-filter: none; }
+@media (max-width: 999px) {
+  .module-drawer.feature-drawer { right: 0; width: min(440px, 100%); }
+  .feature-drawer::backdrop { background: #0003; }
+}
+.feature-name { overflow-wrap: anywhere; font-weight: 600; margin: 16px 0 10px; }
+.feature-input { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+.feature-input:focus-within { border-color: var(--primary); }
+.feature-input textarea {
+  display: block; width: 100%; height: 50dvh; padding: 10px 10px 10px 30px; border: 0;
+  box-sizing: border-box; line-height: 28px; resize: vertical; white-space: pre;
+}
+.markers { position: absolute; top: 10px; left: 12px; line-height: 28px; pointer-events: none; }
+.feature-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .v1-main :deep(.stat .v small) { letter-spacing: 0; }
 .board-dialog.ai-material-dialog {
   width: min(1180px, calc(100vw - 32px)); max-width: none; height: 92dvh; max-height: 94dvh; padding: 0;

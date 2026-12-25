@@ -354,7 +354,7 @@ onMounted(() => { void loadAll(); });
 .sr-only-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .import-file-name { font-size: var(--fs-xs); color: var(--text); }
 .mode-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-xs); color: var(--secondary); }
-.form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: 14px; }
+.form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; }
 .preview-box { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
 .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-2); }
 .summary-cell { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--surface); display: flex; flex-direction: column; gap: 2px; }

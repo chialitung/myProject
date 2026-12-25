@@ -290,7 +290,7 @@ onMounted(() => { void load(); });
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .span-2 { grid-column: 1 / -1; }
 .field-label { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; color: var(--secondary); }
-.form-input, .form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--text); font-size: var(--fs-sm); }
+.form-input, .form-select { width: 100%; box-sizing: border-box; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-sm); }
 .form-input:focus-visible, .form-select:focus-visible { border-color: var(--primary); outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .kv-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-xs); align-self: start; min-height: 38px; height: auto; }
 .kv-label { color: var(--secondary); white-space: nowrap; }

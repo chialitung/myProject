@@ -120,7 +120,7 @@ def test_drawer_markdown_preview_and_form_markdown_save(md_api, md_page) -> None
     page = md_page
     base = api.base
 
-    page.goto(f"{base}/table?rec=task:{task['id']}")
+    page.goto(f"{base}/board?rec=task:{task['id']}")
     drawer = page.locator(f'[data-endpoint="task:{task["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     rich_summary = drawer.locator(".rich-summary.md-content").first
@@ -141,6 +141,8 @@ def test_drawer_markdown_preview_and_form_markdown_save(md_api, md_page) -> None
     expect(detail_prose.locator("strong")).to_have_text("保存后重点")
     expect(detail_prose.locator("li")).to_have_text("新交付物")
     drawer.get_by_test_id("form-save-btn").click()
+    expect(drawer).to_have_count(0, timeout=10000)
+    page.goto(f"{base}/board?rec=task:{task['id']}")
 
     expect(rich_summary.locator("strong")).to_have_text("保存后重点", timeout=10000)
     expect(rich_summary.locator("li")).to_have_text("新交付物")
@@ -148,7 +150,7 @@ def test_drawer_markdown_preview_and_form_markdown_save(md_api, md_page) -> None
     assert "- 新交付物" in saved_task["detail"]
     assert "<strong" not in saved_task["detail"] and "<p>" not in saved_task["detail"] and "<ul>" not in saved_task["detail"]
 
-    page.goto(f"{base}/table?rec=risk:{risk['id']}")
+    page.goto(f"{base}/board?rec=risk:{risk['id']}")
     rdrawer = page.locator(f'[data-endpoint="risk:{risk["id"]}"]')
     rdrawer.get_by_test_id("drawer-edit-btn").wait_for()
     expect(rdrawer.locator(".rich-summary.md-content strong")).to_have_text("高风险")
@@ -160,12 +162,14 @@ def test_drawer_markdown_preview_and_form_markdown_save(md_api, md_page) -> None
     action_prose.fill("- 新措施 **加粗**\n- 第二项")
     expect(action_prose.locator("strong")).to_have_text("加粗")
     rdrawer.get_by_test_id("form-save-btn").click()
+    expect(rdrawer).to_have_count(0, timeout=10000)
+    page.goto(f"{base}/board?rec=risk:{risk['id']}")
     expect(rdrawer.locator("dd.md-content li strong")).to_have_text("加粗", timeout=10000)
     saved_risk = api.detail("risk", risk["id"])
     assert "**加粗**" in saved_risk["action"] and saved_risk["action"].lstrip().startswith("- ")
     assert "<strong" not in saved_risk["action"] and "<ul>" not in saved_risk["action"]
 
-    page.goto(f"{base}/table?rec=agenda:{agenda['id']}")
+    page.goto(f"{base}/board?rec=agenda:{agenda['id']}")
     adrawer = page.locator(f'[data-endpoint="agenda:{agenda["id"]}"]')
     adrawer.get_by_test_id("drawer-edit-btn").wait_for()
     expect(adrawer.locator("dd.md-content strong")).to_have_text("结论明确")
@@ -245,7 +249,7 @@ def test_markdown_xss_sanitized(md_api, md_page) -> None:
     })
 
     page = md_page
-    page.goto(f"{api.base}/table?rec=task:{task['id']}")
+    page.goto(f"{api.base}/board?rec=task:{task['id']}")
     drawer = page.locator(f'[data-endpoint="task:{task["id"]}"]')
     drawer.get_by_test_id("drawer-edit-btn").wait_for()
     summary = drawer.locator(".rich-summary.md-content").first

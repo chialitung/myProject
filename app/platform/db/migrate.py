@@ -180,6 +180,10 @@ def migrate(
                 backup_database(p, backup_dir=backup_dir)
 
         for mig in pending:
+            fk_was_on = bool(conn.execute("PRAGMA foreign_keys").fetchone()[0])
+            fk_off = fk_was_on and bool(getattr(mig.module, "foreign_keys_off", False))
+            if fk_off:
+                conn.execute("PRAGMA foreign_keys=OFF")
             conn.execute("BEGIN IMMEDIATE")
             try:
                 mig.module.up(conn)
@@ -200,6 +204,11 @@ def migrate(
                 if conn.in_transaction:
                     conn.execute("ROLLBACK")
                 raise
+            finally:
+                if fk_off:
+                    conn.execute("PRAGMA foreign_keys=ON")
+                    if not bool(conn.execute("PRAGMA foreign_keys").fetchone()[0]):
+                        raise MigrationError("迁移后恢复 foreign_keys 失败")
         return current_version(conn)
     finally:
         conn.close()

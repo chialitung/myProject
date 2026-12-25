@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import ipaddress
 import os
 import signal
@@ -14,6 +13,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+if sys.platform != "win32":
+    import fcntl
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_VENV = Path("/home/chialitung/.local/share/tm-board2-dev/venv")
@@ -109,7 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=int(os.environ.get("TM_BOARD2_PORT", DEFAULT_PORT)))
     p.add_argument("--db", type=Path, default=Path(os.environ.get("TM_BOARD2_DB", str(ROOT / ".runtime/db/board.sqlite3"))))
-    p.add_argument("--python", default=str(Path(os.environ.get("TM_BOARD2_VENV", str(DEFAULT_VENV))) / "bin/python"))
+    default_py_rel = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
+    p.add_argument("--python", default=str(Path(os.environ.get("TM_BOARD2_VENV", str(DEFAULT_VENV))) / default_py_rel))
     p.add_argument("--runtime-dir", type=Path, default=ROOT / ".runtime")
     p.add_argument("--lock-file", type=Path, default=None)
     p.add_argument("--log-file", type=Path, default=None)
@@ -144,7 +147,12 @@ class Supervisor:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if sys.platform == "win32":
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             os.close(fd)
             return False
@@ -156,7 +164,12 @@ class Supervisor:
     def release_lock(self) -> None:
         if self.lock_fd is not None:
             try:
-                fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+                if sys.platform == "win32":
+                    import msvcrt
+                    os.lseek(self.lock_fd, 0, os.SEEK_SET)
+                    msvcrt.locking(self.lock_fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
             finally:
                 os.close(self.lock_fd)
                 self.lock_fd = None
@@ -189,9 +202,16 @@ class Supervisor:
             "--env-managed",
         ]
         self._open_log()
+        popen_kwargs = (
+            {"creationflags": (
+                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+                | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )}
+            if sys.platform == "win32" else {"start_new_session": True}
+        )
         proc = subprocess.Popen(
             cmd, cwd=str(ROOT), env=env, stdout=self.log_handle, stderr=subprocess.STDOUT,
-            start_new_session=True,
+            **popen_kwargs,
         )
         self.proc = proc
         print(f"started child pid={proc.pid} port={self.args.port}", flush=True)
@@ -219,18 +239,24 @@ class Supervisor:
         if proc is None:
             return
         if proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
+            if sys.platform == "win32":
                 proc.terminate()
+            else:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError):
+                    proc.terminate()
             deadline = time.monotonic() + self.args.stop_grace
             while time.monotonic() < deadline and proc.poll() is None:
                 time.sleep(0.05)
         if proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
+            if sys.platform == "win32":
                 proc.kill()
+            else:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    proc.kill()
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -297,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     py_path = Path(args.python)
     if not py_path.is_absolute():
-        default_py = DEFAULT_VENV / "bin/python"
+        default_py = DEFAULT_VENV / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
         args.python = str(default_py) if default_py.exists() else sys.executable
     try:
         return Supervisor(args).run()

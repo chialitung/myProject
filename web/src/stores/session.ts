@@ -4,10 +4,20 @@ import type { SessionCapabilities, SessionData, ThemeName } from '../api/types';
 export const THEME_STORAGE_KEY = 'tm2.theme';
 const THEMES: ThemeName[] = ['jade', 'cranberry', 'jade-dark', 'cranberry-dark'];
 
+function normalizeTheme(theme: ThemeName): ThemeName {
+  if (theme === 'jade-dark') return 'jade';
+  if (theme === 'cranberry-dark') return 'cranberry';
+  return theme;
+}
+
 function readInitialTheme(): ThemeName {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeName | null;
-    if (saved && THEMES.includes(saved)) return saved;
+    if (saved && THEMES.includes(saved)) {
+      const normalized = normalizeTheme(saved);
+      if (normalized !== saved) localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      return normalized;
+    }
   } catch {
     // storage unavailable
   }
@@ -29,6 +39,7 @@ export const useSessionStore = defineStore('session', {
   }),
   actions: {
     setTheme(theme: ThemeName) {
+      theme = normalizeTheme(theme);
       this.theme = theme;
       try {
         localStorage.setItem(THEME_STORAGE_KEY, theme);

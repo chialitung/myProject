@@ -1,5 +1,5 @@
-/* 1.0 需求池样式的作用域移植：所有选择器限定在 .req-v1-page 内，避免影响其它视图。 */
-.req-v1-page{--primary:var(--theme-primary);--text:var(--theme-body-text);--muted:var(--theme-muted);--card:var(--theme-paper);--line:var(--theme-line);--danger:#ae3332;}
+/* 1.0 需求管理样式的作用域移植：所有选择器限定在 .req-v1-page 内，避免影响其它视图。 */
+.req-v1-page{--primary:var(--theme-primary);--text:var(--theme-body-text);--muted:var(--theme-muted);--card:var(--theme-paper);--line:var(--theme-line);}
 .req-v1-page, .req-v1-page *{box-sizing:border-box;}
 .req-v1-page{background:var(--theme-bg);color:var(--text);font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;min-height:100dvh;}
 .req-v1-page main{max-width:1650px;margin:auto;padding:24px clamp(14px,3vw,54px);}
@@ -15,17 +15,17 @@
 .req-v1-page .heading button{margin-left:auto;}
 .req-v1-page a,.req-v1-page .link{color:var(--primary);text-decoration:none;font-weight:550;}
 .req-v1-page button:not(.btn),.req-v1-page input,.req-v1-page textarea,.req-v1-page select{font:inherit;color:inherit;}
-.req-v1-page button.btn.primary{color:white;}
+.req-v1-page button.btn.primary{color:var(--on-primary);}
 .req-v1-page button{cursor:pointer;}
 .req-v1-page .link{background:none;border:none;padding:4px 0;font-size:13px;color:var(--primary);}
 .req-v1-page .link:hover,.req-v1-page a:hover{text-decoration:underline;}
-.req-v1-page .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--theme-shadow-sm);overflow:hidden;}
+.req-v1-page .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--theme-shadow-sm);overflow:hidden;}
 .req-v1-page nav{gap:24px;border-bottom:1px solid var(--line);padding:0 22px;overflow:auto;}
 .req-v1-page nav button{white-space:nowrap;padding:16px 1px 13px;border:none;border-bottom:3px solid transparent;background:none;color:var(--muted);}
 .req-v1-page nav button[aria-pressed=true]{border-color:var(--primary);color:var(--primary);font-weight:650;}
 .req-v1-page nav span{font-size:12px;margin-left:7px;font-variant-numeric:tabular-nums;}
 .req-v1-page .filters{padding:16px 22px;flex-wrap:wrap;gap:9px;}
-.req-v1-page input,.req-v1-page textarea,.req-v1-page select{display:block;width:100%;min-width:0;border:1px solid var(--theme-control);background:var(--card);padding:8px 10px;border-radius:8px;font-weight:400;line-height:1.5;}
+.req-v1-page input,.req-v1-page textarea,.req-v1-page select{display:block;width:100%;min-width:0;border:1px solid var(--theme-control);background:var(--card);padding:8px 10px;border-radius:var(--radius-sm);font-weight:400;line-height:1.5;}
 .req-v1-page .filters :is(input,select){flex:1 1 125px;width:auto;max-width:220px;}
 .req-v1-page .filters input{flex:2 1 220px;max-width:440px;}
 .req-v1-page #group[aria-pressed=true]{background:var(--theme-accent-soft);color:var(--primary);border-color:var(--primary);}
@@ -44,13 +44,13 @@
 .req-v1-page td button:hover,.req-v1-page .row button:hover{color:var(--primary);text-decoration:underline;}
 .req-v1-page .badge{display:inline-block;white-space:nowrap;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;}
 .req-v1-page .review{background:#f0edff;color:#5e429e;}
-.req-v1-page .deferred{background:#fff2dc;color:#8b4b0d;}
-.req-v1-page .scheduled{background:#e0f6ec;color:#09634b;}
+.req-v1-page .deferred{background:var(--warn-soft);color:var(--warn);}
+.req-v1-page .scheduled{background:var(--ok-soft);color:var(--ok);}
 .req-v1-page .discarded{background:#edf0f3;color:#516170;}
 .req-v1-page .group{padding:11px 20px;background:var(--theme-accent-soft);color:var(--theme-primary-text);font-size:14px;}
 .req-v1-page :is(#results,#matches)>.empty{text-align:center;padding:60px 12px;color:var(--muted);}
 .req-v1-page .req-v1-drawer{background:var(--theme-paper);}
-.req-v1-page .req-v1-drawer{border:1px solid var(--theme-glass-border);border-radius:14px;background:var(--theme-glass-strong);color:var(--text);box-shadow:var(--theme-shadow-lg);backdrop-filter:blur(20px);width:min(540px,96vw);padding:22px;max-height:94dvh;max-width:none;}
+.req-v1-page .req-v1-drawer{border:1px solid var(--theme-glass-border);border-radius:var(--radius-card);background:var(--theme-glass-strong);color:var(--text);box-shadow:var(--theme-shadow-lg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);width:min(540px,96vw);padding:22px;max-height:94dvh;max-width:none;}
 .req-v1-page #drawer{height:100dvh;max-height:none;width:min(660px,100%);margin:0 0 0 auto;border-radius:0;padding:0;}
 .req-v1-page form{height:100%;display:flex;flex-direction:column;}
 .req-v1-page form header,.req-v1-page footer{padding:14px 24px;border-bottom:1px solid var(--line);}

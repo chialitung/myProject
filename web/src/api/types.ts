@@ -1,7 +1,7 @@
 export type RecordKind = 'task' | 'risk' | 'agenda';
 export type TaskStatus = 'todo' | 'doing' | 'done';
-export type RiskStatus = 'open' | 'resolved' | 'ignored';
-export type AgendaStatus = 'open' | 'done';
+export type RiskStatus = 'open' | 'doing' | 'resolved' | 'ignored';
+export type AgendaStatus = 'open' | 'doing' | 'done';
 export type RecordStatus = TaskStatus | RiskStatus | AgendaStatus;
 export type AgendaType = 'report' | 'communicate' | 'decide';
 export type StageKey = 'product' | 'ui' | 'fs' | 'dev' | 'st' | 'uat' | 'deploy';
@@ -100,6 +100,7 @@ export interface RecordSummary {
   module_name?: string | null;
   stage_name?: string | null;
   stage_key?: StageKey | null;
+  agenda_type?: AgendaType;
   [key: string]: unknown;
 }
 

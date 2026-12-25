@@ -27,11 +27,9 @@ const projectName = computed(() => workspace.project?.name || '项目进展看�
 const visibleModules = computed(() => (Array.isArray(workspace.modules) ? workspace.modules : []));
 
 const builtInViews = [
-  { path: '/', label: '首页看板' },
-  { path: '/board', label: '看板' },
-  { path: '/table', label: '表格' },
-  { path: '/gantt', label: '甘特' },
-  { path: '/graph', label: '关系图' },
+  { path: '/', label: '首页看板', icon: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
+  { path: '/board', label: '工作看板', icon: 'M3 4h18v16H3zM9 4v16m6-16v16' },
+  { path: '/gantt', label: '甘特', icon: 'M3 3v18h18M7 6h7m-4 5h10M6 16h6' },
 ];
 
 function stagesOf(mod: ModuleNode): StageNode[] {
@@ -39,13 +37,13 @@ function stagesOf(mod: ModuleNode): StageNode[] {
 }
 
 function isModuleActive(id: number): boolean {
-  if (route.path !== '/table' || route.query.stage_id) return false;
+  if (route.path !== '/board' || route.query.stage_id) return false;
   const queryId = Array.isArray(route.query.module_id) ? route.query.module_id[0] : route.query.module_id;
   return queryId !== undefined && Number(queryId) === id;
 }
 
 function isStageActive(id: number): boolean {
-  if (route.path !== '/table') return false;
+  if (route.path !== '/board') return false;
   const queryId = Array.isArray(route.query.stage_id) ? route.query.stage_id[0] : route.query.stage_id;
   return queryId !== undefined && Number(queryId) === id;
 }
@@ -55,7 +53,7 @@ function goModule(mod: ModuleNode) {
   if (route.query.view !== undefined) query.view = route.query.view as string | string[];
   query.module_id = String(mod.id);
   emit('navigate');
-  void router.push({ path: '/table', query });
+  void router.push({ path: '/board', query });
 }
 
 function goStage(mod: ModuleNode, stage: StageNode) {
@@ -64,7 +62,7 @@ function goStage(mod: ModuleNode, stage: StageNode) {
   query.module_id = String(mod.id ?? stage.module_id ?? '');
   query.stage_id = String(stage.id);
   emit('navigate');
-  void router.push({ path: '/table', query });
+  void router.push({ path: '/board', query });
 }
 
 function isBottomLinkActive(href: string): boolean {
@@ -83,7 +81,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
 <template>
   <aside class="sidebar-nav" :class="{ 'is-collapsed': isSidebarCollapsedVisual }" aria-label="模块与视图导航">
     <div class="sidebar-brand" :title="projectName">
-      <span class="brand-mark" aria-hidden="true">T</span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h9M9 12h11M4 18h6"/></svg></span>
       <span v-if="showLabels" class="brand-name">{{ projectName }}</span>
     </div>
 
@@ -126,7 +124,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
     </nav>
 
     <div class="sidebar-bottom">
-      <div v-if="showLabels" class="section-caption">保存视图</div>
+      <div v-if="showLabels" class="section-caption">项目视图</div>
       <RouterLink
         v-for="link in builtInViews"
         :key="link.path"
@@ -137,7 +135,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         :title="!showLabels ? link.label : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path :d="link.icon"/></svg>
         <span v-if="showLabels" class="nav-label">{{ link.label }}</span>
       </RouterLink>
 
@@ -150,7 +148,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         :title="!showLabels ? '知识' : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 5v15"/></svg>
         <span v-if="showLabels" class="nav-label">知识</span>
       </RouterLink>
       <RouterLink
@@ -161,19 +159,19 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         :title="!showLabels ? 'AI 整理' : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 3v5m-2.5-2.5h5"/></svg>
         <span v-if="showLabels" class="nav-label">AI 整理</span>
       </RouterLink>
       <RouterLink
         to="/requirements"
         class="nav-row link-row"
         :class="{ 'is-active': route.path === '/requirements' }"
-        aria-label="需求池"
-        :title="!showLabels ? '需求池' : undefined"
+        aria-label="需求管理"
+        :title="!showLabels ? '需求管理' : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
-        <span v-if="showLabels" class="nav-label">需求池</span>
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3ZM3 14h6l1 2h4l1-2h6"/></svg>
+        <span v-if="showLabels" class="nav-label">需求管理</span>
       </RouterLink>
       <RouterLink
         to="/reports"
@@ -183,7 +181,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         :title="!showLabels ? '周报' : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5ZM9 10h6m-6 4h6m-6 4h4"/></svg>
         <span v-if="showLabels" class="nav-label">周报</span>
       </RouterLink>
       <RouterLink
@@ -194,7 +192,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         :title="!showLabels ? '配置' : undefined"
         @click="emit('navigate')"
       >
-        <span class="view-dot" aria-hidden="true" />
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>
         <span v-if="showLabels" class="nav-label">配置</span>
       </RouterLink>
 
@@ -218,10 +216,12 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background-color: var(--surface);
-  border-right: 1px solid var(--line);
+  background-color: var(--sidebar-glass, var(--glass-bg));
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border);
   color: var(--text);
-  overflow: hidden;
+  overflow-y: auto;
 }
 .sidebar-brand {
   display: flex;
@@ -247,16 +247,16 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
   flex-shrink: 0;
 }
 .brand-name { font-size: var(--fs-md); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-scroll { flex: 1; overflow-y: auto; padding: var(--space-4) var(--space-2); }
+.sidebar-scroll { min-height: 128px; flex: 1; overflow-y: auto; padding: 12px 10px; }
 .section-caption { padding: var(--space-2) var(--space-3); font-size: var(--fs-xs); color: var(--muted); }
 .module-tree, .stage-tree { list-style: none; margin: 0; padding: 0; }
 .stage-tree { margin: var(--space-1) 0 var(--space-2); }
 .nav-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
   width: 100%;
-  min-height: 32px;
+  min-height: 34px;
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
@@ -270,7 +270,7 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
 .nav-row:hover { background-color: var(--neutral-soft); color: var(--ink); }
 .nav-row.is-active { background-color: var(--accent-soft); color: var(--primary); font-weight: 600; }
 .module-row { margin-top: var(--space-1); }
-.stage-row { padding-left: var(--space-8); min-height: 28px; font-size: var(--fs-xs); }
+.stage-row { padding-left: 34px; min-height: 28px; font-size: var(--fs-xs); }
 .module-glyph {
   display: inline-flex;
   align-items: center;
@@ -295,8 +295,8 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
 .stage-dot--st { background-color: var(--stage-st); }
 .stage-dot--uat { background-color: var(--stage-uat); }
 .stage-dot--deploy { background-color: var(--stage-deploy); }
-.sidebar-bottom { flex-shrink: 0; padding: var(--space-2) var(--space-2) var(--space-3); border-top: 1px solid var(--line); }
-.view-dot { width: 7px; height: 7px; margin: 0 7px; border: 1.5px solid currentColor; border-radius: 50%; flex-shrink: 0; }
+.sidebar-bottom { flex-shrink: 0; padding: 8px 10px; border-top: 1px solid var(--line); }
+.view-icon { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .bottom-divider { height: 1px; background-color: var(--line); margin: var(--space-3) var(--space-2); }
 .collapse-btn { margin-top: var(--space-2); color: var(--muted); }
 .collapse-arrow { font-size: 18px; line-height: 1; }

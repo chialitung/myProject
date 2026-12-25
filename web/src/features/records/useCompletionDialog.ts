@@ -32,6 +32,9 @@ export function useCompletionDialog(options: { onApplied?: (item: RecordDetail) 
     if (!target) throw new Error('缺少完成目标');
     const changes: Record<string, unknown> = { ...extraChanges, ...fields };
     if (target.kind === 'task' || target.kind === 'agenda') changes.status = 'done';
+    if (target.kind === 'risk' && changes.status !== 'resolved' && changes.status !== 'ignored') {
+      throw new Error('风险完成方式须为已解决或已忽略');
+    }
     const res = await updateRecord(target.kind, target.id, changes, { acknowledgements });
     const updated = res.data.item;
     notifyRecordsChanged({ upserts: [updated], workspaceRevision: res.revision ?? undefined, source: 'completion' });
