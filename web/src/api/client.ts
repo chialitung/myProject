@@ -322,12 +322,14 @@ export class ApiClient {
       // ignore non-JSON error body
     }
     const err = body.error;
+    const rawDetail = (body as { detail?: unknown }).detail;
+    const detailMessage = typeof rawDetail === 'string' && rawDetail.trim() ? rawDetail : '';
     const details = err?.details && typeof err.details === 'object' ? err.details : null;
     const rawCurrent = details && typeof details.current_revision === 'number' ? details.current_revision : envelopeRevision;
     return new ApiError(
       response.status,
       err?.code ?? `http_${response.status}`,
-      err?.message || `请求失败（${response.status}）`,
+      err?.message || detailMessage || `请求失败（${response.status}）`,
       details,
       { currentRevision: rawCurrent, requestId: err?.request_id },
     );

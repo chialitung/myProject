@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+from app.modules.ai.jsonutil import sha256_hex
 from app.modules.records.application.handlers import create_record
 from app.modules.records.queries import get_record_detail
 from app.modules.requirements.application.service import save_requirement
@@ -415,9 +416,9 @@ def test_requirement_update_explicit_empty_target_rejected(client, app, tmp_path
     assert req_after["description"] == req_before["description"]
 
 
-def _layer_job(ctx):
+def _layer_job(ctx, second=False):
     _seed_base(ctx)
-    return _seed_job(ctx, result={
+    result = {
         "pipeline_version": "layered", "requested_kinds": ["task", "requirement"], "module_id": 1,
         "text": "支付接口联调改到2027-01-02，支付需求一增加菜单规则",
         "candidates": [
@@ -429,7 +430,11 @@ def _layer_job(ctx):
             {"candidate_id": "q", "layer": "reference", "kind": "requirement", "status": "needs_review",
              "title": "支付需求一", "is_change": True, "data": {"kind": "requirement", "statement": "增加菜单规则"}},
         ],
-    })
+    }
+    result["text_hash"] = sha256_hex(result["text"])
+    if second:
+        result["candidates"].append(dict(result["candidates"][0], candidate_id="t2"))
+    return _seed_job(ctx, result=result)
 
 
 def test_layered_preview_commit_and_old_client(client, app):
@@ -479,3 +484,39 @@ def test_layered_stale_target_or_reference_blocked(client, app):
     assert client.post(path + "apply", json=body, headers=headers).status_code == 409
     with engine.connection(ctx.db_path, readonly=True) as conn:
         assert _snapshot(conn) == (rev, cnt)
+
+
+def test_layered_source_link_duplicate_target_and_scope(client, app):
+    ctx = app.state.ctx
+    jid = _layer_job(ctx, second=True)
+    path = "/api/v2/ai/material/"
+    with ctx.uow() as uow:
+        uow.execute("INSERT INTO modules(id, name, order_no) VALUES (2, '其他模块', 2)")
+        uow.execute("UPDATE records SET module_id=2,stage_id=NULL WHERE id=102 AND kind='task'")
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        before = get_record_detail(conn, "task", 101)
+        rev, counts = _snapshot(conn)
+    headers = {"If-Match": f"rev-{rev}", "Idempotency-Key": "layered-link"}
+    payload = {"job_id": jid, "selected": [
+        {"candidate_id": cid, "overrides": {"operation": "link", "target_id": target}}
+        for cid, target in [("t", 102), ("t2", 201)]
+    ]}
+    items = client.post(path + "review-preview", json=payload).json()["data"]["items"]
+    assert all(not i["can_apply"] and i["issues"][0]["field"] == "target_id" for i in items)
+    for entry in payload["selected"]:
+        entry["overrides"]["target_id"] = 101
+    items = client.post(path + "review-preview", json=payload).json()["data"]["items"]
+    for entry, item in zip(payload["selected"], items, strict=True):
+        entry["preview_token"] = item["preview_token"]
+    assert client.post(path + "apply", json=payload, headers=headers).status_code == 422
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert _snapshot(conn) == (rev, counts)
+    payload["selected"].pop()
+    res = client.post(path + "apply", json=payload, headers=headers)
+    assert res.status_code == 200 and res.json()["data"]["results"][0]["status"] == "applied", res.text
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert get_record_detail(conn, "task", 101) == before
+        assert _snapshot(conn)[1]["ai_material_evidences"] == counts["ai_material_evidences"] + 1
+    payload["selected"] = [{"candidate_id": "t2"}]
+    repeated = client.post(path + "review-preview", json=payload).json()["data"]["items"][0]
+    assert repeated["match"]["operation"] == "duplicate" and not repeated["can_apply"]

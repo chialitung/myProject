@@ -148,7 +148,8 @@ def _sentence_spans(text: str, base: int) -> list[tuple[int, int]]:
     return out or [(base, base + len(text))]
 
 
-def chunk_material(text: str, max_chars: int = 1200) -> list[Chunk]:
+def chunk_material(text: str, max_chars: int = 1200, *, hard_limit: bool = False) -> list[Chunk]:
+    """V11 uses a sentence target. Layered extraction also bounds single unbroken sentences."""
     max_chars = max(20, int(max_chars))
     paras = _paragraph_spans(text)
     units: list[tuple[int, int]] = []
@@ -156,7 +157,7 @@ def chunk_material(text: str, max_chars: int = 1200) -> list[Chunk]:
         if e - s > max_chars:
             sub = _sentence_spans(text[s:e], s)
             for left, right in sub:
-                while right - left > max_chars:
+                while hard_limit and right - left > max_chars:
                     end = left + max_chars
                     soft = list(re.finditer(r"[，,:：、\s]", text[left:end]))
                     if soft and soft[-1].end() >= max_chars // 3:
@@ -1486,7 +1487,7 @@ def run_material_pipeline(
     gap_fill_enabled = bool(do_gap_fill) if do_gap_fill is not None else (mode == "high_recall" or legacy_v4_prompt)
     force_keep_chunks = legacy_v4_prompt or mode == "high_recall" or bool(force_extract) or bool(triage_info["explicit_non_knowledge_override"])
 
-    chunks = chunk_material(text, max_chars=chunk_chars)
+    chunks = chunk_material(text, max_chars=chunk_chars, hard_limit=extra_options.get("pipeline_version") == "layered")
     relevance_context_by_chunk: dict[int, dict[str, Any]] = {}
     stats: dict[str, Any] = {"truncations": 0, "resplits": 0, "boosted_retries": 0, "chunks_done": 0}
     failed_chunks: list[dict[str, Any]] = []

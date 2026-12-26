@@ -63,6 +63,7 @@ const batchStatus = ref('');
 const batchOwner = ref('');
 const batchConfirmOpen = ref(false);
 const batchRunning = ref(false);
+const batchDeleteError = ref('');
 
 const filters = computed<TableFilterState>(() => parseTableQuery(route.query));
 const localQ = ref(filters.value.q);
@@ -210,7 +211,7 @@ async function loadMore(): Promise<boolean> {
     hasMore.value = Boolean(res.data.page?.has_more);
     return fresh.length > 0;
   } catch (err) {
-    toast.error((err as Error)?.message || '加载失败');
+    toast.error((err as Error)?.message || '加载失败', undefined, () => void loadMore());
     return false;
   } finally {
     loadingMore.value = false;
@@ -445,12 +446,10 @@ const allLoadedSelected = computed(() => items.value.length > 0 && items.value.e
 
 const selectedRows = computed(() => items.value.filter((r) => selectedKeys.value.has(`${r.kind}:${r.id}`)));
 
-async function batchUpdate(field: string, value: unknown) {
-  const rows = selectedRows.value;
+async function executeBatchUpdate(rows: RecordSummary[], ops: Parameters<typeof runCommands>[0]) {
   if (!rows.length || batchRunning.value) return;
   batchRunning.value = true;
   try {
-    const ops = rows.map((r) => ({ op: 'update' as const, type: r.kind, id: r.id, data: { [field]: value } }));
     const res = await runCommands(ops, { ifMatch: getWorkspaceRevision() });
     const results = res.data.results || [];
     let next = items.value;
@@ -470,10 +469,17 @@ async function batchUpdate(field: string, value: unknown) {
     selectedKeys.value = new Set();
     toast.success(`已更新 ${okCount} 条记录`, 2200);
   } catch (err) {
-    toast.error(`批量修改失败：${(err as Error)?.message || '已回滚'}`);
+    toast.error(`批量修改失败：${(err as Error)?.message || '已回滚'}`, undefined, () => void executeBatchUpdate(rows, ops));
   } finally {
     batchRunning.value = false;
   }
+}
+
+async function batchUpdate(field: string, value: unknown) {
+  const rows = selectedRows.value.map((r) => ({ ...r }));
+  if (!rows.length || batchRunning.value) return;
+  const ops: Parameters<typeof runCommands>[0] = rows.map((r) => ({ op: 'update' as const, type: r.kind, id: r.id, data: { [field]: value } }));
+  await executeBatchUpdate(rows, ops);
 }
 
 function applyBatchStatus() {
@@ -491,9 +497,10 @@ function applyBatchStatus() {
 }
 
 async function confirmBatchDelete() {
-  const rows = selectedRows.value;
-  if (!rows.length) return;
+  const rows = selectedRows.value.map((r) => ({ ...r }));
+  if (!rows.length || batchRunning.value) return;
   batchRunning.value = true;
+  batchDeleteError.value = '';
   try {
     await runCommands(rows.map((r) => ({ op: 'delete' as const, type: r.kind, id: r.id })), { ifMatch: getWorkspaceRevision() });
     const removed = new Set(rows.map((r) => `${r.kind}:${r.id}`));
@@ -504,7 +511,9 @@ async function confirmBatchDelete() {
     batchConfirmOpen.value = false;
     toast.success(`已删除 ${rows.length} 条记录`, 2200);
   } catch (err) {
-    toast.error((err as Error)?.message || '批量删除失败');
+    const msg = (err as Error)?.message || '批量删除失败';
+    batchDeleteError.value = msg;
+    toast.error(msg);
   } finally {
     batchRunning.value = false;
   }
@@ -718,7 +727,7 @@ onBeforeUnmount(() => {
       <UiButton size="sm" variant="secondary" :loading="batchRunning" data-testid="batch-apply-status" @click="applyBatchStatus">改状态</UiButton>
       <input v-model="batchOwner" type="text" class="batch-input" placeholder="负责人" aria-label="批量负责人" />
       <UiButton size="sm" variant="secondary" :loading="batchRunning" data-testid="batch-apply-owner" @click="batchOwner.trim() && batchUpdate('owner', batchOwner.trim())">改负责人</UiButton>
-      <UiButton size="sm" variant="danger" data-testid="batch-delete-btn" @click="batchConfirmOpen = true">删除</UiButton>
+      <UiButton size="sm" variant="danger" data-testid="batch-delete-btn" @click="batchDeleteError = ''; batchConfirmOpen = true">删除</UiButton>
     </div>
 
     <CompletionDialog
@@ -731,6 +740,7 @@ onBeforeUnmount(() => {
     <div v-if="batchConfirmOpen" class="mini-confirm-overlay" @click.self="batchConfirmOpen = false">
       <div class="mini-confirm glass-surface" role="dialog" aria-modal="true" aria-label="批量删除确认">
         <p class="mc-title">删除已选的 {{ selectedKeys.size }} 条记录？</p>
+        <p v-if="batchDeleteError" class="field-err" role="alert" data-testid="batch-delete-error">{{ batchDeleteError }}</p>
         <div class="mc-actions">
           <UiButton size="sm" variant="secondary" @click="batchConfirmOpen = false">取消</UiButton>
           <UiButton size="sm" variant="danger" :loading="batchRunning" data-testid="batch-delete-confirm" @click="confirmBatchDelete">确认删除</UiButton>

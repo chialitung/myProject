@@ -1,47 +1,190 @@
-/* Keep the solid fallback and high-contrast system styles in control. */
+:root {
+  --mat-paper-scrim: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+body.v1-home-page :is(input, select, textarea, button):focus-visible,
+#workspace :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px;
+}
+
+/* Glass tint renders user opacity on background-color; paper scrim in background-image
+   sits above background-color and below text so text contrast never depends on the wallpaper. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) {
+  @media (not (prefers-reduced-transparency: reduce)) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+    .board-tools {
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    #app .board-tools::before,
     .board-tools::before {
+      z-index: -1;
       background-color: rgba(var(--glass-rgb), var(--mat-toolbar-opacity));
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
       -webkit-backdrop-filter: blur(var(--mat-toolbar-blur)) saturate(1.2);
       backdrop-filter: blur(var(--mat-toolbar-blur)) saturate(1.2);
     }
-    .settings-links, .shell-sidebar .sidebar-nav {
+
+    body .top-context-bar,
+    #app .ui-page-header-shell {
+      background-color: var(--glass-bg);
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
+      -webkit-backdrop-filter: var(--glass-blur);
+      backdrop-filter: var(--glass-blur);
+    }
+
+    .shell-sidebar .sidebar-nav,
+    .sidebar-nav,
+    body .settings-links,
+    .settings-v1 #settings-nav {
       background-color: var(--sidebar-glass);
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
       -webkit-backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
       backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
     }
-    @media (max-width: 839px) {
-      .settings-v1 #settings-nav {
-        background-color: var(--sidebar-glass);
-        -webkit-backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
-        backdrop-filter: blur(var(--mat-sidebar-blur)) saturate(1.2);
-      }
-    }
+
     body :is(.batch-bar, .gantt-confirm-bar, .copilot-minibar, .studio-action-bar) {
       --glass-bg: rgba(var(--glass-rgb), var(--mat-floating-opacity));
       --glass-strong: var(--glass-bg);
       --glass-blur: blur(var(--mat-floating-blur)) saturate(1.2);
+      background-color: rgba(var(--glass-rgb), var(--mat-floating-opacity));
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
+      -webkit-backdrop-filter: blur(var(--mat-floating-blur)) saturate(1.2);
+      backdrop-filter: blur(var(--mat-floating-blur)) saturate(1.2);
     }
+
     body :is(.action-panel, .gantt-actions, .more-pop, .contact-options, .ui-menu,
              .ui-popover-panel, .ui-menu-list, .ui-select-menu) {
       background-color: rgba(var(--glass-rgb), var(--mat-menu-opacity));
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
       -webkit-backdrop-filter: blur(var(--mat-menu-blur)) saturate(1.2);
       backdrop-filter: blur(var(--mat-menu-blur)) saturate(1.2);
     }
+
     body :is(dialog[open], .ui-dialog-panel, .palette-panel, .mini-confirm) {
       background-color: rgba(var(--glass-rgb), var(--mat-dialog-opacity));
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
       -webkit-backdrop-filter: blur(var(--mat-dialog-blur)) saturate(1.2);
       backdrop-filter: blur(var(--mat-dialog-blur)) saturate(1.2);
     }
-    body :is(#ws-current, #ws-source, .module-drawer, .mp-drawer, .req-v1-drawer,
+
+    body :is(#ws-current, #ws-source, .module-drawer, .mp-drawer, .req-v1-drawer, .board-create-drawer,
              .ui-drawer-panel, .record-drawer, .copilot-dock) {
       background-color: rgba(var(--glass-rgb), var(--mat-drawer-opacity));
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
       -webkit-backdrop-filter: blur(var(--mat-drawer-blur)) saturate(1.2);
       backdrop-filter: blur(var(--mat-drawer-blur)) saturate(1.2);
     }
+
     #workspace .dr-scroll, .record-drawer .drawer-body {
       background-color: color-mix(in srgb, var(--surface) 86%, transparent);
     }
+
+    .v1-main :is(.stats, .gantt-scroll, .below-grid > .card) {
+      background-color: color-mix(in srgb, var(--surface) var(--paper-alpha), transparent);
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
+      -webkit-backdrop-filter: blur(var(--paper-blur, 28px)) saturate(1.2);
+      backdrop-filter: blur(var(--paper-blur, 28px)) saturate(1.2);
+    }
+
+    body.v1-home-page :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]), textarea, select, .rich-input) {
+      background-color: color-mix(in srgb, var(--surface) var(--mat-fields-opacity), transparent);
+      background-image: linear-gradient(var(--mat-paper-scrim), var(--mat-paper-scrim));
+      -webkit-backdrop-filter: var(--field-filter, none);
+      backdrop-filter: var(--field-filter, none);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ui-page-header-shell,
+  .top-context-bar,
+  .sidebar-nav,
+  .stats,
+  .gantt-scroll {
+    background-color: var(--surface) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .board-tools::before {
+    background: var(--surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Increase Contrast: solid paper surface (alpha 1), no blur, strong borders and 2px focus ring. */
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme] {
+    --glass-bg: var(--surface);
+    --glass-strong: var(--surface);
+    --sidebar-glass: var(--surface);
+    --glass-blur: none;
+  }
+
+  :is(
+    .glass-surface,
+    .ui-page-header-shell,
+    .top-context-bar,
+    .sidebar-nav,
+    .shell-sidebar,
+    .settings-links,
+    .board-tools,
+    .board-standalone-bar,
+    .batch-bar, .gantt-confirm-bar, .copilot-minibar, .studio-action-bar,
+    .action-panel, .gantt-actions, .more-pop, .contact-options, .ui-menu,
+    .ui-popover-panel, .ui-menu-list, .ui-select-menu,
+    dialog[open], .ui-dialog-panel, .palette-panel, .mini-confirm,
+    #ws-current, #ws-source, .module-drawer, .mp-drawer, .req-v1-drawer, .board-create-drawer,
+    .ui-drawer-panel, .record-drawer, .copilot-dock,
+    .ui-dialog-body, .ui-dialog-header, .ui-dialog-footer,
+    .ui-drawer-body, .ui-drawer-header, .ui-drawer-footer,
+    .stats, .gantt-scroll, .below-grid > .card,
+    .ui-sync-status, .ui-toast,
+    .ui-select-option, .ui-menu-item,
+    input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),
+    textarea, select, .rich-input
+  ) {
+    background-color: var(--surface) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  :is(
+    .ui-page-header-shell, .ui-popover-panel, .ui-menu-list, .ui-select-menu,
+    .ui-dialog-panel, .ui-drawer-panel, dialog[open],
+    .ui-btn--secondary, .ui-input, .ui-textarea, .ui-select-trigger,
+    input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),
+    select, textarea, .btn
+  ) {
+    border-color: var(--line-strong);
+  }
+
+  .board-tools::before {
+    background: transparent !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring) !important;
+    outline-offset: 2px !important;
+  }
+
+  .ui-tooltip {
+    background-color: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line-strong);
   }
 }

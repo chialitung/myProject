@@ -5,7 +5,7 @@ import { apiClient } from './api/client';
 import AppShell from './components/layout/AppShell.vue';
 import CommandPalette from './components/layout/CommandPalette.vue';
 import { UiButton, UiToast } from './components/ui';
-import { hasOpenModal } from './components/ui/shared';
+import { hasOpenDrawerOrModal } from './components/ui/shared';
 import { useEnvironment } from './composables/useEnvironment';
 import { useHotkeys } from './composables/useHotkeys';
 import { applyReducedMotionDom, MANUAL_MOTION_KEY, manualReducedMotion, readManualReducedMotion, useReducedMotion } from './composables/useMotion';
@@ -126,7 +126,7 @@ async function loadInitialData() {
 }
 
 function openPalette() {
-  if (typeof document !== 'undefined' && hasOpenModal(document)) return;
+  if (typeof document !== 'undefined' && hasOpenDrawerOrModal(document)) return;
   paletteOpen.value = true;
 }
 

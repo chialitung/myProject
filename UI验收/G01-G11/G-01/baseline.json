@@ -1,0 +1,20 @@
+{
+  "head": "29e54e91174d19c14538286af62de063162dda9a6e9002a2194994fe5c71b26d",
+  "stage": "pre-fix",
+  "vitest": {
+    "command": "npx vitest run src/components/ui/__tests__/components.spec.ts",
+    "failed": 4,
+    "passed": 33
+  },
+  "e2e": {
+    "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py",
+    "failed": 5,
+    "failed_cases": [
+      "test_s01c_initial_load_never_shows_synced_or_check",
+      "test_s01b_slow_load_busy_persists_8s",
+      "test_s01a_and_s01d_save_500_retry_200",
+      "test_s01e_toast_error_persistent_and_home_err_role",
+      "test_s01e_home_toast_err_role_alert_and_no_2_8s_auto_hide"
+    ]
+  }
+}

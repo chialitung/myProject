@@ -145,6 +145,7 @@ export const KIND_LABELS: Record<string, string> = {
 };
 
 export const MERGE_FIELD_LABELS: Record<string, string> = {
+  title: '标题', detail: '详情', desc: '风险描述', action: '应对措施', due: '截止日期', statement: '需求陈述',
   owner: '负责人',
   due_date: '截止日期',
   status: '状态',
@@ -306,7 +307,7 @@ export function createMaterialDraft(cand: MaterialCandidate): MaterialDraft {
     cause: str(d.cause),
     impact: str(d.impact),
     trigger: str(d.trigger),
-    mitigation: str(d.mitigation),
+    mitigation: str(d.mitigation ?? (cand.layer ? d.action : undefined)),
     review_date: str(d.review_date),
     agenda_type: str(d.agenda_type ?? d.type),
     extra: {},

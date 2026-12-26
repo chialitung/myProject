@@ -72,6 +72,7 @@ function cleanQueryForConfig(): Record<string, string | string[]> {
 
 async function onSelectChange(event: Event) {
   const id = (event.target as HTMLSelectElement).value;
+  errorText.value = '';
   selectedId.value = id;
   const found = views.value.find((v) => v.id === id);
   if (!found) {
@@ -130,18 +131,24 @@ async function submitSave() {
 }
 
 async function removeSelected() {
-  if (!selectedId.value) return;
+  const targetId = selectedId.value;
+  if (!targetId) return;
+  errorText.value = '';
   try {
-    await deleteSavedView(selectedId.value);
-    views.value = views.value.filter((v) => v.id !== selectedId.value);
-    selectedId.value = '';
-    try { localStorage.removeItem(storageKey(currentViewKind.value)); } catch { /* ignore */ }
-    const next = { ...route.query };
-    delete next.view;
-    await router.replace({ path: route.path, query: next });
+    await deleteSavedView(targetId);
+    views.value = views.value.filter((v) => v.id !== targetId);
+    if (selectedId.value === targetId) {
+      selectedId.value = '';
+      try { localStorage.removeItem(storageKey(currentViewKind.value)); } catch { /* ignore */ }
+      const next = { ...route.query };
+      delete next.view;
+      await router.replace({ path: route.path, query: next });
+    }
     toast.success('已删除视图', 2000);
   } catch (err) {
-    toast.error((err as Error)?.message || '删除失败');
+    const msg = (err as Error)?.message || '删除失败';
+    errorText.value = msg;
+    toast.error(msg);
   }
 }
 </script>
@@ -154,6 +161,7 @@ async function removeSelected() {
     </select>
     <button type="button" class="sv-btn" data-testid="save-view-btn" aria-label="保存当前视图" @click="openSaveDialog">保存当前视图</button>
     <button v-if="selectedId" type="button" class="sv-btn sv-del-btn" aria-label="删除所选视图" title="删除所选视图" @click="removeSelected">×</button>
+    <span v-if="errorText && !saveOpen" class="sv-error" role="alert" data-testid="saved-view-error">{{ errorText }}</span>
   </div>
 
   <UiDialog :open="saveOpen" title="保存当前视图" size="sm" @update:open="(v) => { saveOpen = v; }">
@@ -177,6 +185,7 @@ async function removeSelected() {
   border: 1px solid var(--line); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--secondary);
 }
 .sv-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.sv-error { color: var(--danger); font-size: var(--fs-xs); }
 .sv-del-btn { width: 24px; padding: 0; font-size: 14px; }
 @media (max-width: 1180px) { .sv-select { display: none; } }
 @media (max-width: 1024px) { .saved-views-bar { display: none; } }

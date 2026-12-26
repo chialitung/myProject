@@ -702,16 +702,22 @@ def test_layered_review_and_evidence(browser, server, review_dist):
         page.locator(".analysis-topics summary").press("Enter")
         page.locator(".fact-jump").press("Enter")
         expect(page.locator("mark.evidence-mark-active")).to_contain_text("月底")
-        for width, height, theme in [(1440, 900, "brand"), (1280, 800, "jade"), (1024, 768, "cranberry"),
-                                      (800, 600, "brand"), (390, 844, "jade")]:
+        for width, height, theme in [(1440, 900, "jade"), (1280, 800, "jade-dark"), (1024, 768, "cranberry"),
+                                      (800, 600, "cranberry-dark"), (390, 844, "jade")]:
+            if width in (1024, 390):
+                page.set_viewport_size({"width": 1440, "height": 900})
+                page.get_by_test_id("theme-toggle").click()
             page.set_viewport_size({"width": width, "height": height})
-            page.evaluate("t => document.documentElement.dataset.theme=t", theme)
-            page.emulate_media(color_scheme="dark" if width in (1280, 800) else "light")
+            page.emulate_media(color_scheme="dark" if theme.endswith("-dark") else "light")
             _no_h_overflow(page)
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            _run_axe(page, f"layered {width} {theme}")
             if os.environ.get("MATERIAL_SHOTS"):
                 page.screenshot(path=str(Path(os.environ["MATERIAL_SHOTS"]) / f"layered-{width}.png"), full_page=True)
         page.set_viewport_size({"width": 1440, "height": 900})
-        _run_axe(page, "layered results")
+        page.emulate_media(forced_colors="active")
+        _no_h_overflow(page)
+        page.emulate_media(forced_colors="none")
         page.get_by_test_id("layer-reference").click()
         expect(page.get_by_test_id("count-pending")).to_have_text("1")
         expect(page.get_by_test_id("batch-accept")).to_have_count(0)
@@ -722,6 +728,12 @@ def test_layered_review_and_evidence(browser, server, review_dist):
         expect(page.get_by_test_id("count-pending")).to_have_text("3")
         page.locator('[data-cid="c_upd_1"]').get_by_test_id("card-detail").click()
         expect(page.get_by_test_id("layered-operation")).to_have_value("update")
+        _run_axe(page, "layered update drawer")
+        banner = page.get_by_test_id("global-test-banner").bounding_box()
+        close = page.locator(".mdr-scoped-panel .ui-drawer-close").bounding_box()
+        assert close["y"] >= banner["y"] + banner["height"]
+        if os.environ.get("MATERIAL_SHOTS"):
+            page.screenshot(path=str(Path(os.environ["MATERIAL_SHOTS"]) / "layered-update.png"))
         with page.expect_request(lambda r: r.url.endswith("/ai/material/review-preview")
                                  and r.post_data_json["selected"][0]["candidate_id"] == "c_upd_1") as preview:
             page.locator('[data-confirm-field="statement"]').check()

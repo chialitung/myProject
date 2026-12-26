@@ -431,3 +431,9 @@ describe('v5 grouping, default selection and display helpers', () => {
     expect(enabledStats[1].value).toBe('3 项 / 6 字段');
   });
 });
+
+it('locates the cited occurrence after astral Unicode characters', () => {
+  const text = '🌐评审。🌐评审。';
+  const span = resolveEvidenceRange(text, '评审', 5, 7);
+  expect(span).toEqual({ start: 7, end: 9, quote: '评审' });
+});

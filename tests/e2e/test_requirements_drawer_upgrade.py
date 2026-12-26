@@ -94,7 +94,8 @@ def drawer_page(browser):
 
 def open_new_drawer(page, base_url: str):
     page.goto(f"{base_url}/requirements")
-    expect(page.locator("#sync")).to_have_text("已同步", timeout=15000)
+    expect(page.get_by_test_id("req-new-btn")).to_be_visible()
+    expect(page.locator("#results")).not_to_contain_text("正在加载", timeout=15000)
     page.get_by_test_id("req-new-btn").click()
     drawer = page.get_by_test_id("req-drawer")
     expect(drawer).to_be_visible()
@@ -470,7 +471,8 @@ def test_drawer_new_module_defaults_to_last_created_and_survives_reload(drawer_s
     page.get_by_test_id("req-drawer-close").click()
 
     page.reload()
-    expect(page.locator("#sync")).to_have_text("已同步", timeout=15000)
+    expect(page.get_by_test_id("req-new-btn")).to_be_visible()
+    expect(page.locator("#results")).not_to_contain_text("正在加载", timeout=15000)
     page.get_by_test_id("req-new-btn").click()
     expect(page.get_by_test_id("req-drawer")).to_be_visible()
     expect(trigger).to_contain_text(mod2["name"])
@@ -495,7 +497,8 @@ def test_drawer_new_module_defaults_to_last_created_and_survives_reload(drawer_s
     api.rev = int(api.client.get("/api/v2/future-modules").json()["revision"])
     api.post(f"/api/v2/future-modules/{fid}/delete", {}, match=True)
     page.reload()
-    expect(page.locator("#sync")).to_have_text("已同步", timeout=15000)
+    expect(page.get_by_test_id("req-new-btn")).to_be_visible()
+    expect(page.locator("#results")).not_to_contain_text("正在加载", timeout=15000)
     page.get_by_test_id("req-new-btn").click()
     expect(page.get_by_test_id("req-drawer")).to_be_visible()
     first_formal_name = page.get_by_test_id("req-filter-module").locator('optgroup[label="正式模块"] option').first.inner_text()

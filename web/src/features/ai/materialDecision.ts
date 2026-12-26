@@ -79,6 +79,7 @@ export function materialReviewLastKey(storage?: Pick<Storage, 'getItem'> | null)
 
 export interface MaterialReviewStoredState {
   jobId: string;
+  acceptedPreviews?: Record<string, string>;
   decisions: Record<string, ReviewDecision>;
   drafts: Record<string, MaterialDraft>;
   checkedIds: string[];
@@ -103,6 +104,7 @@ export function saveMaterialReviewState(state: MaterialReviewStoredState, storag
   const clean: MaterialReviewStoredState = {
     jobId: state.jobId,
     decisions: { ...state.decisions },
+    ...(state.acceptedPreviews ? { acceptedPreviews: { ...state.acceptedPreviews } } : {}),
     drafts: state.drafts,
     checkedIds: [...state.checkedIds],
     selectedRelationIndices: [...state.selectedRelationIndices],
@@ -154,6 +156,7 @@ export function loadMaterialReviewState(jobId: string, storage?: StorageLike | n
     return {
       jobId,
       decisions,
+      ...(isRecord(parsed.acceptedPreviews) ? { acceptedPreviews: parsed.acceptedPreviews as Record<string, string> } : {}),
       drafts: isRecord(parsed.drafts) ? (parsed.drafts as Record<string, MaterialDraft>) : {},
       checkedIds: Array.isArray(parsed.checkedIds) ? parsed.checkedIds.map(String) : [],
       selectedRelationIndices: Array.isArray(parsed.selectedRelationIndices)

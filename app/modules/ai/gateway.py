@@ -290,7 +290,7 @@ class AiGateway:
         try:
             conn.execute("BEGIN IMMEDIATE")
             state = conn.execute("SELECT status FROM job_queue WHERE id=?", (req.job_id,)).fetchone()
-            if state and state[0] == "paused_budget":
+            if state and state[0] == "paused_budget" and req.prompt_version.startswith("layered."):
                 raise BudgetExceededError(details={"job_id": req.job_id, "reason": "paused_budget"})
             if state and state[0] in ("cancelled", "canceled"):
                 from app.platform.jobs.runner import JobCancelled
@@ -382,7 +382,7 @@ class AiGateway:
         self._check_config_consent_ssrf(provider, cfg, allow_external=req.allow_external)
 
         model = str(getattr(provider, "model", None) or cfg.get("model") or "model")
-        if req.prompt_version.startswith("layered.") and self._external_target(provider, cfg):
+        if req.prompt_version.startswith("layered.") and (self._is_network_provider(provider) or self._external_target(provider, cfg)):
             if model != "deepseek-flash" or self._target_base_url(provider, cfg).rstrip("/") not in (
                 "https://api.deepseek.com", "https://api.deepseek.com/v1"
             ):
@@ -393,12 +393,16 @@ class AiGateway:
         ]), req)
         cached = self._cache_get(cache_key)
         if cached is None and req.job_id and req.prompt_version.startswith("layered."):
-            # Resume the split decision without caching a truncated answer as a valid response.
+            # Resume the already paid split/repair branch, without caching an invalid response.
             with engine.connection(self.db_path, readonly=True) as conn:
-                split = conn.execute("SELECT 1 FROM ai_job_steps WHERE job_id=? AND step_key=? "
-                                     "AND input_hash=? AND status='succeeded'",
-                                     (req.job_id, "split:" + cache_key, cache_key)).fetchone()
-            if split:
+                branch = conn.execute(
+                    "SELECT step_key FROM ai_job_steps WHERE job_id=? AND step_key IN (?,?) "
+                    "AND input_hash=? AND status='succeeded'",
+                    (req.job_id, "split:" + cache_key, "repair:" + cache_key, cache_key),
+                ).fetchone()
+            if branch and branch[0].startswith("repair:"):
+                raise AiOutputInvalid("本步骤已记录格式错误，继续格式修复")
+            if branch:
                 return LlmResult({}, "", 0, 0, model, "length", False, True, 0)
         if cached is not None:
             return LlmResult(
@@ -413,6 +417,10 @@ class AiGateway:
                 latency_ms=(time.perf_counter() - start) * 1000.0,
             )
 
+        if req.prompt_version.startswith("layered.") and self._is_network_provider(provider):
+            if any(type(cfg.get(k)) not in (int, float) or not 0 < cfg[k] < float("inf")
+                   for k in ("input_price_yuan_per_million", "output_price_yuan_per_million")):
+                raise AiDisabledError("缺少分层分析模型费率")
         price_in = float(cfg.get("input_price_yuan_per_million") or 2.0)
         price_out = float(cfg.get("output_price_yuan_per_million") or 8.0)
         est_prompt_tokens = estimate_tokens(
@@ -441,6 +449,15 @@ class AiGateway:
         last_error: AiProviderError | None = None
         attempt_limit = max(1, int(max_attempts)) if max_attempts is not None else max(1, self.max_attempts)
         for attempt in range(1, attempt_limit + 1):
+            if req.job_id and attempt > 1:
+                with engine.connection(self.db_path, readonly=True) as conn:
+                    state = conn.execute("SELECT status FROM job_queue WHERE id=?", (req.job_id,)).fetchone()
+                if state and state[0] in ("cancelled", "paused_budget"):
+                    self._release_ledger(ledger_id)
+                    if state[0] == "paused_budget":
+                        raise BudgetExceededError(details={"job_id": req.job_id, "reason": "paused_budget"})
+                    from app.platform.jobs.runner import JobCancelled
+                    raise JobCancelled()
             if is_external_target and not _EXTERNAL_RATE_LIMIT.allow():
                 last_error = AiProviderError("外部模型调用频率已达本机安全上限（30 次/分钟），请稍后重试", retryable=True)
             else:
@@ -456,6 +473,14 @@ class AiGateway:
                     last_error = AiProviderError("模型服务请求超时", retryable=True)
                     last_error.__cause__ = exc
 
+            if (req.prompt_version.startswith("layered.") and is_external_target
+                    and isinstance(last_error.__cause__, (httpx.TimeoutException, TimeoutError, httpx.NetworkError))):
+                # The remote endpoint may have processed the request. Preserve its reservation.
+                with engine.connection(self.db_path) as conn:
+                    conn.execute("UPDATE ai_usage_ledger SET status='unsettled',updated_at=? "
+                                 "WHERE id=? AND status='reserved'", (_utc_now(), ledger_id))
+                    conn.commit()
+                raise last_error
             if last_error.retryable and attempt < attempt_limit:
                 conn = engine.connect(self.db_path)
                 try:
@@ -514,14 +539,7 @@ class AiGateway:
             data, repaired = None, False
 
         if finish_reason == "length":
-            self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model)
-            if req.job_id and not req.job_id.startswith("adhoc-") and req.prompt_version.startswith("layered."):
-                with engine.connection(self.db_path) as conn:
-                    conn.execute("INSERT OR IGNORE INTO ai_job_steps "
-                                 "(job_id,step_key,status,input_hash,attempt,result_json,updated_at) "
-                                 "SELECT id,?,'succeeded',?,1,?,? FROM job_queue WHERE id=?",
-                                 ("split:" + cache_key, cache_key, '{"split":true}', _utc_now(), req.job_id))
-                    conn.commit()
+            self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model, req, cache_key, "split")
             return LlmResult(
                 data=data if data is not None else {},
                 raw_text=resp.text,
@@ -536,7 +554,7 @@ class AiGateway:
 
         errors = validate_root_structure(data, req.response_schema) if data is not None else ["输出非合法 JSON"]
         if data is None or errors:
-            self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model)
+            self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model, req, cache_key, "repair")
             raise AiOutputInvalid(
                 "模型输出未通过 JSON 解析或根结构校验",
                 details={"errors": errors[:8], "model": resp_model},
@@ -591,16 +609,27 @@ class AiGateway:
         )
 
     def _settle_ledger(
-        self, ledger_id: str, p_tok: int, c_tok: int, cost: float, model: str
+        self, ledger_id: str, p_tok: int, c_tok: int, cost: float, model: str,
+        req: LlmRequest, cache_key: str, branch: str,
     ) -> None:
         conn = engine.connect(self.db_path)
         try:
+            conn.execute("BEGIN IMMEDIATE")
             conn.execute(
                 "UPDATE ai_usage_ledger SET status = 'settled', prompt_tokens = ?, "
                 "completion_tokens = ?, actual_cost_yuan = ?, model = ?, updated_at = ? "
                 "WHERE id = ? AND status = 'reserved'",
                 (p_tok, c_tok, cost, model, _utc_now(), ledger_id),
             )
+            if (req.job_id and not req.job_id.startswith("adhoc-")
+                    and req.prompt_version.startswith("layered.")
+                    and (branch == "split" or not req.purpose.endswith("_repair"))):
+                conn.execute(
+                    "INSERT OR IGNORE INTO ai_job_steps "
+                    "(job_id,step_key,status,input_hash,attempt,result_json,updated_at) "
+                    "SELECT id,?,'succeeded',?,1,?,? FROM job_queue WHERE id=?",
+                    (branch + ":" + cache_key, cache_key, canonical_json({branch: True}), _utc_now(), req.job_id),
+                )
             conn.commit()
         finally:
             conn.close()

@@ -76,7 +76,7 @@
 | 正文纸面 `--surface` / 次纸面 `--surface-subtle` | `#FFFFFF` / `#F7F8F9` | `#252729` / `#2C2F32` |
 | 标题与正文 `--text` / `--ink` | `#20262B` | `#EFF1F2` |
 | 辅助信息 `--secondary` / 弱提示 `--muted` | `#505A62` / `#606970` | `#C2C8CC` / `#ACB4BA` |
-| 分隔线 `--line` / 控件边界 `--line-strong` | `#DEE3E6` / `#879097` | `#3E4347` / `#788288` |
+| 分隔线 `--line` / 控件边界 `--line-strong` | `#DEE3E6` / `#7D878E` | `#3E4347` / `#788288` |
 | 完成 `--ok`（软底 `--ok-soft`） | `#187342`（`#DDF5E7`） | `#77D99B`（`#1E4030`） |
 | 提醒 `--warn`（软底 `--warn-soft`） | `#935007`（`#FFF0D6`） | `#F9BD63`（`#48331B`） |
 | 逾期与错误 `--danger`（软底 `--danger-soft`） | `#BA3038`（`#FFE6E7`） | `#FF9598`（`#51292F`） |
@@ -279,7 +279,7 @@
 - **错误关联**：校验失败字段设置 `aria-invalid="true"`（无错误时移除属性或设为 `false`），边框使用危险色并保留文字错误。错误文本放在字段附近、拥有唯一 `id`，控件通过 `aria-describedby` 引用该 `id`（如已有提示文本 id 则一并保留，空格分隔）。页面或浮层顶部的 `role="alert"` 错误横幅用于整体说明，不能替代字段级 `aria-describedby`。原生 `<select>`、自定义下拉、Markdown 富文本输入与弹窗内小表单全部适用，不得只对 `UiInput` 生效。
 - **首错焦点**：提交或保存触发校验失败时，保持浮层打开与全部输入，待错误属性渲染完成后，按 DOM/视觉顺序找到第一个无效控件并执行聚焦与滚动进入视口（`focus({ preventScroll: true })` 后 `scrollIntoView({ block: 'center' })` 或等效平滑策略，同时确保不被吸顶 Header 与固定底栏遮挡）。错误汇总横幅中的错误项可提供锚点链接跳转至对应字段。
 - **提交中状态**：异步保存期间主动作按钮禁用重复提交，按钮文案显示「保存中…」并在表单或浮层上设 `aria-busy="true"`（或字段级 busy）。保存中不得提前触发成功反馈或 `close`。
-- **成功与失败**：只有服务端确认写入成功后才清除脏标记、关闭浮层（若流程为保存即关闭）或显示成功状态。保存失败保留所有输入与草稿、聚焦或播报错误摘要（`role="alert"`），并提供稳定、可键盘聚焦的「重试」按钮；重试按钮不自动消失，重复点击幂等安全（使用当前版本号/冲突令牌，防重复创建）。冲突（版本过期）走冲突对话框而非普通失败重试。
+- **成功与失败**：只有服务端确认写入成功后才清除脏标记、关闭浮层（若流程为保存即关闭）或显示成功状态。保存失败保留所有输入与草稿、聚焦或播报错误摘要（`role="alert"`），并提供稳定、可键盘聚焦的「重试」按钮；重试按钮不自动消失，重复点击幂等安全（使用当前版本号/冲突令牌，防重复创建）。冲突（版本过期）走冲突对话框或显式刷新重载流程而非普通失败重试；保存返回 412 时禁用保存按钮、隐藏普通保存重试并拦截未确认二次提交，胶囊/页面重试入口转入重新加载与冲突解决，`lastWas412` 一直保持到重载成功，重载中及失败后均禁止保存。
 - **dirty guard**：有未保存修改时，关闭叉号、Escape、遮罩和路由离开都进入未保存确认（Alert 或看板新建原生三选 `<dialog>`），提供继续编辑、放弃修改（或保存并关闭）的明确选择，不绕开守卫直接清空状态。
 
 ### 路由、菜单与全局交互细节
@@ -323,7 +323,7 @@
 `UiToast` 与局部通知（`composables/useToast.ts`、`UiToast.vue`）目标契约：
 
 - 类型与角色：`ok` / `info` / `warn` 根节点用 `role="status"`，`danger` 用 `role="alert"`。图标或颜色与类型严格对应，错误不得复用成功勾。
-- 时长与重试：`info` 默认 3000 ms、`ok` 默认 3000 ms、`warn` 默认 4000 ms 可自动消失（悬停或聚焦到关闭按钮时暂停计时为佳）；`danger` 错误通知默认不自动消失（`duration` 默认 0），带可键盘聚焦的「关闭通知」按钮（28×28 px 或满足 24×24 px 最小目标尺寸，点击区与样式协调）。触发失败的原位表单/页面必须另有稳定「重试」入口，不能只靠 Toast。
+- 时长与重试：`info` 默认 3000 ms、`ok` 默认 3000 ms、`warn` 默认 4000 ms 可自动消失（悬停或聚焦到关闭按钮时暂停计时为佳）；`danger` 错误通知默认不自动消失（`duration` 默认 0），带可键盘聚焦的「关闭通知」按钮（28×28 px 或满足 24×24 px 最小目标尺寸，点击区与样式协调）。触发失败的原位表单/页面必须另有稳定「重试」入口，不能只靠 Toast；Toast 仅在绑定真实重试回调时显示「重试」按钮，且重试闭包必须捕获不可变的原目标 ID/行与原请求参数（重发原异步操作请求，不读取后来选择的新目标）；破坏性删除不在 Toast 提供重试，重试留在原确认层/原位按钮，无回调或输入校验/状态提示不得渲染假重试按钮。
 - 首页旧局部 `#toast`：错误态（`.err`）同样使用 `role="alert"`，且错误说明同时保留在页面内可重试位置，不以 2.8 秒自动消失作为唯一错误反馈。
 
 ### 首页指标规范（`#stats`）
@@ -378,7 +378,7 @@
 | 需求 `/requirements` | `pages/RequirementsPage.vue`：`.ui-page-header-shell.req-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="heading"`，仅 icon+H1+back；`.panel` 内 `.req-tabs-bar` 含 `nav#tabs` 与 `.req-header-actions`（`#add` / `req-new-btn`、`.req-ai-link`） |
 | 周报 `/reports` | `features/reports/ReportsCenter.vue`：`.ui-page-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="rep-titlebar"`，H1「周报中心」；正文 `<main class="rep-shell rep-main">` |
 | 配置 `/settings` | `pages/SettingsPage.vue`：`.ui-page-header-shell.settings-header`，`main-class="settings-header-inner"`，图标 `.ui-page-header-icon.settings-brand-mark`，`actions` 为 `#environment-switch`（外框高 32 px，保留 `settings-env-switch`、`env-btn-production`、`env-btn-test` testid）；正文 `.settings-width` |
-| 抽屉与弹窗 | `components/ui/UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`ui.css`、`styles/motion.css`；共享焦点与锁逻辑在 `components/ui/shared.ts`（`useOverlayFocus`、`lockBodyScroll`、`unlockBodyScroll`、`hasOpenModal`、`getFocusable`） |
+| 抽屉与弹窗 | `components/ui/UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`ui.css`、`styles/motion.css`；共享焦点与锁逻辑在 `components/ui/shared.ts`（`useOverlayFocus`、`lockBodyScroll`、`unlockBodyScroll`、`hasOpenModal`、`hasOpenDrawerOrModal`、`getFocusable`） |
 | 记录抽屉栈 | `components/layout/DrawerStack.vue` 与 `useDrawerStack.ts`：自管栈、引用计数 `lockBodyScroll`、下层 `inert`、栈顶 `aria-modal` 与焦点回退 |
 | 自绘业务抽屉结构 | `components/record/RecordDrawerShell.vue`、`pages/RequirementsPage.vue` 需求抽屉、`features/kanban/BoardCreateDrawer.vue` 复用 `.ui-drawer-panel` 尺寸类、`.ui-drawer-header`、`.ui-drawer-title`、`.ui-drawer-body`、`.ui-drawer-footer`、左上关闭与底栏尺寸；同时保留各自外层栈/表单/生命周期管理（见例外表） |
 | 状态与通知 | `components/ui/UiSyncStatus.vue`、`components/ui/UiToast.vue`、`composables/useToast.ts`、`components/ui/UiSkeleton.vue`、`UiEmptyState.vue` |
@@ -436,6 +436,13 @@
 | G-09 | P2 | 共享组件仍依赖 v1 令牌别名且 z 令牌回退异常 | `components/ui/ui.css` 使用 `--theme-glass-subtle`、`--theme-glass-border`、`--theme-shadow-sm`、`--theme-blur-md`、`--theme-accent-border`、`--theme-glass-solid`、`--theme-z-sticky` 及 `--tint` 等别名；这些 `--theme-*` 来自 `styles/v1/theme.css`（由 `main.ts` 全局引入）。`--theme-z-sticky` 仅在 `v1/theme.css` 中定义为 `10`，`ui.css` 的 `.ui-page-header-shell` 写 `z-index: calc(var(--theme-z-sticky, 20) + 1)`，未使用 `tokens.css` 的 `--z-sticky: 500` | 共享组件样式只引用 `tokens.css`/`themes.css`/`motion.css` 正式令牌（如 `--glass-bg`、`--glass-border`、`--shadow-card`、`--surface`、`--accent-soft`、`--line`、`--z-sticky`）；`v1/theme.css` 不再作为共享组件令牌来源；吸顶壳 z-index 与层级体系一致 |
 | G-10 | P2 | 页面状态矩阵与图表辅助能力不完整 | 首页/列表的部分失败缺少分区级错误+独立重试与「失败不显示 0」保障；离线、无权限、数据过期提示未统一按矩阵实现；`V1Gantt.vue` 工具面板未展示完整的键盘平移/缩放提示，甘特区缺少紧邻的等价排期数据表格替代入口（现有列表/记录视图与甘特时间轴数据列未形成直接对应的 `<table>` 替代） | 六类页面状态按矩阵实现并可测；甘特提供可见键盘提示、完整键盘操作与原生 `<table>` 等价排期替代入口，缩放中心锚定与图例定位保持正确 |
 | G-11 | P1 | 模态叠放白名单未在共享层强制、错误通知缺少约束 | 目前仅命令面板通过 `hasOpenModal` 检查模态存在，`UiDialog` / `UiDrawer` 组件本身不阻止业务同时把多个普通 `open` 置 true（非白名单组合可在 DOM 中同时存在多个 `[aria-modal="true"]`）；多个非白名单弹窗同时打开时 `overlayStack` 只约束 Tab/Escape，不阻止叠放本身 | 在共享浮层管理或打开入口处强制「默认不叠模态 + 白名单（Alert 脏确认等）」；非白名单叠开请求被拒绝或排队提示；白名单内组合 Escape 逐层正确关闭；Axe 按 document 与子树分别核查 |
+
+整改状态记录（「结果」列只填五种状态词之一；详细证据见 `UI验收/G01-G11/`）：
+
+| 编号 | 结果 | 验证与证据 |
+|---|---|---|
+| G-01 | 通过 | R2 数据安全竞态返修后 2026-12-26 Linux Chromium 临时测试库：Vitest 313 通过，S-01 含 412 延迟/失败重载守卫、切换视图旧 Toast 不误删与真实重试计数 E2E 及需求回归 23 通过、壳/材质回归 18 通过；`UI验收/G01-G11/G-01/验收记录.md` |
+| G-02 | 通过 | R1 覆盖返修后 2026-12-26 Linux Chromium 临时测试库：S-02 E2E 5 项（强制区域 count>0、编辑器 fields 值/占位符、IC 侧栏 A/B/C、IC 期间 Dialog 边框 D、胶囊滚动穿过）及材质基线 4 项同轮通过；首页矩阵最小合成比值 5.07∶1、IC 最小 5.6∶1；`UI验收/G01-G11/G-02/验收记录.md` |
 
 其他超范围代码观察（不在本次文档任务内修改源码）：抽屉/弹窗内 `UiPopover` 或下拉菜单的 z-index 低于宿主面板的遮挡风险已另行提交项目 finding 记录，与 G-05、G-11 一并跟踪。
 

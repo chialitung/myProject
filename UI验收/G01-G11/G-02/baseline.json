@@ -1,0 +1,23 @@
+{
+  "head_before_g02": "db75248",
+  "stage": "pre-G02-fix (after G-01 commit)",
+  "vitest": {
+    "command": "cd web && npx vitest run src/styles/__tests__/materialContrast.spec.ts",
+    "failed": 4,
+    "passed": 3,
+    "failure_reasons": [
+      "浅色 --line-strong #879097 在 94% 纸面 scrim 极值下对比度 2.842 < 3",
+      "materials.css 缺少 @media (prefers-contrast: more)",
+      "materials.css 缺少 --mat-paper-scrim"
+    ]
+  },
+  "e2e": {
+    "command": "bash scripts/test.sh tests/e2e/test_g02_contrast.py -k \"s02b or s02d\"",
+    "failed": 2,
+    "passed": 0,
+    "details": [
+      "UiSyncStatus busy 背景 alpha=0.7216（--glass-strong 半透明），不满足浮层自带高不透明衬底与可读性要求",
+      "prefers-contrast: more 下 .stats backgroundColor 仍为 color(srgb 1 1 1 / 0.25) 且 backdrop-filter blur(48px)，.board-tools 背景透明，未回退实底"
+    ]
+  }
+}

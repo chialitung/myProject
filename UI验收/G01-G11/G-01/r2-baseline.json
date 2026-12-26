@@ -1,0 +1,26 @@
+{
+  "reviewed_commit": "92c17acf3a53116343d169f2e89bce72447f1e02434b8b1806a483fa6d412970",
+  "verdict": "p1-2items",
+  "red_before_fix": {
+    "vitest": {
+      "command": "cd web && npx vitest run src/features/table/TableViewBatchRetry.spec.ts",
+      "failed": 3,
+      "passed": 0,
+      "reasons": [
+        "批量修改失败 Toast 重试在改选任务丙后发出了针对 id=13 的新 runCommands 请求（原目标为 11、12）",
+        "破坏性批量删除失败 Toast 渲染了重试按钮且无确认层内联错误 testid=batch-delete-error",
+        "取消确认并改选任务丙后点击旧 Toast 的重试按钮发出了第 2 次 runCommands 调用"
+      ]
+    },
+    "e2e": {
+      "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py -k \"delayed_reload or failed_reload or saved_view_delete\"",
+      "failed": 3,
+      "passed": 0,
+      "reasons": [
+        "test_s01_412_delayed_reload_blocks_save：重载 GET 延迟未回期间提交表单，保存 POST 从 1 次增加到 2 次",
+        "test_s01_412_failed_reload_keeps_save_blocked：重载失败后 req-reload-btn 消失（lastWas412 被提前清除）",
+        "test_s01_saved_view_delete_toast_never_deletes_newly_selected_view：删除视图 A 失败的持久 Toast 仍带重试按钮，切换视图 B 后可触发删除 B"
+      ]
+    }
+  }
+}
