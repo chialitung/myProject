@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web
+
+ ✓ ../.runtime/m10-logs/r_i1.spec.ts (3 tests) 32ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  03:15:04
+   Duration  1.41s (transform 302ms, setup 101ms, collect 323ms, tests 32ms, environment 542ms, prepare 139ms)
+

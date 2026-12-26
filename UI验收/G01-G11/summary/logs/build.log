@@ -1,0 +1,64 @@
+
+> tm-board2-web@2.0.0 build
+> vue-tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 424 modules transformed.
+rendering chunks...
+[plugin vite:reporter] 
+(!) /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/client.ts is dynamically imported by /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/ai.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/reports.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/ai/MaterialStudio.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/pages/RequirementsPage.vue?vue&type=script&setup=true&lang.ts but also statically imported by /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/App.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/ai.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/environment.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/futureModules.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/knowledge.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/modules.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/reports.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/requirements.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/settings.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/layout/CommandPalette.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/PrecheckPanel.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/RecordDrawerShell.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/RecordForm.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/ai/FieldAiReviewDialog.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/ai/MaterialStudio.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/home-v1/V1MdField.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/home-v1/V1RecordEditor.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/home-v1/boardApi.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/knowledge/KnowledgePanel.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/AiSettingsTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/DataSettingsTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/DatabaseAdminTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/DeliveryLogPanel.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/DiagnosticsTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/MailTemplatesTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/RemindersTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/ReportContextTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/SmtpSettingsTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/StakeholdersTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/WeeklyMailTab.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/aiExtrasApi.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/pages/RequirementsPage.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/pages/V1HomePage.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/stores/homeBoard.ts, dynamic import will not move module into another chunk.
+
+[plugin vite:reporter] 
+(!) /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/modules.ts is dynamically imported by /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/views/viewExtras.ts but also statically imported by /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/ai.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/futureModules.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/knowledge.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/reports.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/requirements.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/api/settings.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/DeletePreviewDialog.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/PrecheckPanel.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/RecordDrawerShell.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/components/record/RecordForm.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/gantt/GanttView.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/home-v1/V1RecordEditor.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/kanban/BoardCreateDrawer.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/kanban/KanbanView.vue?vue&type=script&setup=true&lang.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/records/useCompletionDialog.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/settings/aiExtrasApi.ts, /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web/src/features/views/SavedViewsBar.vue?vue&type=script&setup=true&lang.ts, dynamic import will not move module into another chunk.
+
+computing gzip size...
+dist/index.html                                                             0.43 kB │ gzip:   0.31 kB
+dist/assets/berry-gradient-NNeRWsTG.jpg                                   196.05 kB
+dist/assets/earth-horizon-CWx0KlF8.jpg                                    489.72 kB
+dist/assets/AiMaterialPage-BWL7RLtQ.css                                     0.36 kB │ gzip:   0.23 kB
+dist/assets/RichTextEditor-DMqidyWT.css                                     1.17 kB │ gzip:   0.44 kB
+dist/assets/V1RecordEditor-mtZCO6r3.css                                     1.85 kB │ gzip:   0.66 kB
+dist/assets/DevComponentsPage-BgR24X8w.css                                  2.71 kB │ gzip:   0.79 kB
+dist/assets/useFieldAiReview-BRu_P5iJ.css                                   4.53 kB │ gzip:   1.28 kB
+dist/assets/GanttPage-spZABugG.css                                          5.56 kB │ gzip:   1.29 kB
+dist/assets/ReportsPage-BPJLoOkS.css                                        6.00 kB │ gzip:   1.69 kB
+dist/assets/V1HomePage-_ATVfc06.css                                         8.95 kB │ gzip:   2.20 kB
+dist/assets/BoardPage-BLsjUSAK.css                                         16.45 kB │ gzip:   3.08 kB
+dist/assets/RequirementsPage-2vKsQ0Po.css                                  21.20 kB │ gzip:   4.22 kB
+dist/assets/MaterialStudio-DpRkd-L1.css                                    29.41 kB │ gzip:   4.43 kB
+dist/assets/SettingsPage-D3csQFDP.css                                      53.76 kB │ gzip:   7.90 kB
+dist/assets/index-Ct0V4Zay.css                                            181.85 kB │ gzip:  32.59 kB
+dist/assets/NotFoundPage-CzVhUMhJ.js                                        0.32 kB │ gzip:   0.28 kB
+dist/assets/requirements-v6JCfOkk.js                                        0.40 kB │ gzip:   0.24 kB
+dist/assets/AiMaterialPage-86MWnp15.js                                      0.54 kB │ gzip:   0.39 kB
+dist/assets/UiBackLink.vue_vue_type_script_setup_true_lang-TBeDB97u.js      0.60 kB │ gzip:   0.42 kB
+dist/assets/UiPageHeader.vue_vue_type_script_setup_true_lang-BAhgTPAV.js    0.87 kB │ gzip:   0.48 kB
+dist/assets/homeBackground-qdyS7Qzq.js                                      1.09 kB │ gzip:   0.72 kB
+dist/assets/settings-BAw9yJwA.js                                            1.54 kB │ gzip:   0.62 kB
+dist/assets/UiDrawer.vue_vue_type_script_setup_true_lang-DsEON4K5.js        2.23 kB │ gzip:   1.08 kB
+dist/assets/UiSyncStatus.vue_vue_type_script_setup_true_lang-DhY1U25w.js    2.55 kB │ gzip:   1.11 kB
+dist/assets/index-DgLEY0IO.js                                               3.13 kB │ gzip:   1.53 kB
+dist/assets/richTextUtils-De3skWlU.js                                       3.19 kB │ gzip:   1.58 kB
+dist/assets/UiPopover.vue_vue_type_script_setup_true_lang-Bo7lHdv8.js       4.11 kB │ gzip:   1.83 kB
+dist/assets/RichTextEditor-sQwlSMP5.js                                      6.77 kB │ gzip:   2.87 kB
+dist/assets/ReportsPage-P2oIg-xc.js                                        14.39 kB │ gzip:   5.28 kB
+dist/assets/GanttPage-BJx5-rEy.js                                          14.40 kB │ gzip:   5.53 kB
+dist/assets/floating-ui.vue-D5ZjIhLS.js                                    18.61 kB │ gzip:   7.48 kB
+dist/assets/dist-Bh5XZzCz.js                                               24.40 kB │ gzip:  12.53 kB
+dist/assets/DevComponentsPage-Bk8iOi4J.js                                  30.37 kB │ gzip:   9.40 kB
+dist/assets/dist-BL2Xvgkv.js                                               32.09 kB │ gzip:   9.60 kB
+dist/assets/useFieldAiReview-BN9_RwbI.js                                   41.85 kB │ gzip:  16.08 kB
+dist/assets/BoardPage-BmlbFDWp.js                                          43.99 kB │ gzip:  15.29 kB
+dist/assets/index-Btx6sMK2.js                                              45.42 kB │ gzip:  13.00 kB
+dist/assets/dist-Q_G1sTtH.js                                               53.69 kB │ gzip:  17.71 kB
+dist/assets/V1RecordEditor-CB0pVHsU.js                                     56.14 kB │ gzip:  17.32 kB
+dist/assets/RequirementsPage-CtB1dre1.js                                   58.57 kB │ gzip:  18.09 kB
+dist/assets/index-B5uCglZQ.js                                              85.05 kB │ gzip:  26.98 kB
+dist/assets/index-oLrL_cUJ.js                                              92.32 kB │ gzip:  27.98 kB
+dist/assets/MaterialStudio-BQhhRXNc.js                                     95.90 kB │ gzip:  30.34 kB
+dist/assets/V1HomePage-5_kPhXlr.js                                         98.95 kB │ gzip:  32.57 kB
+dist/assets/dist-DfgvldOh.js                                              100.30 kB │ gzip:  32.86 kB
+dist/assets/SettingsPage-DSNcS4og.js                                      115.74 kB │ gzip:  34.24 kB
+dist/assets/index-CwNsNj6a.js                                             361.32 kB │ gzip: 125.97 kB
+✓ built in 4.54s

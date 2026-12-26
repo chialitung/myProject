@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-12-26T03:07:33",
+  "result": "通过",
+  "shared_drawer_generic_dialog_panels": 0,
+  "req_drawer_aria_modal": "true",
+  "req_drawer_generic_dialog_panels": 0,
+  "req_ai_inline_modal_count": 1,
+  "req_ai_applied_title": "优化后需求标题",
+  "board_create_ai_applied_title": "优化后风险标题",
+  "board_ai_non_inert_modal_count": 1
+}

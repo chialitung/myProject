@@ -1,0 +1,9 @@
+{
+  "scenario": "requirements-edit-error",
+  "scope": "document",
+  "selector": "document",
+  "total_violations": 0,
+  "critical_serious_count": 0,
+  "by_impact": {},
+  "violations": []
+}

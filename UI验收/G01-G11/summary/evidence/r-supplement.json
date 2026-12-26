@@ -1,0 +1,551 @@
+{
+  "base_url": "http://127.0.0.1:37765",
+  "checks": {
+    "R-A4_no_pixel_width_prop": true,
+    "R-B1_h1_unique_and_named": true,
+    "R-B2_shell_sticky_dom_and_back": true,
+    "R-B3_icon_and_testids": true,
+    "R-B4_geometry_overlap_align": true,
+    "R-B5_filters_and_req_main": true,
+    "R-B3_env_switch_cancel_no_write": true,
+    "R-B6_move_select_contract": true,
+    "R-C4_col_header_sticky": true,
+    "R-F4_palette_mutex_and_toggle": true,
+    "R-F5_platform_shortcut_label": true,
+    "R-H1_home_landmark_h1": true,
+    "R-H2_gantt_basics": true,
+    "R-I2_save_pending_disable_no_duplicate": true,
+    "R-C3_content_max_widths": true,
+    "R-H1_axe_main_h1": true,
+    "R-H2_gantt_panel_aria": true,
+    "R-H4_metric_dialog_contract": true,
+    "R-G2_manual_settings_reduce_motion": true
+  },
+  "measurements": {
+    "UiDrawer_Dialog_pixel_width_tags": [],
+    "align_diff_1440": {
+      "iconSpread": 0,
+      "h1Spread": 0,
+      "backSpread": 0,
+      "iconLefts": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "backRights": [
+        1416,
+        1416,
+        1416,
+        1416
+      ]
+    },
+    "align_diff_390": {
+      "iconSpread": 0,
+      "h1Spread": 0,
+      "backSpread": 0,
+      "iconLefts": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "backRights": [
+        374,
+        374,
+        374,
+        374
+      ]
+    },
+    "shell_metrics": {
+      "/board@1440": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "context",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "1013.95px",
+        "shellLeft": 0,
+        "shellRight": 1440,
+        "innerW": 1440,
+        "iconLeft": 24,
+        "h1Left": 62,
+        "backRight": 1416,
+        "overlap": 0,
+        "contentGap": 16,
+        "expectedBack": true,
+        "filtersDirect": true,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      },
+      "/requirements@1440": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "1123.98px",
+        "shellLeft": 0,
+        "shellRight": 1440,
+        "innerW": 1440,
+        "iconLeft": 24,
+        "h1Left": 62,
+        "backRight": 1416,
+        "overlap": 0,
+        "contentGap": 16,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": true,
+        "reqMainPadTop": "16px",
+        "navOverflowX": "auto"
+      },
+      "/reports@1440": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "1123.98px",
+        "shellLeft": 0,
+        "shellRight": 1440,
+        "innerW": 1440,
+        "iconLeft": 24,
+        "h1Left": 62,
+        "backRight": 1416,
+        "overlap": 0,
+        "contentGap": 0,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      },
+      "/settings@1440": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "context",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "974.75px",
+        "shellLeft": 0,
+        "shellRight": 1440,
+        "innerW": 1440,
+        "iconLeft": 24,
+        "h1Left": 62,
+        "backRight": 1416,
+        "overlap": 0,
+        "contentGap": 0,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      },
+      "/board@390": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "context",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "11.9531px",
+        "shellLeft": 0,
+        "shellRight": 390,
+        "innerW": 390,
+        "iconLeft": 16,
+        "h1Left": 54,
+        "backRight": 374,
+        "overlap": 0,
+        "contentGap": 16,
+        "expectedBack": true,
+        "filtersDirect": true,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      },
+      "/requirements@390": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "89.9844px",
+        "shellLeft": 0,
+        "shellRight": 390,
+        "innerW": 390,
+        "iconLeft": 16,
+        "h1Left": 54,
+        "backRight": 374,
+        "overlap": 0,
+        "contentGap": 16,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": true,
+        "reqMainPadTop": "16px",
+        "navOverflowX": "auto"
+      },
+      "/reports@390": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "89.9844px",
+        "shellLeft": 0,
+        "shellRight": 390,
+        "innerW": 390,
+        "iconLeft": 16,
+        "h1Left": 54,
+        "backRight": 374,
+        "overlap": 0,
+        "contentGap": 0,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      },
+      "/settings@390": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "position": "sticky",
+        "top": "0px",
+        "borderBottom": "1px",
+        "bg": "rgba(255, 255, 255, 0.64)",
+        "backdrop": "blur(30px) saturate(1.2)",
+        "kids": [
+          "icon",
+          "h1",
+          "context",
+          "back"
+        ],
+        "iconRect": [
+          30,
+          30
+        ],
+        "svgRect": [
+          18,
+          18
+        ],
+        "iconHidden": "true",
+        "backTag": "A",
+        "backHref": "/",
+        "backLast": true,
+        "backMarginLeft": "215.984px",
+        "shellLeft": 0,
+        "shellRight": 390,
+        "innerW": 390,
+        "iconLeft": 16,
+        "h1Left": 54,
+        "backRight": 374,
+        "overlap": 0,
+        "contentGap": 0,
+        "expectedBack": true,
+        "filtersDirect": null,
+        "reqShellOutsideMain": null,
+        "reqMainPadTop": null,
+        "navOverflowX": null
+      }
+    },
+    "R-B3_env_switch": {
+      "opened": true,
+      "cancel_closed": true,
+      "env_posts": []
+    },
+    "R-B6": {
+      "status": {
+        "cols": [
+          "todo",
+          "doing",
+          "done"
+        ],
+        "totalCards": 3,
+        "checked": 3,
+        "badCount": 0,
+        "sample": {
+          "cardKey": "task:1",
+          "cur": "todo",
+          "opts": [
+            "doing",
+            "done"
+          ],
+          "cols": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "ok": true
+        }
+      },
+      "module": {
+        "cols": [
+          "1",
+          "2"
+        ],
+        "totalCards": 3,
+        "checked": 3,
+        "badCount": 0,
+        "sample": {
+          "cardKey": "task:1",
+          "cur": "1",
+          "opts": [
+            "2"
+          ],
+          "cols": [
+            "1",
+            "2"
+          ],
+          "ok": true
+        }
+      },
+      "done_confirm": true,
+      "done_writes_before_cancel": 0,
+      "rollback_ok": true,
+      "rollback_tried": [
+        {
+          "target": "todo",
+          "src": "doing",
+          "after": "doing",
+          "errCount": 2,
+          "rollback_ok": true
+        }
+      ]
+    },
+    "R-C4_col_header": {
+      "desktop": {
+        "found": true,
+        "pos": "sticky",
+        "top": 136,
+        "shellBottom": 73,
+        "headerTextOverlap": false
+      },
+      "w800": {
+        "pos": "relative",
+        "cssTop": "0px",
+        "top": 122
+      }
+    },
+    "R-F4": {
+      "pal_while_drawer": 0,
+      "pal_opened": true,
+      "pal_closed_after_toggle": true
+    },
+    "shortcut_kbd": {
+      "mac": "⌘K",
+      "linux": "Ctrl K"
+    },
+    "home_basics": {
+      "h1s": [
+        {
+          "text": "项目进展总览",
+          "cls": "sr-only"
+        }
+      ],
+      "mains": 1,
+      "ganttToggleText": "图例与工具",
+      "ganttToggleName": "图例与工具",
+      "ganttScrollTabindex": "0",
+      "statTexts": [
+        "整体进度0%",
+        "已完成阶段0/ 2",
+        "逾期阶段0",
+        "7 天内到期0",
+        "待解决风险0"
+      ],
+      "metricDialogLabel": "metric-title"
+    },
+    "R-I2": {
+      "busy_state": {
+        "disabled": true,
+        "text": "保存中…",
+        "ariaBusy": null
+      },
+      "post_count": 1,
+      "urls": [
+        "http://127.0.0.1:45249/api/v2/requirements/save"
+      ],
+      "drawer_closed_after_200": false,
+      "method": "route sleep 1.5s then continue_ to real backend; script re-click at ~1s + Enter; post-200 wait 2.5s"
+    },
+    "content_max_widths": {
+      "/requirements": {
+        "selector": "main",
+        "width": 1440,
+        "limit": 1650
+      },
+      "/reports": {
+        "selector": ".rep-shell",
+        "width": 1040,
+        "limit": 1040
+      },
+      "/settings": {
+        "selector": ".settings-width",
+        "width": 1280,
+        "limit": 1280
+      }
+    },
+    "first_block_gap_extra": {
+      "/reports": 16,
+      "/settings": 22
+    },
+    "h1_h2_h4_extra": {
+      "home_axe": [],
+      "board_axe": [],
+      "legend": {
+        "exists": true,
+        "visible": true,
+        "expanded": "true",
+        "labelledby": "timeline-title",
+        "labelText": "项目排期"
+      },
+      "metric_dialog": {
+        "btn": true,
+        "open": true,
+        "labelledby": "metric-title",
+        "labelText": "整体进度"
+      },
+      "metric_closed_esc": true
+    },
+    "R-G2_manual_rm": {
+      "on": true,
+      "persist": true,
+      "sys_true_wins": true
+    }
+  }
+}

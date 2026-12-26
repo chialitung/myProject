@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-26T03:07:31",
+  "result": "通过",
+  "forward_indices": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "backward_indices": [
+    3,
+    2,
+    1
+  ],
+  "boundary_wrap_tab_to_first": true,
+  "boundary_shift_tab_to_last": true,
+  "rejected_layer_not_rendered": true,
+  "focus_after_rejection_tab_in_base_panel": {
+    "inside": true,
+    "idx": 5,
+    "count": 6
+  }
+}

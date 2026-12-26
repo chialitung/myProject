@@ -1,0 +1,5678 @@
+{
+  "meta": {
+    "base_url": "http://127.0.0.1:56077",
+    "db_path": "/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/e2e-state/f0f3423ce2e442fb95a1f7cc4d032aab/db/board.sqlite3",
+    "db_isolation": "tests/e2e/conftest.py 独立临时库 .runtime/e2e-state/<uuid>/db/board.sqlite3，随机端口子进程",
+    "baseline_reference_paths_only": [
+      "UI验收/macOS-HIG/before/",
+      "UI验收/macOS-HIG/audit-before.json"
+    ]
+  },
+  "summary": {
+    "checks_total": 90,
+    "checks_passed": 90,
+    "checks_failed": 0,
+    "failed_check_names": [],
+    "axe_runs_total": 51,
+    "axe_clean_runs": 51,
+    "axe_runs_with_violations": 0,
+    "axe_total_violations": 0,
+    "related_axe_failed_targets": [],
+    "unrelated_recorded_axe_targets": [],
+    "unrelated_recorded_axe_unique_rules": [],
+    "screenshots_registered": 44
+  },
+  "screenshots": [
+    "UI验收/macOS-HIG/page-shell/board-jade-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/requirements-jade-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/reports-jade-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/settings-jade-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/board-jade-light-1280x800.png",
+    "UI验收/macOS-HIG/page-shell/requirements-jade-light-1280x800.png",
+    "UI验收/macOS-HIG/page-shell/reports-jade-light-1280x800.png",
+    "UI验收/macOS-HIG/page-shell/settings-jade-light-1280x800.png",
+    "UI验收/macOS-HIG/page-shell/board-jade-light-1024x768.png",
+    "UI验收/macOS-HIG/page-shell/requirements-jade-light-1024x768.png",
+    "UI验收/macOS-HIG/page-shell/reports-jade-light-1024x768.png",
+    "UI验收/macOS-HIG/page-shell/settings-jade-light-1024x768.png",
+    "UI验收/macOS-HIG/page-shell/board-jade-light-800x600.png",
+    "UI验收/macOS-HIG/page-shell/requirements-jade-light-800x600.png",
+    "UI验收/macOS-HIG/page-shell/reports-jade-light-800x600.png",
+    "UI验收/macOS-HIG/page-shell/settings-jade-light-800x600.png",
+    "UI验收/macOS-HIG/page-shell/board-jade-light-390x844.png",
+    "UI验收/macOS-HIG/page-shell/requirements-jade-light-390x844.png",
+    "UI验收/macOS-HIG/page-shell/reports-jade-light-390x844.png",
+    "UI验收/macOS-HIG/page-shell/settings-jade-light-390x844.png",
+    "UI验收/macOS-HIG/page-shell/brand-board-jade-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-requirements-jade-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-reports-jade-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-settings-jade-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-board-cranberry-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-reports-cranberry-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-settings-cranberry-light-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-board-cranberry-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-reports-cranberry-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/brand-settings-cranberry-dark-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-drawer-sm-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-drawer-md-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-drawer-lg-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-dialog-sm-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-dialog-md-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-dialog-lg-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-dialog-xl-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-alert-1440x900.png",
+    "UI验收/macOS-HIG/page-shell/overlay-long-body-bottom-focus.png",
+    "UI验收/macOS-HIG/page-shell/overlay-dirty-guard-confirm.png",
+    "UI验收/macOS-HIG/page-shell/assistive-reduced-transparency-dialog.png",
+    "UI验收/macOS-HIG/page-shell/assistive-forced-colors-dialog.png"
+  ],
+  "checks": [
+    {
+      "name": "/board@1440x900",
+      "category": "header-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1416,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": 32,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": true,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1440,
+        "innerW": 1440,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1273.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1392,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "board_toolbar_outside_shell": true,
+        "board_group_switch_32": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements@1440x900",
+      "category": "header-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1416,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "aiLinkStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": true,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1440,
+        "innerW": 1440,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1273.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1392,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "req_actions_32_8_in_tabs_bar": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports@1440x900",
+      "category": "header-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1416,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1440,
+        "innerW": 1440,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1273.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1392,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings@1440x900",
+      "category": "header-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1416,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": true,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": null,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": 32,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": "sticky",
+        "settingsNavRole": null,
+        "settingsLinksRole": "tablist",
+        "settingsLinksLabel": "配置分组",
+        "settingsLinksOrient": "vertical",
+        "settingsMainRole": null,
+        "settingsMainTag": "MAIN",
+        "settingsTabpanelCount": 1,
+        "settingsTabCount": 13,
+        "settingsSelectedTabs": 1,
+        "settingsTabpanelWidthDelta": {
+          "dw": 0,
+          "display": "flex",
+          "rowGap": "normal"
+        },
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1440,
+        "innerW": 1440,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1273.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1392,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "settings_env_32": true,
+        "settings_sticky_all_viewports": true,
+        "settings_brand_compat_no_project": true,
+        "settings_landmark_roles": true,
+        "settings_tabpanel_no_extra_spacing": true
+      },
+      "passed": true
+    },
+    {
+      "name": "四页 Header 水平几何一致@1440x900",
+      "category": "header-matrix",
+      "target": null,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "positions": {
+          "/board": [
+            24,
+            62,
+            1416,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/requirements": [
+            24,
+            62,
+            1416,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/reports": [
+            24,
+            62,
+            1416,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/settings": [
+            24,
+            62,
+            1416,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ]
+        },
+        "expectedPadX": 24
+      },
+      "conditions": {
+        "icon_x_same": true,
+        "h1_x_same": true,
+        "back_right_same": true,
+        "icon_x_matches_pad": true,
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board@1280x800",
+      "category": "header-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1256,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": 32,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": true,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1280,
+        "innerW": 1280,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1113.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1232,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "board_toolbar_outside_shell": true,
+        "board_group_switch_32": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements@1280x800",
+      "category": "header-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1256,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "aiLinkStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": true,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1280,
+        "innerW": 1280,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1113.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1232,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "req_actions_32_8_in_tabs_bar": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports@1280x800",
+      "category": "header-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1256,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1280,
+        "innerW": 1280,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1113.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1232,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings@1280x800",
+      "category": "header-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1256,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": true,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": null,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": 32,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": "sticky",
+        "settingsNavRole": null,
+        "settingsLinksRole": "tablist",
+        "settingsLinksLabel": "配置分组",
+        "settingsLinksOrient": "vertical",
+        "settingsMainRole": null,
+        "settingsMainTag": "MAIN",
+        "settingsTabpanelCount": 1,
+        "settingsTabCount": 13,
+        "settingsSelectedTabs": 1,
+        "settingsTabpanelWidthDelta": {
+          "dw": 0,
+          "display": "flex",
+          "rowGap": "normal"
+        },
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1280,
+        "innerW": 1280,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 1113.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 1232,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "settings_env_32": true,
+        "settings_sticky_all_viewports": true,
+        "settings_brand_compat_no_project": true,
+        "settings_landmark_roles": true,
+        "settings_tabpanel_no_extra_spacing": true
+      },
+      "passed": true
+    },
+    {
+      "name": "四页 Header 水平几何一致@1280x800",
+      "category": "header-matrix",
+      "target": null,
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "measured": {
+        "positions": {
+          "/board": [
+            24,
+            62,
+            1256,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/requirements": [
+            24,
+            62,
+            1256,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/reports": [
+            24,
+            62,
+            1256,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/settings": [
+            24,
+            62,
+            1256,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ]
+        },
+        "expectedPadX": 24
+      },
+      "conditions": {
+        "icon_x_same": true,
+        "h1_x_same": true,
+        "back_right_same": true,
+        "icon_x_matches_pad": true,
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board@1024x768",
+      "category": "header-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1000,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": 32,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": true,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1024,
+        "innerW": 1024,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 857.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 976,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "board_toolbar_outside_shell": true,
+        "board_group_switch_32": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements@1024x768",
+      "category": "header-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1000,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "aiLinkStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": true,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1024,
+        "innerW": 1024,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 857.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 976,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "req_actions_32_8_in_tabs_bar": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports@1024x768",
+      "category": "header-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1000,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1024,
+        "innerW": 1024,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 857.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 976,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings@1024x768",
+      "category": "header-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "24px",
+          "24px",
+          "16px",
+          "24px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 24,
+        "h1X": 62,
+        "backRight": 1000,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": true,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": null,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": 32,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": "sticky",
+        "settingsNavRole": null,
+        "settingsLinksRole": "tablist",
+        "settingsLinksLabel": "配置分组",
+        "settingsLinksOrient": "vertical",
+        "settingsMainRole": null,
+        "settingsMainTag": "MAIN",
+        "settingsTabpanelCount": 1,
+        "settingsTabCount": 13,
+        "settingsSelectedTabs": 1,
+        "settingsTabpanelWidthDelta": {
+          "dw": 0,
+          "display": "flex",
+          "rowGap": "normal"
+        },
+        "topDeltaFromPageOrBanner": 24,
+        "scrollW": 1024,
+        "innerW": 1024,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 857.984375,
+          "y": 24
+        },
+        "h1Top": 26,
+        "mainRect": {
+          "w": 976,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "settings_env_32": true,
+        "settings_sticky_all_viewports": true,
+        "settings_brand_compat_no_project": true,
+        "settings_landmark_roles": true,
+        "settings_tabpanel_no_extra_spacing": true
+      },
+      "passed": true
+    },
+    {
+      "name": "四页 Header 水平几何一致@1024x768",
+      "category": "header-matrix",
+      "target": null,
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "measured": {
+        "positions": {
+          "/board": [
+            24,
+            62,
+            1000,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/requirements": [
+            24,
+            62,
+            1000,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/reports": [
+            24,
+            62,
+            1000,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/settings": [
+            24,
+            62,
+            1000,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ]
+        },
+        "expectedPadX": 24
+      },
+      "conditions": {
+        "icon_x_same": true,
+        "h1_x_same": true,
+        "back_right_same": true,
+        "icon_x_matches_pad": true,
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board@800x600",
+      "category": "header-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 800,
+        "height": 600
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 784,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": 32,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": true,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 800,
+        "innerW": 800,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 641.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 768,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "board_toolbar_outside_shell": true,
+        "board_group_switch_32": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements@800x600",
+      "category": "header-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 800,
+        "height": 600
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 784,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "aiLinkStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": true,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 800,
+        "innerW": 800,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 641.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 768,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "req_actions_32_8_in_tabs_bar": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports@800x600",
+      "category": "header-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 800,
+        "height": 600
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 784,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 800,
+        "innerW": 800,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 641.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 768,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings@800x600",
+      "category": "header-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 800,
+        "height": 600
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 784,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": true,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": null,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": 32,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": "sticky",
+        "settingsNavRole": null,
+        "settingsLinksRole": "tablist",
+        "settingsLinksLabel": "配置分组",
+        "settingsLinksOrient": "vertical",
+        "settingsMainRole": null,
+        "settingsMainTag": "MAIN",
+        "settingsTabpanelCount": 1,
+        "settingsTabCount": 13,
+        "settingsSelectedTabs": 1,
+        "settingsTabpanelWidthDelta": {
+          "dw": 0,
+          "display": "flex",
+          "rowGap": "normal"
+        },
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 800,
+        "innerW": 800,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 641.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 768,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "settings_env_32": true,
+        "settings_sticky_all_viewports": true,
+        "settings_brand_compat_no_project": true,
+        "settings_landmark_roles": true,
+        "settings_tabpanel_no_extra_spacing": true
+      },
+      "passed": true
+    },
+    {
+      "name": "四页 Header 水平几何一致@800x600",
+      "category": "header-matrix",
+      "target": null,
+      "viewport": {
+        "width": 800,
+        "height": 600
+      },
+      "measured": {
+        "positions": {
+          "/board": [
+            16,
+            54,
+            784,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/requirements": [
+            16,
+            54,
+            784,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/reports": [
+            16,
+            54,
+            784,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/settings": [
+            16,
+            54,
+            784,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ]
+        },
+        "expectedPadX": 16
+      },
+      "conditions": {
+        "icon_x_same": true,
+        "h1_x_same": true,
+        "back_right_same": true,
+        "icon_x_matches_pad": true,
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board@390x844",
+      "category": "header-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "工作看板",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 374,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": 32,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": true,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 390,
+        "innerW": 390,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 231.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 358,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "board_toolbar_outside_shell": true,
+        "board_group_switch_32": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements@390x844",
+      "category": "header-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "需求管理",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 374,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "aiLinkStyle": {
+          "h": 32,
+          "pl": "8px",
+          "pr": "8px",
+          "font": "13px",
+          "lh": "18.85px"
+        },
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": true,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 390,
+        "innerW": 390,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 231.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 358,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true,
+        "req_actions_32_8_in_tabs_bar": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports@390x844",
+      "category": "header-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "周报中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 374,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": false,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": 16,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": null,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": null,
+        "settingsNavRole": null,
+        "settingsLinksRole": null,
+        "settingsLinksLabel": null,
+        "settingsLinksOrient": null,
+        "settingsMainRole": null,
+        "settingsMainTag": null,
+        "settingsTabpanelCount": -1,
+        "settingsTabCount": 0,
+        "settingsSelectedTabs": 0,
+        "settingsTabpanelWidthDelta": null,
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 390,
+        "innerW": 390,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 231.984375,
+          "y": 14
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 358,
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "body_gap_16_from_shell": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings@390x844",
+      "category": "header-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "h1Count": 1,
+        "h1Text": "配置中心",
+        "h1InMain": true,
+        "dataTheme": "jade",
+        "pad": [
+          "14px",
+          "16px",
+          "12px",
+          "16px"
+        ],
+        "innerFullWidth": true,
+        "iconX": 16,
+        "h1X": 54,
+        "backRight": 374,
+        "mainMinH": "32px",
+        "mainColGap": "8px",
+        "mainRowGap": "4px",
+        "mainAlign": "center",
+        "mainWrap": "wrap",
+        "mainFont": "13px",
+        "mainLine": "20px",
+        "h1Font": "20px",
+        "h1Line": "28px",
+        "h1Weight": "600",
+        "h1MarginTop": "0px",
+        "contextFont": "13px",
+        "contextLine": "20px",
+        "backH": 32,
+        "backPL": "8px",
+        "backPR": "8px",
+        "backHref": "/",
+        "backLastDirect": true,
+        "directBackCount": 1,
+        "shellTag": "HEADER",
+        "shellPos": "sticky",
+        "shellTop": "0px",
+        "shellBorderB": "1px",
+        "shellBg": "rgba(255, 255, 255, 0.64)",
+        "shellBlur": "blur(30px) saturate(1.2)",
+        "shellFullBleed": true,
+        "iconFirst": true,
+        "iconW": 30,
+        "iconH": 30,
+        "iconSvgW": 18,
+        "iconSvgH": 18,
+        "iconAriaHidden": "true",
+        "brandCompat": true,
+        "noCount": true,
+        "noSettingsProject": true,
+        "bodyGapFromShell": null,
+        "addStyle": null,
+        "aiLinkStyle": null,
+        "groupSwitchH": null,
+        "envSwitchH": 32,
+        "noHeaderToolbar": true,
+        "boardFiltersOutside": false,
+        "reqActionsInTabsBar": false,
+        "settingsHeaderPos": "sticky",
+        "settingsNavRole": null,
+        "settingsLinksRole": "tablist",
+        "settingsLinksLabel": "配置分组",
+        "settingsLinksOrient": "vertical",
+        "settingsMainRole": null,
+        "settingsMainTag": "MAIN",
+        "settingsTabpanelCount": 1,
+        "settingsTabCount": 13,
+        "settingsSelectedTabs": 1,
+        "settingsTabpanelWidthDelta": {
+          "dw": 0,
+          "display": "flex",
+          "rowGap": "normal"
+        },
+        "topDeltaFromPageOrBanner": 14,
+        "scrollW": 390,
+        "innerW": 390,
+        "backRect": {
+          "w": 142.015625,
+          "h": 32,
+          "x": 231.984375,
+          "y": 50
+        },
+        "h1Top": 16,
+        "mainRect": {
+          "w": 358,
+          "h": 68
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
+      },
+      "conditions": {
+        "single_h1": true,
+        "h1_text": true,
+        "jade_light": true,
+        "header_padding": true,
+        "header_inner_full_width": true,
+        "header_top_offset": true,
+        "main_min_h_32": true,
+        "gaps_8_4": true,
+        "h1_20_28_600": true,
+        "context_13_20": true,
+        "back_32_8_href": true,
+        "back_last_direct_child": true,
+        "glass_shell_sticky_full_bleed": true,
+        "header_icon_30_svg_18_hidden_first": true,
+        "no_h_overflow": true,
+        "settings_env_32": true,
+        "settings_sticky_all_viewports": true,
+        "settings_brand_compat_no_project": true,
+        "settings_landmark_roles": true,
+        "settings_tabpanel_no_extra_spacing": true
+      },
+      "passed": true
+    },
+    {
+      "name": "四页 Header 水平几何一致@390x844",
+      "category": "header-matrix",
+      "target": null,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "positions": {
+          "/board": [
+            16,
+            54,
+            374,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/requirements": [
+            16,
+            54,
+            374,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/reports": [
+            16,
+            54,
+            374,
+            -2,
+            0,
+            "static",
+            "wrap"
+          ],
+          "/settings": [
+            16,
+            54,
+            374,
+            34,
+            0,
+            "static",
+            "wrap"
+          ]
+        },
+        "expectedPadX": 16
+      },
+      "conditions": {
+        "icon_x_same": true,
+        "h1_x_same": true,
+        "back_right_same": true,
+        "icon_x_matches_pad": true,
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board 品牌与外观 jade/light",
+      "category": "brand-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade",
+        "primaryVar": "#126F62",
+        "backColor": "rgb(18, 111, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "kanban-new-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/board-jade-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements 品牌与外观 jade/light",
+      "category": "brand-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade",
+        "primaryVar": "#126F62",
+        "backColor": "rgb(18, 111, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "req-new-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/requirements-jade-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports 品牌与外观 jade/light",
+      "category": "brand-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade",
+        "primaryVar": "#126F62",
+        "backColor": "rgb(18, 111, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "generate-weekly-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/reports-jade-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings 品牌与外观 jade/light",
+      "category": "brand-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade",
+        "primaryVar": "#126F62",
+        "backColor": "rgb(18, 111, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "env-btn-production",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/settings-jade-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "drawer 底栏与按钮可见 jade/light",
+      "category": "brand-overlay-chrome",
+      "target": "drawer@jade-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "删除",
+            "bg": "rgb(186, 48, 56)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 901,
+            "visible": true
+          },
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 1304,
+            "visible": true
+          },
+          {
+            "text": "保存",
+            "bg": "rgb(18, 111, 98)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 1366,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "dialog 底栏与按钮可见 jade/light",
+      "category": "brand-overlay-chrome",
+      "target": "dialog@jade-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 863,
+            "visible": true
+          },
+          {
+            "text": "确认",
+            "bg": "rgb(18, 111, 98)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 925,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "alert 底栏与按钮可见 jade/light",
+      "category": "brand-overlay-chrome",
+      "target": "alert@jade-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 755,
+            "visible": true
+          },
+          {
+            "text": "确认删除",
+            "bg": "rgb(186, 48, 56)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 817,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board 品牌与外观 jade/dark",
+      "category": "brand-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade-dark",
+        "primaryVar": "#73D8BF",
+        "backColor": "rgb(115, 216, 191)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "kanban-new-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-jade-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements 品牌与外观 jade/dark",
+      "category": "brand-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade-dark",
+        "primaryVar": "#73D8BF",
+        "backColor": "rgb(115, 216, 191)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "req-new-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-jade-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports 品牌与外观 jade/dark",
+      "category": "brand-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade-dark",
+        "primaryVar": "#73D8BF",
+        "backColor": "rgb(115, 216, 191)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "generate-weekly-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-reports-jade-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings 品牌与外观 jade/dark",
+      "category": "brand-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "jade-dark",
+        "primaryVar": "#73D8BF",
+        "backColor": "rgb(115, 216, 191)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "env-btn-production",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-settings-jade-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "drawer 底栏与按钮可见 jade/dark",
+      "category": "brand-overlay-chrome",
+      "target": "drawer@jade-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "删除",
+            "bg": "rgb(255, 149, 152)",
+            "color": "rgb(50, 27, 27)",
+            "h": 34,
+            "x": 901,
+            "visible": true
+          },
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 1304,
+            "visible": true
+          },
+          {
+            "text": "保存",
+            "bg": "rgb(115, 216, 191)",
+            "color": "rgb(25, 36, 32)",
+            "h": 34,
+            "x": 1366,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "dialog 底栏与按钮可见 jade/dark",
+      "category": "brand-overlay-chrome",
+      "target": "dialog@jade-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 863,
+            "visible": true
+          },
+          {
+            "text": "确认",
+            "bg": "rgb(115, 216, 191)",
+            "color": "rgb(25, 36, 32)",
+            "h": 34,
+            "x": 925,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "alert 底栏与按钮可见 jade/dark",
+      "category": "brand-overlay-chrome",
+      "target": "alert@jade-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 755,
+            "visible": true
+          },
+          {
+            "text": "确认删除",
+            "bg": "rgb(255, 149, 152)",
+            "color": "rgb(50, 27, 27)",
+            "h": 34,
+            "x": 817,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board 品牌与外观 cranberry/light",
+      "category": "brand-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry",
+        "primaryVar": "#AA3F62",
+        "backColor": "rgb(170, 63, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "kanban-new-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-cranberry-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements 品牌与外观 cranberry/light",
+      "category": "brand-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry",
+        "primaryVar": "#AA3F62",
+        "backColor": "rgb(170, 63, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "req-new-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports 品牌与外观 cranberry/light",
+      "category": "brand-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry",
+        "primaryVar": "#AA3F62",
+        "backColor": "rgb(170, 63, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "generate-weekly-btn",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-reports-cranberry-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings 品牌与外观 cranberry/light",
+      "category": "brand-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry",
+        "primaryVar": "#AA3F62",
+        "backColor": "rgb(170, 63, 98)",
+        "backBg": "rgb(255, 255, 255)",
+        "backVisible": true,
+        "mainActionSelector": "env-btn-production",
+        "mainActionColor": "rgb(255, 255, 255)",
+        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-settings-cranberry-light-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "drawer 底栏与按钮可见 cranberry/light",
+      "category": "brand-overlay-chrome",
+      "target": "drawer@cranberry-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "删除",
+            "bg": "rgb(186, 48, 56)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 901,
+            "visible": true
+          },
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 1304,
+            "visible": true
+          },
+          {
+            "text": "保存",
+            "bg": "rgb(170, 63, 98)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 1366,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "dialog 底栏与按钮可见 cranberry/light",
+      "category": "brand-overlay-chrome",
+      "target": "dialog@cranberry-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 863,
+            "visible": true
+          },
+          {
+            "text": "确认",
+            "bg": "rgb(170, 63, 98)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 925,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "alert 底栏与按钮可见 cranberry/light",
+      "category": "brand-overlay-chrome",
+      "target": "alert@cranberry-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(255, 255, 255)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(255, 255, 255)",
+            "color": "rgb(32, 38, 43)",
+            "h": 34,
+            "x": 755,
+            "visible": true
+          },
+          {
+            "text": "确认删除",
+            "bg": "rgb(186, 48, 56)",
+            "color": "rgb(255, 255, 255)",
+            "h": 34,
+            "x": 817,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/board 品牌与外观 cranberry/dark",
+      "category": "brand-matrix",
+      "target": "/board",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry-dark",
+        "primaryVar": "#F597B5",
+        "backColor": "rgb(245, 151, 181)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "kanban-new-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-cranberry-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/requirements 品牌与外观 cranberry/dark",
+      "category": "brand-matrix",
+      "target": "/requirements",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry-dark",
+        "primaryVar": "#F597B5",
+        "backColor": "rgb(245, 151, 181)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "req-new-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/reports 品牌与外观 cranberry/dark",
+      "category": "brand-matrix",
+      "target": "/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry-dark",
+        "primaryVar": "#F597B5",
+        "backColor": "rgb(245, 151, 181)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "generate-weekly-btn",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-reports-cranberry-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "/settings 品牌与外观 cranberry/dark",
+      "category": "brand-matrix",
+      "target": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "dataTheme": "cranberry-dark",
+        "primaryVar": "#F597B5",
+        "backColor": "rgb(245, 151, 181)",
+        "backBg": "rgb(37, 39, 41)",
+        "backVisible": true,
+        "mainActionSelector": "env-btn-production",
+        "mainActionColor": "rgb(25, 36, 32)",
+        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionVisible": true,
+        "screenshot": "UI验收/macOS-HIG/page-shell/brand-settings-cranberry-dark-1440x900.png"
+      },
+      "conditions": {
+        "theme_attr": true,
+        "back_visible": true,
+        "main_action_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "drawer 底栏与按钮可见 cranberry/dark",
+      "category": "brand-overlay-chrome",
+      "target": "drawer@cranberry-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "删除",
+            "bg": "rgb(255, 149, 152)",
+            "color": "rgb(50, 27, 27)",
+            "h": 34,
+            "x": 901,
+            "visible": true
+          },
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 1304,
+            "visible": true
+          },
+          {
+            "text": "保存",
+            "bg": "rgb(245, 151, 181)",
+            "color": "rgb(25, 36, 32)",
+            "h": 34,
+            "x": 1366,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "dialog 底栏与按钮可见 cranberry/dark",
+      "category": "brand-overlay-chrome",
+      "target": "dialog@cranberry-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 863,
+            "visible": true
+          },
+          {
+            "text": "确认",
+            "bg": "rgb(245, 151, 181)",
+            "color": "rgb(25, 36, 32)",
+            "h": 34,
+            "x": 925,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "alert 底栏与按钮可见 cranberry/dark",
+      "category": "brand-overlay-chrome",
+      "target": "alert@cranberry-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "hasFooter": true,
+        "bg": "rgb(37, 39, 41)",
+        "borderTop": "1px",
+        "minH": "64px",
+        "wrap": "nowrap",
+        "buttons": [
+          {
+            "text": "取消",
+            "bg": "rgb(37, 39, 41)",
+            "color": "rgb(239, 241, 242)",
+            "h": 34,
+            "x": 755,
+            "visible": true
+          },
+          {
+            "text": "确认删除",
+            "bg": "rgb(255, 149, 152)",
+            "color": "rgb(50, 27, 27)",
+            "h": 34,
+            "x": 817,
+            "visible": true
+          }
+        ]
+      },
+      "conditions": {
+        "footer_visible_solid": true,
+        "cancel_and_primary_visible": true,
+        "danger_visible_when_present": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer sm 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-sm",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 400,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 1061,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1115,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 189,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer sm 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-sm@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer md 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-md",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 560,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 901,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 955,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 349,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer md 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-md@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer lg 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-lg",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 720,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 741,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 795,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 509,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer lg 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-lg@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog sm 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-sm",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 400,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog sm 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-sm@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog md 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-md",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 560,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog md 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-md@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog lg 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-lg",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 720,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog lg 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-lg@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog xl 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-xl",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 880,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog xl 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-xl@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 400px 无叉号与明确按钮",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "w": 400,
+        "closeCount": 0,
+        "role": "alertdialog",
+        "ariaModal": "true",
+        "headerChildren": 1,
+        "hasCancel": true,
+        "hasResult": true
+      },
+      "conditions": {
+        "width_400": true,
+        "no_close_x": true,
+        "alert_role_modal": true,
+        "explicit_cancel_result": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 遮罩点击不关闭",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "still_visible": true
+      },
+      "conditions": {
+        "overlay_keeps_open": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert Escape 等同取消",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "action_before": "none",
+        "action_after_escape": "none"
+      },
+      "conditions": {
+        "no_result_on_escape": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 取消按钮不执行结果",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "action_after_escape": "none",
+        "action_after_cancel": "none"
+      },
+      "conditions": {
+        "cancel_equals_escape": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer 打开锁定 body 滚动并设置 #app inert",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "overflow": "hidden",
+        "appInert": true,
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "body_locked": true,
+        "app_inert": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Tab 焦点约束在抽屉内循环",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "outside_hits": 0
+      },
+      "conditions": {
+        "focus_trapped": true
+      },
+      "passed": true
+    },
+    {
+      "name": "长正文滚到底聚焦末尾输入不被底栏遮挡",
+      "category": "long-body",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "activeIsInput": true,
+        "inputTop": 756.640625,
+        "inputBottom": 790.640625,
+        "bodyTop": 60,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "footerFixedDuringScroll": true,
+        "insideBodyViewport": true,
+        "inputAboveFooter": true
+      },
+      "conditions": {
+        "active_input": true,
+        "input_above_footer": true,
+        "fully_visible_in_body": true,
+        "footer_stays_fixed": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer Escape 关闭后恢复滚动锁与焦点返回触发器",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "overflow": "",
+        "appInert": false,
+        "activeTestId": "open-long-drawer"
+      },
+      "conditions": {
+        "overflow_restored": true,
+        "app_inert_restored": true,
+        "focus_returned_to_trigger": true
+      },
+      "passed": true
+    },
+    {
+      "name": "无修改时关闭叉号直接关闭不弹确认",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawer_count": 0,
+        "alert_count": 0
+      },
+      "conditions": {
+        "closed_clean": true
+      },
+      "passed": true
+    },
+    {
+      "name": "未保存时按 Escape 弹出确认而不直接丢弃",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "alertOpen": true,
+        "inputValue": true,
+        "guardCancel": true,
+        "guardDiscard": true
+      },
+      "conditions": {
+        "drawer_kept_open": true,
+        "alert_shown": true,
+        "draft_preserved": true,
+        "guard_buttons": true
+      },
+      "passed": true
+    },
+    {
+      "name": "栈顶 Alert 的 Escape 等同取消并恢复抽屉内焦点",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "alertOpen": false,
+        "inputValue": true,
+        "focusInsideDrawer": true,
+        "activeTag": "INPUT:dirty-draft-input"
+      },
+      "conditions": {
+        "drawer_still_open": true,
+        "draft_kept": true,
+        "focus_back_in_drawer": true
+      },
+      "passed": true
+    },
+    {
+      "name": "遮罩点击触发 dirty guard 且取消保留草稿",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "inputKept": true
+      },
+      "conditions": {
+        "guard_from_overlay_and_cancel_kept": true
+      },
+      "passed": true
+    },
+    {
+      "name": "左上关闭叉号触发 guard 且放弃后完全关闭并释放锁",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": false,
+        "alertOpen": false,
+        "overflow": "",
+        "appInert": false,
+        "action": "dirty-discarded"
+      },
+      "conditions": {
+        "both_closed": true,
+        "lock_released": true,
+        "discard_recorded": true
+      },
+      "passed": true
+    },
+    {
+      "name": "保存主操作不弹确认并保存草稿",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "savedDraft": "已保存的草稿标题",
+        "alertOpen": false,
+        "overflow": ""
+      },
+      "conditions": {
+        "saved_value": true,
+        "no_guard_alert": true,
+        "lock_released": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer/Dialog enter 200ms leave 160ms 仅 opacity/transform",
+      "category": "motion",
+      "target": "ui-overlays",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_duration": true,
+        "drawerEnter_props_only_opacity_transform": true,
+        "drawerEnter_offset": true,
+        "drawerLeave_duration": true,
+        "drawerLeave_props_only_opacity_transform": true,
+        "drawerLeave_offset": true,
+        "dialogEnter_duration": true,
+        "dialogEnter_props_only_opacity_transform": true,
+        "dialogEnter_offset": true,
+        "dialogLeave_duration": true,
+        "dialogLeave_props_only_opacity_transform": true,
+        "dialogLeave_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "运行时 Drawer 面板 Web Animations 过渡时长",
+      "category": "motion",
+      "target": "ui-drawer-live",
+      "viewport": null,
+      "measured": {
+        "enter": [
+          {
+            "property": "opacity",
+            "duration": 200
+          },
+          {
+            "property": "transform",
+            "duration": 200
+          }
+        ],
+        "leave": [
+          {
+            "property": "opacity",
+            "duration": 160
+          },
+          {
+            "property": "transform",
+            "duration": 160
+          }
+        ]
+      },
+      "conditions": {
+        "enter_running_200": true,
+        "leave_running_160": true,
+        "props_only_opacity_transform": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（系统 prefers-reduced-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "系统 prefers-reduced-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（根类 .reduce-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "根类 .reduce-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Transparency 下配置吸顶实底回退",
+      "category": "assistive",
+      "target": "/settings",
+      "viewport": null,
+      "measured": {
+        "mediaMatches": true,
+        "glassStrongVar": "#FFFFFF",
+        "surfaceVar": "#FFFFFF",
+        "headerBg": "rgb(255, 255, 255)",
+        "headerBlur": "none"
+      },
+      "conditions": {
+        "media_active": true,
+        "glass_token_solid": true,
+        "header_no_blur": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Transparency 下 Dialog 面板实底无模糊",
+      "category": "assistive",
+      "target": "dialog-reduce-transparency",
+      "viewport": null,
+      "measured": {
+        "bg": "rgb(255, 255, 255)",
+        "blur": "none",
+        "rgba": false
+      },
+      "conditions": {
+        "no_blur": true,
+        "opaque_bg": true
+      },
+      "passed": true
+    },
+    {
+      "name": "关闭 Reduce Transparency 后玻璃模糊恢复",
+      "category": "assistive",
+      "target": "dialog-default-glass",
+      "viewport": null,
+      "measured": {
+        "backdropFilter": "blur(32px) saturate(1.2)"
+      },
+      "conditions": {
+        "blur_restored": true
+      },
+      "passed": true
+    },
+    {
+      "name": "forced-colors 下分段选中项外框与返回可见",
+      "category": "assistive",
+      "target": "/settings",
+      "viewport": null,
+      "measured": {
+        "mediaActive": true,
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineColor": "rgba(5, 0, 73, 0.8)",
+        "backVisible": true,
+        "backColor": "rgb(0, 0, 159)",
+        "envH": 32
+      },
+      "conditions": {
+        "media_active": true,
+        "outline_solid_2px": true,
+        "back_visible": true,
+        "env_control_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "forced-colors 下对话框叉号与键盘焦点可见",
+      "category": "assistive",
+      "target": "dialog-forced-colors",
+      "viewport": null,
+      "measured": {
+        "close": {
+          "closeColor": "rgb(0, 0, 0)",
+          "svgW": 16,
+          "svgH": 16,
+          "closeVisible": true
+        },
+        "focus": {
+          "insideDialog": true,
+          "tag": "BUTTON",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px"
+        }
+      },
+      "conditions": {
+        "close_28_svg16": true,
+        "focus_inside_dialog": true,
+        "focus_outline_visible": true
+      },
+      "passed": true
+    }
+  ],
+  "axe": [
+    {
+      "name": "axe:/board Header 范围@jade-light",
+      "category": "axe",
+      "target": "/board .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@jade-light",
+      "category": "axe",
+      "target": "/board document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@jade-light",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@jade-light",
+      "category": "axe",
+      "target": "/requirements document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@jade-light",
+      "category": "axe",
+      "target": "/reports .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@jade-light",
+      "category": "axe",
+      "target": "/reports document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@jade-light",
+      "category": "axe",
+      "target": "/settings .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@jade-light",
+      "category": "axe",
+      "target": "/settings document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@jade-light",
+      "category": "axe",
+      "target": "drawer 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@jade-light",
+      "category": "axe",
+      "target": "dialog 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@jade-light",
+      "category": "axe",
+      "target": "alert 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/board .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@jade-dark",
+      "category": "axe",
+      "target": "/board document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@jade-dark",
+      "category": "axe",
+      "target": "/requirements document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/reports .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@jade-dark",
+      "category": "axe",
+      "target": "/reports document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/settings .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@jade-dark",
+      "category": "axe",
+      "target": "/settings document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@jade-dark",
+      "category": "axe",
+      "target": "drawer 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@jade-dark",
+      "category": "axe",
+      "target": "dialog 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@jade-dark",
+      "category": "axe",
+      "target": "alert 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/board .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@cranberry-light",
+      "category": "axe",
+      "target": "/board document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@cranberry-light",
+      "category": "axe",
+      "target": "/requirements document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/reports .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@cranberry-light",
+      "category": "axe",
+      "target": "/reports document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/settings .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@cranberry-light",
+      "category": "axe",
+      "target": "/settings document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@cranberry-light",
+      "category": "axe",
+      "target": "drawer 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@cranberry-light",
+      "category": "axe",
+      "target": "dialog 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@cranberry-light",
+      "category": "axe",
+      "target": "alert 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/board .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/board document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/requirements document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/reports .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/reports document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/settings .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/settings document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@cranberry-dark",
+      "category": "axe",
+      "target": "drawer 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@cranberry-dark",
+      "category": "axe",
+      "target": "dialog 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@cranberry-dark",
+      "category": "axe",
+      "target": "alert 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全文档终检",
+      "category": "axe",
+      "target": "/board document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全文档终检",
+      "category": "axe",
+      "target": "/requirements document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全文档终检",
+      "category": "axe",
+      "target": "/reports document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全文档终检",
+      "category": "axe",
+      "target": "/settings document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative drawer jade-light",
+      "category": "axe",
+      "target": "代表 drawer (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative dialog jade-light",
+      "category": "axe",
+      "target": "代表 dialog (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative alert jade-light",
+      "category": "axe",
+      "target": "代表 alert (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    }
+  ]
+}

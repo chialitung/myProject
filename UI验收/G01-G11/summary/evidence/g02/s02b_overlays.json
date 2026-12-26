@@ -1,0 +1,203 @@
+{
+  "runs": [
+    {
+      "menu_opacity": 0,
+      "menu_blur": 0,
+      "pass": true,
+      "busy_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2623,
+        "topHitTag": "SECTION",
+        "topHitCls": "surface-card row-card",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "正在加载…"
+        }
+      },
+      "success_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2785,
+        "topHitTag": "H2",
+        "topHitCls": "",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "已同步"
+        }
+      }
+    },
+    {
+      "menu_opacity": 0,
+      "menu_blur": 48,
+      "pass": true,
+      "busy_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2623,
+        "topHitTag": "SECTION",
+        "topHitCls": "surface-card row-card",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "正在加载…"
+        }
+      },
+      "success_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2785,
+        "topHitTag": "H2",
+        "topHitCls": "",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "已同步"
+        }
+      }
+    },
+    {
+      "menu_opacity": 72,
+      "menu_blur": 0,
+      "pass": true,
+      "busy_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2623,
+        "topHitTag": "SECTION",
+        "topHitCls": "surface-card row-card",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "正在加载…"
+        }
+      },
+      "success_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2785,
+        "topHitTag": "H2",
+        "topHitCls": "",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "已同步"
+        }
+      }
+    },
+    {
+      "menu_opacity": 72,
+      "menu_blur": 48,
+      "pass": true,
+      "busy_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2623,
+        "topHitTag": "SECTION",
+        "topHitCls": "surface-card row-card",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "正在加载…"
+        }
+      },
+      "success_scroll": {
+        "ok": true,
+        "scrollPos": 50,
+        "overlapPx": 2785,
+        "topHitTag": "H2",
+        "topHitCls": "",
+        "pillZ": 1300,
+        "contrast": 15.29,
+        "count": 1,
+        "bgAlpha": 1,
+        "info": {
+          "ratio": 15.29,
+          "fg": "#20262b",
+          "bg": "#ffffff",
+          "selector": "sync-scrolled",
+          "kind": "text",
+          "label": "已同步"
+        }
+      }
+    }
+  ],
+  "error_pill": {
+    "name": "sync-error",
+    "count": 2,
+    "inputValueCount": 0,
+    "placeholderCount": 0,
+    "minText": 6.04,
+    "minInfo": {
+      "ratio": 6.04,
+      "fg": "#126f62",
+      "bg": "#ffffff",
+      "selector": "sync-error",
+      "kind": "text",
+      "label": "重试"
+    },
+    "pass": true,
+    "textThreshold": 4.5
+  },
+  "error_pill_scrolled": {
+    "underCount": 2,
+    "sampleUnder": {
+      "underTag": "DIV",
+      "underCls": "req-drawer-backdrop"
+    },
+    "contrast": 6.04,
+    "pass": true,
+    "bgAlpha": 1
+  }
+}

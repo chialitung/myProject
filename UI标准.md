@@ -1,14 +1,14 @@
 # 项目进展看板 2.0 界面标准
 
-本文件定义项目进展看板 2.0 的设计原则、设计令牌与目标执行规范，适用于现有功能与新增页面。可执行的验收项目、改动范围矩阵与执行命令见 [UI验收清单.md](UI验收清单.md)。当前实现与本规范尚未对齐的事项登记在「已知实现差距与整改优先级」，不得把目标规范当作已实现事实引用。
+本文件定义项目进展看板 2.0 的设计原则、设计令牌与目标执行规范，适用于现有功能与新增页面。可执行的验收项目、改动范围矩阵与执行命令见 [UI验收清单.md](UI验收清单.md)。G-01～G-11 原差距与整改验收状态登记在「已知实现差距与整改优先级」，引用时以该节实测状态为准，不得把未通过项当作已实现事实引用。
 
 ## 规范优先级与 macOS 桌面原则
 
-本项目是面向 macOS 桌面体验的 Web 应用，不是 iOS 移动端或 SwiftUI 项目。设计规则按以下顺序执行：
+本项目是面向 macOS 桌面体验的 Web 应用，交付物为浏览器内运行的 Web 界面，不是 iOS 移动端、原生 AppKit 应用或 SwiftUI 项目。设计规则按以下顺序执行：
 
-1. [Apple macOS Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) 是桌面体验与交互的首要依据。
+1. [Apple macOS Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) 作为桌面 Web 体验与交互的设计参考依据；仅采纳可在 Web 实现的布局、密度、材质、键盘与无障碍原则，不要求原生控件或 macOS 实机交付。
 2. 本文件是项目设计令牌、组件和业务流程的直接执行标准。像素值、断点与尺寸档位属于项目定制，不冒充 Apple 官方数值。
-3. ui-ux-pro-max 本地规则是辅助建议。与 Apple HIG 冲突时以 Apple HIG 为准；无法确认的条款标注「条款未确认」，不得写成已验证要求。
+3. ui-ux-pro-max 本地规则是辅助建议。与 Apple HIG 桌面 Web 适用条款冲突时以 Apple HIG 设计参考为准；无法确认的条款标注「条款未确认」，不得写成已验证要求。
 
 可访问性采用双锚点：桌面交互与视觉密度遵循 Apple macOS HIG；Web 可访问性合规目标为 [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/)。两者同时适用，不得以「遵循 macOS 桌面」为由豁免 WCAG 2.2 AA 的对比度、键盘、焦点或语义要求。
 
@@ -23,7 +23,7 @@
 | 弹窗、表单与撤销 | 模态只用于明确任务，按白名单约束叠放。保留输入、就近显示错误并提供稳定重试；危险操作说明后果，已有撤销入口不得移除。 | [Modality](https://developer.apple.com/design/human-interface-guidelines/modality)、[Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)、[Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) |
 | 窗口缩放 | 窗口变窄时先折叠侧栏和低优先级工具，再使用局部滚动。保持主要命令可见，不产生页面级横向溢出或控件重叠。 | [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) |
 | 深色与辅助显示 | 品牌色由用户选择，深浅色跟随系统。所有材质设置组合均检查对比度；Increase Contrast、Reduce Motion、Reduce Transparency 和强制颜色均提供等效体验。 | [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode)、[Motion](https://developer.apple.com/design/human-interface-guidelines/motion)、[Materials](https://developer.apple.com/design/human-interface-guidelines/materials) |
-| VoiceOver 语义 | 提供正确名称、角色、状态、标题层级和 landmark。阅读顺序与视觉顺序一致，装饰图标不进入辅助技术阅读流。 | [VoiceOver](https://developer.apple.com/design/human-interface-guidelines/voiceover) |
+| 辅助技术语义（Web） | 提供正确名称、角色、状态、标题层级和 landmark。阅读顺序与视觉顺序一致，装饰图标不进入辅助技术阅读流。 | [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) |
 
 ## 设计原则与任务体验
 
@@ -47,7 +47,7 @@
 | `web/src/styles/themes.css` | 浅色/深色语义色、双品牌色、玻璃材质、边框、阴影、焦点环、状态软底色 |
 | `web/src/styles/motion.css` | 动效时长、缓动曲线、出入场过渡与 Reduce Motion 降级规则 |
 
-`web/src/styles/v1/theme.css` 只承担旧页面变量的兼容映射，不是新增样式的令牌来源；共享组件不得新增对 `--theme-*` 别名的依赖（当前依赖情况见「已知实现差距」G-09）。
+`web/src/styles/v1/theme.css` 只承担旧页面变量的兼容映射，不是新增样式的令牌来源；共享组件不得依赖 `--theme-*` 别名（G-09 整改后共享组件样式已全面使用正式令牌）。
 
 ### 字体、间距、圆角与动效
 
@@ -62,7 +62,7 @@
 | `--font-sans` | `-apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif` | 全局系统无衬线字体 |
 | `--motion-fast` / `--motion-base` / `--motion-slide` | 150ms / 200ms / 180ms | 悬停与微交互 / 标准出入场 / 菜单与 Popover 淡入 |
 | `--ease-standard` / `--ease-enter` / `--ease-exit` | `cubic-bezier(0.2,0,0,1)` / `(0.16,1,0.3,1)` / `(0.4,0,1,1)` | 标准、进入与退出缓动 |
-| `--z-sticky` / `--z-dropdown` / `--z-drawer` / `--z-dialog` / `--z-toast` | 500 / 1000 / 1100 / 1200 / 1300 | 吸顶、普通锚点浮层、抽屉、弹窗与通知层级（抽屉/弹窗内的锚点浮层须高于其宿主面板） |
+| `--z-sticky` / `--z-dropdown` / `--z-drawer` / `--z-dialog` / `--z-popover` / `--z-toast` | 500 / 1000 / 1100 / 1200 / 1250 / 1300 | 吸顶、普通下拉基础、抽屉、弹窗、跨宿主 Popover/菜单与通知层级；`UiPopover`/`UiDropdownMenu`/`UiSelect` 浮层面板使用 `--z-popover: 1250`，高于抽屉（1101）与弹窗遮罩（1200），低于 Toast（1300） |
 
 面板标题字号为 16–18px、字重 600；正文行高 1.5–1.6；日期、百分比与计数使用 `font-variant-numeric: tabular-nums`（等宽数字）。贴边导航保留直边，表格按行分隔，避免逐行卡片化。
 
@@ -103,7 +103,7 @@
 - 四个二级独立页统一使用 `.ui-page-header-shell` 包裹共享 `UiPageHeader` 与 `UiBackLink`，每页只有一个 H1。
 - `AppShell` 侧栏展开宽 232 px、折叠宽 56 px；窗口低于 1280 px 默认折叠，低于 768 px 改为抽屉导航（关闭时 `inert`，打开时焦点进入并循环 Tab，Escape 关闭并返回菜单按钮，触发器带 `aria-expanded` 与 `aria-controls`）。
 
-**页面名称目标规则（当前尚未统一，差距见 G-06）**：页面规范名是唯一权威名称，H1、面包屑、导航项与返回文案均从同一名称映射派生：
+**页面名称规则**：页面规范名是唯一权威名称，H1、面包屑、导航项与返回文案均从同一名称映射派生：
 
 | 路由 | 目标页面规范名（H1） | 从该页返回 `/` 时的目标返回文案 | 目标 `href` |
 |---|---|---|---|
@@ -128,7 +128,7 @@
 | 行内按钮、链接与返回控件 | 高 32 px、水平内边距 8 px；分段控件组外框高 32 px | 同桌面（文字放大时允许增高） |
 | `.ui-page-header-toolbar`（如启用） | `margin-top: 16px`、最小高 32 px、可换行 | 同桌面 |
 
-- `.ui-page-header-shell` 全宽（100%）、`position: sticky; top: 0`、背景 `var(--theme-glass-subtle)`（目标迁移为正式玻璃令牌）、底边线 `1px solid` 玻璃边线令牌、轻阴影与模糊；减少透明、不支持模糊或强制颜色时回退实底。玻璃壳与壳内 `UiPageHeader` 均不绑定正文限宽类。
+- `.ui-page-header-shell` 全宽（100%）、`position: sticky; top: 0`、`z-index: var(--z-sticky)`、背景 `var(--glass-bg)`、底边线 `1px solid var(--glass-border)`、阴影 `var(--shadow-card)` 与模糊 `var(--glass-blur)`；减少透明、不支持模糊或强制颜色时回退实底。玻璃壳与壳内 `UiPageHeader` 均不绑定正文限宽类。
 - `.ui-page-header-icon` 为 30×30 px、圆角 9 px、内嵌 SVG 18×18 px（`stroke: currentColor`），图标容器 `aria-hidden="true"`。
 - 对齐与节奏：1440 px 与 390 px 视口下四页图标左缘、H1 左缘与返回右缘一致（左右内边距分别为 24 px 与 16 px，误差 ≤1 px）。存在全局测试环境横幅 `.global-test-banner` 时，横幅在玻璃壳上方文档流中，页头从横幅下方起算。正文与玻璃壳之间保持 16 px 间距。
 - 正文宽度由各页任务决定，不设单一容器模板：看板内容区全宽（桌面水平边距 20 px，≤767 px 为 16 px）；需求 `.req-v1-page main` `max-width: 1650px`、水平内边距 `clamp(14px, 3vw, 54px)`；周报 `.rep-shell` `min(1040px, calc(100% - 32px))`；配置 `.settings-width` `min(1280px, 94%)` 加分组侧栏栅格。
@@ -136,7 +136,7 @@
 - **看板卡片结构与「移动到」契约**：卡片用 `<article draggable="true">` 承载拖拽，打开详情由卡片内原生 `.card-open` 按钮触发，不在按钮内嵌套其他交互控件。每张卡片在 `.card-actions` 中提供原生 `<select class="card-move-select" data-testid="card-move-select">` 作为键盘可达的「移动到」入口：`aria-label` 为「移动到：{卡片标题}」，首项为禁用的占位 `<option value="" disabled>移动到…</option>`，其余选项只列出当前分组下**当前列以外**的目标列（与当前可见看板列集合对应，排除当前列，选项 `value` 为目标列 `key`、文案为目标列名称）。选择后 `select` 立即复位为空值，并进入与拖拽 `drop` 完全相同的 `moveCardTo(card, fromCol, targetCol)` 业务入口，共用 `buildKanbanMovePlan` 业务校验：不可移动的落点给出提示且不发出写请求；需要补选阶段时打开目标阶段选择对话框（`stagePick`，确认按钮 `data-testid="stage-pick-confirm"`）；在按状态分组移向完成列时走完成确认流程，不静默写入完成状态。写请求失败时回滚乐观移动并在卡片内显示 `.card-inline-error[role="alert"]` 错误提示。不得让「移动到」绕过拖拽所用的业务校验或确认流程。
 - 顶部状态胶囊 `UiSyncStatus` 通过 Teleport 挂在视口顶部水平居中，不占用 Header 文档流空间，打开或刷新状态时不改变 Header 高度。
 
-### 响应式与防遮挡目标规则
+### 响应式与防遮挡规则
 
 - **禁止魔法像素预留**：不得以固定 `padding-right: 122px` 加绝对定位作为窄屏返回按钮的目标布局规范。窄屏主行使用自适应 flex/grid 布局：空间足够时图标、H1、可选切换项与返回同行；不足时按 DOM 顺序自然换行，`back` 保持右对齐（`margin-left: auto`）且不隐藏、不与标题或切换项重叠。
 - **折叠与局部滚动顺序**：空间不足时先把低优先级工具收入「筛选」Popover（看板在 ≤1024 px 将日期与隐藏归档收入筛选，搜索、新建、返回保持可见），再折叠侧栏或让标签栏 `nav` 在 `.req-tabs-bar` 内局部横向滚动，最后才让看板列（`.kanban-board-scroll`）和时间轴（`#gantt-scroll`）在各自容器内横向滚动。滚动容器必须设 `min-width: 0`（flex 子项）。任何视口下 `document.documentElement.scrollWidth <= window.innerWidth`。
@@ -187,7 +187,7 @@
 
 - 「配置中心 → 外观与偏好 → 首页背景」提供内置「地球晨光」「莓红渐变」、纯色和自定义图片。「莓红渐变」以 `#D31145` 为底色多向渐白、居中铺满；默认原图桌面端向上取景、窄屏减少顶部留白；自定义图片居中铺满并裁切超出视口部分。
 - 首页背景模糊可调 0–16 px，默认 1 px，独立于区域材质模糊。设置保存在 `tm2.homeBackground`，同源标签页同步。自定义图片仅保存在本地，限 2 MB 以内的 JPG、PNG 和 WebP；切换纯色保留已选图片，「移除自定义图片」清除它。保持背景图原有的色彩处理，不用全局滤镜把深图漂白。
-- **Increase Contrast（`@media (prefers-contrast: more)`，目标规范）**：启用后，玻璃/雾面材质（页头壳、侧栏、顶栏、菜单、Popover、弹窗、抽屉外层与首页各区）回退为实底 `--surface` 或合成不透明度 ≥98% 的材质并取消 `backdrop-filter`；正文优先使用 `--text`，辅助文字对比度提升至 ≥7∶1（或对比度不低于默认且满足 4.5∶1 的基础上使用更高对比令牌），边框使用 `--line-strong` 或 `--text`，焦点环保持 ≥2 px 且与相邻颜色对比度 ≥3∶1，状态色同时配合图标或文字。
+- **Increase Contrast（`@media (prefers-contrast: more)`）**：启用后，玻璃/雾面材质（页头壳、侧栏、顶栏、菜单、Popover、弹窗、抽屉外层与首页各区）回退为实底 `--surface` 或合成不透明度 ≥98% 的材质并取消 `backdrop-filter`；正文优先使用 `--text`，辅助文字对比度提升至 ≥7∶1（或对比度不低于默认且满足 4.5∶1 的基础上使用更高对比令牌），边框使用 `--line-strong` 或 `--text`，焦点环保持 ≥2 px 且与相邻颜色对比度 ≥3∶1，状态色同时配合图标或文字。
 - **Reduce Transparency 与不支持模糊**：`@media (prefers-reduced-transparency: reduce)` 或 `@supports not (backdrop-filter: ...)` 时保留用户存储设置但界面使用实底（`--surface` / `--sidebar` 实色），不显示透明文字叠加。
 - **强制颜色 `forced-colors: active`**：使用系统色 `Canvas`、`CanvasText`、`ButtonText`、`Highlight`、`LinkText`；背景图与玻璃透明效果退出，分段选中项有 `Highlight` 外框，焦点环与关闭按钮清晰可见，状态区分不依赖颜色。
 
@@ -196,7 +196,7 @@
 ### 独立页面返回控件（UiBackLink）
 
 - 返回使用链接 `RouterLink`，放在页面标题栏右上角，与 H1 垂直居中并位于主行最末端；DOM 顺序与视觉顺序一致。将返回放在右上角属于项目定制（Apple 通常将 Back 放在工具栏前缘），视觉与交互遵循 [Apple Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) 的低强调与清晰分组原则。
-- 目标组件契约：`UiBackLink` 接收 `to` 与可配置的目标名称（如 `label` 或 `backLabel`），文案按「返回{目标页面规范名}」生成，不再固定硬编码单一文案；首页 `/` 不显示返回链接。当前硬编码问题见 G-06。
+- 组件契约：`UiBackLink` 接收 `to` 与可配置的目标名称（如 `label` 或 `backLabel`），文案按「返回{目标页面规范名}」生成，不硬编码固定单一文案；首页 `/` 不显示返回链接。
 - 视觉规格：左箭头 16 px SVG（线宽 2 px，`aria-hidden="true"`）+ 文字 13–14 px；高 32 px、水平内边距 8 px、圆角 `var(--radius-sm)`。默认 `1px solid var(--line)` 边框、`var(--surface)` 背景、`var(--shadow-card)` 轻阴影、`var(--primary)` 文字，不用品牌色填充或危险色。
 - 状态：悬停背景 `var(--accent-soft)`、边框为 primary 与 line 的 `color-mix`、箭头 SVG 左移 2 px；按下按钮下移 1 px 并去阴影（布局外尺寸不变）；焦点使用 2 px 焦点环与 2 px 偏移；强制颜色模式使用 `ButtonText` 边框并去阴影。过渡仅含背景色、边框色、阴影与位移，时长 `var(--motion-fast)`（150 ms）、缓动 `var(--ease-standard)`；Reduce Motion 时取消位移。
 
@@ -209,13 +209,13 @@
 | Drawer（抽屉） | `UiDrawer`，`size="sm\|md\|lg"` | 详情查看、连续编辑、长表单与分段配置 | 宽 `sm` 400 px、`md`（默认）560 px、`lg` 720 px；高 `100dvh`，`max-width: 100vw`；右侧停靠，左上角关闭 |
 | Dialog（普通弹窗） | `UiDialog`，`variant="default"`，`size="sm\|md\|lg\|xl"` | 短任务、局部表单、创建或生成确认 | 宽 `sm` 400、`md`（默认）560、`lg` 720、`xl` 880 px（`xl` 仅限并排复杂内容）；`max-height: calc(100dvh - 48px)`，右上关闭 |
 | Alert（警示确认） | `UiDialog`，`variant="alert"` | 明确或危险的简短决策（删除、放弃修改、覆盖、环境切换确认） | 固定 400 px（强制 `sm` 面板类）；`role="alertdialog"`；不显示叉号；遮罩点击不关闭；Escape 等同取消 |
-| Popover / Menu | `UiPopover`、`UiDropdownMenu`、`UiSelect` 菜单 | 轻量上下文命令、筛选补充或少量选项 | 非模态锚点浮层；点击外部或 Escape 关闭；键盘模型见下文；不被宿主面板裁切或压在面板下 |
+| Popover / Menu | `UiPopover`、`UiDropdownMenu`、`UiSelect` 菜单 | 轻量上下文命令、筛选补充或少量选项 | 非模态锚点浮层（面板 z-index 为 `--z-popover: 1250`）；点击外部或 Escape 关闭；键盘模型见下文；不被宿主面板裁切或压在面板下 |
 
 - `.ui-overlay` 上下内边距 24 px、左右各 16 px，Dialog 面板 `max-width: 100%`，390 px 等窄视口下距左右边缘至少 16 px，最大高度不超过视口高度减 48 px。
 - 标题栏（`.ui-drawer-header` / `.ui-dialog-header`）：最小高 60 px、水平内边距 20 px、垂直居中且不随正文滚动；标题 `.ui-drawer-title` / `.ui-dialog-title` 为 `16px / 24px`、字重 600、`margin: 0`。
 - Drawer DOM 与视觉顺序：`header.firstElementChild` 为 `UiCloseButton`，依次为「关闭 → 标题 → 其他操作（`#header-actions`）」。普通 Dialog 标题左对齐（`flex: 1`），`UiCloseButton` 为标题栏最后一个子元素（右上角）。
 - `UiCloseButton` 规格：原生 `<button type="button">`，28×28 CSS px 点击区（不放大为 44 pt）、16 px 叉号 SVG、2 px 线宽、图标 `var(--secondary)`、默认透明背景、悬停 `var(--accent-soft)`、圆角 `var(--radius-sm)`；SVG `aria-hidden="true"`，`aria-label` 为「关闭」「关闭详情」或「关闭抽屉」；焦点环 2 px。不用红色或品牌色填充，不用「关闭」文字。Alert 不渲染 `UiCloseButton`。
-- 固定底栏（`.ui-drawer-footer` / `.ui-dialog-footer`，`#footer` 插槽）：`min-height: 64px`、内边距 `12px 20px`、`column-gap: 8px`、默认单行 `nowrap`、作为面板 flex 末项不收缩（`flex: none`）、实底 `var(--surface)`、顶部分隔线 `1px solid var(--line)` 与轻量上向阴影。空间不足时按「响应式与防遮挡目标规则」收纳低频按钮，禁止按钮互相覆盖。按钮顺序：危险或低频操作在最左（`.ui-footer-start` 加 `margin-right: auto`），取消紧挨主动作左侧，主动作在最右且为最后一个按钮。
+- 固定底栏（`.ui-drawer-footer` / `.ui-dialog-footer`，`#footer` 插槽）：`min-height: 64px`、内边距 `12px 20px`、`column-gap: 8px`、默认单行 `nowrap`、作为面板 flex 末项不收缩（`flex: none`）、实底 `var(--surface)`、顶部分隔线 `1px solid var(--line)` 与轻量上向阴影。空间不足时按「响应式与防遮挡规则」收纳低频按钮，禁止按钮互相覆盖。按钮顺序：危险或低频操作在最左（`.ui-footer-start` 加 `margin-right: auto`），取消紧挨主动作左侧，主动作在最右且为最后一个按钮。
 - 正文与滚动：`.ui-dialog-body` / `.ui-drawer-body` 是正文主滚动容器（`flex: 1 1 auto; min-height: 0; overflow-y: auto`），底栏是滚动容器的兄弟节点而非后代，绝不覆盖字段或焦点；正文内可聚焦元素设 `scroll-margin-bottom`，长正文滚到底后最后一个输入框聚焦时其底缘不高于底栏顶缘 +1 px。
 - Alert 行为：底部提供明确「取消」按钮（文字「取消」或明确的保留修改文案）与结果按钮（如「确认删除」）。点击「取消」或按 Escape 只走取消/关闭语义，不执行结果回调。Alert 只承载简短决策；需要输入名称等多字段确认（如输入名称确认删除）使用 `size="sm"` 普通 Dialog。
 
@@ -242,7 +242,7 @@
 - **命令面板互斥**：任何可见模态或抽屉打开时按 Mod+K（Mac `⌘K`，其他平台 `Ctrl K`）不叠开命令面板；命令面板自身已打开时 Mod+K 只关闭命令面板。命令面板关闭后焦点返回触发按钮或 `[data-palette-trigger]`。
 - **原生 `<dialog>` 与非共享浮层**：原生 `dialog.showModal()` 打开的对话框同样受可见模态检测约束；自绘浮层若声明 `aria-modal="true"` 必须真正执行背景 `inert`、焦点约束和栈顶 Escape，不得只声明语义而不拦截交互。
 
-**`requestClose` 与 `close` 事件契约（目标规范）**：
+**`requestClose` 与 `close` 事件契约**：
 
 1. 共享浮层的关闭叉号、Escape、允许的遮罩点击和底部「取消」全部进入同一 `requestClose(reason)` 入口，`reason` 为 `'close-button' | 'escape' | 'overlay' | 'cancel'`。
 2. `requestClose` 只发出关闭请求（`cancel` 与 `update:open(false)`，或使用 `defineModel` 的对应写请求），**不在发出请求时同步发出 `close`**。
@@ -261,7 +261,7 @@
 
 ### Popover 与菜单键盘模型
 
-`UiPopover` 与菜单类非模态浮层必须满足以下目标键盘契约（当前差距见 G-05）：
+`UiPopover` 与菜单类非模态浮层必须满足以下键盘契约：
 
 - **触发器语义**：触发器是原生可聚焦 `<button type="button">`（或由组件渲染真实 button），带 `aria-expanded`（与 `open` 同步）与 `aria-controls`（指向浮层面板唯一 `id`）。禁止只用 `<span @click>` 充当交互触发器。浮层容器为 `role="dialog"`（非模态，不设 `aria-modal="true"`），有 `aria-label` 或 `aria-labelledby` 指向标题。非模态 Popover 不锁 `body` 滚动、不给 `#app` 设 `inert`。
 - **打开与 Enter**：鼠标点击触发器切换开关；键盘聚焦触发器时按 `Enter`（或 `Space`）切换开关。通过键盘打开后，下一个 tick 焦点进入浮层内第一个可聚焦控件；浮层内无可聚焦控件时聚焦浮层容器本身（`tabindex="-1"`）。
@@ -308,7 +308,7 @@
 
 **职责划分**：`UiSyncStatus` 用于载入、刷新、保存等任务进度的顶部居中胶囊反馈；`UiToast` 用于离散操作结果的轻量通知。持续需要用户处理或重试的错误，除状态提示外还必须在页面、分区或表单内提供常驻错误说明与「重试」按钮（或让错误胶囊本身包含可聚焦重试按钮），瞬时胶囊与自动消失 Toast 不得作为错误的唯一承载。
 
-`UiSyncStatus` 目标契约（当前差距见 G-01）：
+`UiSyncStatus` 契约：
 
 - API：接收 `text: string` 与状态 `status: 'busy' | 'success' | 'error'`（兼容迁移期可保留 `busy` / 错误标志映射，但组件内部三态互斥，不再把「非 busy 且 text 非空」一律当作成功）。`text` 为空时隐藏；组件卸载时清理计时器。业务只传状态与文案，不在页面重复实现隐藏计时逻辑。
 - 三态行为：
@@ -320,7 +320,7 @@
 - 播报语义：胶囊根节点 `aria-atomic="true"`。`busy` 与 `success` 使用 `role="status"`、`aria-live="polite"`；`error` 使用 `role="alert"`（或 `aria-live="assertive"`），若同屏已有常驻 `role="alert"` 错误块则避免双重重复播报。`status` 变化（含 `busy → error` 文案不变但图标/角色变化）也要正确触发辅助技术状态感知。
 - 动效与 Reduce Motion：入退场用 Vue `Transition`，时长 `var(--motion-base)`（200 ms，允许 180–220 ms），含透明度、约 8 px 位移（`translateY(-8px)`）与约 `scale(0.96)`，全程保留 `translateX(-50%)`；只过渡 `opacity` 与 `transform`，不动画 `width`。Reduce Motion 或 `.reduce-motion` / `data-reduced-motion="1"` 下取消位移、缩放与旋转（保留居中变换），状态展示、三态切换与 `success` 定时退场仍正常。
 
-`UiToast` 与局部通知（`composables/useToast.ts`、`UiToast.vue`）目标契约：
+`UiToast` 与局部通知（`composables/useToast.ts`、`UiToast.vue`）契约：
 
 - 类型与角色：`ok` / `info` / `warn` 根节点用 `role="status"`，`danger` 用 `role="alert"`。图标或颜色与类型严格对应，错误不得复用成功勾。
 - 时长与重试：`info` 默认 3000 ms、`ok` 默认 3000 ms、`warn` 默认 4000 ms 可自动消失（悬停或聚焦到关闭按钮时暂停计时为佳）；`danger` 错误通知默认不自动消失（`duration` 默认 0），带可键盘聚焦的「关闭通知」按钮（28×28 px 或满足 24×24 px 最小目标尺寸，点击区与样式协调）。触发失败的原位表单/页面必须另有稳定「重试」入口，不能只靠 Toast；Toast 仅在绑定真实重试回调时显示「重试」按钮，且重试闭包必须捕获不可变的原目标 ID/行与原请求参数（重发原异步操作请求，不读取后来选择的新目标）；破坏性删除不在 Toast 提供重试，重试留在原确认层/原位按钮，无回调或输入校验/状态提示不得渲染假重试按钮。
@@ -339,11 +339,11 @@
 - **图例与工具**：工具触发按钮 `#gantt-toggle` 有可访问名称且包含可见文本「图例与工具」（满足 WCAG 2.5.3 Label in Name），带 `aria-expanded` 与 `aria-controls="gantt-actions"`。图例面板 `#gantt-actions`（`role="group"`，`aria-labelledby="timeline-title"`）与浮动提示框独立于 `#gantt-scroll` 滚动容器（不放在会被 `overflow` 裁切的滚动后代内，或用定位/Teleport 保证完整可见）。图例项同时给出颜色样本与文字含义（状态/阶段），不仅靠色块。
 - **键盘提示与键盘操作**：`#gantt-scroll` 保持 `tabindex="0"`、`aria-label="甘特图，可滚动查看排期"`，聚焦时有 2 px 可见焦点环。必须在 `#gantt-actions` 图例面板或工具提示中提供可见的键盘操作说明（如方向键平移时间轴、`+`/`-` 缩放时间轴），不能只放在鼠标悬停才出现的 `title` 属性里。键盘支持：容器聚焦时左右方向键平移可视窗口（阻止页面默认横向/纵向跳动冲突），缩放键等价于点击缩放按钮；每个模块展开按钮（带 `aria-expanded`、`aria-controls`）与阶段条/里程碑使用原生 `<button>` 或等效键盘可激活控件，`Enter`/`Space` 触发与点击相同的详情打开，`Escape` 关闭当前提示框或特性面板，焦点可见且不被固定左栏/表头遮挡。条目的 `aria-label` 包含名称、阶段、计划起止日期与状态，不能只靠 `title` 提示文字。
 - **时间缩放**：缩放控件为 `#zoom-out`（`aria-label="缩小时间轴"`，比例 ≤60% 时禁用）、`#zoom-reset`（`aria-label="重置时间轴缩放"`，按钮文字实时显示当前百分比如 `100%`）、`#zoom-in`（`aria-label="放大时间轴"`，比例 ≥300% 时禁用）。缩放下限 60%、上限 300%，步进按比例（现有 `1.25` 倍率）。缩放围绕当前视口中心日期锚定（缩放前后视口中心对应日期基本不变，不跳回时间轴起点），不改变正文字号、行高或左栏宽度；固定表头与左栏实底保持完整。三个按钮均可 Tab 聚焦并有 ≥24×24 CSS px 目标尺寸与 2 px 焦点环。
-- **表格替代**：甘特图必须提供与当前排期数据范围一致的等价数据表格或列表替代，入口位于甘特工具区或紧邻的视图切换中（如「表格 / 甘特」视图切换或「查看排期表格」入口）。替代表格使用原生 `<table>`，含可访问名称（`<caption>` 或 `aria-label`）、列头 `<th scope="col">`，至少包含模块名称、阶段名称、状态、计划开始日期、计划完成日期（及业务已有的负责人/进度）；内容与甘特条一一对应，使无法阅读时间轴图形的用户与屏幕阅读器获得同等排期信息。当前甘特区缺少紧邻的等价表格替代与完整键盘提示，登记于 G-10。
+- **表格替代**：甘特图必须提供与当前排期数据范围一致的等价数据表格或列表替代，入口位于甘特工具区或紧邻的视图切换中（如「表格 / 甘特」视图切换或「查看排期表格」入口）。替代表格使用原生 `<table>`，含可访问名称（`<caption>` 或 `aria-label`）、列头 `<th scope="col">`，至少包含模块名称、阶段名称、状态、计划开始日期、计划完成日期（及业务已有的负责人/进度）；内容与甘特条一一对应，使无法阅读时间轴图形的用户与辅助技术获得同等排期信息。
 
 ## 可访问性
 
-- **合规目标**：Web WCAG 2.2 AA。macOS HIG 仍是桌面布局、密度、材质层级与交互方式的首要依据；WCAG 2.2 AA 提供可量化验收底线，冲突时按更严格且服务桌面任务可达性的要求执行并记录理由。
+- **合规目标**：Web WCAG 2.2 AA。macOS HIG 作为桌面 Web 布局、密度、材质层级与交互方式的设计参考；WCAG 2.2 AA 提供可量化验收底线，冲突时按更严格且服务桌面任务可达性的要求执行并记录理由。
 - **核心条款映射**：
 
 | WCAG 2.2 AA 条款 | 本项目执行要求 |
@@ -364,7 +364,7 @@
 - 装饰性 SVG 与图标容器设 `aria-hidden="true"`；纯图标按钮必须有明确中文 `aria-label`（如「关闭抽屉」「缩小时间轴」）。不使用 `aria-hidden="true"` 包裹可聚焦元素。
 - 隐藏或离屏内容（窄屏抽屉导航、未激活 Tab 面板、隐藏编辑器）不得留在 Tab 顺序或可访问性树中（使用 `inert`、`hidden` 或卸载）。
 - 系统辅助显示：Reduce Motion、Reduce Transparency、Increase Contrast 和 `forced-colors` 的样式要求见「材质颜色与背景」及本节对应条款。辅助显示下页面功能与信息完整。
-- macOS 原生验收边界：DOM/ARIA、键盘与 axe 是 Web 层检查；VoiceOver 实际朗读顺序与交互、macOS Accessibility Inspector 审计、系统原生菜单栏属于 macOS 实机能力。在非 macOS（如 Linux）环境执行时，这些项目一律记录为「未验证」，不得写成已通过或已验证。
+- Web 验收边界：无障碍验收以 Web 层 DOM/ARIA、键盘事件、焦点几何、axe-core、合成对比度计算与媒体查询模拟为准。VoiceOver 实机朗读、macOS Accessibility Inspector 审计与 macOS 原生菜单栏属于原生平台能力，不属于本标准的交付与验收范围；macOS 原生专有的界面形态与功能（如原生 AppKit 菜单栏、原生 Sheet 外观）不写入本标准。
 
 ## 实现映射与例外
 
@@ -406,7 +406,7 @@
 |---|---|---|
 | 返回入口位于右上角 | 四个二级独立页的 `UiPageHeader` | Apple 工具栏 Back 常在前缘；本项目统一右上角以固定肌肉记忆。遵循 HIG 低强调分组；链接文案必须与目标一致 |
 | 抽屉左上关闭 | 所有 Drawer（含自绘业务抽屉） | 项目统一定制；DOM 顺序必须为关闭 → 标题 → header-actions，视觉与阅读顺序一致 |
-| 自绘业务抽屉根节点 | `RecordDrawerShell.vue`、需求抽屉、`BoardCreateDrawer.vue` 未替换为 `UiDrawer` 实例 | 三者分别接入 `DrawerStack` 栈式生命周期、需求页 `<form id="edit">` 原生 submit 与页面 Escape 路由、看板新建草稿守卫，避免双重滚动锁、双重 `inert` 或 Escape 被消费两次。例外仅限根节点挂载方式：视觉尺寸、DOM 顺序、底栏、模态白名单、`close` 时机、焦点返回与表单无障碍仍必须满足本文件目标规范 |
+| 自绘业务抽屉根节点 | `RecordDrawerShell.vue`、需求抽屉、`BoardCreateDrawer.vue` 未替换为 `UiDrawer` 实例 | 三者分别接入 `DrawerStack` 栈式生命周期、需求页 `<form id="edit">` 原生 submit 与页面 Escape 路由、看板新建草稿守卫，避免双重滚动锁、双重 `inert` 或 Escape 被消费两次。例外仅限根节点挂载方式：视觉尺寸、DOM 顺序、底栏、模态白名单、`close` 时机、焦点返回与表单无障碍仍必须满足本文件规范 |
 | 看板壳外工具行与窄屏筛选 Popover | `/board` 的 `.kanban-filters` 与 ≤1024 px 筛选 Popover | 保持看板全宽时间轴与列空间；壳外工具行纵向节奏为 16 px |
 | 配置页品牌壳与正文限宽 | `/settings` 的 `.settings-header` 与 `.settings-width` | 保留 `.settings-header` 玻璃吸顶外壳（不例外标题字号与内边距）及正文 `min(1280px, 94%)` 限宽和分组侧栏；不显示额外项目名称行 |
 | `UiSyncStatus` 顶部居中胶囊 | 全局任务状态反馈 | 借鉴灵动岛式顶部胶囊形态，但它不是 Apple macOS HIG 原生组件或强制要求；必须满足本文三态、时长与对比度契约 |
@@ -416,21 +416,21 @@
 
 ## 已知实现差距与整改优先级
 
-本节登记 2026-12-25 对照源码核查出的目标规范与当前实现差距。以下项目均未在本次文档修订中整改或复测通过；引用本节或验收结果时必须区分「当前回归基线」与「整改目标」。
+本节登记 2026-12-25 对照源码核查出的目标规范与原实现差距（下表「原实现证据」与「目标结果」保留作整改对照）。G-01～G-11 整改代码已全部合并入当前分支，合并后实测状态与证据见本节末「整改状态记录」及 `UI验收/G01-G11/summary/`；只有本次复测实际通过的条目才标为「通过」。
 
 优先级定义：
 
 - **P1**：导致错误状态或数据误导、数据丢失风险、关键任务/辅助技术/键盘用户受阻，或文字在允许设置下不可读。优先整改并阻断相关发布。
 - **P2**：布局鲁棒性、命名一致性、令牌架构、状态矩阵完整性与图表辅助能力不足，影响长期一致性与部分场景体验。
 
-| 编号 | 优先级 | 差距项 | 当前实现证据（代码位置） | 目标结果与验收口径 |
+| 编号 | 优先级 | 差距项 | 原实现证据（2026-12-25 整改前代码） | 目标结果与验收口径 |
 |---|---|---|---|---|
 | G-01 | P1 | 同步状态误报、`busy` 5 秒消失、错误反馈无稳定重试 | `UiSyncStatus.vue` 只接收 `text`/`busy`，`busy=false` 一律渲染成功勾 SVG，并对任何非空 `text` 启动固定 5000 ms 隐藏计时器。`RequirementsPage.vue` 中 `syncText` 为 `loading ? '正在加载…' : saving ? '保存中…' : '已同步'`，不看 `bannerError`：加载或保存失败后 `saving/loading` 结束也会显示「已同步」+ 成功勾；初始未操作也会显示「已同步」。慢请求超过 5 秒时 busy 胶囊自动消失。`useToast.ts` 的 `danger` 默认 5000 ms 自动消失且无重试按钮；首页 `#toast` 在 `.err` 错误态仍为 `role="status"` 且 2800 ms 消失 | `UiSyncStatus` 区分 busy/success/error；busy 持续到请求结束；error 用错误图标与 `role="alert"`、不自动消失、有稳定键盘可达重试入口；保存失败不报成功、不显示成功勾；初始进入及初始加载完成、空闲未做写操作时均不弹「已同步」；Toast 错误默认不自动消失并配原位重试 |
 | G-02 | P1 | 材质对比度只验默认/不透明令牌，缺 Increase Contrast | `styles/__tests__/contrast.spec.ts` 只检查不透明 `--bg`、`--surface`、`--*-soft` 令牌组合，未按 `--mat-*-opacity`（0–100%）和玻璃 alpha 在背景图/纯色/渐变及多层玻璃叠加下计算合成比值；`materials.css` 与 `ui.css` 无 `@media (prefers-contrast: more)` 样式；低不透明度材质在复杂背景图明暗处可能低于 4.5∶1 | 全材质设置×背景图×4 品牌深浅主题矩阵计算合成后实际比值并全部达标；低不透明度有保底纸面衬底；实现 `prefers-contrast: more` 实底与高对比回退并实测 |
 | G-03 | P1 | 浮层 `close` 事件契约在真正关闭前发出 | `UiDialog.vue` 与 `UiDrawer.vue` 的 `requestClose()` 同步依次执行 `emit('cancel')`、`emit('update:open', false)`、`emit('close')`。父级在 `update:open` 或 `:open` 绑定中做 dirty guard 拦截（不把 `open` 置 false）时，`close` 已经发出 | `requestClose` 只发关闭请求；`close` 在 `open` 实际变为 false 且完成退出（或节点移除）后发出且仅一次；关闭被拦截时绝不发出 `close`、不丢草稿 |
 | G-04 | P1 | 表单错误关联与首错焦点不完整 | `RecordForm.vue` 原生 `<select>`（如 `#record-stage-select`、`form-module` 对应 select）只有 `.has-error` 类与外置 `<p class="ui-field-error">`，错误 `<p>` 无 `id`、select 缺 `aria-invalid` 与 `aria-describedby`；提交失败仅拼接 `errorBanner` 字符串，未聚焦首错。`V1RecordEditor.vue` 多个 input/select 设了 `aria-invalid` 但缺 `aria-describedby` 指向 `.field-err`。`RequirementsPage.vue` 主表单错误汇总到 `#editError` 横幅文本，未关联到对应字段 `aria-describedby` 与首错聚焦；`#childForm` 子需求弹窗仅显示合并文本 `childError` | 所有失败控件（含原生 select、自定义 select、富文本）具备 `aria-invalid="true"` 和指向错误元素 `id` 的 `aria-describedby`；提交失败自动聚焦第一个无效字段且不被吸顶区遮挡；保存失败保留输入并提供重试 |
 | G-05 | P1 | Popover 键盘触发与 Tab 顺序不符合契约 | `UiPopover.vue` 触发器插槽外包 `<span class="ui-popover-reference" @click="toggle">`，未给内部触发按钮自动补 `aria-expanded` / `aria-controls`；键盘只有 document 级 Escape 处理，无 Enter 打开后焦点移交、无 Tab/Shift+Tab 顺序与离开后关闭逻辑；关闭焦点返回执行 `reference.querySelector('button, [tabindex]')`，当包装器内含有多个按钮或非触发可聚焦元素时可能返回错误目标；`.ui-floating-panel` z-index 为 `--z-dropdown: 1000`，低于抽屉面板（1101）与 Dialog（1200） | 触发按钮 `aria-expanded`/`aria-controls` 正确；支持 Enter/Space 打开并聚焦首项、Tab/Shift+Tab 按序移动与边界退出、Escape 返回触发器且不穿透、外部点击关闭；抽屉/弹窗内 Popover 不被面板遮挡 |
-| G-06 | P2 | 页面名称与返回标签未统一 | 首页隐藏 H1 为「项目进展总览」，`SidebarNav.vue` 对应 `/` 标签为「首页看板」，`TopContextBar.vue` 标签为「总览」；`UiBackLink.vue` 硬编码 `<span>返回项目看板</span>` 且 `UiPageHeader` `backTo` 默认 `'/'`，导致 `/board`（本身标题为「工作看板」）及全部四个二级独立页都显示「返回项目看板」指向 `/`；`NotFoundPage.vue` 使用「返回工作台」 | 按「页面名称目标规则」统一名称映射：首页规范名「项目进展总览」，返回文案「返回项目进展总览」与 `href="/"` 一致，`UiBackLink` 不再硬编码固定文案；四页 H1 保持「工作看板 / 需求管理 / 周报中心 / 配置中心」 |
+| G-06 | P2 | 页面名称与返回标签未统一 | 首页隐藏 H1 为「项目进展总览」，`SidebarNav.vue` 对应 `/` 标签为「首页看板」，`TopContextBar.vue` 标签为「总览」；`UiBackLink.vue` 硬编码 `<span>返回项目看板</span>` 且 `UiPageHeader` `backTo` 默认 `'/'`，导致 `/board`（本身标题为「工作看板」）及全部四个二级独立页都显示「返回项目看板」指向 `/`；`NotFoundPage.vue` 使用「返回工作台」 | 按「页面名称规则」统一名称映射：首页规范名「项目进展总览」，返回文案「返回项目进展总览」与 `href="/"` 一致，`UiBackLink` 不再硬编码固定文案；四页 H1 保持「工作看板 / 需求管理 / 周报中心 / 配置中心」 |
 | G-07 | P2 | 窄屏 122 px 魔法数、200% 放大与焦点防遮挡未达标 | `ui.css` ≤800 px 媒体查询对 `.ui-page-header-main` 设 `padding-right: 122px`，`.ui-back-link:last-child` 设 `position: absolute; top: 0; right: 0`；固定底栏 `flex-wrap: nowrap` 在多按钮 + 200% 文字放大下缺少收纳策略；未系统设置吸顶壳高度对应的 `scroll-margin-top` | 移除 122 px 固定预留与绝对定位目标方案，改自适应 flex/grid 换行；200% 文字放大与 200%/400% 缩放下无重叠、无页面级横向溢出（二维滚动除外）、主命令可达；Tab 聚焦不被吸顶页头或固定底栏遮挡 |
 | G-08 | P1 | 真实业务抽屉缺少完整契约验收与统一 `close` 语义 | `RecordDrawerShell.vue`、`RequirementsPage.vue` 自绘需求抽屉（`req-drawer-close` 调页面 `closeDrawer`，保存按钮为 `req-save-btn`）、`BoardCreateDrawer.vue`（未保存时弹原生 `<dialog>` 三选）各自管理 Escape、焦点恢复与关闭事件，未直接走 `UiDrawer` 的 `requestClose`；既有自动化与截图大量在 `/dev/components` 打开示例抽屉，真实入口（看板卡片 `.card-open`、`kanban-new-btn`、需求 `req-new-btn`）的叠放白名单、Escape 单次关闭、脏检查拦截、焦点返回、长表单不遮挡与保存失败路径证据不全 | 三处真实业务抽屉从真实入口触发，全部满足白名单、`close` 后于实际关闭、dirty guard 不丢草稿、首错焦点、固定底栏不遮挡与焦点回退链；补齐对应业务 E2E，示例页仅作组件补充 |
 | G-09 | P2 | 共享组件仍依赖 v1 令牌别名且 z 令牌回退异常 | `components/ui/ui.css` 使用 `--theme-glass-subtle`、`--theme-glass-border`、`--theme-shadow-sm`、`--theme-blur-md`、`--theme-accent-border`、`--theme-glass-solid`、`--theme-z-sticky` 及 `--tint` 等别名；这些 `--theme-*` 来自 `styles/v1/theme.css`（由 `main.ts` 全局引入）。`--theme-z-sticky` 仅在 `v1/theme.css` 中定义为 `10`，`ui.css` 的 `.ui-page-header-shell` 写 `z-index: calc(var(--theme-z-sticky, 20) + 1)`，未使用 `tokens.css` 的 `--z-sticky: 500` | 共享组件样式只引用 `tokens.css`/`themes.css`/`motion.css` 正式令牌（如 `--glass-bg`、`--glass-border`、`--shadow-card`、`--surface`、`--accent-soft`、`--line`、`--z-sticky`）；`v1/theme.css` 不再作为共享组件令牌来源；吸顶壳 z-index 与层级体系一致 |
@@ -441,10 +441,19 @@
 
 | 编号 | 结果 | 验证与证据 |
 |---|---|---|
-| G-01 | 通过 | R2 数据安全竞态返修后 2026-12-26 Linux Chromium 临时测试库：Vitest 313 通过，S-01 含 412 延迟/失败重载守卫、切换视图旧 Toast 不误删与真实重试计数 E2E 及需求回归 23 通过、壳/材质回归 18 通过；`UI验收/G01-G11/G-01/验收记录.md` |
-| G-02 | 通过 | R1 覆盖返修后 2026-12-26 Linux Chromium 临时测试库：S-02 E2E 5 项（强制区域 count>0、编辑器 fields 值/占位符、IC 侧栏 A/B/C、IC 期间 Dialog 边框 D、胶囊滚动穿过）及材质基线 4 项同轮通过；首页矩阵最小合成比值 5.07∶1、IC 最小 5.6∶1；`UI验收/G01-G11/G-02/验收记录.md` |
+| G-01 | 通过 | R1/R2 与合并后 M10 复测（2026-12-26 Linux Chromium 临时测试库）：全量 Vitest 51 文件 399 通过；S-01 E2E 11 项与需求回归合批 23 项全过（退出码 0），覆盖三态、慢请求 busy、初始不报「已同步」、Toast 真实重试请求计数与 412 冲突守卫；`UI验收/G01-G11/G-01/验收记录.md`、`UI验收/G01-G11/summary/logs/b01_g01_req.log` |
+| G-02 | 通过 | R1 与合并后 M10 复测：`test_g02_contrast.py` 5 项 + `test_matte_ui.py` 4 项共 9 项全过（退出码 0），材质极值矩阵、fields 已输入值/占位符、IC 侧栏 A/B/C、IC 期间 Dialog 边框 D 与胶囊滚动穿过全部实测；首页最小合成文字比值 5.07∶1；`UI验收/G01-G11/G-02/验收记录.md`、`UI验收/G01-G11/summary/evidence/g02/` |
+| G-03 | 通过 | 合并后 M10 复测：`test_g03_close_contract.py` 4 项全过（b03 合批 10 项退出码 0）；Vitest `overlay-close.spec.ts` 与 `DrawerCloseCompletion.spec.ts` 覆盖共享与业务抽屉栈在拒绝关闭时不发 `close`、实际移除与锁释放后恰发一次；`UI验收/G01-G11/G-03/验收记录.md`、`UI验收/G01-G11/summary/evidence/g03/` |
+| G-04 | 通过 | R1/R2 与合并后 M10 复测：`test_g04_forms.py` 10 项全过（b04 合批 14 项退出码 0），覆盖原生 select、富文本、需求字段与子需求内联、`V1RecordEditor` 错误关联与首错焦点、保存 500 草稿保留及行内进展错误拆分；`UI验收/G01-G11/G-04/验收记录.md`、`UI验收/G01-G11/summary/logs/b04_g04_g08.log` |
+| G-05 | 通过 | 合并后 M10 复测：`test_g05_popover.py` 6 项全过（退出码 0）+ Vitest `popover.spec.ts` 通过；触发器 ARIA、Enter/Space 焦点移交、Tab/Shift+Tab 顺序边界、精确回焦、外部点击不抢焦与 `--z-popover: 1250` 宿主层级测量全过；`UI验收/G01-G11/G-05/验收记录.md`、`UI验收/G01-G11/summary/evidence/g05/` |
+| G-06 | 通过 | 合并后 M10 复测：`test_g06_navigation.py` 3 项全过，`test_shell.py` 与页壳审计合批 23 项全过（退出码 0）；页面名称单一来源、「返回项目进展总览」文案与 `href="/"` 一致、真实链接历史与 404 返回全过；`UI验收/G01-G11/G-06/验收记录.md`、`UI验收/G01-G11/summary/evidence/g06/` |
+| G-07 | 通过 | 合并后 M10 复测：`test_g07_reflow.py` 4 项全过（退出码 0）：五视口基线、12 组 2x 文字放大零重叠、无 122px 魔法数、640/320 回流、横幅开关两态 60 步 Tab 与抽屉/弹窗 30 步 Tab 焦点无遮挡；`UI验收/G01-G11/G-07/验收记录.md`、`UI验收/G01-G11/summary/evidence/g07/` |
+| G-08 | 通过 | R1/R2 与合并后 M10 复测：`test_g08_drawers.py` 4 项全过（退出码 0），全部经 `.card-open`、`kanban-new-btn`、`req-new-btn` 真实入口验证守卫/焦点/保存契约；20 份 axe JSON 全部 `total_violations=0`；`UI验收/G01-G11/G-08/验收记录.md`、`UI验收/G01-G11/summary/evidence/g08/` |
+| G-09 | 通过 | 合并后 M10 复测：`test_g09_tokens.py` 2 项全过（退出码 0）+ `tokens.spec.ts` 通过；`ui.css` 与共享组件样式 `var(--theme-` 为 0 处、`--z-sticky` 计算为 500，拦截 v1 样式后计算样式一致；`UI验收/G01-G11/G-09/验收记录.md`、`UI验收/G01-G11/summary/evidence/g09/` |
+| G-10 | 通过 | R1 与合并后 M10 复测：`test_g10_states_gantt.py` 14 项（含 401/403 参数化）全过、首页恢复 11 项全过（退出码均 0），覆盖 S-10a～S-10h 六类状态、甘特可见键盘提示与条目键盘激活、原生 `<table>` 等价替代与中心缩放；`UI验收/G01-G11/G-10/验收记录.md`、`UI验收/G01-G11/summary/logs/b09_g10_states.log` |
+| G-11 | 通过 | R1 与合并后 M10 复测：`test_g11_modal_whitelist.py` 3 项 + `test_g11_strict_and_tab.py` 3 项全过（b03 合批 10 项退出码 0），叠加 G-03、G-05 与 axe 三范围零违规复核；严格白名单负例、Tab 顺序、AI 单层内联与命令面板互斥全过；`UI验收/G01-G11/G-11/验收记录.md`、`UI验收/G01-G11/summary/evidence/g11/` |
 
-其他超范围代码观察（不在本次文档任务内修改源码）：抽屉/弹窗内 `UiPopover` 或下拉菜单的 z-index 低于宿主面板的遮挡风险已另行提交项目 finding 记录，与 G-05、G-11 一并跟踪。
+抽屉/弹窗内浮层遮挡问题已随 G-05/G-11 整改：新增正式令牌 `--z-popover: 1250`（高于抽屉 1101 与弹窗 1200、低于 Toast 1300），由 S-05f 与 S-11 专项实测覆盖。
 
 ## 开发与验收
 
@@ -464,11 +473,11 @@
   - **通过**：实际执行且全部断言满足；附命令、时间、环境、截图或 JSON 证据路径。
   - **失败**：实际执行但未满足断言；在原因/差异列记录实际值与期望值及关联差距编号（G-01～G-11）。
   - **未执行**：该项属于适用检查范围但本次根本没有运行（例如本次仅做文档修订未运行 UI 检查，或某轮验收计划暂未轮到该项）；在原因列写明未运行原因。
-  - **未验证**：需要验证或已尝试验证，但因平台/工具能力限制无法在本环境得到有效结论（如 Linux 上的 VoiceOver、Accessibility Inspector、原生 macOS 菜单栏）；在原因列写明限制原因。
+  - **未验证**：需要验证或已尝试验证，但因浏览器、驱动或测量工具能力限制无法在本环境得到有效结论；在原因列写明限制原因（macOS 原生实机项不属于验收范围，不使用本状态登记）。
   - **不适用**：改动范围矩阵明确不涉及该项，或业务前置对象在本场景不存在（如无该组件或该数据分支）；在原因列写明不涉及理由。
 - 区分两类验收目标：
-  - **当前回归验收**：用于保护当前已实现且不属于已知差距的行为（如尺寸档位、Header 尺寸与对齐、Alert 基础行为、焦点循环、双品牌深浅色、Reduce Motion、基础 axe 规则等）。已知差距项不得混入「当前应全部通过」的结论里掩盖失败。
-  - **P1/P2 整改专项**：对应 G-01～G-11 的目标规范断言。整改完成前预期失败或尚未运行：未运行填「未执行」，实际运行未通过填「失败」并在差异列注明「已知差距 G-xx」，不得写成已通过。
+  - **当前回归验收**：用于保护当前已实现行为的基线（如尺寸档位、Header 尺寸与对齐、Alert 基础行为、焦点循环、双品牌深浅色、Reduce Motion、基础 axe 规则等）。任一子项失败不得用其他通过项掩盖。
+  - **P1/P2 整改专项**：对应 G-01～G-11 的整改规范断言。按本次实际执行结果填「通过」「失败」或「未执行」；未通过项在差异列注明关联 G 编号与实测差异，不得写成已通过。
 - 截图与交互证据只使用独立测试库和示例数据。生产环境如需核对只做只读检查且不保存生产业务数据截图。截图文件名包含路由/组件、主题、背景或材质配置、视口尺寸；对比度记录合成后的前景、背景与比值数值。
 - 证据报告中的 axe 结果必须分开记录 `document`（整文档）、页头子树（`.ui-page-header-shell` 或对应 Header）和浮层面板子树（`.ui-drawer-panel` / `.ui-dialog-panel` / `[role="alertdialog"]`）的违规列表与数量，不得只给一个合并后的空数组。axe 的 `color-contrast` 规则无法可靠穿透 `backdrop-filter` 和多层 rgba 合成，必须辅以合成比值计算，不能以 axe 零违规宣称材质对比度达标。
 

@@ -1,0 +1,263 @@
+
+> tm-board2-web@2.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/web
+
+ ✓ src/stores/__tests__/homeBoardG10.spec.ts (12 tests) 348ms
+   ✓ homeBoard R1 快照 revision 与通知 revision 隔离 > SSE 通知只推进 noticeRevision，不直接改写写入使用的核心快照 revision  303ms
+stderr | src/components/ui/__tests__/components.spec.ts > UiBackLink and UiCloseButton shared controls > UiBackLink renders RouterLink to / with chevron SVG and contract styles
+[Vue Router warn]: No match found for location with path "/board"
+
+ ✓ src/components/ui/__tests__/popover.spec.ts (8 tests) 415ms
+stderr | src/components/ui/__tests__/components.spec.ts > UiPageHeader shared page header > supports custom back target, hiding back and optional second toolbar row
+[Vue Router warn]: No match found for location with path "/custom"
+
+ ✓ src/components/ui/__tests__/components.spec.ts (38 tests) 314ms
+ ✓ src/features/home-v1/__tests__/g10Gantt.spec.ts (8 tests) 598ms
+ ✓ src/components/record/__tests__/DrawerCloseCompletion.spec.ts (3 tests) 350ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 task 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 加载期间 aria-busy 与骨架可见、指标不闪 0；空数据返回后显示创建入口且可键盘触发
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 核心首次失败指标显示 — 而非 0，独立重试只请求 /home-board
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点
+[Vue Router warn]: No match found for location with path "/board"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点
+[Vue Router warn]: No match found for location with path "/board"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 task 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点
+[Vue Router warn]: No match found for location with path "/board"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点
+[Vue Router warn]: No match found for location with path "/board"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点
+[Vue Router warn]: No match found for location with path "/board"
+
+ ✓ src/features/table/TableViewBatchRetry.spec.ts (3 tests) 475ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 risk 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 排期 500 部分失败：指标与风险列表不受影响，甘特原位报错并独立重试且不重复请求核心接口
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/features/home-v1/__tests__/v1EditorA11y.spec.ts (2 tests) 721ms
+   ✓ V1 编辑器无障碍修复 > 富文本 textbox 不含 aria-expanded 等不支持属性，列表按钮可访问名称包含可见文本，axe 零违规  571ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 risk 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 核心返回 401：显示可读权限说明与安全去向链接，不自动重发
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 agenda 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 核心返回 403：显示可读权限说明与安全去向链接，不自动重发
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+[Vue Router warn]: No match found for location with path "/"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+[Vue Router warn]: No match found for location with path "/"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 409 冲突弹出冲突框且保留本地标题，关闭冲突框不丢草稿也不报已保存
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/components/layout/__tests__/DrawerStack.spec.ts > DrawerStack URL 与键盘栈行为 > 卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点
+[Vue Router warn]: No match found for location with path "/"
+
+ ✓ src/components/record/__tests__/V1EditorR1.spec.ts (3 tests) 874ms
+   ✓ V1RecordEditor R1 全控件错误关联与快照清除 > 风险 due_date/progress/progress_date 服务端错误均落到控件并仅本字段修改才清除  635ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 agenda 保存成功后关闭抽屉并清除 rec
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页新建 task 保存成功后直接关闭抽屉而不转成编辑抽屉
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 冲突框可选择查看最新版本并回写服务端标题
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页新建 risk 保存成功后直接关闭抽屉而不转成编辑抽屉
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageG10.spec.ts > V1HomePage G-10 页面状态矩阵 > 核心快照 rev9 表单不会搭配排期 rev12 的 If-Match 绕过服务端版本检查
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/components/record/__tests__/RecordFormG04.spec.ts (8 tests) 1421ms
+   ✓ RecordForm S-04 错误关联、首错焦点与草稿保护 > 原生阶段 select 与富文本校验失败均有 aria-invalid/describedby，首错聚焦标题且不被遮挡  688ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页新建 agenda 保存成功后直接关闭抽屉而不转成编辑抽屉
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/pages/__tests__/V1HomePageG10.spec.ts (8 tests) 1059ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 子记录抽屉保存成功只关闭子抽屉并保留父抽屉，URL rec 回到父记录
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/pages/__tests__/RequirementsPage.spec.ts (17 tests) 1339ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 子记录抽屉保存成功只关闭子抽屉并保留父抽屉，URL rec 回到父记录
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 子记录抽屉保存成功只关闭子抽屉并保留父抽屉，URL rec 回到父记录
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/pages/__tests__/DevComponentsPage.spec.ts (6 tests) 1857ms
+   ✓ DevComponentsPage Header 与浮层交互示例 > 三档 Drawer 实际打开、尺寸类与关闭位置、底栏危险/取消/主操作排列及左上关闭  318ms
+   ✓ DevComponentsPage Header 与浮层交互示例 > 四档 Dialog 实际打开、尺寸类与右上关闭  383ms
+   ✓ DevComponentsPage Header 与浮层交互示例 > 未保存关闭确认：关闭叉号、Escape、遮罩与底栏取消统一触发 dirty guard，取消保留草稿、放弃清空、保存直接关闭  590ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页本地校验失败与接口保存失败保留抽屉和输入
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页前置依赖未完成 409 阻塞先保留抽屉，确认仍然完成后保存成功才关闭
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页前置依赖未完成 409 阻塞先保留抽屉，确认仍然完成后保存成功才关闭
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 三栏显示未完结记录、按日期升序、逾期标签统一且风险直接展开
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 管理模块抽屉内联重命名 > 仅在草稿 trim 非空且不同于当前名称时显示保存和清除图标，无文字重命名按钮
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/components/layout/__tests__/DrawerStack.spec.ts (15 tests) 1598ms
+   ✓ 抽屉表单保存后关闭与失败保留 > 预检缺项阻塞提醒不关闭抽屉、保留输入且不发送 PATCH  373ms
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 管理模块抽屉内联重命名 > 清除按钮把草稿恢复为空并隐藏图标，不发起请求
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+stderr | src/pages/__tests__/V1HomePageSaveClose.spec.ts > 首页 V1HomePage 保存成功后关闭对应抽屉 > 管理模块抽屉内联重命名 > 保存按钮调用 updateModule 接口并在完成后清空草稿，busy 期间禁用图标按钮
+[Vue Router warn]: No match found for location with path "/board"
+[Vue Router warn]: No match found for location with path "/requirements"
+[Vue Router warn]: No match found for location with path "/settings"
+
+ ✓ src/pages/__tests__/V1HomePageSaveClose.spec.ts (13 tests) 1754ms
+   ✓ 首页 V1HomePage 保存成功后关闭对应抽屉 > 首页编辑 task 保存成功后关闭抽屉并清除 rec  369ms
+ ✓ src/features/ai/MaterialDecisionStudio.spec.ts (10 tests) 2290ms
+   ✓ MaterialStudio human decision review > starts all pending, separates batch checkboxes from decisions, and restores accept/reject  369ms
+   ✓ MaterialStudio human decision review > opens high-density drawer, edits drafts, closes with Escape and restores after unmount without overwriting drafts  472ms
+   ✓ MaterialStudio human decision review > debounces single-item preview with overrides, updates drawer diff and ignores stale full response for edited item  513ms
+ ✓ src/components/record/__tests__/CompletionDialog.spec.ts (5 tests) 211ms
+ ✓ src/components/ui/__tests__/overlay-stack.spec.ts (8 tests) 190ms
+ ✓ src/components/requirements/__tests__/ModuleSelect.spec.ts (7 tests) 147ms
+ ✓ src/features/kanban/__tests__/KanbanView.spec.ts (4 tests) 224ms
+ ✓ src/features/home-v1/__tests__/recordTitlePlain.spec.ts (2 tests) 147ms
+ ✓ src/features/settings/settingsComponents.spec.ts (5 tests) 180ms
+ ✓ src/components/ui/__tests__/overlay-close.spec.ts (5 tests) 154ms
+ ✓ src/features/settings/__tests__/StakeholdersTab.spec.ts (4 tests) 147ms
+stderr | src/directives/__tests__/safeHtml.spec.ts > v-safe-html Markdown 安全渲染 > 消毒 payload <iframe src="https://evil.example/x"></iframe>
+Error: Failed to execute 'startTask()' on 'AsyncTaskManager': The asynchrounous task manager has been aborted.
+    at AsyncTaskManager.startTask (file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:153:19)
+    at file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/fetch/Fetch.js:396:80
+    at new Promise (<anonymous>)
+    at Fetch.sendRequest (file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/fetch/Fetch.js:395:16)
+    at Fetch.send (file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/fetch/Fetch.js:171:27)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at BrowserWindow.fetch (file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/window/BrowserWindow.js:1314:16)
+    at Function.navigate (file:///media/chialitung/%E6%95%B0%E6%8D%AE%E7%9B%98/Project/%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86/web/node_modules/happy-dom/lib/browser/utilities/BrowserFrameNavigator.js:149:24)
+
+ ✓ src/directives/__tests__/safeHtml.spec.ts (13 tests) 115ms
+ ✓ src/stores/__tests__/homeBoard.spec.ts (4 tests) 63ms
+ ✓ src/components/record/__tests__/richTextUtils.spec.ts (10 tests) 54ms
+ ✓ src/components/ui/__tests__/navigation.spec.ts (6 tests) 89ms
+ ✓ src/features/kanban/__tests__/BoardCreateDrawer.spec.ts (2 tests) 79ms
+ ✓ src/api/__tests__/client.spec.ts (12 tests) 49ms
+ ✓ src/stores/__tests__/stores.spec.ts (10 tests) 25ms
+ ✓ src/composables/__tests__/useHotkeys.spec.ts (3 tests) 28ms
+ ✓ src/features/ai/materialLogic.spec.ts (21 tests) 27ms
+ ✓ src/styles/__tests__/tokens.spec.ts (4 tests) 25ms
+ ✓ src/features/__tests__/m7Logic.test.ts (14 tests) 26ms
+ ✓ src/features/ai/materialDecision.spec.ts (12 tests) 19ms
+ ✓ src/features/home-v1/__tests__/g10ClientNetwork.spec.ts (7 tests) 27ms
+ ✓ src/features/__tests__/m6Logic.test.ts (14 tests) 14ms
+ ✓ src/styles/__tests__/materialContrast.spec.ts (7 tests) 11ms
+ ✓ src/stores/__tests__/materials.spec.ts (3 tests) 16ms
+ ✓ src/features/ai/fieldReviewLogic.spec.ts (11 tests) 13ms
+ ✓ src/styles/__tests__/contrast.spec.ts (21 tests) 16ms
+ ✓ src/realtime/__tests__/sse.spec.ts (4 tests) 17ms
+ ✓ src/composables/__tests__/useToast.spec.ts (1 test) 12ms
+ ✓ src/composables/__tests__/useMotion.spec.ts (4 tests) 10ms
+ ✓ src/components/layout/__tests__/drawerStackUtils.spec.ts (4 tests) 6ms
+ ✓ src/features/settings/__tests__/boardPrefLogic.spec.ts (2 tests) 5ms
+ ✓ src/features/settings/settingsExtras.spec.ts (3 tests) 5ms
+ ✓ src/components/layout/__tests__/commandPaletteLogic.spec.ts (3 tests) 8ms
+ ✓ src/features/home-v1/__tests__/mentions.spec.ts (4 tests) 7ms
+ ✓ src/features/home-v1/__tests__/relationPicker.spec.ts (3 tests) 6ms
+ ✓ src/features/settings/__tests__/reminderFormLogic.spec.ts (3 tests) 6ms
+
+ Test Files  51 passed (51)
+      Tests  399 passed (399)
+   Start at  03:03:15
+   Duration  15.23s (transform 10.22s, setup 12.55s, collect 35.60s, tests 17.59s, environment 115.12s, prepare 19.53s)
+

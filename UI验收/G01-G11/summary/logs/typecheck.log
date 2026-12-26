@@ -1,0 +1,4 @@
+
+> tm-board2-web@2.0.0 typecheck
+> vue-tsc --noEmit
+
