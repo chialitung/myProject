@@ -313,7 +313,7 @@ def test_board_back_link_close_and_card_keyboard_focus(server, page, runtime_err
 
     back = page.locator(".kanban-title-row .ui-back-link.board-back")
     expect(back).to_be_visible()
-    expect(back).to_contain_text("返回项目看板")
+    expect(back).to_contain_text("返回项目进展总览")
     assert urllib.parse.urlparse(back.get_attribute("href") or "").path == "/"
     back_box = back.bounding_box()
     title_row_box = page.locator(".kanban-title-row").bounding_box()
@@ -543,7 +543,7 @@ def test_standalone_pages_back_link_contract(server, page, runtime_errors) -> No
         back = bar.locator("a.ui-back-link")
         expect(back).to_have_count(1)
         expect(back).to_be_visible()
-        expect(back).to_have_text("返回项目看板")
+        expect(back).to_have_text("返回项目进展总览")
         assert back.get_attribute("href") == "/"
         expect(bar.locator("h1")).to_contain_text(heading)
         assert page.locator("#back-to-board").count() == 0

@@ -107,7 +107,7 @@ describe('KanbanView 顶栏、卡片键盘与移动替代', () => {
       expect(back.exists()).toBe(true);
       expect(back.element.tagName).toBe('A');
       expect(back.attributes('href')).toBe('/');
-      expect(back.text()).toBe('返回项目看板');
+      expect(back.text()).toBe('返回项目进展总览');
       expect(back.find('svg').attributes('width')).toBe('16');
 
       const icon = titleRow.find('.ui-page-header-icon');
