@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-26T01:28:56",
+  "result": "通过",
+  "after_close_button": {
+    "update": 1,
+    "cancel": 1,
+    "close": 0,
+    "snapshot": null
+  },
+  "after_two_escape": {
+    "update": 3,
+    "cancel": 3,
+    "close": 0,
+    "snapshot": null
+  },
+  "after_overlay_click": {
+    "update": 4,
+    "cancel": 4,
+    "close": 0,
+    "snapshot": null
+  },
+  "panel_visible": true,
+  "draft": "拒绝关闭后的草稿"
+}

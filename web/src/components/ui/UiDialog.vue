@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
-import { useOverlayFocus, useSevenState, type SevenState } from './shared';
+import { computed, nextTick, ref, useId } from 'vue';
+import { useOverlayFocus, useSevenState, type CloseRequestReason, type SevenState } from './shared';
 import UiCloseButton from './UiCloseButton.vue';
 
 export type UiDialogSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -26,19 +26,33 @@ const { rootProps } = useSevenState(props);
 const isAlert = computed(() => props.variant === 'alert');
 const sizeClass = computed(() => (isAlert.value ? 'ui-dialog-panel--sm' : `ui-dialog-panel--${props.size}`));
 
-function requestClose() {
+let requestPending = false;
+function requestClose(_reason: CloseRequestReason = 'close-button') {
+  if (!props.open || requestPending) return;
+  requestPending = true;
   emit('cancel');
   emit('update:open', false);
-  emit('close');
+  void nextTick(() => {
+    requestPending = false;
+  });
 }
 
-useOverlayFocus(() => props.open, panelRef, requestClose);
+const { admitted, onAfterLeave } = useOverlayFocus(() => props.open, panelRef, requestClose, {
+  kind: 'dialog',
+  get variant() { return props.variant; },
+  get closeOnOverlay() { return props.closeOnOverlay; },
+  onClose: () => emit('close'),
+});
 </script>
 
 <template>
   <Teleport to="body">
-    <Transition name="ui-dialog">
-      <div v-if="open" class="ui-overlay" @mousedown.self="!isAlert && closeOnOverlay && requestClose()">
+    <Transition name="ui-dialog" @after-leave="onAfterLeave">
+      <div
+        v-if="open && admitted"
+        class="ui-overlay"
+        @mousedown.self="!isAlert && closeOnOverlay && requestClose('overlay')"
+      >
         <div
           ref="panelRef"
           :role="isAlert ? 'alertdialog' : 'dialog'"
@@ -53,7 +67,7 @@ useOverlayFocus(() => props.open, panelRef, requestClose);
             <slot name="header" :title-id="titleId">
               <h2 v-if="title" :id="titleId" class="ui-dialog-title">{{ title }}</h2>
             </slot>
-            <UiCloseButton v-if="!isAlert" label="关闭" @click="requestClose" />
+            <UiCloseButton v-if="!isAlert" label="关闭" @click="requestClose('close-button')" />
           </div>
           <div class="ui-dialog-body"><slot /></div>
           <footer v-if="$slots.footer" class="ui-dialog-footer"><slot name="footer" /></footer>

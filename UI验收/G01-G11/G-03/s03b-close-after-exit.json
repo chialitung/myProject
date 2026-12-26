@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-12-26T01:29:00",
+  "result": "通过",
+  "rapid_escape": {
+    "update": 1,
+    "cancel": 1,
+    "close": 1,
+    "snapshot": {
+      "open": false,
+      "overflow": "",
+      "appInert": false,
+      "panelCount": 0
+    }
+  },
+  "close_button": {
+    "update": 1,
+    "cancel": 1,
+    "close": 1,
+    "snapshot": {
+      "open": false,
+      "overflow": "",
+      "appInert": false,
+      "panelCount": 0
+    }
+  },
+  "overlay_click": {
+    "update": 1,
+    "cancel": 1,
+    "close": 1,
+    "snapshot": {
+      "open": false,
+      "overflow": "",
+      "appInert": false,
+      "panelCount": 0
+    }
+  },
+  "parent_direct_close": {
+    "update": 0,
+    "cancel": 0,
+    "close": 1,
+    "snapshot": {
+      "open": false,
+      "overflow": "",
+      "appInert": false,
+      "panelCount": 0
+    }
+  },
+  "drawer_escape_clean": true
+}

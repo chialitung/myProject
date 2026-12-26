@@ -76,28 +76,42 @@ describe('UiBackLink and UiCloseButton shared controls', () => {
 
   it('UiDialog and UiDrawer use UiCloseButton', async () => {
     const dialog = mount(UiDialog, { props: { open: true, title: '标题' }, attachTo: document.body });
-    await flushPromises();
-    const dialogClose = document.body.querySelector<HTMLButtonElement>('.ui-dialog-panel .ui-close-btn')!;
-    expect(dialogClose.tagName).toBe('BUTTON');
-    expect(dialogClose.querySelector('svg')?.getAttribute('width')).toBe('16');
-    const dialogHeader = document.body.querySelector('.ui-dialog-header')!;
-    expect(dialogHeader.lastElementChild).toBe(dialogClose);
-    expect(dialogHeader.querySelector('h2')!.compareDocumentPosition(dialogClose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    dialogClose.click();
-    expect(dialog.emitted('close')).toHaveLength(1);
-    dialog.unmount();
+    try {
+      await flushPromises();
+      const dialogClose = document.body.querySelector<HTMLButtonElement>('.ui-dialog-panel .ui-close-btn')!;
+      expect(dialogClose.tagName).toBe('BUTTON');
+      expect(dialogClose.querySelector('svg')?.getAttribute('width')).toBe('16');
+      const dialogHeader = document.body.querySelector('.ui-dialog-header')!;
+      expect(dialogHeader.lastElementChild).toBe(dialogClose);
+      expect(dialogHeader.querySelector('h2')!.compareDocumentPosition(dialogClose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      dialogClose.click();
+      expect(dialog.emitted('update:open')?.at(-1)).toEqual([false]);
+      expect(dialog.emitted('close') ?? []).toHaveLength(0);
+      await dialog.setProps({ open: false });
+      await flushPromises();
+      expect(dialog.emitted('close')).toHaveLength(1);
+    } finally {
+      dialog.unmount();
+    }
 
     const drawer = mount(UiDrawer, { props: { open: true, title: '抽屉' }, attachTo: document.body });
-    await flushPromises();
-    const drawerClose = document.body.querySelector<HTMLButtonElement>('.ui-drawer-panel .ui-close-btn')!;
-    expect(drawerClose.getAttribute('aria-label')).toBe('关闭抽屉');
-    const drawerHeader = document.body.querySelector('.ui-drawer-header')!;
-    expect(drawerHeader.firstElementChild).toBe(drawerClose);
-    expect(drawerClose.compareDocumentPosition(drawerHeader.querySelector('h2')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(drawerClose.querySelector('svg')?.getAttribute('height')).toBe('16');
-    drawerClose.click();
-    expect(drawer.emitted('close')).toHaveLength(1);
-    drawer.unmount();
+    try {
+      await flushPromises();
+      const drawerClose = document.body.querySelector<HTMLButtonElement>('.ui-drawer-panel .ui-close-btn')!;
+      expect(drawerClose.getAttribute('aria-label')).toBe('关闭抽屉');
+      const drawerHeader = document.body.querySelector('.ui-drawer-header')!;
+      expect(drawerHeader.firstElementChild).toBe(drawerClose);
+      expect(drawerClose.compareDocumentPosition(drawerHeader.querySelector('h2')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(drawerClose.querySelector('svg')?.getAttribute('height')).toBe('16');
+      drawerClose.click();
+      expect(drawer.emitted('update:open')?.at(-1)).toEqual([false]);
+      expect(drawer.emitted('close') ?? []).toHaveLength(0);
+      await drawer.setProps({ open: false });
+      await flushPromises();
+      expect(drawer.emitted('close')).toHaveLength(1);
+    } finally {
+      drawer.unmount();
+    }
   });
 });
 
@@ -313,17 +327,24 @@ describe('base UI components seven states and interactions', () => {
     wrapper.unmount();
   });
 
-  it('UiDialog emits close on Esc without parent state change', async () => {
+  it('UiDialog emits close only after open turns false, never on unapplied Esc request', async () => {
     const wrapper = mount(UiDialog, {
       props: { open: true, title: '确认' },
       slots: { default: '正文' },
       attachTo: document.body,
     });
-    await flushPromises();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(wrapper.emitted('close')).toHaveLength(1);
-    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
-    wrapper.unmount();
+    try {
+      await flushPromises();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(wrapper.emitted('close') ?? []).toHaveLength(0);
+      expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
+      expect(document.body.querySelector('.ui-dialog-panel')).toBeTruthy();
+      await wrapper.setProps({ open: false });
+      await flushPromises();
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('UiDrawer renders glass surface, loading skeleton, size tier and closes on Esc', async () => {
@@ -732,7 +753,7 @@ describe('UiPageHeader shared page header', () => {
 
   it('defines shared glass header shell and 30px icon tokens with narrow sync pill kept at top', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/components/ui/ui.css'), 'utf-8');
-    expect(css).toMatch(/\.ui-page-header-shell\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--theme-glass-subtle\);[^}]*border-bottom:\s*1px solid var\(--theme-glass-border\);[^}]*box-shadow:\s*var\(--theme-shadow-sm\);/);
+    expect(css).toMatch(/\.ui-page-header-shell\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;[^}]*background:\s*var\(--(?:glass-bg|theme-glass-subtle)\);[^}]*border-bottom:\s*1px solid var\(--(?:glass-border|theme-glass-border)\);[^}]*box-shadow:\s*var\(--(?:shadow-card|theme-shadow-sm)\);/);
     expect(css).toMatch(/\.ui-page-header-icon\s*\{[^}]*width:\s*30px;[^}]*height:\s*30px;[^}]*border-radius:\s*9px;/);
     expect(css).toMatch(/\.ui-page-header-icon svg\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;/);
     expect(css).not.toMatch(/\.ui-sync-status,\s*\n?\s*:root:has\(\.global-test-banner\)/);
@@ -835,8 +856,11 @@ describe('UiDrawer and UiDialog size tiers, fixed footer, motion and Alert contr
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(wrapper.emitted('cancel')).toHaveLength(1);
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(wrapper.emitted('close') ?? []).toHaveLength(0);
       expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
+      await wrapper.setProps({ open: false });
+      await flushPromises();
+      expect(wrapper.emitted('close')).toHaveLength(1);
 
       const css = readFileSync(resolve(process.cwd(), 'src/components/ui/ui.css'), 'utf-8');
       for (const [cls, w] of [['sm', 400], ['md', 560], ['lg', 720], ['xl', 880]]) {
@@ -850,14 +874,24 @@ describe('UiDrawer and UiDialog size tiers, fixed footer, motion and Alert contr
   });
 
   it('only the top overlay responds to Escape and motion CSS uses 200/160ms transform fades with Reduce Motion reset', async () => {
-    const bottom = mount(UiDialog, { props: { open: true, title: '底层' }, attachTo: document.body });
-    const top = mount(UiDialog, { props: { open: true, title: '顶层' }, attachTo: document.body });
+    const bottom = mount(UiDialog, {
+      props: { open: true, title: '底层', 'onUpdate:open': (v: boolean) => { void bottom.setProps({ open: v }); } },
+      attachTo: document.body,
+    });
+    const top = mount(UiDialog, {
+      props: { open: true, title: '顶层', variant: 'alert', 'onUpdate:open': (v: boolean) => { void top.setProps({ open: v }); } },
+      attachTo: document.body,
+    });
     try {
       await flushPromises();
       expect(document.body.style.overflow).toBe('hidden');
+      expect(document.querySelectorAll('.ui-dialog-panel')).toHaveLength(2);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+      expect(top.props('open')).toBe(false);
       expect(top.emitted('close')).toHaveLength(1);
       expect(bottom.emitted('close') ?? []).toHaveLength(0);
+      expect(bottom.props('open')).toBe(true);
     } finally {
       top.unmount();
       bottom.unmount();

@@ -1,0 +1,27 @@
+{
+  "checked_at": "2026-12-26T01:29:11",
+  "result": "通过",
+  "stacked_layer_count": 2,
+  "modal_role_total": 1,
+  "third_layer_dialog_count_after_attempt": 0,
+  "escape_closed_only_alert": true,
+  "draft_after_escape": "守卫层叠草稿",
+  "focus_restored_to_drawer_close": true,
+  "axe_scopes": {
+    "document": {
+      "violation_count": 0,
+      "rules": [],
+      "critical_or_serious": 0
+    },
+    "page_header": {
+      "violation_count": 0,
+      "rules": [],
+      "critical_or_serious": 0
+    },
+    "overlay_panel": {
+      "violation_count": 0,
+      "rules": [],
+      "critical_or_serious": 0
+    }
+  }
+}

@@ -119,6 +119,47 @@ function saveDirtyDraft() {
   closeDirtyDrawerNow();
   lastDemoAction.value = 'dirty-saved';
 }
+
+const contractDialogOpen = ref(false);
+const contractDraft = ref('初始契约草稿');
+const contractVeto = ref(true);
+const contractUpdateCount = ref(0);
+const contractCancelCount = ref(0);
+const contractCloseCount = ref(0);
+const contractCloseSnapshot = ref('');
+const stackedDialogOpen = ref(false);
+const stackedDrawerOpen = ref(false);
+
+function openContractDialog() {
+  contractDraft.value = '初始契约草稿';
+  contractVeto.value = true;
+  contractUpdateCount.value = 0;
+  contractCancelCount.value = 0;
+  contractCloseCount.value = 0;
+  contractCloseSnapshot.value = '';
+  contractDialogOpen.value = true;
+}
+
+function onContractUpdateOpen(value: boolean) {
+  if (!value) {
+    contractUpdateCount.value += 1;
+    if (!contractVeto.value) contractDialogOpen.value = false;
+  }
+}
+
+function onParentDirectClose() {
+  if (!contractVeto.value) contractDialogOpen.value = false;
+}
+
+function onContractClose() {
+  contractCloseCount.value += 1;
+  contractCloseSnapshot.value = JSON.stringify({
+    open: contractDialogOpen.value,
+    overflow: document.body.style.overflow,
+    appInert: document.getElementById('app')?.hasAttribute('inert') ?? false,
+    panelCount: document.querySelectorAll('.ui-dialog-panel').length,
+  });
+}
 </script>
 
 <template>
@@ -258,6 +299,17 @@ function saveDirtyDraft() {
           <h3 class="dev-item-title">未保存关闭确认</h3>
           <UiButton size="sm" variant="secondary" data-testid="open-dirty-drawer" @click="openDirtyDrawer">编辑带守卫抽屉</UiButton>
         </div>
+        <div
+          class="dev-overlay-group"
+          data-testid="contract-group"
+          :data-update-count="contractUpdateCount"
+          :data-cancel-count="contractCancelCount"
+          :data-close-count="contractCloseCount"
+          :data-close-snapshot="contractCloseSnapshot"
+        >
+          <h3 class="dev-item-title">关闭与叠放契约</h3>
+          <UiButton size="sm" variant="secondary" data-testid="open-close-contract" @click="openContractDialog">契约示例弹窗</UiButton>
+        </div>
       </div>
     </section>
 
@@ -314,9 +366,36 @@ function saveDirtyDraft() {
       <p>当前草稿有未保存的修改。</p>
       <template #footer>
         <UiButton variant="secondary" data-testid="dirty-guard-cancel" @click="dirtyConfirmOpen = false">取消</UiButton>
+        <UiButton size="sm" variant="secondary" data-testid="alert-try-third" @click="stackedDialogOpen = true">再开弹窗</UiButton>
         <UiButton variant="danger" data-testid="dirty-guard-discard" @click="discardDirtyDraft">放弃修改</UiButton>
       </template>
     </UiDialog>
+
+    <UiDialog
+      :open="contractDialogOpen"
+      title="关闭契约示例"
+      size="md"
+      @update:open="onContractUpdateOpen"
+      @cancel="contractCancelCount += 1"
+      @close="onContractClose"
+    >
+      <input v-model="contractDraft" class="ui-input" aria-label="契约草稿" data-testid="contract-draft-input" />
+      <div class="contract-actions">
+        <UiButton size="sm" variant="secondary" data-testid="contract-veto-toggle" :aria-pressed="contractVeto" @click="contractVeto = !contractVeto">{{ contractVeto ? '关闭拦截中' : '允许直接关闭' }}</UiButton>
+        <UiButton size="sm" variant="secondary" data-testid="contract-try-dialog" @click="stackedDialogOpen = true">再开普通弹窗</UiButton>
+        <UiButton size="sm" variant="secondary" data-testid="contract-try-drawer" @click="stackedDrawerOpen = true">再开抽屉</UiButton>
+      </div>
+      <template #footer>
+        <UiButton variant="secondary" data-testid="contract-cancel-btn" @click="onParentDirectClose">取消</UiButton>
+      </template>
+    </UiDialog>
+
+    <UiDialog v-model:open="stackedDialogOpen" title="叠放普通弹窗" size="sm">
+      <p data-testid="stacked-dialog-body">第二层普通弹窗内容</p>
+    </UiDialog>
+    <UiDrawer v-model:open="stackedDrawerOpen" title="叠放抽屉" size="sm">
+      <p data-testid="stacked-drawer-body">第二层抽屉内容</p>
+    </UiDrawer>
   </main>
 </template>
 

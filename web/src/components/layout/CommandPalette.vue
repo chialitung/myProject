@@ -5,7 +5,7 @@ import { apiClient } from '../../api/client';
 import { commandPaletteOpen } from '../../composables/useHotkeys';
 import { useSessionStore } from '../../stores/session';
 import { UiEmptyState, UiSkeleton } from '../ui';
-import { getFocusable, lockBodyScroll, unlockBodyScroll } from '../ui/shared';
+import { getFocusable, lockBodyScroll, managedModalCount, unlockBodyScroll } from '../ui/shared';
 import {
   buildPaletteItems,
   moveSelection,
@@ -35,6 +35,23 @@ let requestSeq = 0;
 let previousFocus: HTMLElement | null = null;
 let suppressRestoreFocus = false;
 let paletteLocked = false;
+const paletteSuppressedByModal = ref(false);
+
+function hasOpenNativeDialog(): boolean {
+  if (typeof document === 'undefined') return false;
+  return Array.from(document.querySelectorAll<HTMLElement>('dialog[open]'))
+    .some((el) => window.getComputedStyle(el).display !== 'none' && window.getComputedStyle(el).visibility !== 'hidden');
+}
+
+function suppressPaletteForModal() {
+  paletteSuppressedByModal.value = true;
+  commandPaletteOpen.value = false;
+  clearTimers();
+  if (paletteLocked) {
+    unlockBodyScroll();
+    paletteLocked = false;
+  }
+}
 
 const items = computed(() => buildPaletteItems(query.value, searchData.value));
 
@@ -106,6 +123,11 @@ watch(
   (value, wasOpen) => {
     clearTimers();
     if (value) {
+      if (paletteSuppressedByModal.value || managedModalCount.value > 0 || hasOpenNativeDialog()) {
+        suppressPaletteForModal();
+        emit('update:open', false);
+        return;
+      }
       previousFocus = (document.activeElement as HTMLElement | null) ?? null;
       suppressRestoreFocus = false;
       if (!paletteLocked) {
@@ -120,12 +142,14 @@ watch(
       activeIndex.value = 0;
       void nextTick(() => inputRef.value?.focus());
     } else {
+      const wasSuppressed = paletteSuppressedByModal.value;
+      paletteSuppressedByModal.value = false;
       commandPaletteOpen.value = false;
       if (paletteLocked) {
         unlockBodyScroll();
         paletteLocked = false;
       }
-      const shouldRestore = wasOpen && !suppressRestoreFocus;
+      const shouldRestore = wasOpen && !suppressRestoreFocus && !wasSuppressed;
       suppressRestoreFocus = false;
       if (shouldRestore) restorePreviousFocus();
       else previousFocus = null;
@@ -133,6 +157,14 @@ watch(
   },
   { immediate: true },
 );
+
+watch(managedModalCount, (count) => {
+  if (count > 0 && props.open && !paletteSuppressedByModal.value) {
+    suppressPaletteForModal();
+    emit('update:open', false);
+    emit('close');
+  }
+});
 
 onBeforeUnmount(() => {
   clearTimers();
@@ -220,7 +252,7 @@ const showEmpty = computed(() => Boolean(query.value.trim()) && !loading.value &
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="palette-overlay" data-testid="command-palette" @mousedown.self="closePalette" @keydown="onKeydown">
+    <div v-if="open && !paletteSuppressedByModal && managedModalCount === 0" class="palette-overlay" data-testid="command-palette" @mousedown.self="closePalette" @keydown="onKeydown">
       <div ref="panelRef" role="dialog" aria-modal="true" aria-label="命令面板" class="palette-panel glass-surface">
         <div class="palette-input-row">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
