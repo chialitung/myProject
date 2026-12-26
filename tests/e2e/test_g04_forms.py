@@ -331,7 +331,8 @@ def test_s04b_requirements_field_errors_child_dialog_and_item_clear(seed, real_p
     expect(child_title).not_to_have_attribute("aria-invalid", "true")
     expect(child_inline).to_be_visible()
 
-    # Escape 只关闭内联子表单并返回焦点到触发按钮，不关闭主需求抽屉
+    # 恢复为内联初始基线值后无未确认草稿，Escape 只关闭内联并返回焦点
+    child_title.fill("")
     page.keyboard.press("Escape")
     expect(child_inline).to_have_count(0)
     expect(drawer).to_be_visible()
@@ -656,3 +657,169 @@ def test_r1_v1_risk_server_errors_keep_on_unrelated_edit(seed, real_page) -> Non
     page.locator("#rk-due").fill(iso(12))
     expect(page.locator("#rk-due")).not_to_have_attribute("aria-invalid", "true")
     expect(page.locator("#rk-progress-body")).to_have_attribute("aria-invalid", "true")
+
+
+def test_r2_inline_progress_split_errors_and_focus_real_entry(seed, real_page) -> None:
+    page = real_page
+    api: SeedApi = seed["api"]
+    task = api.create_task(seed["module"]["id"], seed["stage"]["id"], f"R2行内进展种子{uuid.uuid4().hex[:4]}")
+    api.req("PATCH", f"/api/v2/records/task/{task['id']}", {
+        "changes": {},
+        "progress_add": [{"id": f"p-{uuid.uuid4().hex[:10]}", "date": iso(0), "body": "初始进展正文内容"}],
+    })
+
+    patch_calls = {"n": 0}
+    pattern = re.compile(r".*/api/v2/records/task/\d+(\?.*)?$")
+
+    def count_patch(route):
+        if route.request.method == "PATCH":
+            patch_calls["n"] += 1
+        return route.fallback()
+
+    page.route(pattern, count_patch)
+    page.goto(f"{seed['base']}/board")
+    card = page.locator(f'.kanban-card[data-card-key="task:{task["id"]}"]')
+    card.wait_for(timeout=15000)
+    card.locator(".card-open").click()
+    drawer = page.locator(".record-drawer").first
+    drawer.get_by_test_id("drawer-edit-btn").click()
+    expect(drawer.get_by_test_id("record-form")).to_be_visible()
+    drawer.locator('[data-testid="progress-edit"]').first.click()
+    edit_card = drawer.locator(".progress-item.is-editing")
+    expect(edit_card).to_be_visible()
+    body = edit_card.locator(".ProseMirror")
+    expect(body).to_be_visible(timeout=15000)
+    date_input = edit_card.locator('input[type="date"]')
+    expect(date_input).not_to_have_value("")
+
+    def clear_rich_text(locator):
+        locator.click()
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Backspace")
+        page.wait_for_function("el => (el.innerText || '').trim() === ''", arg=locator.element_handle())
+
+    # 1. 正文空、日期有效：主 form-save-btn 路径只标正文并聚焦正文
+    clear_rich_text(body)
+    drawer.get_by_test_id("form-save-btn").click()
+    expect(body).to_have_attribute("aria-invalid", "true")
+    expect(body).to_be_focused()
+    desc = body.get_attribute("aria-describedby")
+    assert desc and page.locator(f"#{desc}").count() == 1
+    assert "进展内容" in page.locator(f"#{desc}").inner_text()
+    assert date_input.get_attribute("aria-invalid") != "true"
+    assert date_input.get_attribute("aria-describedby") is None
+    assert patch_calls["n"] == 0
+    save_g04_shot(page, "s04-inline-progress-body-only-error")
+
+    # 本字段修改才清除：改正文清除正文错误
+    body.click()
+    page.keyboard.insert_text("补回的进展正文")
+    expect(body).not_to_have_attribute("aria-invalid", "true")
+
+    # 2. 日期空、正文有效：主 form-save-btn 路径只标日期并聚焦日期
+    date_input.fill("")
+    drawer.get_by_test_id("form-save-btn").click()
+    expect(date_input).to_have_attribute("aria-invalid", "true")
+    expect(date_input).to_be_focused()
+    ddesc = date_input.get_attribute("aria-describedby")
+    assert ddesc and page.locator(f"#{ddesc}").count() == 1
+    assert "进展日期" in page.locator(f"#{ddesc}").inner_text()
+    expect(body).not_to_have_attribute("aria-invalid", "true")
+    assert patch_calls["n"] == 0
+
+    # 3. 行内保存按钮同样支持“正文空日期有效”与“日期空正文有效”
+    date_input.fill(iso(0))
+    clear_rich_text(body)
+    edit_card.get_by_test_id("progress-edit-save").click()
+    expect(body).to_have_attribute("aria-invalid", "true")
+    expect(body).to_be_focused()
+    assert date_input.get_attribute("aria-invalid") != "true"
+
+    body.click()
+    page.keyboard.insert_text("有效正文内容")
+    date_input.fill("")
+    edit_card.get_by_test_id("progress-edit-save").click()
+    expect(date_input).to_have_attribute("aria-invalid", "true")
+    expect(date_input).to_be_focused()
+    expect(body).not_to_have_attribute("aria-invalid", "true")
+    assert patch_calls["n"] == 0
+
+
+def test_r2_inline_child_draft_guard_three_entries_and_stay(seed, real_page) -> None:
+    page = real_page
+    page.goto(f"{seed['base']}/requirements")
+    page.get_by_test_id("req-new-btn").wait_for(timeout=15000)
+    page.get_by_test_id("req-new-btn").click()
+    drawer = page.get_by_test_id("req-drawer")
+    expect(drawer).to_be_visible()
+    expect(page.locator("#req-description.ProseMirror")).to_be_visible(timeout=15000)
+
+    page.get_by_test_id("req-link-new-open").click()
+    child_inline = page.get_by_test_id("req-link-new-inline")
+    expect(child_inline).to_be_visible()
+    child_title = page.get_by_test_id("req-new-link-title")
+    child_requester = page.get_by_test_id("req-new-link-requester")
+    child_title.fill("未确认的子需求草稿标题")
+    child_requester.fill("子需求草稿提出人")
+
+    # 入口 1：主关闭叉号
+    page.get_by_test_id("req-drawer-close").click()
+    guard = page.get_by_role("alertdialog", name="保存对当前需求的修改？")
+    expect(guard).to_be_visible()
+    expect(drawer).to_be_visible()
+    expect(child_inline).to_be_visible()
+    assert page.get_by_test_id("req-dirty-save").count() == 0
+    assert child_title.input_value() == "未确认的子需求草稿标题"
+    assert child_requester.input_value() == "子需求草稿提出人"
+    assert page.locator('[aria-modal="true"]:visible').count() >= 1
+
+    guard_shot = Path(__file__).resolve().parents[2] / "UI验收" / "G01-G11" / "G-08" / "s08-child-draft-guard-inline-stay-1440x900-jade.png"
+    guard_shot.parent.mkdir(parents=True, exist_ok=True)
+    page.wait_for_function("() => document.getAnimations().filter((a) => !a.effect || a.effect.getComputedTiming().iterations !== Infinity).every((a) => a.playState === 'finished' || a.playState === 'idle')")
+    page.screenshot(path=str(guard_shot), full_page=False)
+
+    guard.locator('[data-dirty-action="stay"]').click()
+    expect(guard).to_have_count(0)
+    expect(child_inline).to_be_visible()
+    assert child_title.input_value() == "未确认的子需求草稿标题"
+
+    # 入口 2：Escape 进入守卫（而非直接关掉内联丢草稿）；再一次 Escape 只关守卫
+    child_title.focus()
+    page.keyboard.press("Escape")
+    expect(guard).to_be_visible()
+    expect(child_inline).to_be_visible()
+    assert child_title.input_value() == "未确认的子需求草稿标题"
+    page.keyboard.press("Escape")
+    expect(guard).to_have_count(0)
+    expect(drawer).to_be_visible()
+    expect(child_inline).to_be_visible()
+    assert child_title.input_value() == "未确认的子需求草稿标题"
+    assert child_requester.input_value() == "子需求草稿提出人"
+
+    # 入口 3：遮罩点击
+    page.locator(".req-drawer-backdrop").click(position={"x": 20, "y": 450})
+    expect(guard).to_be_visible()
+    expect(drawer).to_be_visible()
+    expect(child_inline).to_be_visible()
+    assert child_title.input_value() == "未确认的子需求草稿标题"
+    guard.locator('[data-dirty-action="stay"]').click()
+    expect(guard).to_have_count(0)
+    assert child_requester.input_value() == "子需求草稿提出人"
+
+    # 明确放弃才关闭抽屉
+    page.get_by_test_id("req-drawer-close").click()
+    expect(guard).to_be_visible()
+    guard.locator('[data-dirty-action="discard"]').click()
+    expect(drawer).to_have_count(0)
+    expect(child_inline).to_have_count(0)
+
+    # 干净未修改的内联子表单 Escape 仍可仅收起内联，不误弹主抽屉守卫
+    page.get_by_test_id("req-new-btn").click()
+    expect(drawer).to_be_visible()
+    page.get_by_test_id("req-link-new-open").click()
+    expect(child_inline).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(child_inline).to_have_count(0)
+    expect(guard).to_have_count(0)
+    expect(drawer).to_be_visible()

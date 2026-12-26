@@ -102,6 +102,7 @@ const childForm = reactive<RequirementFormState>({
   id: '', title: '', requester: '', proposed_at: todayIso(), description: '', status: 'review', version: '', reason: '', module_id: null,
 });
 const childLinkSpec = ref('depends:0');
+const childDraftBaseline = ref('');
 const childError = ref('');
 const childFieldErrors = reactive<Record<string, string>>({});
 const childFieldErrorSnapshots: Record<string, string> = {};
@@ -274,7 +275,18 @@ function formSnapshot(): string {
   });
 }
 
+function childDraftSnapshot(): string {
+  return JSON.stringify({
+    title: childForm.title, requester: childForm.requester, proposed_at: childForm.proposed_at,
+    description: childForm.description, status: childForm.status, module_id: childForm.module_id ?? null,
+    linkSpec: childLinkSpec.value,
+  });
+}
+
+const childFormDirty = computed(() => reqNewOpen.value && childDraftSnapshot() !== childDraftBaseline.value);
+
 const drawerDirty = computed(() =>
+  childFormDirty.value ||
   formSnapshot() !== formBaseline.value ||
   JSON.stringify(progress.value.map((p) => ({ id: p.id, date: p.date, body: p.body }))) !== progressBaseline.value ||
   linksDirty.value ||
@@ -444,7 +456,7 @@ function onDirtyDiscard() {
 }
 
 async function onDirtySave() {
-  if (dirtySaving.value) return;
+  if (dirtySaving.value || reqNewOpen.value) return;
   dirtySaving.value = true;
   try {
     await onSave();
@@ -460,7 +472,8 @@ function onEsc() {
     return;
   }
   if (reqNewOpen.value) {
-    closeNewLinkInline(true);
+    if (childFormDirty.value) closeDrawer();
+    else closeNewLinkInline(true);
     return;
   }
   if (deleteOpen.value) {
@@ -607,6 +620,7 @@ function restoreChildTriggerFocus() {
 
 function closeNewLinkInline(restoreFocus = true) {
   reqNewOpen.value = false;
+  childDraftBaseline.value = '';
   for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
   for (const k of Object.keys(childFieldErrorSnapshots)) delete childFieldErrorSnapshots[k];
   childError.value = '';
@@ -634,6 +648,7 @@ function openNewLinkDialog() {
   });
   childLinkSpec.value = reqLinkSpec.value;
   childError.value = '';
+  childDraftBaseline.value = childDraftSnapshot();
   reqNewOpen.value = true;
   void nextTick(() => {
     document.getElementById('req-new-link-title-input')?.focus({ preventScroll: true });
@@ -1474,11 +1489,12 @@ onBeforeUnmount(() => {
     </UiDialog>
 
     <UiDialog v-model:open="dirtyConfirmOpen" title="保存对当前需求的修改？" variant="alert">
-      <p>当前需求有未保存的修改。你可以继续编辑、放弃修改，或保存后关闭。</p>
+      <p v-if="reqNewOpen">内联子需求有尚未确认的修改。请继续编辑完成确认，或明确放弃并关闭整个需求抽屉。</p>
+      <p v-else>当前需求有未保存的修改。你可以继续编辑、放弃修改，或保存后关闭。</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" data-dirty-action="stay" data-testid="req-dirty-stay" :disabled="dirtySaving" @click="dirtyConfirmOpen = false">继续编辑</UiButton>
         <UiButton size="sm" variant="secondary" data-dirty-action="discard" data-testid="req-dirty-discard" :disabled="dirtySaving" @click="onDirtyDiscard">放弃修改</UiButton>
-        <UiButton size="sm" variant="primary" data-dirty-action="save" data-testid="req-dirty-save" :loading="dirtySaving" :disabled="dirtySaving" @click="onDirtySave">{{ dirtySaving ? '保存中…' : '保存并关闭' }}</UiButton>
+        <UiButton v-if="!reqNewOpen" size="sm" variant="primary" data-dirty-action="save" data-testid="req-dirty-save" :loading="dirtySaving" :disabled="dirtySaving" @click="onDirtySave">{{ dirtySaving ? '保存中…' : '保存并关闭' }}</UiButton>
       </template>
     </UiDialog>
     <FieldAiReviewDialog v-model:open="reviewOpen" v-bind="reviewProps" @apply="applyReview" />

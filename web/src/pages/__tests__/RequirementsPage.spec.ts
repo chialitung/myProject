@@ -521,4 +521,47 @@ describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
     expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
     expect((wrapper.get('[data-testid="req-title"]').element as HTMLInputElement).value).toBe('500 保护的需求草稿');
   });
+
+
+  it('内联子需求未确认草稿纳入主抽屉守卫：叉号与 Escape 拦截且继续编辑保留子草稿', async () => {
+    const wrapper = await mountPage(true);
+    await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-testid="req-link-new-open"]').trigger('click');
+    await wrapper.get('[data-testid="req-new-link-title"]').setValue('未确认的子需求草稿标题');
+    await wrapper.get('[data-testid="req-new-link-requester"]').setValue('子需求草稿提出人');
+    await flushPromises();
+
+    await wrapper.get('[data-testid="req-drawer-close"]').trigger('click');
+    await flushPromises();
+    expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="req-drawer"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="req-dirty-save"]')).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="req-new-link-title"]')!.value).toBe('未确认的子需求草稿标题');
+
+    document.querySelector<HTMLButtonElement>('[data-testid="req-dirty-stay"]')!.click();
+    await flushPromises();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).not.toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="req-new-link-title"]')!.value).toBe('未确认的子需求草稿标题');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).not.toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="req-new-link-title"]')!.value).toBe('未确认的子需求草稿标题');
+
+    document.querySelector<HTMLButtonElement>('[data-testid="req-dirty-stay"]')!.click();
+    await flushPromises();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="req-new-link-requester"]')!.value).toBe('子需求草稿提出人');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[data-testid="req-dirty-discard"]')!.click();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="req-drawer"]')).toBeNull();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).toBeNull();
+  });
 });

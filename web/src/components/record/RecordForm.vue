@@ -333,6 +333,7 @@ function discardDraft() {
   Object.assign(baseValues, values);
   pendingProgress.value = [];
   editingProgressId.value = null;
+  clearEditProgressErrors();
   restoredDraft.value = false;
   clearAllFieldErrors();
   errorBanner.value = '';
@@ -387,6 +388,31 @@ const editingProgressId = ref<string | null>(null);
 const editProgressDate = ref('');
 const editProgressBody = ref('');
 const progressCardError = ref('');
+const editProgressDateError = ref('');
+const editProgressBodyError = ref('');
+let editDateErrorSnapshot: string | null = null;
+let editBodyErrorSnapshot: string | null = null;
+
+function clearEditProgressErrors() {
+  editProgressDateError.value = '';
+  editProgressBodyError.value = '';
+  progressCardError.value = '';
+  editDateErrorSnapshot = null;
+  editBodyErrorSnapshot = null;
+}
+
+watch(editProgressDate, () => {
+  if (editProgressDateError.value && JSON.stringify(editProgressDate.value) !== editDateErrorSnapshot) {
+    editProgressDateError.value = '';
+    editDateErrorSnapshot = null;
+  }
+});
+watch(editProgressBody, () => {
+  if (editProgressBodyError.value && JSON.stringify(editProgressBody.value) !== editBodyErrorSnapshot) {
+    editProgressBodyError.value = '';
+    editBodyErrorSnapshot = null;
+  }
+});
 const progressDeleteOpen = ref(false);
 const progressDeleteTargetId = ref('');
 const progressDeleteError = ref('');
@@ -396,12 +422,12 @@ function startEditProgress(entry: ProgressEntry) {
   editingProgressId.value = String(entry.id);
   editProgressDate.value = entry.date || entry.entry_date || '';
   editProgressBody.value = entry.body;
-  progressCardError.value = '';
+  clearEditProgressErrors();
 }
 
 function cancelEditProgress() {
   editingProgressId.value = null;
-  progressCardError.value = '';
+  clearEditProgressErrors();
 }
 
 async function patchProgress(
@@ -441,21 +467,37 @@ async function patchProgress(
   }
 }
 
+async function focusEditProgressFirstInvalid() {
+  await nextTick();
+  const card = formRootRef.value?.querySelector<HTMLElement>('.progress-item.is-editing') ?? null;
+  const target = card?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null;
+  revealAndFocusField(target, formRootRef.value);
+}
+
 async function confirmEditProgress(): Promise<boolean> {
   const eid = editingProgressId.value;
   if (!eid || progressCardSaving.value) return !eid;
+  clearEditProgressErrors();
   const body = editProgressBody.value.trim();
   const date = editProgressDate.value;
+  if (!date) {
+    editProgressDateError.value = '进展日期不能为空';
+    editDateErrorSnapshot = JSON.stringify(editProgressDate.value);
+  }
+  if (!body) {
+    editProgressBodyError.value = '进展内容不能为空';
+    editBodyErrorSnapshot = JSON.stringify(editProgressBody.value);
+  }
   if (!body || !date) {
-    progressCardError.value = !body ? '进展内容不能为空' : '进展日期不能为空';
+    await focusEditProgressFirstInvalid();
     return false;
   }
-  progressCardError.value = '';
   const err = await patchProgress({}, [{ id: eid, date, body }]);
   if (err) {
     progressCardError.value = err;
     return false;
   }
+  clearEditProgressErrors();
   editingProgressId.value = null;
   return true;
 }
@@ -603,7 +645,10 @@ async function handleSave(): Promise<boolean> {
   }
   if (editingProgressId.value) {
     const ok = await confirmEditProgress();
-    if (!ok) return false;
+    if (!ok) {
+      await focusEditProgressFirstInvalid();
+      return false;
+    }
   }
   if (progressBody.value.trim() && !addProgress()) return false;
 
@@ -916,15 +961,17 @@ defineExpose({
         <li v-for="entry in currentProgress" :key="String(entry.id)" class="progress-item" :class="{ 'is-editing': editingProgressId === String(entry.id) }" :data-progress-id="entry.id">
           <template v-if="editingProgressId === String(entry.id)">
             <div class="progress-edit-head">
-              <input v-model="editProgressDate" type="date" class="date-input tabular progress-edit-date" aria-label="进展日期" :aria-invalid="progressCardError ? 'true' : undefined" :aria-describedby="progressCardError ? fieldErrorId('progress_card') : undefined" />
+              <input v-model="editProgressDate" type="date" class="date-input tabular progress-edit-date" aria-label="进展日期" :aria-invalid="editProgressDateError ? 'true' : undefined" :aria-describedby="editProgressDateError ? fieldErrorId('progress_edit_date') : undefined" />
               <div class="progress-actions">
                 <button type="button" class="progress-icon-btn" aria-label="取消编辑" data-testid="progress-edit-cancel" :disabled="progressCardSaving" @click="cancelEditProgress">取消</button>
               </div>
             </div>
-            <RichTextEditor v-model="editProgressBody" format="markdown" label="进展内容" :id="fieldControlId('progress_edit')" :error="progressCardError" :error-id="fieldErrorId('progress_card')" />
+            <p v-if="editProgressDateError" :id="fieldErrorId('progress_edit_date')" class="ui-field-error" role="alert" data-testid="progress-edit-date-error">{{ editProgressDateError }}</p>
+            <RichTextEditor v-model="editProgressBody" format="markdown" label="进展内容" :id="fieldControlId('progress_edit')" :error="editProgressBodyError" :error-id="fieldErrorId('progress_edit_body')" />
+            <p v-if="editProgressBodyError" :id="fieldErrorId('progress_edit_body')" class="ui-field-error" role="alert" data-testid="progress-edit-body-error">{{ editProgressBodyError }}</p>
             <p v-if="progressCardError" :id="fieldErrorId('progress_card')" class="ui-field-error" role="alert" data-testid="progress-edit-error">{{ progressCardError }}</p>
             <div class="progress-edit-foot">
-              <UiButton size="sm" variant="primary" data-testid="progress-edit-save" :loading="progressCardSaving" :disabled="progressCardSaving || !editProgressBody.trim() || !editProgressDate" @click="confirmEditProgress">保存进展</UiButton>
+              <UiButton size="sm" variant="primary" data-testid="progress-edit-save" :loading="progressCardSaving" :disabled="progressCardSaving" @click="confirmEditProgress">保存进展</UiButton>
             </div>
           </template>
           <template v-else>

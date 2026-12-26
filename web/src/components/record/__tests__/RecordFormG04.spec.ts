@@ -274,4 +274,75 @@ describe('RecordForm S-04 错误关联、首错焦点与草稿保护', () => {
     expect(document.activeElement).toBe(bodyEl);
     expect(vi.mocked(apiClient.post).mock.calls.some((c) => c[0] === '/records')).toBe(false);
   });
+
+
+  it('行内进展仅标记实际无效字段并在主保存与行内保存后聚焦对应控件', async () => {
+    const w = await mountForm({
+      item: {
+        id: 1, kind: 'task', title: '原标题', status: 'todo', owner: '张三',
+        module_id: 1, stage_id: 10, detail: '初始详情', result: '',
+        plan_start: '', due_date: '', actual_date: '', need_info: false, revision: 1,
+        progress: [{ id: 'p1', date: '2027-01-06', body: '初始进展正文' }],
+      },
+    });
+    await w.get('[data-testid="progress-edit"]').trigger('click');
+    await flushPromises();
+    const card = w.find('.progress-item.is-editing');
+    expect(card.exists()).toBe(true);
+    await vi.waitFor(() => expect(card.element.querySelector('.ProseMirror')).toBeTruthy(), { timeout: 5000 });
+    const bodyRte = w.findAllComponents({ name: 'RichTextEditor' }).find((c) => card.element.contains(c.element as Element))!;
+    expect(bodyRte).toBeTruthy();
+
+    const dateEl = () => card.element.querySelector('input[type="date"]') as HTMLInputElement;
+    const bodyEl = () => card.element.querySelector('.ProseMirror') as HTMLElement;
+
+    // 场景 A：正文空、日期有效，走主 form-save-btn（handleSave）路径
+    bodyRte.vm.$emit('update:modelValue', '');
+    await flushPromises();
+    expect(await (w.vm as unknown as { save: () => Promise<boolean> }).save()).toBe(false);
+    expect(dateEl().getAttribute('aria-invalid')).toBeNull();
+    expect(dateEl().getAttribute('aria-describedby')).toBeNull();
+    expect(bodyEl().getAttribute('aria-invalid')).toBe('true');
+    const bodyDescId = bodyEl().getAttribute('aria-describedby')!;
+    expect(document.getElementById(bodyDescId)?.textContent).toContain('进展内容不能为空');
+    expect(document.activeElement).toBe(bodyEl());
+    expect(apiClient.patch).not.toHaveBeenCalled();
+
+    // 本字段修改才清除：改无关标题不清除，改正文清除
+    await w.get('[data-testid="form-title"] input').setValue('改无关主标题');
+    await flushPromises();
+    expect(bodyEl().getAttribute('aria-invalid')).toBe('true');
+    bodyRte.vm.$emit('update:modelValue', '补回的正文');
+    await flushPromises();
+    expect(bodyEl().getAttribute('aria-invalid')).toBeNull();
+
+    // 场景 B：日期空、正文有效，走主保存路径
+    await card.find('input[type="date"]').setValue('');
+    expect(await (w.vm as unknown as { save: () => Promise<boolean> }).save()).toBe(false);
+    expect(dateEl().getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(dateEl().getAttribute('aria-describedby')!)?.textContent).toContain('进展日期不能为空');
+    expect(bodyEl().getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(dateEl());
+    expect(apiClient.patch).not.toHaveBeenCalled();
+
+    // 行内保存按钮路径：正文空、日期有效与日期空、正文有效
+    await card.find('input[type="date"]').setValue('2027-01-06');
+    bodyRte.vm.$emit('update:modelValue', '');
+    await flushPromises();
+    await card.get('[data-testid="progress-edit-save"]').trigger('click');
+    await flushPromises();
+    expect(dateEl().getAttribute('aria-invalid')).toBeNull();
+    expect(bodyEl().getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(bodyEl());
+
+    bodyRte.vm.$emit('update:modelValue', '有效正文');
+    await card.find('input[type="date"]').setValue('');
+    await flushPromises();
+    await card.get('[data-testid="progress-edit-save"]').trigger('click');
+    await flushPromises();
+    expect(dateEl().getAttribute('aria-invalid')).toBe('true');
+    expect(bodyEl().getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(dateEl());
+    expect(apiClient.patch).not.toHaveBeenCalled();
+  });
 });
