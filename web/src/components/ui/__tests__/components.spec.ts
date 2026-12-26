@@ -524,84 +524,114 @@ describe('base UI components seven states and interactions', () => {
   });
 });
 
-describe('UiSyncStatus pill', () => {
+describe('UiSyncStatus three-state pill', () => {
   const syncEl = () => document.body.querySelector<HTMLElement>('.ui-sync-status');
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('empty text stays hidden; text changes re-show and restart 5000ms timer with icons and transition', async () => {
+  it('keeps busy visible past 5s and 30s without success check, then ends on empty text', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const wrapper = mount(UiSyncStatus, {
-      props: { text: '' },
+      props: { text: '', status: 'busy' },
       attrs: { id: 'sync' },
     });
     expect(syncEl()).toBeNull();
 
-    await wrapper.setProps({ text: '正在加载…', busy: true });
-    const initial = syncEl();
-    expect(initial).not.toBeNull();
-    expect(initial!.id).toBe('sync');
-    expect(initial!.textContent).toBe('正在加载…');
-    expect(initial!.getAttribute('role')).toBe('status');
-    expect(initial!.getAttribute('aria-live')).toBe('polite');
-    expect(initial!.getAttribute('aria-atomic')).toBe('true');
-    expect(initial!.querySelector('.ui-sync-status-spinner')).not.toBeNull();
-    expect(initial!.querySelector('.ui-sync-status-check')).toBeNull();
-    expect(initial!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-
-    vi.advanceTimersByTime(3000);
-    await wrapper.setProps({ text: '保存中…', busy: true });
+    await wrapper.setProps({ text: '正在加载…', status: 'busy' });
     expect(syncEl()).not.toBeNull();
-    expect(syncEl()!.classList.contains('ui-sync-status-leave-active')).toBe(false);
+    expect(syncEl()!.id).toBe('sync');
+    expect(syncEl()!.getAttribute('role')).toBe('status');
+    expect(syncEl()!.getAttribute('aria-live')).toBe('polite');
+    expect(syncEl()!.getAttribute('aria-atomic')).toBe('true');
+    expect(syncEl()!.querySelector('.ui-sync-status-spinner')).not.toBeNull();
+    expect(syncEl()!.querySelector('.ui-sync-status-check')).toBeNull();
 
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(10000);
+    await wrapper.setProps({ text: '保存中…', status: 'busy' });
+    vi.advanceTimersByTime(20000);
     await nextTick();
     expect(syncEl()).not.toBeNull();
-    expect(syncEl()!.classList.contains('ui-sync-status-leave-active')).toBe(false);
+    expect(syncEl()!.querySelector('.ui-sync-status-spinner')).not.toBeNull();
 
-    vi.advanceTimersByTime(1);
-    await nextTick();
-    const leaving = syncEl();
-    expect(leaving === null || leaving.classList.contains('ui-sync-status-leave-active')).toBe(true);
-    await vi.advanceTimersByTimeAsync(500);
-    await nextTick();
-    expect(syncEl()).toBeNull();
-
-    await wrapper.setProps({ text: '已同步', busy: false });
-    expect(syncEl()).not.toBeNull();
-    expect(syncEl()!.querySelector('.ui-sync-status-check')).not.toBeNull();
-    expect(syncEl()!.querySelector('.ui-sync-status-spinner')).toBeNull();
-
-    vi.advanceTimersByTime(4999);
-    await nextTick();
-    expect(syncEl()).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    await vi.advanceTimersByTimeAsync(500);
+    await wrapper.setProps({ text: '', status: 'idle' as never });
     await nextTick();
     expect(syncEl()).toBeNull();
     wrapper.unmount();
   });
 
-  it('clears immediately on empty text and clears timer on unmount', async () => {
+  it('success shows check and auto-hides within 3-5s; legacy busy=false without status maps to success', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const wrapper = mount(UiSyncStatus, { props: { text: '已同步' } });
-    expect(syncEl()).not.toBeNull();
-
-    await wrapper.setProps({ text: '' });
-    expect(vi.getTimerCount()).toBe(0);
-    await vi.advanceTimersByTimeAsync(500);
+    const wrapper = mount(UiSyncStatus, { props: { text: '已保存', status: 'success' } });
+    expect(syncEl()!.querySelector('.ui-sync-status-check')).not.toBeNull();
+    expect(syncEl()!.querySelector('.ui-sync-status-error')).toBeNull();
+    vi.advanceTimersByTime(4100);
     await nextTick();
+    await vi.advanceTimersByTimeAsync(500);
     expect(syncEl()).toBeNull();
 
-    await wrapper.setProps({ text: '正在加载…' });
+    await wrapper.setProps({ status: undefined, busy: false, text: '预览已同步' });
     expect(syncEl()).not.toBeNull();
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(syncEl()!.querySelector('.ui-sync-status-check')).not.toBeNull();
     wrapper.unmount();
-    expect(vi.getTimerCount()).toBe(0);
-    await vi.advanceTimersByTimeAsync(10000);
+  });
+
+  it('error renders role=alert, error icon instead of check, never auto-hides, and exposes retry and close', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const wrapper = mount(UiSyncStatus, {
+      props: { text: '保存失败：模拟保存失败', status: 'error' },
+      attachTo: document.body,
+    });
+    const el = syncEl()!;
+    expect(el.getAttribute('role')).toBe('alert');
+    expect(el.querySelector('.ui-sync-status-error')).not.toBeNull();
+    expect(el.querySelector('.ui-sync-status-check')).toBeNull();
+    vi.advanceTimersByTime(60000);
+    await nextTick();
+    expect(syncEl()).not.toBeNull();
+    expect(el.classList.contains('is-error')).toBe(true);
+
+    const retryBtn = el.querySelector<HTMLButtonElement>('.ui-sync-status-retry')!;
+    expect(retryBtn).not.toBeNull();
+    retryBtn.click();
+    expect(wrapper.emitted('retry')).toHaveLength(1);
+
+    const closeBtn = el.querySelector<HTMLButtonElement>('.ui-sync-status-close')!;
+    expect(closeBtn).not.toBeNull();
+    closeBtn.click();
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(500);
     expect(syncEl()).toBeNull();
+    wrapper.unmount();
+  });
+
+  it('useToast danger defaults to persistent duration 0 with retry entry and manual close', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const toast = useToast();
+    toast.clear();
+    let retried = 0;
+    toast.error('模拟失败', undefined, () => { retried += 1; });
+    const wrapper = mount(UiToast, { attachTo: document.body });
+    await nextTick();
+    const alert = document.body.querySelector<HTMLElement>('.ui-toast[data-kind="danger"]')!;
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.classList.contains('is-error')).toBe(true);
+    vi.advanceTimersByTime(6000);
+    await nextTick();
+    expect(document.body.querySelector('.ui-toast[data-kind="danger"]')).not.toBeNull();
+
+    const retry = alert.querySelector<HTMLButtonElement>('.ui-toast-retry');
+    expect(retry).not.toBeNull();
+    retry!.click();
+    expect(retried).toBe(1);
+
+    const closeBtn = alert.querySelector<HTMLButtonElement>('.ui-close-btn')!;
+    closeBtn.click();
+    await nextTick();
+    expect(document.body.querySelectorAll('.ui-toast')).toHaveLength(0);
+    wrapper.unmount();
+    toast.clear();
   });
 });
 

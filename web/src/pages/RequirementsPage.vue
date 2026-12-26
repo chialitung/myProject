@@ -65,6 +65,10 @@ const form = reactive<RequirementFormState>({
 });
 const fieldErrors = reactive<Record<string, string>>({});
 const bannerError = ref('');
+const loadError = ref('');
+const saveFailed = ref(false);
+const syncState = ref<'idle' | 'busy' | 'success' | 'error'>('idle');
+const syncMsg = ref('');
 const lastWas412 = ref(false);
 const noticeMsg = ref('');
 
@@ -168,7 +172,20 @@ const emptyText = computed(() => {
   return items.value.length ? '没有匹配的需求，请调整筛选条件。' : '暂无需求，点击「新增需求」记录第一条需求。';
 });
 
-const syncText = computed(() => (loading.value ? '正在加载…' : saving.value ? '保存中…' : '已同步'));
+const syncText = computed(() => {
+  if (loading.value || saving.value) return saving.value ? '保存中…' : '正在加载…';
+  return syncState.value === 'idle' ? '' : syncMsg.value;
+});
+const syncStatusKind = computed<'busy' | 'success' | 'error' | undefined>(() => {
+  if (loading.value || saving.value) return 'busy';
+  return syncState.value === 'idle' ? undefined : syncState.value;
+});
+
+function onSyncRetry() {
+  if (saving.value || loading.value) return;
+  if (drawerOpen.value && saveFailed.value) void onSave();
+  else void loadAll();
+}
 
 const visibleLinks = computed(() => linksDraft.value.filter((l) => l.from === form.id || l.to === form.id));
 
@@ -205,6 +222,7 @@ function statusCount(key: string): number {
 function clearErrors() {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
   bannerError.value = '';
+  saveFailed.value = false;
   lastWas412.value = false;
 }
 
@@ -603,6 +621,9 @@ function openReqAi(which: 'title' | 'description' | 'progress') {
 
 async function loadAll() {
   loading.value = true;
+  loadError.value = '';
+  syncState.value = 'busy';
+  syncMsg.value = '正在加载…';
   try {
     const res = await fetchRequirements();
     items.value = res.data.items ?? [];
@@ -630,9 +651,17 @@ async function loadAll() {
       }
     }
   } catch (err) {
-    bannerError.value = err instanceof Error ? err.message : '需求加载失败';
+    const msg = err instanceof Error && err.message ? err.message : '需求加载失败';
+    loadError.value = msg;
+    bannerError.value = msg;
+    syncState.value = 'error';
+    syncMsg.value = '加载失败：' + msg;
   } finally {
     loading.value = false;
+    if (!loadError.value && syncState.value === 'busy') {
+      syncState.value = 'idle';
+      syncMsg.value = '';
+    }
   }
 }
 
@@ -687,6 +716,8 @@ async function onSave() {
     editingProgressId.value = null;
   }
   saving.value = true;
+  syncState.value = 'busy';
+  syncMsg.value = '保存中…';
   try {
     let currentRev = await freshWorkspaceRevision();
     const linkKeyOf = (l: RequirementLink) => `${l.from}\n${l.to}\n${l.type}`;
@@ -750,6 +781,8 @@ async function onSave() {
     if (wasCreate) {
       writeLastCreatedModuleId(Number(res.data.item.module_id));
     }
+    syncState.value = 'success';
+    syncMsg.value = '已保存';
     closeDrawer();
   } catch (err) {
     if (err instanceof ApiError) {
@@ -762,6 +795,11 @@ async function onSave() {
     } else {
       bannerError.value = err instanceof Error ? err.message : '保存失败';
     }
+    if (!bannerError.value.includes('失败')) bannerError.value = '保存失败：' + bannerError.value;
+    saveFailed.value = true;
+    noticeMsg.value = '';
+    syncState.value = 'error';
+    syncMsg.value = bannerError.value.startsWith('保存失败') ? bannerError.value : '保存失败：' + bannerError.value;
   } finally {
     saving.value = false;
   }
@@ -830,7 +868,7 @@ onBeforeUnmount(() => {
       </UiPageHeader>
     </header>
     <main>
-      <UiSyncStatus id="sync" :text="syncText" :busy="loading || saving" />
+      <UiSyncStatus id="sync" :text="syncText" :status="syncStatusKind" :busy="loading || saving" @retry="onSyncRetry" />
       <section class="panel">
         <div class="req-tabs-bar">
           <nav aria-label="按状态筛选" id="tabs">
@@ -891,7 +929,11 @@ onBeforeUnmount(() => {
           <button class="btn" id="download" type="button" :disabled="!selectedIds.size" @click="downloadSelected">下载 Excel</button>
         </div>
         <div id="downloadError" class="error" role="alert"></div>
-        <div id="results">
+        <div v-if="loadError" class="error req-load-error" role="alert" data-testid="req-load-error">
+          <span>{{ loadError }}</span>
+          <button type="button" class="btn" data-testid="req-load-retry" @click="loadAll">重试</button>
+        </div>
+        <div id="results" :aria-busy="loading ? 'true' : undefined">
           <div v-if="loading" class="empty">正在加载…</div>
           <div v-else-if="!sortedItems.length" class="empty">{{ emptyText }}</div>
           <template v-else-if="grouped">
@@ -916,7 +958,7 @@ onBeforeUnmount(() => {
           <UiCloseButton label="关闭详情" data-testid="req-drawer-close" class="req-drawer-close-btn" @click="closeDrawer" />
           <h2 id="dt" class="ui-drawer-title">{{ isCreate ? '新增需求' : (form.title || '需求详情') }}</h2>
         </header>
-        <form id="edit" novalidate class="req-edit-form" @submit.prevent="onSave">
+        <form id="edit" novalidate class="req-edit-form" :aria-busy="saving ? 'true' : undefined" @submit.prevent="onSave">
         <div class="scroll ui-drawer-body">
           <p v-if="noticeMsg" class="req-notice" role="status" data-testid="req-saved-notice">{{ noticeMsg }}</p>
           <div class="md-field req-title-field">
@@ -1072,6 +1114,7 @@ onBeforeUnmount(() => {
         <div v-if="bannerError" id="editError" class="error" data-testid="req-error" role="alert">
           {{ bannerError }}
           <button v-if="lastWas412" type="button" class="link" data-testid="req-reload-btn" @click="onReloadAfterConflict">刷新重载</button>
+          <button v-if="saveFailed" type="button" class="link req-retry-btn" data-testid="req-retry-btn" :disabled="saving" @click="onSave">重试</button>
         </div>
         <footer class="ui-drawer-footer req-drawer-footer">
           <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn ui-footer-start" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>

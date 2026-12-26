@@ -110,7 +110,8 @@ function toast(msg: string, isErr = false) {
   toastErr.value = isErr;
   toastVisible.value = true;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastVisible.value = false; }, 2800);
+  toastTimer = null;
+  if (!isErr) toastTimer = setTimeout(() => { toastVisible.value = false; toastTimer = null; }, 2800);
 }
 
 function createActionMenu(onOpen: () => void, closeDelay = 0) {
@@ -1085,7 +1086,7 @@ void mdText;
       </div>
     </div>
 
-    <div class="toast" id="toast" :class="{ show: toastVisible, err: toastErr }" role="status" aria-live="polite">{{ toastText }}</div>
+    <div class="toast" id="toast" :class="{ show: toastVisible, err: toastErr }" :role="toastErr ? 'alert' : 'status'" :aria-live="toastErr ? 'assertive' : 'polite'">{{ toastText }}</div>
 
     <dialog ref="aiMaterialDlgRef" class="board-dialog ai-material-dialog" aria-label="AI资料录入" data-testid="ai-material-dialog" @close="aiMaterialOpen = false">
       <header class="dr-head">

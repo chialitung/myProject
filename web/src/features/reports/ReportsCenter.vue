@@ -181,7 +181,7 @@ async function onDownload(item: ReportRunSummary) {
     const res = await getReportRun(item.id);
     const artifact = res.data.artifacts[0];
     if (!artifact) {
-      toast.error('该周报暂无下载产物');
+      toast.error('该周报暂无下载产物', undefined, () => void onDownload(item));
       return;
     }
     const link = document.createElement('a');
@@ -193,7 +193,7 @@ async function onDownload(item: ReportRunSummary) {
     link.remove();
     clearNewRun(item.id);
   } catch (err) {
-    toast.error(errorMessage(err, '周报下载失败'));
+    toast.error(errorMessage(err, '周报下载失败'), undefined, () => void onDownload(item));
   } finally {
     downloadBusyId.value = null;
   }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 import uuid
 
 import httpx
@@ -258,22 +259,13 @@ def test_requirements_sync_status_pill_contract_motion_and_banner(browser, serve
                 headers={"ETag": '"rev-1"', "Cache-Control": "no-store"},
             )
         page.unroute(pattern, hold_get)
-        expect(sync).to_have_text("已同步", timeout=15000)
-        expect(page.locator(".ui-sync-status-check")).to_be_visible()
-        expect(page.locator(".ui-sync-status-spinner")).to_have_count(0)
+        expect(sync).to_be_hidden(timeout=3000)
+        expect(page.locator(".ui-sync-status-check")).to_have_count(0)
+        assert "已同步" not in page.locator("#sync").all_inner_texts()
 
-        for w, h in ((1440, 900), (1280, 800), (1024, 768), (800, 600), (390, 844)):
-            page.set_viewport_size({"width": w, "height": h})
-            box = sync.bounding_box()
-            assert box["x"] >= 0 and box["x"] + box["width"] <= w, (w, box)
-            assert abs(box["x"] + box["width"] / 2 - w / 2) <= 2, (w, box)
-            assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
-
-        page.set_viewport_size({"width": 1440, "height": 900})
-        page.wait_for_timeout(3000)
-        expect(sync).to_be_visible()
-        expect(sync).to_be_hidden(timeout=6000)
-
+        page.get_by_test_id("req-new-btn").click()
+        expect(page.get_by_test_id("req-drawer")).to_be_visible()
+        page.get_by_test_id("req-drawer-close").click()
         motion = page.evaluate("() => window.__syncMotion")
         assert motion["enter"] and all("0.2s" in m["dur"] for m in motion["enter"]), motion
         assert motion["leave"] and all("0.2s" in m["dur"] for m in motion["leave"]), motion
@@ -283,6 +275,16 @@ def test_requirements_sync_status_pill_contract_motion_and_banner(browser, serve
 
     banner_ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
     banner_page = banner_ctx.new_page()
+    held_banner: list = []
+    banner_pattern = re.compile(r".*/api/v2/requirements(\?.*)?$")
+
+    def hold_banner_get(route):
+        if route.request.method == "GET":
+            held_banner.append(route)
+        else:
+            route.fallback()
+
+    banner_page.route(banner_pattern, hold_banner_get)
     banner_page.route(
         "**/api/v2/environment",
         lambda route: route.fulfill(
@@ -300,10 +302,13 @@ def test_requirements_sync_status_pill_contract_motion_and_banner(browser, serve
         banner.wait_for()
         pill = banner_page.locator("#sync")
         expect(pill).to_be_visible(timeout=15000)
+        expect(pill).to_have_text("正在加载…")
         b_box = banner.bounding_box()
         p_box = pill.bounding_box()
         assert p_box["y"] >= b_box["y"] + b_box["height"] - 1, (b_box, p_box)
         assert abs(p_box["x"] + p_box["width"] / 2 - 720) <= 2, p_box
+        for r in held_banner:
+            r.fulfill(status=200, json={"data": {"items": [], "links": []}, "revision": 1})
     finally:
         banner_ctx.close()
 
@@ -318,18 +323,40 @@ def test_requirements_sync_status_reduced_motion(browser, server) -> None:
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
+        held_rm: list = []
+        rm_pattern = re.compile(r".*/api/v2/requirements(\?.*)?$")
+
+        def hold_rm_get(route):
+            if route.request.method == "GET":
+                held_rm.append(route)
+            else:
+                route.fallback()
+
+        page.route(rm_pattern, hold_rm_get)
         page.goto(f"{base}/requirements")
         sync = page.locator("#sync")
         expect(sync).to_be_visible(timeout=15000)
+        expect(sync).to_have_text("正在加载…")
         expect(page.locator("html")).to_have_class(re.compile(r"reduce-motion"))
         assert page.locator("html").get_attribute("data-reduced-motion") == "1"
         spinner = page.locator(".ui-sync-status-spinner")
-        if spinner.count():
-            assert spinner.evaluate("el => getComputedStyle(el).animationName") == "none"
+        expect(spinner).to_be_visible()
+        assert spinner.evaluate("el => getComputedStyle(el).animationName") == "none"
 
-        expect(sync).to_be_hidden(timeout=9000)
+        deadline = time.monotonic() + 10
+        while not held_rm and time.monotonic() < deadline:
+            page.wait_for_timeout(100)
+        assert held_rm
+        page.unroute(rm_pattern, hold_rm_get)
+        for r in list(dict.fromkeys(held_rm)):
+            try:
+                r.fulfill(status=200, json={"data": {"items": [], "links": []}, "revision": 1})
+            except Exception:
+                pass
+        expect(sync).to_be_hidden(timeout=3000)
         motion = page.evaluate("() => window.__syncMotion")
         assert motion["leave"] and all(m["dur"] == "0s" for m in motion["leave"]), motion
+        expect(page.locator(".ui-sync-status-check")).to_have_count(0)
         assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
     finally:
         context.close()

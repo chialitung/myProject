@@ -545,6 +545,39 @@ html[data-reduced-motion="1"] .ui-back-link:hover svg {
 .ui-sync-status-icon { flex: none; }
 .ui-sync-status-spinner { color: var(--primary); animation: ui-spin 0.8s linear infinite; }
 .ui-sync-status-check { color: var(--ok); }
+.ui-sync-status-error { color: var(--danger); }
+.ui-sync-status-retry,
+.ui-sync-status-close {
+  pointer-events: auto;
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--primary);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ui-sync-status-close {
+  padding: 0;
+  color: var(--secondary);
+}
+
+.ui-sync-status-retry:hover { background: var(--accent-soft); }
+.ui-sync-status-close:hover { background: var(--surface-muted, var(--bg)); }
+
+.ui-sync-status-retry:focus-visible,
+.ui-sync-status-close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
 
 .ui-sync-status-enter-active,
 .ui-sync-status-appear-active,
@@ -792,7 +825,26 @@ html[data-reduced-motion="1"] .ui-sync-status-leave-to {
 .ui-toast--ok { border-left-color: var(--ok); }
 .ui-toast--warn { border-left-color: var(--warn); }
 .ui-toast--danger { border-left-color: var(--danger); }
-.ui-toast.is-error { background-color: var(--danger-soft); }
+.ui-toast.is-error { background-color: var(--surface); border-color: var(--line); border-left-color: var(--danger); }
+.ui-toast-message { flex: 1; min-width: 0; }
+.ui-toast-actions { display: inline-flex; align-items: center; gap: var(--space-3); flex: none; }
+.ui-toast-retry {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--primary);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.ui-toast-retry:hover { background-color: var(--accent-soft); }
+.ui-toast-retry:focus-visible,
+.ui-toast .ui-close-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 .ui-empty {
   display: flex;
