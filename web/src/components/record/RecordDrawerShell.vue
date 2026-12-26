@@ -25,7 +25,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  close: [];
+  'request-close': [];
   edit: [item: RecordDetail | null];
   openRef: [ref: string];
 }>();
@@ -116,7 +116,7 @@ watch(
 
 const stopSubscribe = onRecordsChanged((event) => {
   if (event.deletedKeys?.includes(props.endpoint)) {
-    if (!editing.value) emit('close');
+    if (!editing.value) emit('request-close');
     return;
   }
   for (const row of event.upserts ?? []) {
@@ -207,7 +207,7 @@ function confirmCloseNow() {
   if (closeRequested.value) return;
   closeRequested.value = true;
   dirtyConfirmOpen.value = false;
-  emit('close');
+  emit('request-close');
 }
 
 function onDirtyDiscard() {

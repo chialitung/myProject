@@ -75,6 +75,9 @@ const form = reactive<RequirementFormState>({
   id: '', title: '', requester: '', proposed_at: todayIso(), description: '', status: 'review', version: '', reason: '', module_id: null,
 });
 const fieldErrors = reactive<Record<string, string>>({});
+type ReqErrorSource = 'local' | 'server';
+const fieldErrorSources: Record<string, ReqErrorSource> = {};
+const fieldErrorSnapshots: Record<string, string> = {};
 const bannerError = ref('');
 const loadError = ref('');
 const saveFailed = ref(false);
@@ -101,6 +104,7 @@ const childForm = reactive<RequirementFormState>({
 const childLinkSpec = ref('depends:0');
 const childError = ref('');
 const childFieldErrors = reactive<Record<string, string>>({});
+const childFieldErrorSnapshots: Record<string, string> = {};
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const progressDate = ref(todayIso());
@@ -237,9 +241,29 @@ function statusCount(key: string): number {
 
 function clearErrors() {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  for (const k of Object.keys(fieldErrorSources)) delete fieldErrorSources[k];
+  for (const k of Object.keys(fieldErrorSnapshots)) delete fieldErrorSnapshots[k];
   bannerError.value = '';
   saveFailed.value = false;
   lastWas412.value = false;
+}
+
+function setReqFieldError(key: string, msg: string, source: ReqErrorSource) {
+  if (!(key in form)) return;
+  fieldErrors[key] = msg;
+  fieldErrorSources[key] = source;
+  fieldErrorSnapshots[key] = JSON.stringify(form[key as keyof RequirementFormState] ?? null);
+}
+
+function clearEditedReqFieldErrors() {
+  for (const key of Object.keys(fieldErrors)) {
+    if (!(key in form)) continue;
+    if (JSON.stringify(form[key as keyof RequirementFormState] ?? null) !== fieldErrorSnapshots[key]) {
+      delete fieldErrors[key];
+      delete fieldErrorSources[key];
+      delete fieldErrorSnapshots[key];
+    }
+  }
 }
 
 function formSnapshot(): string {
@@ -284,22 +308,19 @@ watch(
 
 watch(
   () => ({ ...form }),
-  (snapshot) => {
-    const keys = Object.keys(fieldErrors);
-    if (!keys.length) return;
-    const current = validateRequirementForm(snapshot);
-    for (const key of keys) if (!current[key]) delete fieldErrors[key];
-  },
+  () => clearEditedReqFieldErrors(),
 );
 
 watch(
   () => ({ ...childForm }),
   (snapshot) => {
-    const keys = Object.keys(childFieldErrors);
-    if (!keys.length) return;
-    const current = validateRequirementForm(snapshot);
-    for (const key of keys) if (!current[key]) delete childFieldErrors[key];
-    childError.value = keys.map((k) => childFieldErrors[k]).filter(Boolean).join('；');
+    for (const key of Object.keys(childFieldErrors)) {
+      if (JSON.stringify((snapshot as Record<string, unknown>)[key] ?? null) !== childFieldErrorSnapshots[key]) {
+        delete childFieldErrors[key];
+        delete childFieldErrorSnapshots[key];
+      }
+    }
+    childError.value = Object.values(childFieldErrors).filter(Boolean).join('；');
   },
 );
 
@@ -439,7 +460,7 @@ function onEsc() {
     return;
   }
   if (reqNewOpen.value) {
-    reqNewOpen.value = false;
+    closeNewLinkInline(true);
     return;
   }
   if (deleteOpen.value) {
@@ -578,9 +599,28 @@ function applyPickedLinks() {
   reqPickerOpen.value = false;
 }
 
+function restoreChildTriggerFocus() {
+  void nextTick(() => {
+    drawerRef.value?.querySelector<HTMLElement>('[data-testid="req-link-new-open"]')?.focus({ preventScroll: true });
+  });
+}
+
+function closeNewLinkInline(restoreFocus = true) {
+  reqNewOpen.value = false;
+  for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
+  for (const k of Object.keys(childFieldErrorSnapshots)) delete childFieldErrorSnapshots[k];
+  childError.value = '';
+  if (restoreFocus) restoreChildTriggerFocus();
+}
+
+function cancelNewLink() {
+  closeNewLinkInline(true);
+}
+
 function openNewLinkDialog() {
   const modRaw = reqLinkModule.value || form.module_id || modules.value[0]?.id || null;
   for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
+  for (const k of Object.keys(childFieldErrorSnapshots)) delete childFieldErrorSnapshots[k];
   Object.assign(childForm, {
     id: generateRequirementId(),
     title: reqLinkQuery.value.trim(),
@@ -595,6 +635,10 @@ function openNewLinkDialog() {
   childLinkSpec.value = reqLinkSpec.value;
   childError.value = '';
   reqNewOpen.value = true;
+  void nextTick(() => {
+    document.getElementById('req-new-link-title-input')?.focus({ preventScroll: true });
+    syncModuleSelectA11y();
+  });
 }
 
 async function focusFirstChildError() {
@@ -606,7 +650,11 @@ async function focusFirstChildError() {
 async function confirmNewLink() {
   const errors = validateRequirementForm(childForm);
   for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
-  Object.assign(childFieldErrors, errors);
+  for (const k of Object.keys(childFieldErrorSnapshots)) delete childFieldErrorSnapshots[k];
+  for (const [k, msg] of Object.entries(errors)) {
+    childFieldErrors[k] = msg;
+    childFieldErrorSnapshots[k] = JSON.stringify((childForm as unknown as Record<string, unknown>)[k] ?? null);
+  }
   syncModuleSelectA11y();
   if (Object.keys(errors).length) {
     childError.value = Object.values(errors).join('；');
@@ -620,6 +668,7 @@ async function confirmNewLink() {
   linksDirty.value = true;
   reqNewOpen.value = false;
   reqSelectedIds.value = [];
+  restoreChildTriggerFocus();
 }
 
 function addProgressLocal() {
@@ -846,7 +895,7 @@ async function onSave() {
   noticeMsg.value = '';
   const localErrors = validateRequirementForm(form);
   if (Object.keys(localErrors).length) {
-    Object.assign(fieldErrors, localErrors);
+    for (const [k, msg] of Object.entries(localErrors)) setReqFieldError(k, msg, 'local');
     bannerError.value = Object.values(localErrors).join('；');
     void nextTick(syncModuleSelectA11y);
     await nextTick();
@@ -942,7 +991,7 @@ async function onSave() {
       if (err.status === 412) lastWas412.value = true;
       const details = (err.details ?? {}) as { fields?: Array<{ field?: string; message?: string }> };
       for (const f of details.fields ?? []) {
-        if (f.field && f.field in form) fieldErrors[f.field] = f.message || err.message;
+        if (f.field && f.field in form) setReqFieldError(f.field, f.message || err.message, 'server');
       }
     }
     if (Object.keys(fieldErrors).length) {
@@ -1335,6 +1384,53 @@ onBeforeUnmount(() => {
               <button type="button" class="btn primary" data-testid="req-link-apply" :disabled="!reqSelectedIds.length" @click="applyPickedLinks">确认关联</button>
             </div>
           </div>
+          <section v-if="reqNewOpen" ref="childFormRef" class="req-link-child-dialog req-link-child-inline" role="region" aria-labelledby="req-link-child-inline-title" data-testid="req-link-new-inline">
+            <div class="req-child-inline-head">
+              <h3 id="req-link-child-inline-title">新建需求并关联</h3>
+              <UiCloseButton label="取消新建关联" data-testid="req-link-new-cancel-x" @click="cancelNewLink" />
+            </div>
+            <div class="req-field-block">
+              <label for="req-new-link-title-input">需求标题</label>
+              <input id="req-new-link-title-input" v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title" :aria-invalid="childFieldErrors.title ? 'true' : undefined" :aria-describedby="childFieldErrors.title ? 'req-new-link-title-error' : undefined">
+              <p v-if="childFieldErrors.title" id="req-new-link-title-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.title }}</p>
+            </div>
+            <div class="req-child-pair">
+              <div class="req-module-field">
+                <label for="req-new-link-module-select">所属模块</label>
+                <ModuleSelect
+                  id="req-new-link-module-select"
+                  v-model="childForm.module_id"
+                  :formal-modules="modules"
+                  :future-modules="futureModules"
+                  :model-label="childForm.module_id != null ? moduleName(childForm.module_id) : ''"
+                  :testid="'req-new-link-module'"
+                  @changed="loadFutureModules"
+                />
+                <p v-if="childFieldErrors.module_id" id="req-new-link-module-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.module_id }}</p>
+              </div>
+              <div class="req-field-block">
+                <label for="req-new-link-requester-input">提出人</label>
+                <input id="req-new-link-requester-input" v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester" :aria-invalid="childFieldErrors.requester ? 'true' : undefined" :aria-describedby="childFieldErrors.requester ? 'req-new-link-requester-error' : undefined">
+                <p v-if="childFieldErrors.requester" id="req-new-link-requester-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.requester }}</p>
+              </div>
+              <div class="req-field-block">
+                <label for="req-new-link-date-input">提出日期</label>
+                <input id="req-new-link-date-input" type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date" :aria-invalid="childFieldErrors.proposed_at ? 'true' : undefined" :aria-describedby="childFieldErrors.proposed_at ? 'req-new-link-date-error' : undefined">
+                <p v-if="childFieldErrors.proposed_at" id="req-new-link-date-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.proposed_at }}</p>
+              </div>
+              <label>关系
+                <select v-model="childLinkSpec" aria-label="子需求关系类型与方向" data-testid="req-new-link-spec">
+                  <option v-for="opt in linkSpecOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                </select>
+              </label>
+            </div>
+            <V1MdField id="req-link-child-desc" label="需求描述" v-model="childForm.description" :rows="3" required :error="childFieldErrors.description || ''" error-key="description" />
+            <div v-if="childError" class="req-link-child-error" role="alert" data-testid="req-link-new-error">{{ childError }}</div>
+            <div class="req-child-inline-actions">
+              <UiButton size="sm" variant="secondary" data-testid="req-link-new-cancel" @click="cancelNewLink">取消</UiButton>
+              <UiButton size="sm" variant="primary" data-testid="req-link-new-confirm" @click="confirmNewLink">确认并关联</UiButton>
+            </div>
+          </section>
           <details
             v-if="!isCreate && form.id"
             :key="`req-source-${form.id}`"
@@ -1377,51 +1473,6 @@ onBeforeUnmount(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="reqNewOpen" title="新建需求并关联" size="md">
-      <div ref="childFormRef" class="req-link-child-dialog">
-        <div class="req-field-block">
-          <label for="req-new-link-title-input">需求标题</label>
-          <input id="req-new-link-title-input" v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title" :aria-invalid="childFieldErrors.title ? 'true' : undefined" :aria-describedby="childFieldErrors.title ? 'req-new-link-title-error' : undefined">
-          <p v-if="childFieldErrors.title" id="req-new-link-title-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.title }}</p>
-        </div>
-        <div class="req-child-pair">
-          <div class="req-module-field">
-            <label for="req-new-link-module-select">所属模块</label>
-            <ModuleSelect
-              id="req-new-link-module-select"
-              v-model="childForm.module_id"
-              :formal-modules="modules"
-              :future-modules="futureModules"
-              :model-label="childForm.module_id != null ? moduleName(childForm.module_id) : ''"
-              :testid="'req-new-link-module'"
-              @changed="loadFutureModules"
-            />
-            <p v-if="childFieldErrors.module_id" id="req-new-link-module-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.module_id }}</p>
-          </div>
-          <div class="req-field-block">
-            <label for="req-new-link-requester-input">提出人</label>
-            <input id="req-new-link-requester-input" v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester" :aria-invalid="childFieldErrors.requester ? 'true' : undefined" :aria-describedby="childFieldErrors.requester ? 'req-new-link-requester-error' : undefined">
-            <p v-if="childFieldErrors.requester" id="req-new-link-requester-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.requester }}</p>
-          </div>
-          <div class="req-field-block">
-            <label for="req-new-link-date-input">提出日期</label>
-            <input id="req-new-link-date-input" type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date" :aria-invalid="childFieldErrors.proposed_at ? 'true' : undefined" :aria-describedby="childFieldErrors.proposed_at ? 'req-new-link-date-error' : undefined">
-            <p v-if="childFieldErrors.proposed_at" id="req-new-link-date-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.proposed_at }}</p>
-          </div>
-          <label>关系
-            <select v-model="childLinkSpec" aria-label="子需求关系类型与方向" data-testid="req-new-link-spec">
-              <option v-for="opt in linkSpecOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-            </select>
-          </label>
-        </div>
-        <V1MdField id="req-link-child-desc" label="需求描述" v-model="childForm.description" :rows="3" required :error="childFieldErrors.description || ''" error-key="description" />
-        <div v-if="childError" class="req-link-child-error" role="alert" data-testid="req-link-new-error">{{ childError }}</div>
-      </div>
-      <template #footer>
-        <UiButton size="sm" variant="secondary" @click="reqNewOpen = false">取消</UiButton>
-        <UiButton size="sm" variant="primary" data-testid="req-link-new-confirm" @click="confirmNewLink">确认并关联</UiButton>
-      </template>
-    </UiDialog>
     <UiDialog v-model:open="dirtyConfirmOpen" title="保存对当前需求的修改？" variant="alert">
       <p>当前需求有未保存的修改。你可以继续编辑、放弃修改，或保存后关闭。</p>
       <template #footer>
@@ -1486,6 +1537,18 @@ onBeforeUnmount(() => {
 .req-v1-page .req-pending-tag, .req-v1-page .req-linked-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: var(--warn-soft); color: var(--warn); }
 .req-v1-page .req-linked-tag { background: var(--ok-soft); color: var(--ok); }
 .req-link-child-dialog { display: flex; flex-direction: column; gap: 12px; }
+.req-v1-page .req-link-child-inline {
+  margin-top: 10px; padding: 14px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card, 10px); background: var(--surface);
+}
+.req-child-inline-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.req-child-inline-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.req-child-inline-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.req-v1-page .req-link-child-inline .req-field-block > input {
+  display: block; width: 100%; margin-top: 5px; padding: 8px 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit;
+}
 .req-link-child-dialog label { display: block; margin: 0; font-size: 13px; font-weight: 550; color: var(--theme-body-text); }
 .req-link-child-dialog label input, .req-link-child-dialog label select {
   display: block; width: 100%; margin-top: 5px; padding: 8px 10px;

@@ -314,14 +314,47 @@ async function focusFirstError() {
   revealAndFocusField(findFirstInvalidControl(rootRef.value), rootRef.value);
 }
 
+type V1ErrorSource = 'local' | 'server';
+const fieldErrorSources: Record<string, V1ErrorSource> = {};
+const fieldErrorSnapshots: Record<string, string> = {};
+
+function readErrorFieldValue(key: string): unknown {
+  switch (key) {
+    case 'module': return form.moduleId;
+    case 'stage': return form.stageId;
+    case 'plan-start': return form.planStart;
+    case 'due': return [form.due, form.dueDate];
+    case 'actual': return form.actualDate;
+    case 'date': return form.doneDate;
+    case 'task': return form.taskId;
+    case 'type': return form.type;
+    case 'progress-date': return progressDate.value;
+    case 'progress-body': return progressBody.value;
+    default: return (form as unknown as Record<string, unknown>)[key];
+  }
+}
+
+function setFieldError(key: string, msg: string, source: V1ErrorSource): void {
+  fieldErrors[key] = msg;
+  fieldErrorSources[key] = source;
+  fieldErrorSnapshots[key] = JSON.stringify(readErrorFieldValue(key) ?? null);
+}
+
+function clearFieldError(key: string): void {
+  delete fieldErrors[key];
+  delete fieldErrorSources[key];
+  delete fieldErrorSnapshots[key];
+}
+
+function clearAllFieldErrors(): void {
+  for (const key of Object.keys(fieldErrors)) clearFieldError(key);
+}
+
 watch(
-  () => snapshotForm(),
+  () => [snapshotForm(), progressDate.value, progressBody.value],
   () => {
-    const keys = Object.keys(fieldErrors);
-    if (!keys.length) return;
-    const active = new Map(inspectFields());
-    for (const key of keys) {
-      if (!active.has(key)) delete fieldErrors[key];
+    for (const key of Object.keys(fieldErrors)) {
+      if (JSON.stringify(readErrorFieldValue(key) ?? null) !== fieldErrorSnapshots[key]) clearFieldError(key);
     }
   },
 );
@@ -329,12 +362,20 @@ watch(
 const totalProgress = computed(() => serverProgress.value.length + pendingProgress.value.length);
 
 function stageProgressNow(keepOpen = false) {
+  clearFieldError('progress-date');
+  clearFieldError('progress-body');
   if (!progressDate.value) {
+    progressOpen.value = true;
+    setFieldError('progress-date', '请选择进展日期', 'local');
     emit('toast', '请选择进展日期', true);
+    void focusFirstError();
     return false;
   }
   if (!progressBody.value.trim()) {
+    progressOpen.value = true;
+    setFieldError('progress-body', '请填写进展内容', 'local');
     emit('toast', '请填写进展内容', true);
+    void focusFirstError();
     return false;
   }
   pendingProgress.value.push({ tmp: ++tmpSeq, date: progressDate.value, body: progressBody.value.trim() });
@@ -568,17 +609,19 @@ async function doSave(acks?: Array<{ type: string; id: number }>): Promise<boole
 
 async function save(): Promise<boolean> {
   if (saving.value) return false;
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
   bannerError.value = '';
   const errs = inspectFields();
-  for (const [k, msg] of errs) fieldErrors[k] = msg;
+  for (const [k, msg] of errs) setFieldError(k, msg, 'local');
   if (errs.length) {
     focusFirstError();
     return false;
   }
   if (progressBody.value.trim() && !progressDate.value) {
     progressOpen.value = true;
+    setFieldError('progress-date', '请选择进展日期', 'local');
     emit('toast', '请选择进展日期', true);
+    void focusFirstError();
     return false;
   }
   if (editingProgressId.value) {
@@ -607,9 +650,23 @@ async function save(): Promise<boolean> {
       const labels = raw.map((item) => typeof item === 'string' ? item : (String((item as { label?: string })?.label || `${(item as { kind?: string })?.kind || 'task'}:${(item as { id?: number })?.id || ''}`)));
       openDepConfirm(labels, () => saveWithDepAck());
     } else {
-      Object.assign(fieldErrors, extractFieldErrors(err, props.kind));
+      const serverErrs = extractFieldErrors(err, props.kind);
+      if (serverErrs.due_date) {
+        serverErrs.due = serverErrs.due_date;
+        delete serverErrs.due_date;
+      }
+      if (serverErrs.progress_date) {
+        serverErrs['progress-date'] = serverErrs.progress_date;
+        delete serverErrs.progress_date;
+      }
+      if (serverErrs.progress_body) {
+        serverErrs['progress-body'] = serverErrs.progress_body;
+        delete serverErrs.progress_body;
+      }
+      for (const [k, msg] of Object.entries(serverErrs)) setFieldError(k, msg, 'server');
+      if (fieldErrors['progress-body'] || fieldErrors['progress-date']) progressOpen.value = true;
       bannerError.value = e?.message || '保存失败';
-      focusFirstError();
+      void focusFirstError();
     }
     return false;
   } finally {
@@ -663,7 +720,7 @@ function resetFormFromRecord() {
   editingProgressId.value = null;
   progressCardError.value = '';
   baselineRef.value = JSON.stringify(snapshotForm());
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
 }
 
 const selfKey = id ? recordKey(props.kind, id) : '';
@@ -1031,7 +1088,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             </div>
           </div>
           <div class="row2">
-            <label class="field"><span>计划完成日期</span><input :id="fid('rk-due')" type="date" v-model="form.due" /></label>
+            <label class="field"><span>计划完成日期</span><input :id="fid('rk-due')" type="date" v-model="form.due" :aria-invalid="err('due') ? 'true' : undefined" :aria-describedby="err('due') ? `${fid('rk-due')}-err` : undefined" /><div v-if="err('due')" :id="`${fid('rk-due')}-err`" class="field-err" role="alert" data-record-error="due">{{ err('due') }}</div></label>
             <V1MdField :id="fid('rk-owner')" label="经办 / 联系人" v-model="form.owner" kind="contact" />
           </div>
           <V1MdField :id="fid('rk-desc')" label="风险描述" v-model="form.desc" required placeholder="可能影响什么，影响有多大" ai="desc" :can-restore="canRestore('desc', form.desc)" :error="err('desc')" error-key="desc" @ai-click="handleAiClick" @restore="restore('desc')" />
@@ -1070,7 +1127,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             </div>
           </div>
           <div class="row2">
-            <label class="field"><span>计划完成日期</span><input :id="fid('ag-due')" type="date" v-model="form.dueDate" /></label>
+            <label class="field"><span>计划完成日期</span><input :id="fid('ag-due')" type="date" v-model="form.dueDate" :aria-invalid="err('due') ? 'true' : undefined" :aria-describedby="err('due') ? `${fid('ag-due')}-err` : undefined" /><div v-if="err('due')" :id="`${fid('ag-due')}-err`" class="field-err" role="alert" data-record-error="due">{{ err('due') }}</div></label>
             <V1MdField :id="fid('ag-owner')" label="经办 / 联系人" v-model="form.owner" kind="contact" />
           </div>
           <V1MdField :id="fid('ag-detail')" label="事项描述" v-model="form.detail" placeholder="背景、诉求、需要谁参与" ai="detail" :can-restore="canRestore('detail', form.detail)" @ai-click="handleAiClick" @restore="restore('detail')" />
@@ -1089,8 +1146,8 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
         </div>
         <form class="progress-form" data-rel-form v-show="progressOpen" @submit.prevent="stageProgressNow(false)">
           <p class="small muted">保存{{ label }}时会一并保存进展，无需先暂存。</p>
-          <label class="field"><span>进展日期 <b class="req">*</b></span><input type="date" name="date" v-model="progressDate" required /></label>
-          <V1MdField :id="fid(prefix + '-progress-body')" label="进展内容" v-model="progressBody" :rows="3" placeholder="记录最新进展、反馈或决定" ai="progress" required :can-restore="canRestore('progress', progressBody)" @ai-click="handleAiClick" @restore="restore('progress')" />
+          <label class="field"><span>进展日期 <b class="req">*</b></span><input :id="fid(prefix + '-progress-date')" type="date" name="date" v-model="progressDate" required :aria-invalid="err('progress-date') ? 'true' : undefined" :aria-describedby="err('progress-date') ? `${fid(prefix + '-progress-date')}-err` : undefined" /><div v-if="err('progress-date')" :id="`${fid(prefix + '-progress-date')}-err`" class="field-err" role="alert" data-record-error="progress-date">{{ err('progress-date') }}</div></label>
+          <V1MdField :id="fid(prefix + '-progress-body')" label="进展内容" v-model="progressBody" :rows="3" placeholder="记录最新进展、反馈或决定" ai="progress" required :error="err('progress-body')" error-key="progress-body" :can-restore="canRestore('progress', progressBody)" @ai-click="handleAiClick" @restore="restore('progress')" />
           <label v-if="task" class="progress-start"><input type="checkbox" name="startNow" v-model="startNow" /> 同时开始工作</label>
           <div class="controls">
             <button type="submit" class="btn tiny primary" :data-testid="dtid('progress-add')">暂存本条</button>

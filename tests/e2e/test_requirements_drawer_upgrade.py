@@ -210,8 +210,14 @@ def test_drawer_draft_links_existing_and_new_child(drawer_seed, drawer_page) -> 
     expect(page.get_by_test_id("req-link-picker")).to_have_count(0)
 
     page.get_by_test_id("req-link-new-open").click()
-    child_dialog = page.get_by_role("dialog", name="新建需求并关联")
-    expect(child_dialog).to_be_visible()
+    child_inline = page.get_by_test_id("req-link-new-inline")
+    expect(child_inline).to_be_visible()
+    assert child_inline.get_attribute("role") == "region"
+    assert child_inline.get_attribute("aria-modal") is None
+    assert child_inline.evaluate("el => Boolean(el.closest('#edit'))") is True
+    assert page.locator('[aria-modal="true"]:visible').count() == 1
+    assert page.locator('dialog[open]').count() == 0
+    assert page.locator('.ui-dialog-panel:visible').count() == 0
     expect(page.get_by_test_id("req-new-link-title")).to_have_value(child_title)
     expect(page.get_by_test_id("req-new-link-requester")).to_have_value(person_name)
     expect(page.locator("#req-link-child-desc.ProseMirror")).to_be_visible(timeout=15000)
@@ -219,7 +225,9 @@ def test_drawer_draft_links_existing_and_new_child(drawer_seed, drawer_page) -> 
     page.locator("#req-link-child-desc").click()
     page.keyboard.insert_text("子需求 Markdown 描述")
     page.get_by_test_id("req-link-new-confirm").click()
-    expect(child_dialog).to_have_count(0)
+    expect(child_inline).to_have_count(0)
+    expect(page.get_by_test_id("req-link-new-open")).to_be_focused()
+    expect(page.get_by_test_id("req-drawer")).to_be_visible()
 
     expect(page.locator("#links .req-link-row")).to_have_count(2)
     pending_row = page.locator("#links .req-link-row").filter(has_text=child_title)

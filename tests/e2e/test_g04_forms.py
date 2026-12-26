@@ -302,6 +302,15 @@ def test_s04b_requirements_field_errors_child_dialog_and_item_clear(seed, real_p
     page.get_by_test_id("req-new-btn").click()
     expect(drawer).to_be_visible()
     page.get_by_test_id("req-link-new-open").click()
+    child_inline = page.get_by_test_id("req-link-new-inline")
+    expect(child_inline).to_be_visible()
+    assert child_inline.get_attribute("role") == "region"
+    assert child_inline.get_attribute("aria-modal") is None
+    assert child_inline.evaluate("el => Boolean(el.closest('#drawer') && el.closest('#edit'))") is True
+    assert page.locator('[aria-modal="true"]:visible').count() == 1
+    assert page.locator('dialog[open]').count() == 0
+    assert page.locator('.ui-overlay').count() == 0
+
     child_title = page.get_by_test_id("req-new-link-title")
     expect(child_title).to_be_visible()
     child_title.fill("")
@@ -316,10 +325,17 @@ def test_s04b_requirements_field_errors_child_dialog_and_item_clear(seed, real_p
     assert title_desc and page.locator(f"#{title_desc}").inner_text().strip()
     assert_all_invalid_described_by(page, ".req-link-child-dialog")
     expect(child_title).to_be_focused()
+    save_g04_shot(page, "s04b-req-inline-child-errors")
 
     child_title.fill("子需求标题已填")
     expect(child_title).not_to_have_attribute("aria-invalid", "true")
-    expect(page.get_by_role("dialog", name="新建需求并关联")).to_be_visible()
+    expect(child_inline).to_be_visible()
+
+    # Escape 只关闭内联子表单并返回焦点到触发按钮，不关闭主需求抽屉
+    page.keyboard.press("Escape")
+    expect(child_inline).to_have_count(0)
+    expect(drawer).to_be_visible()
+    expect(page.get_by_test_id("req-link-new-open")).to_be_focused()
 
 
 def test_s04d_save_500_preserves_record_fields_rich_text_and_dirty_guard(seed, real_page) -> None:
@@ -445,3 +461,198 @@ def test_s04d_requirements_save_500_keeps_rich_draft_and_guard(seed, real_page) 
     page.get_by_test_id("req-retry-btn").click()
     expect(drawer).to_have_count(0, timeout=15000)
     assert posts["n"] == 2
+
+
+def _assert_control_linked(page: Page, selector: str) -> None:
+    el = page.locator(selector).first
+    expect(el).to_have_attribute("aria-invalid", "true")
+    desc = el.get_attribute("aria-describedby")
+    assert desc, f"{selector} 缺少 aria-describedby"
+    ids = desc.split()
+    texts = []
+    for i in ids:
+        node = page.locator(f"#{i}")
+        assert node.count() == 1, f"错误节点 id 不唯一或不存在: {i}"
+        texts.append(node.inner_text().strip())
+    assert any(texts), f"{selector} 关联错误文本为空: {ids}"
+
+
+def test_r1_s04a_agenda_server_fields_all_linked_and_cleared_by_own_field(seed, real_page) -> None:
+    page = real_page
+    api: SeedApi = seed["api"]
+    api.req("POST", "/api/v2/records", {
+        "kind": "risk",
+        "data": {"title": "供关联选项的风险", "status": "open", "desc": "风险描述", "owner": "王工", "module_id": seed["module"]["id"]},
+    })
+    agenda = api.req("POST", "/api/v2/records", {
+        "kind": "agenda",
+        "data": {
+            "title": "事项错误关联种子", "status": "open", "agenda_type": "report",
+            "owner": "张三", "module_id": seed["module"]["id"], "detail": "事项详情正文",
+        },
+    })
+    patch_calls = {"n": 0}
+    fields_payload = {
+        "error": {
+            "code": "invalid", "message": "字段校验失败",
+            "details": {"fields": [
+                {"field": "agenda_type", "message": "事项类型不被允许"},
+                {"field": "task_ids", "message": "关联工作项无效"},
+                {"field": "risk_ids", "message": "关联风险无效"},
+                {"field": "completion_task_id", "message": "补录工作项不符合条件"},
+                {"field": "owner", "message": "负责人不是有效干系人"},
+                {"field": "due_date", "message": "截止日期超出范围"},
+                {"field": "conclusion", "message": "结论需补充完整"},
+            ]},
+        }
+    }
+
+    def handle_patch(route):
+        if route.request.method != "PATCH":
+            return route.fallback()
+        patch_calls["n"] += 1
+        route.fulfill(status=400, content_type="application/json", body=json.dumps(fields_payload))
+
+    page.route(re.compile(r".*/api/v2/records/agenda/\d+(\?.*)?$"), handle_patch)
+    page.goto(f"{seed['base']}/board?rec=agenda:{agenda['id']}")
+    drawer = page.locator(f'.record-drawer[data-endpoint="agenda:{agenda["id"]}"]')
+    expect(drawer).to_be_visible(timeout=15000)
+    drawer.get_by_test_id("drawer-edit-btn").click()
+    expect(drawer.get_by_test_id("record-form")).to_be_visible()
+    expect(drawer.locator(".ProseMirror").first).to_be_visible(timeout=15000)
+    drawer.get_by_test_id("form-owner").locator("input").fill("改后负责人")
+    drawer.get_by_test_id("form-save-btn").click()
+    expect(drawer.get_by_test_id("form-error-banner")).to_contain_text("事项类型不被允许", timeout=10000)
+    assert patch_calls["n"] == 1
+
+    selectors = [
+        "#agenda-type-select",
+        '[data-testid="form-task-ids"] input[type="checkbox"]',
+        '[data-testid="form-risk-ids"] input[type="checkbox"]',
+        "#agenda-completion-task",
+        '[data-testid="form-owner"] input',
+        '[data-testid="form-agenda-due"] input',
+        '.ProseMirror[aria-label="结论"]',
+    ]
+    for sel in selectors:
+        _assert_control_linked(page, sel)
+    assert page.locator('[data-testid="form-task-ids"] input[type="checkbox"]').count() > 0
+    assert page.locator('[data-testid="form-risk-ids"] input[type="checkbox"]').count() > 0
+
+    # 无关字段修改不得清除服务端错误
+    drawer.get_by_test_id("form-title").locator("input").fill("只改了无关标题")
+    page.wait_for_timeout(150)
+    for sel in selectors:
+        expect(page.locator(sel).first).to_have_attribute("aria-invalid", "true")
+
+    # 本字段修改只清除对应错误
+    page.locator("#agenda-type-select").select_option("communicate")
+    expect(page.locator("#agenda-type-select")).not_to_have_attribute("aria-invalid", "true")
+    for sel in selectors[1:]:
+        expect(page.locator(sel).first).to_have_attribute("aria-invalid", "true")
+
+
+def test_r1_s04a_risk_server_fields_and_progress_date_focus(seed, real_page) -> None:
+    page = real_page
+    api: SeedApi = seed["api"]
+    risk = api.req("POST", "/api/v2/records", {
+        "kind": "risk",
+        "data": {
+            "title": "风险错误关联种子", "status": "open", "desc": "初始风险描述",
+            "owner": "王工", "module_id": seed["module"]["id"], "due": iso(8),
+        },
+    })
+    patch_calls = {"n": 0}
+    fail_next = {"flag": True}
+
+    def handle_patch(route):
+        if route.request.method != "PATCH":
+            return route.fallback()
+        patch_calls["n"] += 1
+        if fail_next["flag"]:
+            return route.fulfill(
+                status=400, content_type="application/json",
+                body=json.dumps({"error": {"code": "invalid", "message": "字段校验失败", "details": {"fields": [
+                    {"field": "due_date", "message": "风险日期须为工作日"},
+                    {"field": "action", "message": "应对措施需更具体"},
+                    {"field": "task_id", "message": "归属工作项阶段不一致"},
+                ]}}}),
+            )
+        return route.fallback()
+
+    page.route(re.compile(r".*/api/v2/records/risk/\d+(\?.*)?$"), handle_patch)
+    page.goto(f"{seed['base']}/board?rec=risk:{risk['id']}")
+    drawer = page.locator(f'.record-drawer[data-endpoint="risk:{risk["id"]}"]')
+    expect(drawer).to_be_visible(timeout=15000)
+    drawer.get_by_test_id("drawer-edit-btn").click()
+    expect(drawer.get_by_test_id("record-form")).to_be_visible()
+    drawer.get_by_test_id("form-owner").locator("input").fill("赵六")
+    drawer.get_by_test_id("form-save-btn").click()
+    expect(drawer.get_by_test_id("form-error-banner")).to_contain_text("风险日期须为工作日", timeout=10000)
+    assert patch_calls["n"] == 1
+
+    for sel in ['[data-testid="form-risk-due"] input', '#risk-task-select', '.ProseMirror[aria-label="应对措施"]']:
+        _assert_control_linked(page, sel)
+    drawer.get_by_test_id("form-title").locator("input").fill("无关风险标题修改")
+    page.wait_for_timeout(150)
+    expect(page.locator('[data-testid="form-risk-due"] input')).to_have_attribute("aria-invalid", "true")
+
+    # 进展缺日期聚焦日期而非正文，不发保存请求
+    fail_next["flag"] = False
+    page.unroute(re.compile(r".*/api/v2/records/risk/\d+(\?.*)?$"), handle_patch)
+    drawer.get_by_test_id("progress-body").fill("只有正文缺日期")
+    drawer.get_by_test_id("progress-date").fill("")
+    before_calls = patch_calls["n"]
+    drawer.get_by_test_id("form-save-btn").click()
+    page.wait_for_timeout(200)
+    assert patch_calls["n"] == before_calls
+    expect(drawer.get_by_test_id("progress-date")).to_have_attribute("aria-invalid", "true")
+    _assert_control_linked(page, '[data-testid="progress-date"]')
+    expect(drawer.get_by_test_id("progress-date")).to_be_focused()
+
+
+def test_r1_v1_risk_server_errors_keep_on_unrelated_edit(seed, real_page) -> None:
+    page = real_page
+    create_calls = {"n": 0}
+
+    def handle_create(route):
+        if route.request.method != "POST":
+            return route.fallback()
+        create_calls["n"] += 1
+        if create_calls["n"] == 1:
+            return route.fulfill(
+                status=400, content_type="application/json",
+                body=json.dumps({"error": {"code": "invalid", "message": "风险字段错误", "details": {"fields": [
+                    {"field": "due_date", "message": "风险日期格式受服务端限制"},
+                    {"field": "progress", "message": "进展正文超过服务端上限"},
+                ]}}}),
+            )
+        return route.fallback()
+
+    page.route(re.compile(r".*/api/v2/records(\?.*)?$"), handle_create)
+    page.goto(f"{seed['base']}/board")
+    page.get_by_test_id("kanban-new-btn").wait_for(timeout=15000)
+    page.get_by_test_id("kanban-new-btn").click()
+    page.get_by_test_id("kanban-create-risk").click()
+    expect(page.locator("#rk-title")).to_be_visible()
+    page.locator("#rk-title").fill("服务端风险字段标题")
+    rk_desc = page.locator("#rk-desc")
+    expect(rk_desc).to_be_visible()
+    rk_desc.click()
+    page.keyboard.insert_text("风险描述正文")
+    page.locator("#rk-save").click()
+
+    expect(page.locator("#rk-due")).to_have_attribute("aria-invalid", "true")
+    _assert_control_linked(page, "#rk-due")
+    prog_body = page.locator("#rk-progress-body.ProseMirror")
+    expect(prog_body).to_be_visible()
+    _assert_control_linked(page, "#rk-progress-body")
+
+    page.locator("#rk-owner").fill("改无关负责人")
+    page.wait_for_timeout(150)
+    expect(page.locator("#rk-due")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#rk-progress-body")).to_have_attribute("aria-invalid", "true")
+
+    page.locator("#rk-due").fill(iso(12))
+    expect(page.locator("#rk-due")).not_to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#rk-progress-body")).to_have_attribute("aria-invalid", "true")

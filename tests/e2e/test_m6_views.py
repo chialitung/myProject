@@ -988,13 +988,18 @@ def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_
     live_page.remove_listener("request", on_req)
 
     custom_from, custom_to = iso(-3), iso(5)
-    live_page.goto(
-        f"{base}/board?date_from={custom_from}&date_to={custom_to}&group=status&module_id={mod['id']}&view=custom"
-    )
+    with live_page.expect_response(
+        lambda r: "/api/v2/records?" in r.url and f"date_from={custom_from}" in r.url and r.status == 200
+    ):
+        live_page.goto(
+            f"{base}/board?date_from={custom_from}&date_to={custom_to}&group=status&module_id={mod['id']}&view=custom"
+        )
     expect(date_from).to_have_value(custom_from)
     expect(date_to).to_have_value(custom_to)
-    expect(live_page.locator(f'[data-card-key="task:{c_start["id"]}"]')).to_have_count(0)
+    live_page.wait_for_function("() => document.querySelector('[data-testid=\"kanban-view\"]')?.dataset.loading === 'false'")
     live_page.locator(f'[data-card-key="task:{c_start["id"]}"]').first.wait_for(timeout=10000)
+    live_page.locator(f'[data-card-key="task:{c_end["id"]}"]').first.wait_for(timeout=10000)
+    expect(live_page.locator(f'[data-card-key="task:{t_after_custom["id"]}"]')).to_have_count(0)
     expect(live_page.locator(f'[data-card-key="task:{t_before["id"]}"]')).to_have_count(0)
 
     date_to.fill(iso(6))

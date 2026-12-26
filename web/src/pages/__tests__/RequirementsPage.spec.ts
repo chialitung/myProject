@@ -32,7 +32,7 @@ vi.mock('../../api/ai', () => ({
 vi.mock('../../features/home-v1/V1MdField.vue', () => ({
   default: {
     name: 'V1MdField',
-    props: ['modelValue'],
+    props: ['modelValue', 'id', 'error', 'label'],
     emits: ['update:modelValue'],
     template: '<div />',
   },
@@ -65,6 +65,12 @@ async function mountPage(attachToBody = false): Promise<VueWrapper> {
   wrappers.push(wrapper);
   await flushPromises();
   return wrapper;
+}
+
+async function chooseChildModuleAndDesc(wrapper: VueWrapper) {
+  const futs = wrapper.findAllComponents({ name: 'V1MdField' });
+  const childDesc = futs.find((c) => c.props('id') === 'req-link-child-desc')!;
+  childDesc.vm.$emit('update:modelValue', '子需求描述正文');
 }
 
 async function chooseFormalModule(wrapper: VueWrapper, id: number) {
@@ -365,11 +371,25 @@ describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
     expect(requester.hasAttribute('aria-invalid')).toBe(false);
   });
 
-  it('新建关联子需求弹窗空提交有字段级 aria-invalid 与 describedby 并聚焦子需求标题', async () => {
+  it('新建关联子需求改为当前抽屉内联区：单层无叠模态、字段错误关联完整并焦点返回触发按钮', async () => {
     const wrapper = await mountPage(true);
     await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
-    await wrapper.get('[data-testid="req-link-new-open"]').trigger('click');
+    const trigger = wrapper.get('[data-testid="req-link-new-open"]');
+    (trigger.element as HTMLElement).focus();
+    await trigger.trigger('click');
     await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    const inline = document.querySelector<HTMLElement>('[data-testid="req-link-new-inline"]')!;
+    expect(inline).toBeTruthy();
+    expect(inline.getAttribute('role')).toBe('region');
+    expect(inline.hasAttribute('aria-modal')).toBe(false);
+    expect(inline.closest('#edit')).toBeTruthy();
+    expect(inline.closest('.ui-dialog-panel')).toBeNull();
+    expect(document.querySelectorAll('[aria-modal="true"]').length).toBe(1);
+    expect(document.querySelectorAll('dialog[open]').length).toBe(0);
+    expect(document.querySelectorAll('.ui-overlay').length).toBe(0);
+
     document.querySelector<HTMLButtonElement>('[data-testid="req-link-new-confirm"]')!.click();
     await flushPromises();
     await wrapper.vm.$nextTick();
@@ -379,11 +399,77 @@ describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
     expect(document.getElementById(title.getAttribute('aria-describedby')!)?.textContent).toContain('请填写需求标题');
     expect(document.activeElement).toBe(title);
 
-    const desc = document.querySelector<HTMLElement>('#req-link-child-desc.ProseMirror');
-    if (desc) {
-      expect(desc.getAttribute('aria-invalid')).toBe('true');
-      expect(document.getElementById(desc.getAttribute('aria-describedby')!)?.textContent).toContain('请填写需求描述');
-    }
+    const descCmp = wrapper.findAllComponents({ name: 'V1MdField' }).find((c) => c.props('id') === 'req-link-child-desc')!;
+    expect(descCmp.props('error')).toContain('请填写需求描述');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).toBeNull();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+    await wrapper.vm.$nextTick();
+    expect(document.activeElement).toBe(trigger.element);
+
+    await trigger.trigger('click');
+    await flushPromises();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[data-testid="req-link-new-cancel"]')!.click();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger.element);
+
+    await trigger.trigger('click');
+    await flushPromises();
+    await wrapper.get('[data-testid="req-new-link-title"]').setValue('内联子需求标题');
+    await wrapper.get('[data-testid="req-new-link-requester"]').setValue('林工');
+    await wrapper.get('[data-testid="req-new-link-date"]').setValue('2027-01-05');
+    await chooseChildModuleAndDesc(wrapper);
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[data-testid="req-link-new-confirm"]')!.click();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="req-link-new-inline"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger.element);
+    expect(document.querySelectorAll('[aria-modal="true"]').length).toBe(1);
+  });
+
+  it('服务端字段错误修改无关字段不清除，仅修改对应字段才逐项移除', async () => {
+    vi.mocked(saveRequirement).mockRejectedValueOnce(
+      new ApiError(400, 'invalid', '服务端校验失败', {
+        fields: [
+          { field: 'requester', message: '提出人不在服务端白名单' },
+          { field: 'title', message: '标题命中服务端禁用词' },
+        ],
+      }),
+    );
+    const wrapper = await mountPage(true);
+    await wrapper.get('tr.req-item .req-title-btn').trigger('click');
+    await wrapper.get('[data-testid="req-title"]').setValue('业务草稿标题');
+    await wrapper.get('#edit').trigger('submit');
+    await flushPromises();
+
+    const title = wrapper.get('[data-testid="req-title"]').element as HTMLInputElement;
+    const requester = wrapper.get('[data-testid="req-requester"]').element as HTMLSelectElement;
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(requester.getAttribute('aria-invalid')).toBe('true');
+    const titleErrId = title.getAttribute('aria-describedby')!;
+    expect(document.getElementById(titleErrId)?.textContent).toContain('标题命中服务端禁用词');
+
+    await wrapper.get('[data-testid="req-proposed-at"]').setValue('2027-02-02');
+    await flushPromises();
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(requester.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(titleErrId)).not.toBeNull();
+
+    await wrapper.get('[data-testid="req-requester"]').setValue('林工');
+    await flushPromises();
+    expect(requester.hasAttribute('aria-invalid')).toBe(false);
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+
+    await wrapper.get('[data-testid="req-title"]').setValue('修正后的业务标题');
+    await flushPromises();
+    expect(title.hasAttribute('aria-invalid')).toBe(false);
+    expect(document.getElementById(titleErrId)).toBeNull();
   });
 
   it('脏数据关闭先弹确认：继续编辑保留输入，Escape 再触发后放弃修改才关闭并焦点返回新建按钮', async () => {

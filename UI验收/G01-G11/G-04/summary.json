@@ -28,5 +28,16 @@
     "S-04b": "通过",
     "S-04c": "通过",
     "S-04d": "通过"
+  },
+  "r1": {
+    "reviewed_commit": "dbb5f4a",
+    "fixes": [
+      "RecordForm 全控件错误节点与快照清除",
+      "V1RecordEditor 风险/事项日期与进展关联、表单 watcher 快照清除"
+    ],
+    "r1_new_unit_tests": {
+      "RecordFormG04.spec.ts": 7,
+      "V1EditorR1.spec.ts": 3
+    }
   }
 }

@@ -155,7 +155,6 @@ const pendingAcks = ref<Array<{ type: string; id: number }>>([]);
 const depPending = ref<string[]>([]);
 const progressDate = ref(localToday());
 const progressBody = ref('');
-const progressError = ref('');
 
 let savedTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -182,30 +181,56 @@ function syncDraftToStore(dirty: boolean) {
   (draftStore as unknown as { saveDraft: (k: string) => unknown }).saveDraft(entry.draftKey);
 }
 
+type FieldErrorSource = 'local' | 'server' | 'precheck';
+const fieldErrorSources: Record<string, FieldErrorSource> = {};
+const fieldErrorSnapshots: Record<string, string> = {};
+
+function normalizeErrorField(field: string): string {
+  if (kind.value === 'risk' && field === 'due_date') return 'due';
+  if (field === 'progress') return 'progress_body';
+  return field;
+}
+
+function snapshotErrorField(field: string): string {
+  if (field === 'progress_date') return JSON.stringify(progressDate.value);
+  if (field === 'progress_body') return JSON.stringify(progressBody.value);
+  return JSON.stringify(values[field] ?? null);
+}
+
+function setFieldError(field: string, message: string, source: FieldErrorSource): void {
+  const key = normalizeErrorField(field);
+  fieldErrors[key] = message;
+  fieldErrorSources[key] = source;
+  fieldErrorSnapshots[key] = snapshotErrorField(key);
+}
+
+function clearFieldError(field: string): void {
+  delete fieldErrors[field];
+  delete fieldErrorSources[field];
+  delete fieldErrorSnapshots[field];
+}
+
+function clearAllFieldErrors(): void {
+  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  for (const k of Object.keys(fieldErrorSources)) delete fieldErrorSources[k];
+  for (const k of Object.keys(fieldErrorSnapshots)) delete fieldErrorSnapshots[k];
+}
+
+function clearEditedFieldErrors(): void {
+  for (const key of Object.keys(fieldErrors)) {
+    if (snapshotErrorField(key) !== fieldErrorSnapshots[key]) clearFieldError(key);
+  }
+}
+
 watch(
   values,
   () => {
     recomputeDirty();
-    for (const key of Object.keys(fieldErrors)) {
-      if (!fieldStillInvalid(key)) delete fieldErrors[key];
-    }
+    clearEditedFieldErrors();
   },
   { deep: true },
 );
-
-function fieldStillInvalid(field: string): boolean {
-  switch (field) {
-    case 'title': return !String(values.title ?? '').trim();
-    case 'stage_id': return !values.stage_id;
-    case 'module_id': return !values.module_id;
-    case 'detail': return !String(values.detail ?? '').trim();
-    case 'desc': return !String(values.desc ?? '').trim();
-    case 'actual_date': return !String(values.actual_date ?? '').trim();
-    case 'result': return !String(values.result ?? '').trim();
-    case 'plan_start': return Boolean(values.plan_start && values.due_date && values.plan_start > values.due_date);
-    default: return true;
-  }
-}
+watch([progressDate, progressBody], clearEditedFieldErrors);
 
 watch(
   () => [values.owner, values.due_date],
@@ -309,7 +334,7 @@ function discardDraft() {
   pendingProgress.value = [];
   editingProgressId.value = null;
   restoredDraft.value = false;
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
   errorBanner.value = '';
   recomputeDirty();
 }
@@ -333,16 +358,15 @@ const candidateForPrecheck = computed(() => ({
 
 const precheckRef = ref<InstanceType<typeof PrecheckPanel> | null>(null);
 
-function addProgress() {
-  progressError.value = '';
+function addProgress(): boolean {
+  clearFieldError('progress_date');
+  clearFieldError('progress_body');
   const body = progressBody.value.trim();
-  if (!body) {
-    progressError.value = '进展内容不能为空';
-    return;
-  }
-  if (!progressDate.value) {
-    progressError.value = '进展日期不能为空';
-    return;
+  if (!progressDate.value) setFieldError('progress_date', '进展日期不能为空', 'local');
+  if (!body) setFieldError('progress_body', '进展内容不能为空', 'local');
+  if (!progressDate.value || !body) {
+    void focusFirstInvalid();
+    return false;
   }
   pendingProgress.value = [
     ...pendingProgress.value,
@@ -350,6 +374,7 @@ function addProgress() {
   ];
   progressBody.value = '';
   recomputeDirty();
+  return true;
 }
 
 function removePendingProgress(id: string) {
@@ -495,15 +520,15 @@ function buildCreatePayload(): Record<string, unknown> {
 }
 
 function applyServerFieldErrors(err: ApiError) {
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
   const details = (err.details ?? {}) as Record<string, unknown>;
   const fields = Array.isArray(details.fields) ? details.fields as Array<{ field?: string; message?: string }> : [];
   const parts: string[] = [];
   for (const f of fields) {
     if (!f.field) continue;
-    const key = kind.value === 'risk' && f.field === 'due_date' ? 'due' : f.field;
+    const key = normalizeErrorField(f.field);
     if (fieldErrors[key]) continue;
-    fieldErrors[key] = f.message || err.message;
+    setFieldError(key, f.message || err.message, 'server');
     parts.push(f.message || err.message);
   }
   errorBanner.value = parts.length ? Array.from(new Set(parts)).join('；') : (err.message || '保存失败');
@@ -512,26 +537,26 @@ function applyServerFieldErrors(err: ApiError) {
 }
 
 function validateLocally(): boolean {
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
   errorBanner.value = '';
   serverSaveFailed.value = false;
-  if (!String(values.title ?? '').trim()) fieldErrors.title = kind.value === 'risk' ? '请填写风险标题' : '请填写标题';
+  if (!String(values.title ?? '').trim()) setFieldError('title', kind.value === 'risk' ? '请填写风险标题' : '请填写标题', 'local');
   if (kind.value === 'task') {
-    if (!values.stage_id) fieldErrors.stage_id = '请选择所属阶段';
+    if (!values.stage_id) setFieldError('stage_id', '请选择所属阶段', 'local');
     if (!String(values.detail ?? '').trim() && (isCreate.value || String(baseValues.detail ?? '').trim())) {
-      fieldErrors.detail = '请填写详情';
+      setFieldError('detail', '请填写详情', 'local');
     }
     if (values.plan_start && values.due_date && values.plan_start > values.due_date) {
-      fieldErrors.plan_start = '计划开始日期不能晚于截止日期';
+      setFieldError('plan_start', '计划开始日期不能晚于截止日期', 'local');
     }
     const needCompletion = values.status === 'done' && (baseValues.status !== 'done' || values.actual_date !== baseValues.actual_date || values.result !== baseValues.result);
     if (needCompletion && (!String(values.actual_date ?? '').trim() || !String(values.result ?? '').trim())) {
-      fieldErrors.actual_date = '完成时须填写完成日期和结果';
-      if (!String(values.result ?? '').trim()) fieldErrors.result = '完成时须填写完成结果';
+      setFieldError('actual_date', '完成时须填写完成日期和结果', 'local');
+      if (!String(values.result ?? '').trim()) setFieldError('result', '完成时须填写完成结果', 'local');
     }
   }
   if (kind.value === 'risk' && !String(values.desc ?? '').trim()) {
-    fieldErrors.desc = '请填写风险描述';
+    setFieldError('desc', '请填写风险描述', 'local');
   }
   if (Object.keys(fieldErrors).length) {
     errorBanner.value = Array.from(new Set(Object.values(fieldErrors))).join('；');
@@ -543,7 +568,7 @@ function validateLocally(): boolean {
     const dirtySet = new Set(editableFields.value.filter((f) => !fieldEqual(f, values[f], baseValues[f])));
     const blockers = preResult.issues.filter((i) => i.severity === 'error' && (i.field === 'title' || dirtySet.has(i.field)));
     if (blockers.length) {
-      for (const b of blockers) if (!fieldErrors[b.field]) fieldErrors[b.field] = b.message;
+      for (const b of blockers) if (!fieldErrors[b.field]) setFieldError(b.field, b.message, 'precheck');
       errorBanner.value = blockers.map((b) => b.message).join('；');
       saveState.value = 'error';
       return false;
@@ -554,7 +579,10 @@ function validateLocally(): boolean {
 
 async function focusFirstInvalid() {
   await nextTick();
-  revealAndFocusField(findFirstInvalidControl(formRootRef.value), formRootRef.value);
+  const target = findFirstInvalidControl(formRootRef.value)
+    ?? formRootRef.value?.querySelector<HTMLElement>('[data-testid="form-error-banner"]')
+    ?? null;
+  revealAndFocusField(target, formRootRef.value);
 }
 
 async function handleSave(): Promise<boolean> {
@@ -566,16 +594,18 @@ async function handleSave(): Promise<boolean> {
   }
 
   if (progressBody.value.trim() && !progressDate.value) {
-    progressError.value = '进展日期不能为空';
+    setFieldError('progress_date', '进展日期不能为空', 'local');
+    errorBanner.value = '进展日期不能为空';
+    saveState.value = 'error';
     await nextTick();
-    revealAndFocusField(formRootRef.value?.querySelector<HTMLElement>('[data-testid="progress-body"]') ?? null, formRootRef.value);
+    revealAndFocusField(formRootRef.value?.querySelector<HTMLElement>('[data-testid="progress-date"]') ?? null, formRootRef.value);
     return false;
   }
   if (editingProgressId.value) {
     const ok = await confirmEditProgress();
     if (!ok) return false;
   }
-  if (progressBody.value.trim()) addProgress();
+  if (progressBody.value.trim() && !addProgress()) return false;
 
   saveState.value = 'saving';
   serverSaveFailed.value = false;
@@ -622,7 +652,7 @@ async function finishSaveSuccess(item: RecordDetail, wsRev: number) {
   setBaseFromCurrent(item);
   pendingAcks.value = [];
   depPending.value = [];
-  for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
+  clearAllFieldErrors();
   errorBanner.value = '';
   saveState.value = 'saved';
   serverSaveFailed.value = false;
@@ -733,7 +763,7 @@ defineExpose({
       <UiButton size="sm" variant="ghost" @click="discardDraft">放弃草稿</UiButton>
     </div>
 
-    <div v-if="errorBanner" class="form-error-banner" role="alert" data-testid="form-error-banner">
+    <div v-if="errorBanner" class="form-error-banner" role="alert" tabindex="-1" data-testid="form-error-banner">
       <span>{{ errorBanner }}</span>
       <button v-if="serverSaveFailed" type="button" class="form-retry-link" data-testid="form-retry-btn" :disabled="saving" @click="handleSave()">重试</button>
     </div>
@@ -759,6 +789,7 @@ defineExpose({
           <select id="agenda-type-select" v-model="values.agenda_type" class="form-select" :class="{ 'has-error': fieldErrors.agenda_type }" :aria-invalid="fieldAriaInvalid('agenda_type')" :aria-describedby="fieldDescribedBy('agenda_type')" data-testid="form-agenda-type">
             <option v-for="(label, key) in AGENDA_TYPE_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
+          <p v-if="fieldErrors.agenda_type" :id="fieldErrorId('agenda_type')" class="ui-field-error" role="alert">{{ fieldErrors.agenda_type }}</p>
         </div>
       </template>
 
@@ -850,7 +881,7 @@ defineExpose({
           <span class="field-label">关联工作项</span>
           <div class="multi-check-list" data-testid="form-task-ids">
             <label v-for="t in agendaTaskOptions" :key="t.id" class="check-item">
-              <input v-model="values.task_ids" type="checkbox" :value="t.id" />
+              <input v-model="values.task_ids" type="checkbox" :value="t.id" :aria-invalid="fieldAriaInvalid('task_ids')" :aria-describedby="fieldDescribedBy('task_ids')" />
               <span>{{ t.title }}</span>
             </label>
           </div>
@@ -861,10 +892,11 @@ defineExpose({
           <span class="field-label">关联风险</span>
           <div class="multi-check-list" data-testid="form-risk-ids">
             <label v-for="r in agendaRiskOptions" :key="r.id" class="check-item">
-              <input v-model="values.risk_ids" type="checkbox" :value="r.id" />
+              <input v-model="values.risk_ids" type="checkbox" :value="r.id" :aria-invalid="fieldAriaInvalid('risk_ids')" :aria-describedby="fieldDescribedBy('risk_ids')" />
               <span>{{ r.title }}</span>
             </label>
           </div>
+          <p v-if="fieldErrors.risk_ids" :id="fieldErrorId('risk_ids')" class="ui-field-error" role="alert">{{ fieldErrors.risk_ids }}</p>
         </div>
 
         <div class="field-block span-2">
@@ -884,13 +916,13 @@ defineExpose({
         <li v-for="entry in currentProgress" :key="String(entry.id)" class="progress-item" :class="{ 'is-editing': editingProgressId === String(entry.id) }" :data-progress-id="entry.id">
           <template v-if="editingProgressId === String(entry.id)">
             <div class="progress-edit-head">
-              <input v-model="editProgressDate" type="date" class="date-input tabular progress-edit-date" aria-label="进展日期" />
+              <input v-model="editProgressDate" type="date" class="date-input tabular progress-edit-date" aria-label="进展日期" :aria-invalid="progressCardError ? 'true' : undefined" :aria-describedby="progressCardError ? fieldErrorId('progress_card') : undefined" />
               <div class="progress-actions">
                 <button type="button" class="progress-icon-btn" aria-label="取消编辑" data-testid="progress-edit-cancel" :disabled="progressCardSaving" @click="cancelEditProgress">取消</button>
               </div>
             </div>
-            <RichTextEditor v-model="editProgressBody" format="markdown" label="进展内容" />
-            <p v-if="progressCardError" class="ui-field-error" role="alert" data-testid="progress-edit-error">{{ progressCardError }}</p>
+            <RichTextEditor v-model="editProgressBody" format="markdown" label="进展内容" :id="fieldControlId('progress_edit')" :error="progressCardError" :error-id="fieldErrorId('progress_card')" />
+            <p v-if="progressCardError" :id="fieldErrorId('progress_card')" class="ui-field-error" role="alert" data-testid="progress-edit-error">{{ progressCardError }}</p>
             <div class="progress-edit-foot">
               <UiButton size="sm" variant="primary" data-testid="progress-edit-save" :loading="progressCardSaving" :disabled="progressCardSaving || !editProgressBody.trim() || !editProgressDate" @click="confirmEditProgress">保存进展</UiButton>
             </div>
@@ -916,11 +948,12 @@ defineExpose({
         </li>
       </ul>
       <div class="progress-add-row">
-        <input v-model="progressDate" type="date" class="date-input tabular" aria-label="进展日期" data-testid="progress-date" />
-        <input v-model="progressBody" type="text" class="text-input" placeholder="新增进展内容" aria-label="新增进展内容" data-testid="progress-body" @keyup.enter.prevent="addProgress" />
+        <input v-model="progressDate" type="date" class="date-input tabular" aria-label="进展日期" :aria-invalid="fieldAriaInvalid('progress_date')" :aria-describedby="fieldDescribedBy('progress_date')" data-testid="progress-date" />
+        <input v-model="progressBody" type="text" class="text-input" placeholder="新增进展内容" aria-label="新增进展内容" :aria-invalid="fieldAriaInvalid('progress_body')" :aria-describedby="fieldDescribedBy('progress_body')" data-testid="progress-body" @keyup.enter.prevent="addProgress" />
         <UiButton size="sm" variant="secondary" data-testid="progress-add" @click="addProgress">添加进展</UiButton>
       </div>
-      <p v-if="progressError" :id="fieldErrorId('progress')" class="ui-field-error" role="alert">{{ progressError }}</p>
+      <p v-if="fieldErrors.progress_date" :id="fieldErrorId('progress_date')" class="ui-field-error" role="alert" data-testid="progress-date-error">{{ fieldErrors.progress_date }}</p>
+      <p v-if="fieldErrors.progress_body" :id="fieldErrorId('progress_body')" class="ui-field-error" role="alert" data-testid="progress-body-error">{{ fieldErrors.progress_body }}</p>
     </section>
 
     <PrecheckPanel

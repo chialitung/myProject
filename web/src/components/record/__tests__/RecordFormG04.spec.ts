@@ -39,7 +39,13 @@ describe('RecordForm S-04 错误关联、首错焦点与草稿保护', () => {
     ] as never;
     vi.spyOn(apiClient, 'get').mockImplementation(async (path: string) => {
       if (path === '/settings/ai') return apiResult({ configured: false });
-      return apiResult({ items: [], total: 0 });
+      return apiResult({
+        items: [
+          { id: 5, kind: 'task', title: '关联任务A', status: 'todo', owner: '张三' },
+          { id: 6, kind: 'task', title: '完成任务B', status: 'done', owner: '李四' },
+        ],
+        total: 2,
+      });
     });
     vi.spyOn(apiClient, 'post').mockImplementation(async () => apiResult({ issues: [], duplicates: [] }));
     vi.spyOn(apiClient, 'patch').mockImplementation(async () => apiResult({ item: {} }));
@@ -146,5 +152,126 @@ describe('RecordForm S-04 错误关联、首错焦点与草稿保护', () => {
     const root = document.querySelector<HTMLElement>('.record-form')!;
     expect(root.querySelector('[data-testid="form-error-banner"]')).toBeTruthy();
     expect(root.querySelector('[data-testid="form-retry-btn"]')).toBeNull();
+  });
+
+  it('服务端 agenda_type、关联任务/风险、补录项、日期与富文本错误均有真实错误节点且不受无关编辑影响', async () => {
+    vi.mocked(apiClient.post).mockRejectedValueOnce(new ApiError(400, 'invalid', '字段校验失败', {
+      fields: [
+        { field: 'agenda_type', message: '事项类型不被允许' },
+        { field: 'task_ids', message: '关联工作项无效' },
+        { field: 'risk_ids', message: '关联风险无效' },
+        { field: 'completion_task_id', message: '补录工作项不符合条件' },
+        { field: 'owner', message: '负责人不是有效干系人' },
+        { field: 'due_date', message: '截止日期超出允许范围' },
+        { field: 'conclusion', message: '结论长度不符合要求' },
+      ],
+    }));
+    const w = await mountForm({ createKind: 'agenda', initialValues: { title: '初始事项标题' } });
+    await w.get('form[data-testid="record-form"]').trigger('submit');
+    await flushPromises();
+
+    const selectors = [
+      '#agenda-type-select',
+      '[data-testid="form-task-ids"] input[type="checkbox"]',
+      '[data-testid="form-risk-ids"] input[type="checkbox"]',
+      '#agenda-completion-task',
+      '[data-testid="form-owner"] input',
+      '[data-testid="form-agenda-due"] input',
+    ];
+    for (const sel of selectors) {
+      const el = document.querySelector<HTMLElement>(sel)!;
+      expect(el, sel).toBeTruthy();
+      expect(el.getAttribute('aria-invalid'), sel).toBe('true');
+      const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      expect(ids.length, sel).toBeGreaterThan(0);
+      expect(ids.every((id) => document.getElementById(id) !== null), sel).toBe(true);
+      expect(ids.some((id) => (document.getElementById(id)?.textContent || '').trim().length > 0), sel).toBe(true);
+    }
+    const concl = document.querySelector<HTMLElement>('.ProseMirror[aria-label="结论"]')!;
+    expect(concl).toBeTruthy();
+    expect(concl.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(concl.getAttribute('aria-describedby')!)?.textContent).toContain('结论长度');
+    expect(document.getElementById('agenda-type-select')?.getAttribute('aria-describedby')).toBeTruthy();
+    const agendaTypeErrId = document.getElementById('agenda-type-select')!.getAttribute('aria-describedby')!;
+    expect(document.getElementById(agendaTypeErrId)?.textContent).toContain('事项类型不被允许');
+    assertAllInvalidDescribedBy(document.querySelector<HTMLElement>('.record-form')!);
+
+    await w.get('[data-testid="form-title"] input').setValue('只改无关标题');
+    await flushPromises();
+    for (const sel of selectors) {
+      expect(document.querySelector<HTMLElement>(sel)!.getAttribute('aria-invalid'), `unrelated:${sel}`).toBe('true');
+    }
+
+    await w.get('[data-testid="form-owner"] input').setValue('新负责人');
+    await flushPromises();
+    expect(document.querySelector<HTMLElement>('[data-testid="form-owner"] input')!.hasAttribute('aria-invalid')).toBe(false);
+    expect(document.querySelector<HTMLElement>('#agenda-type-select')!.getAttribute('aria-invalid')).toBe('true');
+
+    await w.get('#agenda-type-select').setValue('communicate');
+    await flushPromises();
+    expect(document.getElementById(agendaTypeErrId)).toBeNull();
+  });
+
+  it('风险服务端 due_date 映射到风险日期控件，action 与 task_id 错误均可关联并仅本字段清除', async () => {
+    vi.mocked(apiClient.patch).mockRejectedValueOnce(new ApiError(400, 'invalid', '字段校验失败', {
+      fields: [
+        { field: 'due_date', message: '风险日期必须在工作日' },
+        { field: 'action', message: '应对措施需更具体' },
+        { field: 'task_id', message: '归属工作项阶段不一致' },
+      ],
+    }));
+    const w = await mountForm({
+      item: { id: 2, kind: 'risk', title: '风险标题', desc: '风险描述', status: 'open', due: '2027-01-05', action: '', task_id: null, module_id: 1, revision: 1 },
+    });
+    await w.get('[data-testid="form-owner"] input').setValue('王工');
+    await w.get('form[data-testid="record-form"]').trigger('submit');
+    await flushPromises();
+
+    const dueInput = document.querySelector<HTMLInputElement>('[data-testid="form-risk-due"] input')!;
+    const taskSel = document.querySelector<HTMLSelectElement>('#risk-task-select')!;
+    expect(dueInput.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(dueInput.getAttribute('aria-describedby')!)?.textContent).toContain('风险日期');
+    expect(taskSel.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(taskSel.getAttribute('aria-describedby')!)?.textContent).toContain('归属工作项');
+    assertAllInvalidDescribedBy(document.querySelector<HTMLElement>('.record-form')!);
+
+    await w.get('[data-testid="form-title"] input').setValue('修改无关风险标题');
+    await flushPromises();
+    expect(dueInput.getAttribute('aria-invalid')).toBe('true');
+    expect(taskSel.getAttribute('aria-invalid')).toBe('true');
+
+    await w.get('[data-testid="form-risk-due"] input').setValue('2027-01-12');
+    await flushPromises();
+    expect(dueInput.hasAttribute('aria-invalid')).toBe(false);
+    expect(taskSel.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('保存时缺少进展日期标记日期输入并聚焦日期而非正文；进展正文缺失聚焦正文', async () => {
+    const w = await mountForm({
+      createKind: 'task',
+      initialValues: { title: '任务标题', module_id: 1, stage_id: 10, detail: '详情内容', owner: '张三' },
+    });
+    const progressDate = w.get('[data-testid="progress-date"]');
+    const progressBody = w.get('[data-testid="progress-body"]');
+    await progressBody.setValue('只有正文没有日期');
+    await progressDate.setValue('');
+    await w.get('form[data-testid="record-form"]').trigger('submit');
+    await flushPromises();
+
+    const dateEl = progressDate.element as HTMLInputElement;
+    expect(dateEl.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(dateEl.getAttribute('aria-describedby')!)?.textContent).toContain('进展日期');
+    expect(document.activeElement).toBe(dateEl);
+
+    await progressDate.setValue('2027-01-08');
+    expect(dateEl.hasAttribute('aria-invalid')).toBe(false);
+    await progressBody.setValue('');
+    await w.get('[data-testid="progress-add"]').trigger('click');
+    await flushPromises();
+    const bodyEl = progressBody.element as HTMLInputElement;
+    expect(bodyEl.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(bodyEl.getAttribute('aria-describedby')!)?.textContent).toContain('进展内容');
+    expect(document.activeElement).toBe(bodyEl);
+    expect(vi.mocked(apiClient.post).mock.calls.some((c) => c[0] === '/records')).toBe(false);
   });
 });

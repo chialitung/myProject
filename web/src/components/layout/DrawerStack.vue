@@ -10,6 +10,9 @@ import { useDrawerStack } from './useDrawerStack';
 const route = useRoute();
 const router = useRouter();
 const { refs, push, closeTop: closeStackTop } = useDrawerStack();
+const emit = defineEmits<{
+  close: [payload: { closedEndpoints: string[]; remaining: number }];
+}>();
 type ShellHandle = { requestClose: () => void; panelRef?: HTMLElement | null };
 const shellHandles: Array<ShellHandle | null> = [];
 
@@ -140,7 +143,7 @@ function restoreFocusAfterClose(newLength: number) {
   applyFallbackFocus();
 }
 
-watch(refs, (next) => {
+watch(refs, (next, prev) => {
   const prevLength = previousLength;
   const prevTop = previousTop;
   const nextLength = next.length;
@@ -165,9 +168,22 @@ watch(refs, (next) => {
   else unlockBody();
 
   if (nextLength === prevLength && nextTop === prevTop) return;
+  const removedEndpoints: string[] = [];
+  if (nextLength < prevLength) {
+    const remainingPool = [...next];
+    for (const item of (prev ?? [])) {
+      const idx = remainingPool.indexOf(item);
+      if (idx >= 0) remainingPool.splice(idx, 1);
+      else removedEndpoints.push(item);
+    }
+  }
   void nextTick(() => {
-    if (nextLength < prevLength) restoreFocusAfterClose(nextLength);
-    else topPanel()?.focus();
+    if (nextLength < prevLength) {
+      restoreFocusAfterClose(nextLength);
+      if (removedEndpoints.length) emit('close', { closedEndpoints: removedEndpoints, remaining: nextLength });
+    } else {
+      topPanel()?.focus();
+    }
   });
 }, { deep: true });
 
@@ -262,7 +278,7 @@ defineExpose({ push, closeTop, refs });
         :endpoint="itemRef"
         :depth="index"
         :stacked-under="index < refs.length - 1"
-        @close="closeAt(index)"
+        @request-close="closeAt(index)"
         @open-ref="push"
       />
     </div>
