@@ -2,23 +2,26 @@
 
 本文件是 [UI标准.md](UI标准.md) 的配套验收手册，从旧版「可执行验收清单 A–G」迁出并重构。设计原则与目标规范以 `UI标准.md` 为准；本文件只规定如何测、用什么命令与选择器、怎样记录证据。
 
-**结果真实性声明**：本次修订仅做文档拆分与清单整理，未运行下列 UI 验收，也未修改任何 UI 代码。下文所有「当前回归验收」与「P1/P2 整改专项」条目的本次状态均为**未执行**。执行人必须实际运行后逐项填写结果，不得把历史报告中的通过结论复制为本次结果，也不得把整改目标写成当前已通过。
+**结果真实性声明**：本次修订仅做文档拆分与清单整理，未运行下列 UI 验收，也未修改任何 UI 代码。下文所有「当前回归验收」与「P1/P2 整改专项」条目的本次结果均为**未执行**。执行人必须实际运行后逐项填写结果，不得把历史报告中的通过结论复制为本次结果，也不得把整改目标写成当前已通过。
 
 ## 1. 验收分层、口径与环境纪律
 
-### 1.1 两类验收与四种结果
+### 1.1 两类验收与五种结果
 
 | 层级 | 含义 | 当前代码预期 | 结果记录要求 |
 |---|---|---|---|
-| 当前回归验收（第 4 节，编号 `R-*`） | 保护当前已实现且不属于已知差距的行为（吸收旧 A–G 有效项并纠正口径） | 应全部通过；任一失败视为本次改动引入的回归缺陷 | 执行后填 `通过` 或 `失败`；失败阻断提交并附证据 |
-| P1/P2 整改专项（第 5 节，编号 `S-01`～`S-11`） | 对应 `UI标准.md` G-01～G-11 的目标规范 | 未整改前多数预期失败或缺前置实现 | 未整改或未运行填 `未执行` 或 `失败（已知差距 G-xx）`，严禁填 `通过` |
+| 当前回归验收（第 4 节，编号 `R-*`） | 保护当前已实现且不属于已知差距的行为（吸收旧 A–G 有效项并纠正口径） | 应全部通过；任一失败视为本次改动引入的回归缺陷 | 执行后填 `通过` 或 `失败`；未运行填 `未执行`；失败阻断提交并附证据 |
+| P1/P2 整改专项（第 5 节，编号 `S-01`～`S-11`） | 对应 `UI标准.md` G-01～G-11 的目标规范 | 未整改前多数预期失败或缺前置实现 | 未运行填 `未执行`；运行未通过填 `失败` 并在差异列注明 `已知差距 G-xx`；严禁填 `通过` |
 
-四种允许的结果取值：
+结果栏允许的值只有五种状态词：`通过`、`失败`、`未执行`、`未验证`、`不适用`。结果栏只填该状态词本身，所有括号补充、原因和差异说明写入「原因/差异说明」列或单项证据模板的对应字段，不写进状态值，也不留空白。
 
 - **通过**：在本次环境实际执行，全部量化断言满足，附命令、退出码、时间和证据路径。
-- **失败**：实际执行但断言不满足，记录期望值与实际值（附测量 JSON 或截图路径）及关联差距编号。
-- **未验证**：因平台或权限限制无法在本机执行（如 Linux 上的 VoiceOver、Accessibility Inspector），写明限制原因。
-- **不适用**：本次改动范围矩阵不要求该项，写明不涉及理由。空白不算结论。
+- **失败**：实际执行但断言不满足，在原因/差异列记录期望值与实际值（附测量 JSON 或截图路径）及关联差距编号。
+- **未执行**：属于适用范围的检查本次没有运行（如本次仅做文档修订未跑 UI 测试，或计划内某轮尚未执行该项）。在原因列写明未运行原因，不混入通过率分母当作已通过。
+- **未验证**：需要或已经尝试验证，但因平台或工具能力限制在本环境无法得到有效结论（如 Linux 上的 VoiceOver、Accessibility Inspector）。在原因列写明限制原因。
+- **不适用**：本次改动范围矩阵明确不要求该项，或前置业务对象在本场景不存在。在原因列写明不涉及理由。
+
+区分要点：`未执行` 是「适用但本次没跑」，可以之后直接在本机补跑；`未验证` 是「受当前平台/工具能力限制得不出结论」（如 Linux 无法做 VoiceOver 实机验证）；`不适用` 是「不在本次范围或场景不存在」。
 
 ### 1.2 数据库、服务与证据安全
 
@@ -48,6 +51,7 @@ Web DOM、ARIA、键盘事件、`getComputedStyle`、axe-core 和 Playwright 媒
 | `[data-testid="board-search"]`（类名 `.board-search`） | 工作看板 `/board` 搜索输入框 | 不要写成 `[data-testid="kanban-search"]`（代码中不存在该 testid） |
 | `[data-testid="kanban-new-btn"]` | 工作看板 `/board`「新建」按钮 | 不要与 `.group-btn`（分组方式切换）混淆 |
 | `.kanban-card[data-card-key]` 内 `.card-open`（或 `[data-card-key]` 下 `.card-open`） | 看板卡片上用于打开记录详情的原生按钮；卡片外层 `article` 承载拖拽 | 不要在可拖拽 `article` 上直接模拟键盘 Enter 代替按钮 |
+| `[data-testid="card-move-select"]`（`.card-move-select`） | 看板卡片 `.card-actions` 内的「移动到」原生 `<select>`（在 `.card-open` 按钮外），首项为禁用的 `option[value=""]` | 不要把当前列 `key` 当作合法目标选项；移动测试不要误点 `form-save-btn` |
 | `[data-testid="req-new-btn"]`（或 `#add`） | 需求页「＋ 新增需求」按钮，位于 `.req-tabs-bar .req-header-actions` | 不在 `UiPageHeader` 主行里找它 |
 | `[data-testid="req-drawer-close"]` | 需求抽屉左上角 `UiCloseButton`（`label="关闭详情"`），**关闭按钮** | 关闭需求抽屉只能用它或 Escape/未保存确认，不用保存按钮 |
 | `[data-testid="req-save-btn"]`（`id="save"`） | 需求抽屉底栏「保存需求」按钮，`type="submit"`，**保存按钮** | **不是关闭按钮**；旧清单把它列在关闭按钮 `data-testid` 中是错误的 |
@@ -184,7 +188,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 | 改动范围（触发文件示例） | 必做当前回归基线 | 触及目标规范或整改该差距时追加的专项 | 建议自动化测试文件 / 检查 | 必须人工或浏览器实测的关键点 |
 |---|---|---|---|---|
-| 页面骨架与页头（`App.vue`、`UiPageHeader.vue`、`ui.css` Header 段、`KanbanView.vue`、`ReportsCenter.vue`、`SettingsPage.vue`） | R-A、R-B、R-C、R-F（F5）、R-G（G4）、R-H（H1） | G-06（S-06）、G-07（S-07）、G-09（S-09）、G-11（S-11） | `test_shell.py`、`test_ui_page_shell_audit.py` | 四页 icon/H1/back 对齐、窄屏换行无重叠、测试横幅存在与否两种状态 |
+| 页面骨架与页头（`App.vue`、`UiPageHeader.vue`、`ui.css` Header 段、`KanbanView.vue`、`ReportsCenter.vue`、`SettingsPage.vue`） | R-A、R-B（含 R-B6「移动到」）、R-C、R-F（F5）、R-G（G4）、R-H（H1） | G-06（S-06）、G-07（S-07）、G-09（S-09）、G-11（S-11） | `test_shell.py`、`test_ui_page_shell_audit.py` | 四页 icon/H1/back 对齐、窄屏换行无重叠、测试横幅存在与否两种状态、卡片「移动到」选项与拖拽校验一致 |
 | 材质、颜色与背景（`themes.css`、`materials.css`、`materials.ts`、`AppearanceTab.vue`、首页背景设置） | R-A、R-G（G1–G3）、R-B（玻璃壳回退） | **G-02（S-02 全量必做）**、G-09（S-09） | `contrast.spec.ts`（Vitest）、`test_matte_ui.py` | 4 主题 × 背景图 × 不透明度极值肉眼可读性 + 合成比值；减少透明/Increase Contrast 回退 |
 | 浮层与图层栈（`UiDrawer.vue`、`UiDialog.vue`、`UiPopover.vue`、`UiDropdownMenu.vue`、`UiSelect.vue`、`shared.ts`、`DrawerStack.vue`、三个自绘业务抽屉） | R-A、R-D、R-E、R-F（F1–F4）、R-G（G4 panel/header/document） | G-03（S-03）、G-05（S-05）、G-08（S-08）、G-11（S-11）；含 Popover/下拉菜单时必加 G-05 遮挡测量 | `test_m6_views.py`、`test_requirements_drawer_upgrade.py`、`test_ui_page_shell_audit.py` | **真实业务入口抽屉**（不只 `/dev/components`）的 Escape、遮罩、脏确认与焦点返回 |
 | 表单与编辑（`UiInput.vue`、`UiTextarea.vue`、`UiSelect.vue`、`RecordForm.vue`、`RecordDrawerShell.vue`、`RequirementsPage.vue`、`V1RecordEditor.vue`） | R-A、R-D（D5）、R-E、R-G（G4）、**R-I（I1–I2）** | G-04（S-04）、G-01（S-01）、G-03（S-03）、G-08（S-08） | `test_requirements_ui.py`、`test_requirements_drawer_upgrade.py`、`test_m6_views.py` | 首错焦点落在真实字段、错误文本能被读屏关联、保存 500 后输入保留与重试 |
@@ -221,6 +225,14 @@ def run_axe_scope(page, scope_name, selector=None):
   - 配置：`.ui-page-header-icon.settings-brand-mark` 存在，`#environment-switch`（同时带 `data-testid="settings-env-switch"`）存在且内含 `[data-testid="env-btn-production"]`、`[data-testid="env-btn-test"]`；`#settings-project` 数量为 0。点击环境切换按钮会打开确认 Dialog（`variant="alert"` 或 `size="sm"`），点击取消/关闭后环境未改变。
 - [ ] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块（看板 `.kanban-filters`、需求 `.panel`、周报主区首块、配置正文容器）顶缘与玻璃壳底缘间距为 `16px`（误差 ≤1 px，`.kanban-filters` 自带上下外边距时量其实际视觉起始间距并记录数值）。
 - [ ] **R-B5 壳外工具行与胶囊位置**：看板 `.kanban-filters` 是 `.kanban-view` 的直接子节点且在 `.ui-page-header-shell` 外；需求玻璃壳在 `<main>` 元素外，需求 `<main>` 计算 `padding-top` 为 `16px`。触发一次 `UiSyncStatus`（如需求页刷新加载）时，`.ui-sync-status` 的 `offsetParent` 为 `body`（Teleport），`getBoundingClientRect()` 水平中心与 `window.innerWidth / 2` 差值 ≤1 px，出现前后 `.ui-page-header` 高度差为 0，文档 `scrollHeight` 不因胶囊增加。
+- [ ] **R-B6 看板卡片「移动到」合法目标与拖拽校验复用**：在 `/board`（`1440×900`，测试库/隔离 mock 数据）分别在按状态分组（点击 `.group-btn[data-group="status"]`）与按模块分组（点击 `.group-btn[data-group="module"]`，等列加载完成后）执行以下检查。用 `page.on("request")` 监听记录所有非 GET 的 `/api/` 写请求（只读监听不篡改响应），并用一次 `page.route` 注入受控 500（仅用于第 4 步回滚测试）：
+  1. **结构与选项合法性**：取第一张可见卡片 `card = page.locator('.kanban-card[data-card-key]').first`：卡片内 `[data-testid="card-move-select"]` 数量为 1，`tagName` 为 `SELECT`，不在 `.card-open` 按钮内（`el.closest('.card-open') === null`），`aria-label` 以 `移动到：` 开头。用 JS 读取当前列 `cur = card.closest('[data-drop-key]').dataset.dropKey` 与所有可见列 `allKeys = [...document.querySelectorAll('[data-drop-key]')].map(el => el.dataset.dropKey)` 去重集合：select 中**非 disabled 的 option `value` 集合**严格等于 `allKeys` 去掉 `cur` 后的集合（当前列 `cur` 不在选项中，其他可见目标列一个不少），首个 option 为 `value=""` 且 `disabled`。切换 `groupBy` 后再次检查目标集合与当前分组列集合一致。
+  2. **选择后复位与走同一业务入口**：选择第一个非当前列的合法 `targetKey`（`select_option(targetKey)`）：下一帧读取 `select.input_value()` 必须为 `''`（选择后复位）。随后观察执行分支（两种结果之一且只属其一，记录实际分支）：
+     - 直接发起移动：监听到针对该记录的非 GET 更新请求（请求由 `moveCardTo` 发起），此时看板没有为「选择下拉」额外弹出拦截询问（除第 3 步确认流程外）；
+     - 进入业务确认分支：弹出可见的阶段选择对话框（`[data-testid="stage-pick-confirm"]` 所在可见 Dialog）或完成确认对话框（`role="dialog"` 完成确认表单），此时**在点击确认按钮之前写请求计数为 0**。
+     分支核查补充：源码或调用链确认 `<select>` 的 `change`（`onMoveCardSelect`）与拖拽 `drop`（`onDrop`）最终都调用同一个 `moveCardTo` 并经 `buildKanbanMovePlan` 计算变更，不存在「移动到」单独绕过校验的写接口分支。
+  3. **确认分支不静默绕过（按状态移入完成列）**：在按状态分组（`groupBy = status`）下，对一张未完成卡片选择 `done`（已完成）列对应的 option value：断言打开完成确认对话框而非直接静默把卡片写入完成，按 Escape 或取消按钮关闭该对话框后，未发出完成写请求（或取消不执行结果写入），且该卡片仍在原列。
+  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（DOM 位置回到原 `data-drop-key` 列），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项未执行（不计通过）。
 
 ### R-C 响应式与 Header 尺寸（迁自旧 C，去除魔法数实现绑定）
 
@@ -290,7 +302,7 @@ def run_axe_scope(page, scope_name, selector=None):
   - 抽屉仍保持打开，标题和已填输入值与提交前完全一致；
   - 页面或抽屉内存在稳定可见、可 Tab 聚焦的重试入口（原位「重试」按钮，或保存主按钮重新可用且明确标识可重试），等待 10 秒后该重试入口和错误说明仍然可见、未自动消失。
 - [ ] **S-01b 慢请求持续 busy（不固定 5 秒消失）**：拦截列表加载或保存接口，延迟 8000 ms 再返回 200。触发请求后在第 1 秒、第 5.5 秒、第 7.5 秒分别断言：busy 状态提示仍可见（或区域持续 `aria-busy="true"`），加载旋转图标（`.ui-sync-status-spinner`）仍可见，成功勾未出现，按钮 busy 状态未提前解除。第 8 秒响应返回后，2 秒内 busy 状态消失，成功态（若有）与最终状态一致。
-- [ ] **S-01c 初始空闲不误报「已同步」**：首次打开 `/requirements` 且加载已完成、未做任何保存操作时，不主动弹出「已同步」胶囊（若业务明确展示一次初始同步完成，则必须确认此前确有真实加载完成且无 `bannerError`，此条与产品确认口径后固定，默认要求空闲不弹）。
+- [ ] **S-01c 初始空闲与初始加载后不弹「已同步」**：首次打开 `/requirements`，从进入页面前开始观察直到初始列表加载完成（`loading` 结束、无 `bannerError`）后再等待 2 秒，期间不做任何保存、手动刷新或重试操作。唯一通过判据：全程未弹出文字含「已同步」的状态胶囊（`.ui-sync-status` 始终不可见或不存在），且未出现成功勾图标（`.ui-sync-status-check` 可见数量为 0）；初始加载只允许从 `busy` 状态静默结束并呈现列表。本判据唯一，不设「初始加载成功可弹一次」的确认例外。
 - [ ] **S-01d 保存重试闭环**：先让第一次保存请求返回 500，第二次（点击重试入口或重新点击保存按钮）返回 200 成功 JSON：断言第一次后输入保留且无成功提示；触发重试后进入 busy；第二次成功后错误提示清除、只在成功后出现成功反馈（或按流程关闭抽屉），网络请求计数正好为 2（无并发重复发送）。
 - [ ] **S-01e Toast 与首页局部错误通知**：触发一次 `toast.error('模拟失败')`（或在表单中触发走 `useToast` 的写失败）：`role="alert"` 的通知在 6 秒后仍可见（目标 `duration` 默认不自动消失），有关闭按钮且键盘可关闭；原位同时存在重试入口。首页触发错误 toast 时 `#toast.err` 的角色为 `role="alert"`（不是 `role="status"`），且不以 2.8 秒自动消失作为唯一错误反馈（页面内仍保留可重试入口）。
 
@@ -303,11 +315,12 @@ def run_axe_scope(page, scope_name, selector=None):
   - 滚动测试：让正文长列表滚动到玻璃页头/菜单下方，文字穿过玻璃下方时正文的对比度仍达标（文字区有保底衬底或玻璃材质自身满足对比度），不出现滚动文字透出干扰。
 - [ ] **S-02b 浮层叠玻璃与状态胶囊极值**：在背景为黑白测试图、菜单不透明度设为 0% 与 72%、`menu` 模糊为 0 与 48 px 时，分别打开 `UiPopover`、下拉菜单、`UiSelect` 菜单、`UiToast` 与 `UiSyncStatus`（busy/success/error 三态），测量其文字在合成背景上的比值全部 ≥4.5∶1；状态胶囊在页面滚动、卡片滑到胶囊下方时依然可读。
 - [ ] **S-02c 自定义图片规格边界**：上传 >2 MB 的 JPG/PNG/WebP（代码生成 2.1 MB 假数据文件）被拒绝并给出可见大小提示；上传文本改后缀的伪图片（MIME 伪装但内容非图片）不显示破图（或提示无法读取），界面保留原背景且文字仍可读；合法的 2 MB 以内 PNG/JPG/WebP 可设置成功并写入 `tm2.homeBackground`，点击「移除自定义图片」恢复内置默认；切到「纯色」后原自定义图片数据保留（再切回图片设置可见），刷新后同源标签页同步。
-- [ ] **S-02d Increase Contrast（`prefers-contrast: more`）**：通过 `page.emulate_media(contrast="more")` 或 CDP `Emulation.setEmulatedMedia` features `{"name":"prefers-contrast","value":"more"}` 开启，覆盖 4 种主题与背景图（地球晨光、莓红渐变、黑白测试图）。断言：
-  - `.ui-page-header-shell`、侧栏、菜单/Popover 面板、弹窗/抽屉面板的计算背景色 alpha ≥0.98（实底 `--surface` 为 1）或该层本身经合成后满足所有文字 ≥4.5∶1 且辅助文字目标 ≥7∶1，且 `backdrop-filter` 为 `none` 或材质已退化；
-  - 各页标题、正文、辅助信息、返回链接、输入框文字、焦点环合成对比度全部达标（文字 ≥4.5，辅助文字记录是否达到增强目标 7.0，最低不得低于 4.5 且不低于默认态），控件边框/焦点环非文字对比度 ≥3∶1；
-  - 页面功能（打开抽屉、Tab 循环、Escape、表单提交、命令面板）与 Reduce Motion 组合开启时仍全部正常；
-  - 关闭模拟（`features: []` 或 `contrast: "no-preference"`）后恢复用户原先材质设置，用户 localStorage `tm2.materials` 值未被改写。
+- [ ] **S-02d Increase Contrast（`prefers-contrast: more`）**：通过 `page.emulate_media(contrast="more")` 或 CDP `Emulation.setEmulatedMedia` features `{"name":"prefers-contrast","value":"more"}` 开启，覆盖 4 种主题与背景图（地球晨光、莓红渐变、黑白测试图）。对材质列表（`.ui-page-header-shell`、侧栏、菜单/Popover 面板、打开的弹窗面板、打开的抽屉面板，以及首页已开启对应材质的可见容器）按下列 A–E 分别独立断言，任一不通过即判 S-02d 失败，任何一项不得用另一项的结果豁免：
+  - **A. 材质合成 alpha 必断言（独立）**：读取每个材质元素的计算 `background-color`（若为多层 rgba 背景或带伪元素玻璃层，解析并逐层合成材质层自身的背景不透明度），断言其 alpha **≥0.98**（实底 `--surface` 为 `1.0`）。此项只看背景不透明度数值，**不与对比度做「或」分支**，也不以「文字已经能读」放宽。
+  - **B. 取消模糊必断言（独立）**：对 A 的同一批元素，断言 `getComputedStyle(el).backdropFilter === 'none'`（若样式使用 `-webkit-backdrop-filter` 且非空，其计算值也必须为 `'none'`）。不得用未定义的状态描述替代该严格相等断言。
+  - **C. 文字对比度必断言（独立，在 A、B 测量后分别计算）**：按 2.4 节计算各页标题、正文、辅助信息、返回链接、输入框文字在最终背景上的合成对比度，断言普通文字与辅助文字均 **≥4.5∶1**（同时单独记录辅助文字是否达到 ≥7∶1 参考值）。文字对比度达标不能反向豁免 A 或 B 的失败。
+  - **D. 非文字与焦点环对比度必断言（独立）**：断言焦点环、控件边界等非文字元素的合成对比度均 **≥3∶1**（焦点环宽度 ≥2 px）。同样不与 A、B 互替。
+  - **E. 功能与还原断言**：Increase Contrast 开启期间，页面功能（打开抽屉、Tab 循环、Escape、表单提交校验提示、命令面板互斥）及与 Reduce Motion 组合开启时全部正常；关闭模拟（CDP `features: []` 或 `contrast: "no-preference"`）后界面恢复开启前的材质表现，且用户 `localStorage` 的 `tm2.materials` 原始字符串前后逐字相等（未被改写）。
 
 ### S-03（G-03，P1）浮层 `close` 事件时机与 dirty guard 拦截
 
@@ -340,7 +353,10 @@ def run_axe_scope(page, scope_name, selector=None):
   - 焦点在最后一个可聚焦项时按 Tab：浮层关闭，`activeElement` 等于预先在页面中算出的「触发器在文档 Tab 顺序中的下一个可聚焦元素」（在页面所有可见可聚焦元素列表中找到触发按钮的索引 `i`，比对索引 `i+1` 元素）。
   - 重新打开并聚焦第一项后按 Shift+Tab：焦点返回触发按钮本身；再次 Shift+Tab 焦点移到触发器在页面 Tab 顺序中的前一个元素。浮层内按 Tab 自然离开后检查浮层已关闭（focusout 离开即关）。
 - [ ] **S-05d Escape 与焦点返回精确目标**：从触发器 Enter 打开，在浮层第 2 个控件上按 Escape：浮层关闭，`aria-expanded` 变回 `false`，`document.activeElement === triggerButton`（严格等于触发按钮元素引用，不是外层 `<span>`、不是包装器内别的按钮）。在抽屉内部打开 Popover 后按一次 Escape：Popover 关闭、抽屉仍打开（Escape 不穿透）。
-- [ ] **S-05e 外部点击关闭与菜单可达**：鼠标点击页面外部空白处，Popover 关闭；再次点击触发器切换开关正常（外部点击监听不残留导致下一次点击被吞）。
+- [ ] **S-05e 指针外部点击关闭且焦点不被抢回**：在看板「筛选」Popover（若面板外附近有输入框则直接用看板工具行，或在测试页将 Popover 放在两个输入框/按钮之间）执行三组指针测试：
+  1. **点击外部可聚焦输入框**：打开 Popover 并把焦点移入面板内某个控件，用鼠标点击面板外部的输入框（如 `[data-testid="board-search"]`）：断言 Popover 关闭（`aria-expanded="false"`、面板不可见）；在点击后立即与 200 ms 后各测一次，`document.activeElement` 是**被点击的输入框**（`document.activeElement === clickedInput`），绝不等于触发按钮，也不等于 Popover 外层包装 `<span>`。
+  2. **点击外部另一个按钮**：重新打开 Popover，鼠标点击面板外部另一个普通按钮（非 Popover 触发器）：断言 Popover 关闭，且 `document.activeElement !== triggerButton`（焦点在被点击按钮或浏览器默认焦点位置，不被组件主动拉回触发器）。
+  3. **非聚焦空白处点击与再次触发**：重新打开 Popover，点击面板外部纯空白非交互区域：断言 Popover 关闭（若点击目标是 `body`，`activeElement` 为 `body` 或被点元素，但不得是触发按钮）；随后再次鼠标点击触发器按钮与键盘聚焦后按 Enter：Popover 均正常打开/切换（外部点击监听无残留、不吞下一次点击）。
 - [ ] **S-05f 抽屉/弹窗内 Popover 与下拉不被遮挡**：在 `z-drawer`（1100）抽屉内和 `z-dialog`（1200）弹窗内分别打开 `UiPopover`、`UiSelect` 下拉菜单或 `UiDropdownMenu`：取菜单内第一个可见菜单项中心的屏幕坐标 `(cx, cy)`，执行 `const hit = document.elementFromPoint(cx, cy)`，断言 `hit` 是该菜单项本身或是该菜单项的后代（即菜单浮在宿主面板之上，未被面板盖住）。菜单超出视口边缘时 `@floating-ui` flip/shift 生效，菜单框 `rect` 完全位于视口内（左右留边 ≥8 px 或按配置 shift padding）。
 
 ### S-06（G-06，P2）页面名称与返回标签统一
@@ -432,7 +448,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ## 6. 验收记录与报告模板
 
-每次验收在报告（如 `UI验收/<批次>/验收报告.md` 或 PR 描述）顶部复制并填写下表。**未填写的行视为未验证，不是通过。**
+每次验收在报告（如 `UI验收/<批次>/验收报告.md` 或 PR 描述）顶部复制并填写下表。结果栏只能填五种状态词之一（`通过`、`失败`、`未执行`、`未验证`、`不适用`），原因写最后一列；未填写的行不属于有效验收结论，不算通过。
 
 ### 6.1 执行摘要
 
@@ -447,29 +463,29 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### 6.2 结果汇总模板
 
-| 编号范围 | 层级 | 结果（通过/失败/未验证/不适用） | 通过数 / 总数 | 证据文件路径（JSON、截图、日志） | 失败或差异说明（关联 G 编号） |
+| 编号范围 | 层级 | 结果（仅填五种状态词之一） | 通过数 / 总数 | 证据文件路径（JSON、截图、日志） | 原因或差异说明（关联 G 编号、未执行/未验证理由） |
 |---|---|---|---|---|---|
-| R-A | 当前回归 | 未执行（本次仅文档修订） | 0 / 4 | — | 本次未运行 |
-| R-B | 当前回归 | 未执行（本次仅文档修订） | 0 / 5 | — | 本次未运行 |
-| R-C | 当前回归 | 未执行（本次仅文档修订） | 0 / 4 | — | 本次未运行 |
-| R-D | 当前回归 | 未执行（本次仅文档修订） | 0 / 5 | — | 本次未运行 |
-| R-E | 当前回归 | 未执行（本次仅文档修订） | 0 / 3 | — | 本次未运行 |
-| R-F | 当前回归 | 未执行（本次仅文档修订） | 0 / 5 | — | 本次未运行 |
-| R-G | 当前回归 | 未执行（本次仅文档修订） | 0 / 4 | — | 本次未运行（VoiceOver 等单列未验证） |
-| R-H | 当前回归 | 未执行（本次仅文档修订） | 0 / 4 | — | 本次未运行 |
-| R-I | 当前回归（表单与状态反馈） | 未执行（本次仅文档修订） | 0 / 4 | — | 本次未运行 |
-| S-01 | P1 专项（G-01） | 未执行 | 0 / 5 | — | 已知差距未整改 |
-| S-02 | P1 专项（G-02） | 未执行 | 0 / 4 | — | 已知差距未整改 |
-| S-03 | P1 专项（G-03） | 未执行 | 0 / 3 | — | 已知差距未整改 |
-| S-04 | P1 专项（G-04） | 未执行 | 0 / 4 | — | 已知差距未整改 |
-| S-05 | P1 专项（G-05） | 未执行 | 0 / 6 | — | 已知差距未整改 |
-| S-06 | P2 专项（G-06） | 未执行 | 0 / 3 | — | 已知差距未整改 |
-| S-07 | P2 专项（G-07） | 未执行 | 0 / 4 | — | 已知差距未整改 |
-| S-08 | P1 专项（G-08） | 未执行 | 0 / 4 | — | 已知差距未整改 |
-| S-09 | P2 专项（G-09） | 未执行 | 0 / 2 | — | 已知差距未整改 |
-| S-10 | P2 专项（G-10） | 未执行 | 0 / 8 | — | 已知差距未整改 |
-| S-11 | P1 专项（G-11） | 未执行 | 0 / 2 | — | 已知差距未整改 |
-| S-12 | macOS 实机 | 未验证（Linux 环境） | 0 / 3 | — | Linux 无 VoiceOver、Accessibility Inspector 与原生菜单栏 |
+| R-A | 当前回归 | 未执行 | 0 / 4 | — | 本次仅文档修订，未运行 |
+| R-B | 当前回归 | 未执行 | 0 / 6 | — | 本次仅文档修订，未运行 |
+| R-C | 当前回归 | 未执行 | 0 / 4 | — | 本次仅文档修订，未运行 |
+| R-D | 当前回归 | 未执行 | 0 / 5 | — | 本次仅文档修订，未运行 |
+| R-E | 当前回归 | 未执行 | 0 / 3 | — | 本次仅文档修订，未运行 |
+| R-F | 当前回归 | 未执行 | 0 / 5 | — | 本次仅文档修订，未运行 |
+| R-G | 当前回归 | 未执行 | 0 / 4 | — | 本次仅文档修订，未运行；VoiceOver 等按 S-12 单列未验证 |
+| R-H | 当前回归 | 未执行 | 0 / 4 | — | 本次仅文档修订，未运行 |
+| R-I | 当前回归（表单与状态反馈） | 未执行 | 0 / 4 | — | 本次仅文档修订，未运行 |
+| S-01 | P1 专项（G-01） | 未执行 | 0 / 5 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-02 | P1 专项（G-02） | 未执行 | 0 / 4 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-03 | P1 专项（G-03） | 未执行 | 0 / 3 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-04 | P1 专项（G-04） | 未执行 | 0 / 4 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-05 | P1 专项（G-05） | 未执行 | 0 / 6 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-06 | P2 专项（G-06） | 未执行 | 0 / 3 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-07 | P2 专项（G-07） | 未执行 | 0 / 4 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-08 | P1 专项（G-08） | 未执行 | 0 / 4 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-09 | P2 专项（G-09） | 未执行 | 0 / 2 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-10 | P2 专项（G-10） | 未执行 | 0 / 8 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-11 | P1 专项（G-11） | 未执行 | 0 / 2 | — | 本次仅文档修订未运行，且已知差距未整改 |
+| S-12 | macOS 实机 | 未验证 | 0 / 3 | — | Linux 无 VoiceOver、Accessibility Inspector 与原生菜单栏 |
 
 ### 6.3 单项证据明细模板（失败与关键场景必填）
 
@@ -477,7 +493,8 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ```text
 编号：R-D4 / S-01a / ...
-结果：通过 | 失败 | 未验证 | 不适用
+结果：通过 | 失败 | 未执行 | 未验证 | 不适用（五选一，只填一个词）
+原因/差异说明：通过可简述证据；失败写期望与实际值及 G 编号；未执行/未验证/不适用写具体原因
 路由与入口：如 /board → 点击 kanban-new-btn → BoardCreateDrawer（非 /dev/components 示例）
 视口与外观：1440×900，data-theme=jade（系统 light），测试环境横幅：有/无
 材质/背景参数：如 tasks opacity=0%, blur=0；背景=自定义黑白测试图（或默认）

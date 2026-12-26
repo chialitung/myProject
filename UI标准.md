@@ -133,6 +133,7 @@
 - 对齐与节奏：1440 px 与 390 px 视口下四页图标左缘、H1 左缘与返回右缘一致（左右内边距分别为 24 px 与 16 px，误差 ≤1 px）。存在全局测试环境横幅 `.global-test-banner` 时，横幅在玻璃壳上方文档流中，页头从横幅下方起算。正文与玻璃壳之间保持 16 px 间距。
 - 正文宽度由各页任务决定，不设单一容器模板：看板内容区全宽（桌面水平边距 20 px，≤767 px 为 16 px）；需求 `.req-v1-page main` `max-width: 1650px`、水平内边距 `clamp(14px, 3vw, 54px)`；周报 `.rep-shell` `min(1040px, calc(100% - 32px))`；配置 `.settings-width` `min(1280px, 94%)` 加分组侧栏栅格。
 - 看板 `.kanban-filters` 位于玻璃壳外，是 `.kanban-view` 的直接子节点，包含记录类型、搜索（`data-testid="board-search"`）、日期与隐藏归档、刷新和新建（`data-testid="kanban-new-btn"`）。需求标签与操作位于 `.panel` 内的 `.req-tabs-bar`（`nav#tabs` 与 `.req-header-actions`，含 `#add` 即 `data-testid="req-new-btn"` 和 `.req-ai-link`）。看板与需求不在标签或按钮旁保留重复计数徽标式冗余标题。
+- **看板卡片结构与「移动到」契约**：卡片用 `<article draggable="true">` 承载拖拽，打开详情由卡片内原生 `.card-open` 按钮触发，不在按钮内嵌套其他交互控件。每张卡片在 `.card-actions` 中提供原生 `<select class="card-move-select" data-testid="card-move-select">` 作为键盘可达的「移动到」入口：`aria-label` 为「移动到：{卡片标题}」，首项为禁用的占位 `<option value="" disabled>移动到…</option>`，其余选项只列出当前分组下**当前列以外**的目标列（与当前可见看板列集合对应，排除当前列，选项 `value` 为目标列 `key`、文案为目标列名称）。选择后 `select` 立即复位为空值，并进入与拖拽 `drop` 完全相同的 `moveCardTo(card, fromCol, targetCol)` 业务入口，共用 `buildKanbanMovePlan` 业务校验：不可移动的落点给出提示且不发出写请求；需要补选阶段时打开目标阶段选择对话框（`stagePick`，确认按钮 `data-testid="stage-pick-confirm"`）；在按状态分组移向完成列时走完成确认流程，不静默写入完成状态。写请求失败时回滚乐观移动并在卡片内显示 `.card-inline-error[role="alert"]` 错误提示。不得让「移动到」绕过拖拽所用的业务校验或确认流程。
 - 顶部状态胶囊 `UiSyncStatus` 通过 Teleport 挂在视口顶部水平居中，不占用 Header 文档流空间，打开或刷新状态时不改变 Header 高度。
 
 ### 响应式与防遮挡目标规则
@@ -268,9 +269,9 @@
   - 焦点在浮层内时，Tab 按浮层内 DOM 顺序前进；Shift+Tab 按 DOM 逆序后退。顺序与视觉阅读顺序一致，不因 Teleport 位置跳到无关页面元素或先跳回远处触发器。
   - 焦点在浮层最后一个可聚焦项时按 Tab：关闭浮层，焦点自然落到触发器在页面中的下一个可聚焦兄弟/后续元素（与阅读顺序一致），不陷入死循环。
   - 焦点在浮层第一个可聚焦项时按 Shift+Tab：焦点返回触发器按钮（再按 Shift+Tab 继续向页面前方移动）。
-  - 因 Tab 移动导致焦点离开浮层与触发器范围时（`focusout` 到外部），浮层随之关闭；纯鼠标点击外部同样关闭。
+  - 因 Tab 移动导致焦点离开浮层与触发器范围时（`focusout` 到外部），浮层随之关闭；指针点击外部同样关闭，但不执行主动回焦。
 - **Escape**：焦点在浮层内或触发器上按 Escape，关闭浮层，`preventDefault()` 并 `stopPropagation()`（不连带关闭下层抽屉或弹窗），焦点返回触发按钮。
-- **焦点返回**：除 Tab 顺序自然离开到下一元素外，所有关闭路径（再次按触发器、Escape、选中选项后关闭）关闭后焦点必须回到**该浮层对应的触发按钮本身**，不得返回包装 `<span>` 或包装器内其他按钮。若触发按钮已被移除或不可见，回退到其所属工具栏或最近的 `main` landmark。`UiDropdownMenu` 与 `UiSelect` 保持方向键上下移动、Home/End（如支持）、Enter 选中、Escape 关闭返回触发器，跳过禁用项；`UiDropdownMenu` 触发器提供 `aria-expanded` 与 `aria-controls`，`UiSelect` 高亮项通过 `aria-activedescendant` 关联。
+- **焦点返回**：只有以下关闭路径把焦点送回**该浮层对应的触发按钮本身**：键盘或再次激活触发器关闭（Enter/Space 或触发器按钮上的激活点击）、按 Escape 关闭、键盘选中选项后关闭（Enter/Space），以及从浮层首项 Shift+Tab 返回触发器。执行回焦时目标必须是触发按钮本身，不得返回包装 `<span>` 或包装器内其他按钮；若触发按钮已移除或不可见，回退到其所属工具栏或最近的 `main` landmark。以下两条路径**不得主动把焦点拉回触发器**：Tab 顺序自然离开（焦点交给触发器之后的下一个页面元素）；**指针点击外部关闭**（点击外部输入框、按钮、链接时，焦点按浏览器对点击目标的自然处理放置在被点击目标或文档默认焦点上，组件代码不得调用 `focus()` 把焦点抢回触发器或包装元素）。`UiDropdownMenu` 与 `UiSelect` 保持方向键上下移动、Home/End（如支持）、Enter 选中、Escape 关闭返回触发器，跳过禁用项；`UiDropdownMenu` 触发器提供 `aria-expanded` 与 `aria-controls`，`UiSelect` 高亮项通过 `aria-activedescendant` 关联。
 
 ### 表单与校验
 
@@ -312,7 +313,7 @@
 - API：接收 `text: string` 与状态 `status: 'busy' | 'success' | 'error'`（兼容迁移期可保留 `busy` / 错误标志映射，但组件内部三态互斥，不再把「非 busy 且 text 非空」一律当作成功）。`text` 为空时隐藏；组件卸载时清理计时器。业务只传状态与文案，不在页面重复实现隐藏计时逻辑。
 - 三态行为：
   - `busy`：显示旋转加载图标（`var(--primary)`，`aria-hidden="true"`）与进行中文案。只要任务未完成就持续显示，禁止固定 5 秒隐藏 `busy`。同一任务 `busy` 文案细微变化不重置可见性；慢请求持续 10 秒、30 秒也保持可见。
-  - `success`：仅在确认加载/刷新/写入成功后进入。显示成功勾图标（`var(--ok)`，`aria-hidden="true"`），可在 3000–5000 ms 后通过退场动效隐藏；若 `text` 更新为新一次任务则立即响应新状态。初始页面空闲、未发生同步动作时不得无原因弹出「已同步」。
+  - `success`：仅在确认用户触发的保存/写入或明确手动同步成功后进入。显示成功勾图标（`var(--ok)`，`aria-hidden="true"`），可在 3000–5000 ms 后通过退场动效隐藏；若 `text` 更新为新一次任务则立即响应新状态。初始进入页面（包括初始数据加载刚完成）或页面空闲、未发生用户触发写操作时，不得弹出「已同步」或成功勾（初始加载只结束 `busy` 状态）。
   - `error`：显示错误图标（`var(--danger)` 的感叹号/叉号图形，`aria-hidden="true"`），严禁显示成功勾或 `--ok` 图标。不自动消失（不挂 5 秒隐藏计时器），直到进入新的 `busy`、手动关闭（若提供可聚焦关闭按钮）或业务确认恢复。错误文案直接说明失败对象（如「保存失败」），重试入口稳定可达。
 - 位置与外观：Teleport 到 `body`，`position: fixed`、水平居中（`left: 50%` + `translateX(-50%)`）、`top: 10px`；存在 `.global-test-banner`（z-index 1500）时 `top: 40px` 避免遮挡与被遮挡。胶囊高约 32 px、水平内边距 12 px、圆角 `var(--radius-pill)`、字号 `var(--fs-sm)`（13 px），背景使用满足文字对比度的 `--glass-strong` 或实底 `--surface`、`--glass-blur`（减少透明时关闭）、`--glass-border` 与 `--shadow-pop`。
 - 交互与图层：纯状态展示时整层 `pointer-events: none`，不进入 Tab 顺序、不抢焦点、不接管抽屉/弹窗的模态锁。若 `error` 态内置「重试」或关闭按钮，则按钮单独 `pointer-events: auto`、可 Tab 聚焦、有 ≥24×24 CSS px 点击区与可见焦点环；焦点不在胶囊上时不得因鼠标经过打扰用户当前操作。z-index 使用 `--z-toast`（1300），低于全局测试环境横幅。
@@ -352,11 +353,13 @@
 | 1.4.4 / 1.4.10 缩放与回流 | 200% 文字放大不重叠、不丢功能；320 CSS px 宽非二维区域无横向溢出 |
 | 2.1.1 / 2.1.2 键盘与无陷阱 | 全部功能键盘可达；模态内 Tab 循环有 Escape 可退出，不构成无出口键盘陷阱；非模态 Popover 按 Tab 顺序自然进出 |
 | 2.4.3 / 2.4.7 / 2.4.11 焦点 | 焦点顺序符合视觉顺序；2 px 可见焦点环（与相邻色对比 ≥3∶1）；吸顶壳、底栏与浮层不遮挡焦点 |
-| 2.4.13 / 2.5.3 可见焦点样式与标签一致 | 组件有清晰 focus-visible 样式；图标+文字按钮（如「图例与工具」）的可访问名称包含可见文字 |
+| 2.5.3 标签与名称一致 | 图标+文字按钮（如「图例与工具」）的可访问名称包含可见文字 |
 | 2.5.8 目标尺寸 | 独立指针目标 ≥24×24 CSS px（WCAG 豁免除外）；项目常规控件保持 28–32 px |
 | 3.2.1 / 3.2.2 焦点与输入时不意外改变 | 聚焦元素不自动触发页面跳转；改变下拉/开关不自动提交或打开弹窗（有明确「应用」动作或用户预期内筛选除外并保持一致） |
 | 3.3.1 / 3.3.2 / 3.3.3 错误识别、标签、建议 | 错误文字指出具体字段与原因，关联 `aria-invalid` + `aria-describedby`；提交失败聚焦首错；可给出修正建议时一并显示 |
 | 4.1.2 / 4.1.3 名称角色值与状态消息 | `aria-expanded`、`aria-controls`、`aria-activedescendant`、`aria-modal`、`aria-busy` 与视觉状态同步；异步状态经 `role="status"` / `role="alert"` 播报而不移动焦点 |
+
+- **项目自愿采用的 AAA 增强目标（不属于 WCAG 2.2 AA 必达条款）**：焦点外观在 2.4.7（AA 焦点可见，2 px 可见焦点环）基础上，自愿参照 WCAG 2.2 AAA [2.4.13 Focus Appearance](https://www.w3.org/TR/WCAG22/#focus-appearance) 作为增强目标：组件处于 `focus-visible` 时，焦点指示器的轮廓面积不小于围绕未聚焦组件外周 2 CSS px 宽描边的面积（等效闭合 2 px 外框），且同一像素在聚焦与未聚焦两种状态之间的对比度变化 ≥3∶1（未改变组件形状/大小，排除非作者修改的浏览器默认焦点样式豁免情形）。本项目 AA 合规判定以表内 AA 条款为准；2.4.13 在验收报告中单列为「AAA 增强参考」测量，未达 2.4.13 不判为 AA 失败。
 
 - 装饰性 SVG 与图标容器设 `aria-hidden="true"`；纯图标按钮必须有明确中文 `aria-label`（如「关闭抽屉」「缩小时间轴」）。不使用 `aria-hidden="true"` 包裹可聚焦元素。
 - 隐藏或离屏内容（窄屏抽屉导航、未激活 Tab 面板、隐藏编辑器）不得留在 Tab 顺序或可访问性树中（使用 `inert`、`hidden` 或卸载）。
@@ -422,7 +425,7 @@
 
 | 编号 | 优先级 | 差距项 | 当前实现证据（代码位置） | 目标结果与验收口径 |
 |---|---|---|---|---|
-| G-01 | P1 | 同步状态误报、`busy` 5 秒消失、错误反馈无稳定重试 | `UiSyncStatus.vue` 只接收 `text`/`busy`，`busy=false` 一律渲染成功勾 SVG，并对任何非空 `text` 启动固定 5000 ms 隐藏计时器。`RequirementsPage.vue` 中 `syncText` 为 `loading ? '正在加载…' : saving ? '保存中…' : '已同步'`，不看 `bannerError`：加载或保存失败后 `saving/loading` 结束也会显示「已同步」+ 成功勾；初始未操作也会显示「已同步」。慢请求超过 5 秒时 busy 胶囊自动消失。`useToast.ts` 的 `danger` 默认 5000 ms 自动消失且无重试按钮；首页 `#toast` 在 `.err` 错误态仍为 `role="status"` 且 2800 ms 消失 | `UiSyncStatus` 区分 busy/success/error；busy 持续到请求结束；error 用错误图标与 `role="alert"`、不自动消失、有稳定键盘可达重试入口；保存失败不报成功、不显示成功勾；空闲初始不弹「已同步」；Toast 错误默认不自动消失并配原位重试 |
+| G-01 | P1 | 同步状态误报、`busy` 5 秒消失、错误反馈无稳定重试 | `UiSyncStatus.vue` 只接收 `text`/`busy`，`busy=false` 一律渲染成功勾 SVG，并对任何非空 `text` 启动固定 5000 ms 隐藏计时器。`RequirementsPage.vue` 中 `syncText` 为 `loading ? '正在加载…' : saving ? '保存中…' : '已同步'`，不看 `bannerError`：加载或保存失败后 `saving/loading` 结束也会显示「已同步」+ 成功勾；初始未操作也会显示「已同步」。慢请求超过 5 秒时 busy 胶囊自动消失。`useToast.ts` 的 `danger` 默认 5000 ms 自动消失且无重试按钮；首页 `#toast` 在 `.err` 错误态仍为 `role="status"` 且 2800 ms 消失 | `UiSyncStatus` 区分 busy/success/error；busy 持续到请求结束；error 用错误图标与 `role="alert"`、不自动消失、有稳定键盘可达重试入口；保存失败不报成功、不显示成功勾；初始进入及初始加载完成、空闲未做写操作时均不弹「已同步」；Toast 错误默认不自动消失并配原位重试 |
 | G-02 | P1 | 材质对比度只验默认/不透明令牌，缺 Increase Contrast | `styles/__tests__/contrast.spec.ts` 只检查不透明 `--bg`、`--surface`、`--*-soft` 令牌组合，未按 `--mat-*-opacity`（0–100%）和玻璃 alpha 在背景图/纯色/渐变及多层玻璃叠加下计算合成比值；`materials.css` 与 `ui.css` 无 `@media (prefers-contrast: more)` 样式；低不透明度材质在复杂背景图明暗处可能低于 4.5∶1 | 全材质设置×背景图×4 品牌深浅主题矩阵计算合成后实际比值并全部达标；低不透明度有保底纸面衬底；实现 `prefers-contrast: more` 实底与高对比回退并实测 |
 | G-03 | P1 | 浮层 `close` 事件契约在真正关闭前发出 | `UiDialog.vue` 与 `UiDrawer.vue` 的 `requestClose()` 同步依次执行 `emit('cancel')`、`emit('update:open', false)`、`emit('close')`。父级在 `update:open` 或 `:open` 绑定中做 dirty guard 拦截（不把 `open` 置 false）时，`close` 已经发出 | `requestClose` 只发关闭请求；`close` 在 `open` 实际变为 false 且完成退出（或节点移除）后发出且仅一次；关闭被拦截时绝不发出 `close`、不丢草稿 |
 | G-04 | P1 | 表单错误关联与首错焦点不完整 | `RecordForm.vue` 原生 `<select>`（如 `#record-stage-select`、`form-module` 对应 select）只有 `.has-error` 类与外置 `<p class="ui-field-error">`，错误 `<p>` 无 `id`、select 缺 `aria-invalid` 与 `aria-describedby`；提交失败仅拼接 `errorBanner` 字符串，未聚焦首错。`V1RecordEditor.vue` 多个 input/select 设了 `aria-invalid` 但缺 `aria-describedby` 指向 `.field-err`。`RequirementsPage.vue` 主表单错误汇总到 `#editError` 横幅文本，未关联到对应字段 `aria-describedby` 与首错聚焦；`#childForm` 子需求弹窗仅显示合并文本 `childError` | 所有失败控件（含原生 select、自定义 select、富文本）具备 `aria-invalid="true"` 和指向错误元素 `id` 的 `aria-describedby`；提交失败自动聚焦第一个无效字段且不被吸顶区遮挡；保存失败保留输入并提供重试 |
@@ -450,14 +453,15 @@
 ### 验收组织与证据留存
 
 - 验收清单与改动范围矩阵统一放在 [UI验收清单.md](UI验收清单.md)。提交涉及页面骨架、材质背景、浮层、表单、键盘、响应式、状态反馈或图表的改动前，按改动范围矩阵执行对应的「全量基线」与「P1/P2 整改专项」。
-- 结果口径分四类，逐项如实填写，不留模糊空格冒充通过：
+- 结果口径统一为以下五种状态。结果栏只填 `通过`、`失败`、`未执行`、`未验证`、`不适用` 五者之一（括号原因或文字说明统一写在备注/原因列，不写进状态词），不留空白冒充通过：
   - **通过**：实际执行且全部断言满足；附命令、时间、环境、截图或 JSON 证据路径。
-  - **失败**：实际执行但未满足断言；记录实际值与期望值、关联差距编号（G-01～G-11）。
-  - **未验证**：因平台限制（如 Linux 上的 VoiceOver、Accessibility Inspector、原生 macOS 菜单栏）或缺少前置条件未执行；写明原因。
-  - **不适用**：改动范围不涉及该项；写明不涉及理由。
+  - **失败**：实际执行但未满足断言；在原因/差异列记录实际值与期望值及关联差距编号（G-01～G-11）。
+  - **未执行**：该项属于适用检查范围但本次根本没有运行（例如本次仅做文档修订未运行 UI 检查，或某轮验收计划暂未轮到该项）；在原因列写明未运行原因。
+  - **未验证**：需要验证或已尝试验证，但因平台/工具能力限制无法在本环境得到有效结论（如 Linux 上的 VoiceOver、Accessibility Inspector、原生 macOS 菜单栏）；在原因列写明限制原因。
+  - **不适用**：改动范围矩阵明确不涉及该项，或业务前置对象在本场景不存在（如无该组件或该数据分支）；在原因列写明不涉及理由。
 - 区分两类验收目标：
   - **当前回归验收**：用于保护当前已实现且不属于已知差距的行为（如尺寸档位、Header 尺寸与对齐、Alert 基础行为、焦点循环、双品牌深浅色、Reduce Motion、基础 axe 规则等）。已知差距项不得混入「当前应全部通过」的结论里掩盖失败。
-  - **P1/P2 整改专项**：对应 G-01～G-11 的目标规范断言。整改完成前预期失败或未验证，必须在结果栏如实标「未执行」或「失败（已知差距 G-xx）」，不得写成已通过。
+  - **P1/P2 整改专项**：对应 G-01～G-11 的目标规范断言。整改完成前预期失败或尚未运行：未运行填「未执行」，实际运行未通过填「失败」并在差异列注明「已知差距 G-xx」，不得写成已通过。
 - 截图与交互证据只使用独立测试库和示例数据。生产环境如需核对只做只读检查且不保存生产业务数据截图。截图文件名包含路由/组件、主题、背景或材质配置、视口尺寸；对比度记录合成后的前景、背景与比值数值。
 - 证据报告中的 axe 结果必须分开记录 `document`（整文档）、页头子树（`.ui-page-header-shell` 或对应 Header）和浮层面板子树（`.ui-drawer-panel` / `.ui-dialog-panel` / `[role="alertdialog"]`）的违规列表与数量，不得只给一个合并后的空数组。axe 的 `color-contrast` 规则无法可靠穿透 `backdrop-filter` 和多层 rgba 合成，必须辅以合成比值计算，不能以 axe 零违规宣称材质对比度达标。
 
