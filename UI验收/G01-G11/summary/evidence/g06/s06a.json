@@ -1,0 +1,34 @@
+{
+  "pages": [
+    {
+      "path": "/board",
+      "h1": "工作看板",
+      "back_text": "返回项目进展总览",
+      "href": "/",
+      "tag": "A"
+    },
+    {
+      "path": "/requirements",
+      "h1": "需求管理",
+      "back_text": "返回项目进展总览",
+      "href": "/",
+      "tag": "A"
+    },
+    {
+      "path": "/reports",
+      "h1": "周报中心",
+      "back_text": "返回项目进展总览",
+      "href": "/",
+      "tag": "A"
+    },
+    {
+      "path": "/settings",
+      "h1": "配置中心",
+      "back_text": "返回项目进展总览",
+      "href": "/",
+      "tag": "A"
+    }
+  ],
+  "home_back_count": 0,
+  "pass": true
+}

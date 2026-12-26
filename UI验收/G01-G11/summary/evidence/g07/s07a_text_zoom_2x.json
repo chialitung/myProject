@@ -1,0 +1,242 @@
+[
+  {
+    "path": "/board",
+    "viewport": [
+      1440,
+      900
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 1440,
+    "innerW": 1440,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/requirements",
+    "viewport": [
+      1440,
+      900
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 1440,
+    "innerW": 1440,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/reports",
+    "viewport": [
+      1440,
+      900
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 1440,
+    "innerW": 1440,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/settings",
+    "viewport": [
+      1440,
+      900
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 1440,
+    "innerW": 1440,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/board",
+    "viewport": [
+      800,
+      600
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 800,
+    "innerW": 800,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/requirements",
+    "viewport": [
+      800,
+      600
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 800,
+    "innerW": 800,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/reports",
+    "viewport": [
+      800,
+      600
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 800,
+    "innerW": 800,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/settings",
+    "viewport": [
+      800,
+      600
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 800,
+    "innerW": 800,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/board",
+    "viewport": [
+      390,
+      844
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 390,
+    "innerW": 390,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/requirements",
+    "viewport": [
+      390,
+      844
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 390,
+    "innerW": 390,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/reports",
+    "viewport": [
+      390,
+      844
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 390,
+    "innerW": 390,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  },
+  {
+    "path": "/settings",
+    "viewport": [
+      390,
+      844
+    ],
+    "h1FontBefore": "20px",
+    "overlapCount": 0,
+    "overlaps": [],
+    "h1BackArea": 0,
+    "h1Trunc": false,
+    "scrollW": 390,
+    "innerW": 390,
+    "primaryOk": true,
+    "searchOk": true,
+    "backOk": true,
+    "backTag": "A",
+    "backPos": "static",
+    "h1FontSize": "40px"
+  }
+]

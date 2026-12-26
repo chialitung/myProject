@@ -1,0 +1,9 @@
+{
+  "scenario": "requirements-detail",
+  "scope": "panel",
+  "selector": "#drawer",
+  "total_violations": 0,
+  "critical_serious_count": 0,
+  "by_impact": {},
+  "violations": []
+}

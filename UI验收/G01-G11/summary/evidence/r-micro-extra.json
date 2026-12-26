@@ -1,0 +1,29 @@
+{
+  "checks": {
+    "R-E3_long_drawer_and_dialog_scroll_and_buttons": true,
+    "R-F1_layout_width_stable": true
+  },
+  "measurements": {
+    "drawer_geom": {
+      "bottom": 690.640625,
+      "top": 656.640625,
+      "footerTop": 736,
+      "headerBottom": 60
+    },
+    "dialog_geom": {
+      "bottom": 686.6875,
+      "top": 648.6875,
+      "footerTop": 711,
+      "headerBottom": 85
+    },
+    "confirm_closed": true,
+    "cancel_closed": true,
+    "action_after_confirm": "long-confirmed",
+    "action_after_cancel": "long-confirmed",
+    "main_width_before_after": [
+      1048,
+      1048
+    ],
+    "cancel_semantics_note": "long-drawer-cancel 仅置 longDrawerOpen=false，不修改 lastDemoAction；取消前 lastDemoAction 已为 long-confirmed，取消后保持不变且抽屉关闭，符合取消不执行结果动作语义"
+  }
+}

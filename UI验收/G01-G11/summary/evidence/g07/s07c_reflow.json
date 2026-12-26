@@ -1,0 +1,90 @@
+[
+  {
+    "path": "/board",
+    "viewport": [
+      640,
+      720
+    ],
+    "scrollW": 640,
+    "innerW": 640,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/requirements",
+    "viewport": [
+      640,
+      720
+    ],
+    "scrollW": 640,
+    "innerW": 640,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/reports",
+    "viewport": [
+      640,
+      720
+    ],
+    "scrollW": 640,
+    "innerW": 640,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/settings",
+    "viewport": [
+      640,
+      720
+    ],
+    "scrollW": 640,
+    "innerW": 640,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/board",
+    "viewport": [
+      320,
+      720
+    ],
+    "scrollW": 320,
+    "innerW": 320,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/requirements",
+    "viewport": [
+      320,
+      720
+    ],
+    "scrollW": 320,
+    "innerW": 320,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/reports",
+    "viewport": [
+      320,
+      720
+    ],
+    "scrollW": 320,
+    "innerW": 320,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  },
+  {
+    "path": "/settings",
+    "viewport": [
+      320,
+      720
+    ],
+    "scrollW": 320,
+    "innerW": 320,
+    "keyboardPrimary": true,
+    "keyboardBack": true
+  }
+]

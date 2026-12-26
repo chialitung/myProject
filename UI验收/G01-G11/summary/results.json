@@ -1,0 +1,604 @@
+{
+  "mission": "M10 Final remediation evidence",
+  "git": {
+    "base_and_tested_head": "b30d44606316df444055081d8a6b5439b45aed9643230666b2864ca0d1caeca3",
+    "branch": "feat/final-remediation-evidence",
+    "worktree": "/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10",
+    "product_code_and_tests_modified": false,
+    "modified_paths": [
+      "AGENTS.md",
+      "UI标准.md",
+      "UI验收清单.md",
+      "UI验收/G01-G11/summary/**"
+    ]
+  },
+  "environment": {
+    "os": "Linux Mint 22.3 (Zena), kernel 7.0.0-56-generic",
+    "browser": "Google Chrome 159.0.8154.112 (/usr/bin/google-chrome, Playwright headless Chromium)",
+    "node": "v22.22.2",
+    "vitest": "v3.2.7",
+    "db": "E2E 每批次独立临时库 .runtime/e2e-state/<uuid>/db/board.sqlite3（批次结束自动删除）；补充浏览器脚本使用 /tmp/tm2-m10-* 独立临时库（结束已删除）；未写生产库 .runtime/db/board.sqlite3",
+    "frontend_serving": "worktree 内 npm run build 输出 web/dist 并同步到 worktree 私有 git-ignored app/static/dist 供 E2E 加载；未写入主目录 app/static/dist"
+  },
+  "frontend": {
+    "typecheck": {
+      "command": "(cd web && npm run typecheck)",
+      "exit_code": 0,
+      "log": "UI验收/G01-G11/summary/logs/typecheck.log"
+    },
+    "vitest": {
+      "command": "(cd web && npm test)",
+      "exit_code": 0,
+      "files_passed": 51,
+      "tests_passed": 399,
+      "tests_failed": 0,
+      "log": "UI验收/G01-G11/summary/logs/vitest.log"
+    },
+    "build": {
+      "command": "(cd web && npm run build)",
+      "exit_code": 0,
+      "log": "UI验收/G01-G11/summary/logs/build.log"
+    }
+  },
+  "e2e_batches": [
+    {
+      "batch": "b01_g01_req",
+      "exit_code": 0,
+      "start": "2026-12-26T03:04:32-08:00",
+      "end": "2026-12-26T03:05:40-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py tests/e2e/test_requirements_ui.py tests/e2e/test_requirements_drawer_upgrade.py",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "23 passed, 1 warning in 66.24s (0:01:06) ===================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b01_g01_req.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b02_g02_matte",
+      "exit_code": 0,
+      "start": "2026-12-26T03:05:40-08:00",
+      "end": "2026-12-26T03:07:13-08:00",
+      "cmd": "env TM2_G02_SAVE=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/g02 bash scripts/test.sh tests/e2e/test_g02_contrast.py tests/e2e/test_matte_ui.py",
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "9 passed, 1 warning in 91.33s (0:01:31) ====================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b02_g02_matte.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b03_g03_g11",
+      "exit_code": 0,
+      "start": "2026-12-26T03:07:13-08:00",
+      "end": "2026-12-26T03:07:35-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_g03_close_contract.py tests/e2e/test_g11_modal_whitelist.py tests/e2e/test_g11_strict_and_tab.py",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "10 passed, 1 warning in 20.48s ========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b03_g03_g11.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b04_g04_g08",
+      "exit_code": 0,
+      "start": "2026-12-26T03:07:35-08:00",
+      "end": "2026-12-26T03:08:06-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_g04_forms.py tests/e2e/test_g08_drawers.py",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "14 passed, 1 warning in 28.97s ========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b04_g04_g08.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b05_g05_popover",
+      "exit_code": 0,
+      "start": "2026-12-26T03:08:06-08:00",
+      "end": "2026-12-26T03:08:19-08:00",
+      "cmd": "env TM2_G05_SAVE=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/g05 bash scripts/test.sh tests/e2e/test_g05_popover.py",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "6 passed, 1 warning in 11.09s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b05_g05_popover.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b06_g06_shell",
+      "exit_code": 0,
+      "start": "2026-12-26T03:08:19-08:00",
+      "end": "2026-12-26T03:09:37-08:00",
+      "cmd": "env TM2_G06_SAVE=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/g06 TM2_SHELL_AUDIT_DIR=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/shell-audit bash scripts/test.sh tests/e2e/test_g06_navigation.py tests/e2e/test_shell.py tests/e2e/test_ui_page_shell_audit.py",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "23 passed, 1 warning in 76.39s (0:01:16) ===================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b06_g06_shell.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b07_g07_reflow",
+      "exit_code": 0,
+      "start": "2026-12-26T03:09:37-08:00",
+      "end": "2026-12-26T03:10:15-08:00",
+      "cmd": "env TM2_G07_SAVE=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/g07 bash scripts/test.sh tests/e2e/test_g07_reflow.py",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "4 passed, 1 warning in 35.96s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b07_g07_reflow.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b08_g09_tokens",
+      "exit_code": 0,
+      "start": "2026-12-26T03:10:15-08:00",
+      "end": "2026-12-26T03:10:34-08:00",
+      "cmd": "env TM2_G09_SAVE=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/g09 bash scripts/test.sh tests/e2e/test_g09_tokens.py",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "2 passed, 1 warning in 17.06s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b08_g09_tokens.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b09_g10_states",
+      "exit_code": 0,
+      "start": "2026-12-26T03:10:34-08:00",
+      "end": "2026-12-26T03:11:14-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_g10_states_gantt.py",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "14 passed, 1 warning in 38.51s ========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b09_g10_states.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b10_home_restoration",
+      "exit_code": 0,
+      "start": "2026-12-26T03:11:14-08:00",
+      "end": "2026-12-26T03:11:41-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_v1_home_restoration.py",
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "11 passed, 1 warning in 25.08s ========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b10_home_restoration.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b11_m6_views",
+      "exit_code": 0,
+      "start": "2026-12-26T03:11:41-08:00",
+      "end": "2026-12-26T03:12:10-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_m6_views.py",
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "15 passed, 1 warning in 27.60s ========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b11_m6_views.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b12_record_progress",
+      "exit_code": 0,
+      "start": "2026-12-26T03:12:10-08:00",
+      "end": "2026-12-26T03:12:23-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_record_progress_actions.py",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "4 passed, 1 warning in 10.97s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b12_record_progress.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b13_field_ai_review",
+      "exit_code": 0,
+      "start": "2026-12-26T03:12:23-08:00",
+      "end": "2026-12-26T03:12:35-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_field_ai_review.py",
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "5 passed, 1 warning in 10.46s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b13_field_ai_review.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b14_material_decision",
+      "exit_code": 0,
+      "start": "2026-12-26T03:12:35-08:00",
+      "end": "2026-12-26T03:12:53-08:00",
+      "cmd": "env MATERIAL_SHOTS=/media/chialitung/数据盘/Project/项目管理/.tower/worktrees/wt-10/.runtime/m10-logs/evidence/material-shots bash scripts/test.sh tests/e2e/test_material_decision_ui.py",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "4 passed, 1 warning in 15.91s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b14_material_decision.log",
+      "check_boundaries_in_script": true
+    },
+    {
+      "batch": "b15_markdown_fields",
+      "exit_code": 0,
+      "start": "2026-12-26T03:12:53-08:00",
+      "end": "2026-12-26T03:12:59-08:00",
+      "cmd": "bash scripts/test.sh tests/e2e/test_markdown_fields.py",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "pytest_summary": "3 passed, 1 warning in 4.43s =========================",
+      "log_in_repo": "UI验收/G01-G11/summary/logs/b15_markdown_fields.log",
+      "check_boundaries_in_script": true
+    }
+  ],
+  "e2e_totals": {
+    "batches": 15,
+    "batches_exit_0": 15,
+    "passed": 147,
+    "failed": 0,
+    "skipped": 0
+  },
+  "supplemental": {
+    "r_i1_vitest": {
+      "command": "web/node_modules/.bin/vitest run --config .runtime/m10-logs/vitest.i1.config.mjs",
+      "exit_code": 0,
+      "tests_passed": 3,
+      "tests_failed": 0,
+      "log": "UI验收/G01-G11/summary/logs/r_i1_vitest.log",
+      "script": "UI验收/G01-G11/summary/scripts/r_i1.spec.ts"
+    },
+    "browser_checks": {
+      "commands": [
+        "python .runtime/m10-logs/r_supplement.py",
+        "python .runtime/m10-logs/r_i2_only.py",
+        "python .runtime/m10-logs/r_micro_extra.py"
+      ],
+      "checks_passed": 21,
+      "checks_total": 21,
+      "results_json": [
+        "UI验收/G01-G11/summary/evidence/r-supplement.json",
+        "UI验收/G01-G11/summary/evidence/r-micro-extra.json"
+      ],
+      "note": "脚本原在 worktree .runtime/m10-logs/ 执行；UI验收/G01-G11/summary/scripts/ 归档供复核其断言逻辑",
+      "summary_log": "UI验收/G01-G11/summary/logs/supplement-final-checks.log"
+    }
+  },
+  "static_checks": {
+    "check_boundaries.py": {
+      "command": "python3 scripts/check_boundaries.py",
+      "exit_code": 0,
+      "log": "UI验收/G01-G11/summary/logs/boundaries-final.log"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0
+    },
+    "markdown_links": {
+      "missing_count": 0
+    },
+    "git_diff_check_committed_range": {
+      "command": "git diff --check b30d446..HEAD",
+      "exit_code": 0,
+      "note": "R1 复核后清理归档日志行尾空白与末尾多余空行并在独立修正提交后实测"
+    }
+  },
+  "g_results": {
+    "G-01": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-01",
+      "s_passed": 5,
+      "s_total": 5,
+      "commits": [
+        "db75248422e0e4e7afa9caa63371767b04331d62be988c8d1f0ef8cc10e6b13e",
+        "92c17acf3a53116343d169f2e89bce72447f1e02434b8b1806a483fa6d412970",
+        "ad22dc6e51a3c4182baebae8977488ea7fa5e24f83af6056797bcdb84550afe0"
+      ],
+      "merge_commit": "fd6c01069a60486de7f714b4cdb4626b372068b36fdbb3903f0fdf8ccbdbd66a",
+      "e2e_evidence": "test_g01_sync_feedback.py 11 项（b01 合批共 23 项）",
+      "evidence_paths": "UI验收/G01-G11/G-01/验收记录.md、UI验收/G01-G11/summary/logs/b01_g01_req.log"
+    },
+    "G-02": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-02",
+      "s_passed": 4,
+      "s_total": 4,
+      "commits": [
+        "429c8020d4b4f0faf654d4c875de06deb011c3fe71184aa1aad8a6282adbd2df",
+        "92c17acf3a53116343d169f2e89bce72447f1e02434b8b1806a483fa6d412970"
+      ],
+      "merge_commit": "fd6c01069a60486de7f714b4cdb4626b372068b36fdbb3903f0fdf8ccbdbd66a",
+      "e2e_evidence": "test_g02_contrast.py 5 项 + test_matte_ui.py 4 项（b02 共 9 项）",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g02/、UI验收/G01-G11/summary/logs/b02_g02_matte.log"
+    },
+    "G-03": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-03",
+      "s_passed": 3,
+      "s_total": 3,
+      "commits": [
+        "2474fda170c887a2eba0ddc84159f6c9e09af4fecd1ce652cedd4fcb03028123"
+      ],
+      "merge_commit": "c0537e6806cc6e8e7c6035c4d62d7b495e1c5d7fa93e519d5ff66c85575d98aa",
+      "e2e_evidence": "test_g03_close_contract.py 4 项（b03 合批共 10 项）+ Vitest overlay-close/DrawerCloseCompletion",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g03/、UI验收/G01-G11/summary/logs/b03_g03_g11.log"
+    },
+    "G-04": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-04",
+      "s_passed": 4,
+      "s_total": 4,
+      "commits": [
+        "b8f03d025a02c63f0e6a5a7a5c8e91ce86108df87f80cbf4131d601a9052e22f",
+        "a1809fb1ac14b803b5f7f42d8665255af3f61916ce465dfcc40778e7021bf150",
+        "4abc759360078ec499c449b94837fe52b4f3c7a26b027244c4a2917214720744"
+      ],
+      "merge_commit": "c894d0fb65ec4724be151a115c0eac25a6e4d3d548e1926a90f4a401a78ef53c",
+      "e2e_evidence": "test_g04_forms.py 10 项（b04 合批共 14 项）",
+      "evidence_paths": "UI验收/G01-G11/G-04/验收记录.md、UI验收/G01-G11/summary/logs/b04_g04_g08.log"
+    },
+    "G-05": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-05",
+      "s_passed": 6,
+      "s_total": 6,
+      "commits": [
+        "edff2a8b18648d738485040b0d7db7f020f3881941c1921582dbcc3e07d33853"
+      ],
+      "merge_commit": "177c81bf5aac02419b17d5ea413edb0b422213d3a38bf16a883c67a812ff21e7",
+      "e2e_evidence": "test_g05_popover.py 6 项（b05）+ Vitest popover.spec.ts",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g05/、UI验收/G01-G11/summary/logs/b05_g05_popover.log"
+    },
+    "G-06": {
+      "result": "通过",
+      "priority": "P2",
+      "s": "S-06",
+      "s_passed": 3,
+      "s_total": 3,
+      "commits": [
+        "222d6ab3299c07c96a1b1853fcaa695886638de1e20cb506742ca8c0c57b67c5",
+        "5dfa7709cf2a8aca8b3a7585a19f81def734506e0c22635c5c16d9418ae4fa38"
+      ],
+      "merge_commit": "b30d44606316df444055081d8a6b5439b45aed9643230666b2864ca0d1caeca3",
+      "e2e_evidence": "test_g06_navigation.py 3 项（b06 合批共 23 项）+ Vitest navigation.spec.ts",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g06/、UI验收/G01-G11/summary/logs/b06_g06_shell.log"
+    },
+    "G-07": {
+      "result": "通过",
+      "priority": "P2",
+      "s": "S-07",
+      "s_passed": 4,
+      "s_total": 4,
+      "commits": [
+        "edff2a8b18648d738485040b0d7db7f020f3881941c1921582dbcc3e07d33853"
+      ],
+      "merge_commit": "177c81bf5aac02419b17d5ea413edb0b422213d3a38bf16a883c67a812ff21e7",
+      "e2e_evidence": "test_g07_reflow.py 4 项（b07）",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g07/、UI验收/G01-G11/summary/logs/b07_g07_reflow.log"
+    },
+    "G-08": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-08",
+      "s_passed": 4,
+      "s_total": 4,
+      "commits": [
+        "b8f03d025a02c63f0e6a5a7a5c8e91ce86108df87f80cbf4131d601a9052e22f",
+        "a1809fb1ac14b803b5f7f42d8665255af3f61916ce465dfcc40778e7021bf150",
+        "4abc759360078ec499c449b94837fe52b4f3c7a26b027244c4a2917214720744"
+      ],
+      "merge_commit": "c894d0fb65ec4724be151a115c0eac25a6e4d3d548e1926a90f4a401a78ef53c",
+      "e2e_evidence": "test_g08_drawers.py 4 项（b04）+ 20 份 axe JSON 全 0 违规",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g08/、UI验收/G01-G11/summary/logs/b04_g04_g08.log"
+    },
+    "G-09": {
+      "result": "通过",
+      "priority": "P2",
+      "s": "S-09",
+      "s_passed": 2,
+      "s_total": 2,
+      "commits": [
+        "edff2a8b18648d738485040b0d7db7f020f3881941c1921582dbcc3e07d33853"
+      ],
+      "merge_commit": "177c81bf5aac02419b17d5ea413edb0b422213d3a38bf16a883c67a812ff21e7",
+      "e2e_evidence": "test_g09_tokens.py 2 项（b08）+ 静态 var(--theme-) 0 处核查",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g09/、UI验收/G01-G11/summary/logs/b08_g09_tokens.log"
+    },
+    "G-10": {
+      "result": "通过",
+      "priority": "P2",
+      "s": "S-10",
+      "s_passed": 8,
+      "s_total": 8,
+      "commits": [
+        "dc22f39e6dd3855af9cd4a479e5f16b5c8b0731a810509eecf498c50bec3b8cc",
+        "679abdf1c9b54d0e088d75e3dad5bc80acc8665d60144e989ed68a9f168eb6b7"
+      ],
+      "merge_commit": "2d0f5de8db2c2d189c111fdb61da8d31e679a07cad26e43fedcf62b132de3cde",
+      "e2e_evidence": "test_g10_states_gantt.py 14 项含参数化（b09）+ 首页 Vitest G10 测试",
+      "evidence_paths": "UI验收/G01-G11/summary/logs/b09_g10_states.log、UI验收/G01-G11/G-10/验收记录.md"
+    },
+    "G-11": {
+      "result": "通过",
+      "priority": "P1",
+      "s": "S-11",
+      "s_passed": 2,
+      "s_total": 2,
+      "commits": [
+        "2474fda170c887a2eba0ddc84159f6c9e09af4fecd1ce652cedd4fcb03028123",
+        "060c0a66dd4317a313e3e6eb9cde22062004a04d66a99d9e59322ed5f3041d45"
+      ],
+      "merge_commit": "c0537e6806cc6e8e7c6035c4d62d7b495e1c5d7fa93e519d5ff66c85575d98aa",
+      "e2e_evidence": "test_g11_modal_whitelist.py 3 项 + test_g11_strict_and_tab.py 3 项（b03 合批共 10 项）+ overlay-stack.spec.ts",
+      "evidence_paths": "UI验收/G01-G11/summary/evidence/g11/、UI验收/G01-G11/summary/logs/b03_g03_g11.log"
+    }
+  },
+  "s_results": {
+    "S-01": {
+      "result": "通过",
+      "g": "G-01",
+      "passed": 5,
+      "total": 5,
+      "evidence": "UI验收/G01-G11/G-01/验收记录.md、UI验收/G01-G11/summary/logs/b01_g01_req.log"
+    },
+    "S-02": {
+      "result": "通过",
+      "g": "G-02",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/g02/、UI验收/G01-G11/summary/logs/b02_g02_matte.log"
+    },
+    "S-03": {
+      "result": "通过",
+      "g": "G-03",
+      "passed": 3,
+      "total": 3,
+      "evidence": "UI验收/G01-G11/summary/evidence/g03/、UI验收/G01-G11/summary/logs/b03_g03_g11.log"
+    },
+    "S-04": {
+      "result": "通过",
+      "g": "G-04",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/G-04/验收记录.md、UI验收/G01-G11/summary/logs/b04_g04_g08.log"
+    },
+    "S-05": {
+      "result": "通过",
+      "g": "G-05",
+      "passed": 6,
+      "total": 6,
+      "evidence": "UI验收/G01-G11/summary/evidence/g05/、UI验收/G01-G11/summary/logs/b05_g05_popover.log"
+    },
+    "S-06": {
+      "result": "通过",
+      "g": "G-06",
+      "passed": 3,
+      "total": 3,
+      "evidence": "UI验收/G01-G11/summary/evidence/g06/、UI验收/G01-G11/summary/logs/b06_g06_shell.log"
+    },
+    "S-07": {
+      "result": "通过",
+      "g": "G-07",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/g07/、UI验收/G01-G11/summary/logs/b07_g07_reflow.log"
+    },
+    "S-08": {
+      "result": "通过",
+      "g": "G-08",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/g08/、UI验收/G01-G11/summary/logs/b04_g04_g08.log"
+    },
+    "S-09": {
+      "result": "通过",
+      "g": "G-09",
+      "passed": 2,
+      "total": 2,
+      "evidence": "UI验收/G01-G11/summary/evidence/g09/、UI验收/G01-G11/summary/logs/b08_g09_tokens.log"
+    },
+    "S-10": {
+      "result": "通过",
+      "g": "G-10",
+      "passed": 8,
+      "total": 8,
+      "evidence": "UI验收/G01-G11/summary/logs/b09_g10_states.log、UI验收/G01-G11/G-10/验收记录.md"
+    },
+    "S-11": {
+      "result": "通过",
+      "g": "G-11",
+      "passed": 2,
+      "total": 2,
+      "evidence": "UI验收/G01-G11/summary/evidence/g11/、UI验收/G01-G11/summary/logs/b03_g03_g11.log"
+    }
+  },
+  "r_results": {
+    "R-A": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/logs/（15 批 b01～b15 E2E 日志）、UI验收/G01-G11/summary/logs/typecheck.log、UI验收/G01-G11/summary/logs/vitest.log、UI验收/G01-G11/summary/logs/boundaries-final.log、UI验收/G01-G11/summary/evidence/r-supplement.json",
+      "note": "typecheck/Vitest 399 通过、受影响 E2E 全过、check_boundaries 与 git diff --check 退出码 0、无像素 width= prop 且 H1 唯一返回为 <a>"
+    },
+    "R-B": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 6,
+      "total": 6,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log",
+      "note": "四页骨架/图标/testid/对齐全过；正文首块与玻璃壳间距按 UI标准 对齐条款与已登记项目例外判定：看板/需求/周报 16px（实测 16px），配置页桌面 >860px 为 22px（实测 22px）；R-B6 状态/模块分组选项、完成确认零写入与 500 回滚补充实测通过"
+    },
+    "R-C": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log",
+      "note": "五视口 Header 尺寸、需求标签栏、横向溢出与折叠顺序、正文限宽、列头吸顶（实测桌面列头 top 135.59 ≥ 页壳底 73，800px 非吸顶）均通过"
+    },
+    "R-D": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 5,
+      "total": 5,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log",
+      "note": "页壳审计 test_03/test_04 覆盖 Drawer 三档、Dialog 四档与 390px 边距、28×28 关闭按钮与 2px 焦点环规则、Alert 行为与三入口脏确认全过"
+    },
+    "R-E": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 3,
+      "total": 3,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-micro-extra.json",
+      "note": "底栏样式与按钮顺序（dangerLeftGap）、长抽屉末尾字段不被遮挡，另补测长 Dialog 末尾字段底缘 686.69 ≤ 底栏顶 711 及完成/取消本地结果全过"
+    },
+    "R-F": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 5,
+      "total": 5,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/evidence/r-micro-extra.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b03_g03_g11.log",
+      "note": "过渡参数与主区宽度不变（1048→1048）、Tab/Shift+Tab 循环与 Escape 栈序、焦点返回与锁释放、Mod+K 互斥与切换关闭、aria-current/窄屏 inert/⌘K 与 Ctrl K 提示均通过"
+    },
+    "R-G": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/accessibility.json、UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json",
+      "note": "四主题令牌与 --on-primary 对比度、Reduce Motion（含配置页手动勾选跨路由与系统优先补充实测）、Reduce Transparency/forced-colors 全过；51 次 axe 扫描 0 违规"
+    },
+    "R-H": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b09_g10_states.log、UI验收/G01-G11/summary/logs/b10_home_restoration.log",
+      "note": "首页/看板 landmark 与 axe 检查 0 违规、甘特图例 aria-labelledby 与键盘平移、缩放 100→125→100 与 60/300 限幅、指标明细 Escape 与 planned 为空显示 — 全过"
+    },
+    "R-I": {
+      "result": "通过",
+      "level": "当前回归",
+      "passed": 4,
+      "total": 4,
+      "evidence": "UI验收/G01-G11/summary/logs/r_i1_vitest.log、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b01_g01_req.log",
+      "note": "UiInput/UiTextarea/UiSelect 错误关联与清除单测 3 过；R-I2 延迟 1.5s 保存中禁用显示「保存中…」且重复点击/Enter 后 POST 恰 1 次；胶囊几何与 Toast 角色/关闭断言全过"
+    }
+  },
+  "overall_result": "通过",
+  "service_and_macos_notes": {
+    "resident_service": "常驻服务（PID 454707，127.0.0.1:18765）未重启；按任务约束由主智能体统一发布构建并重启",
+    "macos_native": "按用户决定已删除 S-12 与 Linux 原生未验证强制条款；本报告仅含可在 Web 层实现和测量的无障碍、ARIA、键盘、焦点、对比度、响应式与辅助显示检查"
+  }
+}

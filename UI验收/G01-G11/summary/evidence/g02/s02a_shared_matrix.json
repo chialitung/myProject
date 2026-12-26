@@ -1,0 +1,340 @@
+{
+  "runs": [
+    {
+      "theme": "jade",
+      "profile": 0,
+      "opacities": {
+        "sidebar": 0,
+        "topbar": 25,
+        "menu": 50,
+        "dialog": 100,
+        "drawer": 0,
+        "floating": 25
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade",
+      "profile": 1,
+      "opacities": {
+        "sidebar": 25,
+        "topbar": 50,
+        "menu": 100,
+        "dialog": 0,
+        "drawer": 25,
+        "floating": 50
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade",
+      "profile": 2,
+      "opacities": {
+        "sidebar": 50,
+        "topbar": 100,
+        "menu": 0,
+        "dialog": 25,
+        "drawer": 50,
+        "floating": 100
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade",
+      "profile": 3,
+      "opacities": {
+        "sidebar": 100,
+        "topbar": 0,
+        "menu": 25,
+        "dialog": 50,
+        "drawer": 100,
+        "floating": 0
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry",
+      "profile": 0,
+      "opacities": {
+        "sidebar": 0,
+        "topbar": 25,
+        "menu": 50,
+        "dialog": 100,
+        "drawer": 0,
+        "floating": 25
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry",
+      "profile": 1,
+      "opacities": {
+        "sidebar": 25,
+        "topbar": 50,
+        "menu": 100,
+        "dialog": 0,
+        "drawer": 25,
+        "floating": 50
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry",
+      "profile": 2,
+      "opacities": {
+        "sidebar": 50,
+        "topbar": 100,
+        "menu": 0,
+        "dialog": 25,
+        "drawer": 50,
+        "floating": 100
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry",
+      "profile": 3,
+      "opacities": {
+        "sidebar": 100,
+        "topbar": 0,
+        "menu": 25,
+        "dialog": 50,
+        "drawer": 100,
+        "floating": 0
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade-dark",
+      "profile": 0,
+      "opacities": {
+        "sidebar": 0,
+        "topbar": 25,
+        "menu": 50,
+        "dialog": 100,
+        "drawer": 0,
+        "floating": 25
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade-dark",
+      "profile": 1,
+      "opacities": {
+        "sidebar": 25,
+        "topbar": 50,
+        "menu": 100,
+        "dialog": 0,
+        "drawer": 25,
+        "floating": 50
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade-dark",
+      "profile": 2,
+      "opacities": {
+        "sidebar": 50,
+        "topbar": 100,
+        "menu": 0,
+        "dialog": 25,
+        "drawer": 50,
+        "floating": 100
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "jade-dark",
+      "profile": 3,
+      "opacities": {
+        "sidebar": 100,
+        "topbar": 0,
+        "menu": 25,
+        "dialog": 50,
+        "drawer": 100,
+        "floating": 0
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry-dark",
+      "profile": 0,
+      "opacities": {
+        "sidebar": 0,
+        "topbar": 25,
+        "menu": 50,
+        "dialog": 100,
+        "drawer": 0,
+        "floating": 25
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry-dark",
+      "profile": 1,
+      "opacities": {
+        "sidebar": 25,
+        "topbar": 50,
+        "menu": 100,
+        "dialog": 0,
+        "drawer": 25,
+        "floating": 50
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry-dark",
+      "profile": 2,
+      "opacities": {
+        "sidebar": 50,
+        "topbar": 100,
+        "menu": 0,
+        "dialog": 25,
+        "drawer": 50,
+        "floating": 100
+      },
+      "blurs": {
+        "sidebar": 0,
+        "topbar": 48,
+        "menu": 0,
+        "dialog": 48,
+        "drawer": 0,
+        "floating": 48
+      },
+      "pass": true
+    },
+    {
+      "theme": "cranberry-dark",
+      "profile": 3,
+      "opacities": {
+        "sidebar": 100,
+        "topbar": 0,
+        "menu": 25,
+        "dialog": 50,
+        "drawer": 100,
+        "floating": 0
+      },
+      "blurs": {
+        "sidebar": 48,
+        "topbar": 0,
+        "menu": 48,
+        "dialog": 0,
+        "drawer": 48,
+        "floating": 0
+      },
+      "pass": true
+    }
+  ]
+}

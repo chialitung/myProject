@@ -1,0 +1,1148 @@
+{
+  "summary": {
+    "axe_runs_total": 51,
+    "axe_clean_runs": 51,
+    "axe_total_violations": 0,
+    "related_axe_failed_targets": [],
+    "unrelated_recorded_axe_targets": []
+  },
+  "axe_results": [
+    {
+      "name": "axe:/board Header 范围@jade-light",
+      "category": "axe",
+      "target": "/board .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@jade-light",
+      "category": "axe",
+      "target": "/board document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@jade-light",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@jade-light",
+      "category": "axe",
+      "target": "/requirements document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@jade-light",
+      "category": "axe",
+      "target": "/reports .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@jade-light",
+      "category": "axe",
+      "target": "/reports document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@jade-light",
+      "category": "axe",
+      "target": "/settings .ui-page-header (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@jade-light",
+      "category": "axe",
+      "target": "/settings document (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@jade-light",
+      "category": "axe",
+      "target": "drawer 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@jade-light",
+      "category": "axe",
+      "target": "dialog 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@jade-light",
+      "category": "axe",
+      "target": "alert 打开态 (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/board .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@jade-dark",
+      "category": "axe",
+      "target": "/board document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@jade-dark",
+      "category": "axe",
+      "target": "/requirements document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/reports .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@jade-dark",
+      "category": "axe",
+      "target": "/reports document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@jade-dark",
+      "category": "axe",
+      "target": "/settings .ui-page-header (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@jade-dark",
+      "category": "axe",
+      "target": "/settings document (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@jade-dark",
+      "category": "axe",
+      "target": "drawer 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@jade-dark",
+      "category": "axe",
+      "target": "dialog 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@jade-dark",
+      "category": "axe",
+      "target": "alert 打开态 (jade/dark)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "dark",
+        "data_theme": "jade-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/board .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@cranberry-light",
+      "category": "axe",
+      "target": "/board document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@cranberry-light",
+      "category": "axe",
+      "target": "/requirements document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/reports .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@cranberry-light",
+      "category": "axe",
+      "target": "/reports document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@cranberry-light",
+      "category": "axe",
+      "target": "/settings .ui-page-header (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@cranberry-light",
+      "category": "axe",
+      "target": "/settings document (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@cranberry-light",
+      "category": "axe",
+      "target": "drawer 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@cranberry-light",
+      "category": "axe",
+      "target": "dialog 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@cranberry-light",
+      "category": "axe",
+      "target": "alert 打开态 (cranberry/light)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "light",
+        "data_theme": "cranberry",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/board .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/board document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/requirements .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/requirements document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/reports .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/reports document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings Header 范围@cranberry-dark",
+      "category": "axe",
+      "target": "/settings .ui-page-header (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全页@cranberry-dark",
+      "category": "axe",
+      "target": "/settings document (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:drawer@cranberry-dark",
+      "category": "axe",
+      "target": "drawer 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:dialog@cranberry-dark",
+      "category": "axe",
+      "target": "dialog 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:alert@cranberry-dark",
+      "category": "axe",
+      "target": "alert 打开态 (cranberry/dark)",
+      "measured": {
+        "brand": "cranberry",
+        "color_scheme": "dark",
+        "data_theme": "cranberry-dark",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/board 全文档终检",
+      "category": "axe",
+      "target": "/board document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/requirements 全文档终检",
+      "category": "axe",
+      "target": "/requirements document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/reports 全文档终检",
+      "category": "axe",
+      "target": "/reports document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:/settings 全文档终检",
+      "category": "axe",
+      "target": "/settings document",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative drawer jade-light",
+      "category": "axe",
+      "target": "代表 drawer (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative dialog jade-light",
+      "category": "axe",
+      "target": "代表 dialog (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    },
+    {
+      "name": "axe:representative alert jade-light",
+      "category": "axe",
+      "target": "代表 alert (jade/light)",
+      "measured": {
+        "brand": "jade",
+        "color_scheme": "light",
+        "data_theme": "jade",
+        "violations_count": 0,
+        "rule_ids": []
+      },
+      "violations_count": 0,
+      "violations": [],
+      "passed": true,
+      "blocks_related_audit": true
+    }
+  ],
+  "assistive_checks": [
+    {
+      "name": "Drawer/Dialog enter 200ms leave 160ms 仅 opacity/transform",
+      "category": "motion",
+      "target": "ui-overlays",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_duration": true,
+        "drawerEnter_props_only_opacity_transform": true,
+        "drawerEnter_offset": true,
+        "drawerLeave_duration": true,
+        "drawerLeave_props_only_opacity_transform": true,
+        "drawerLeave_offset": true,
+        "dialogEnter_duration": true,
+        "dialogEnter_props_only_opacity_transform": true,
+        "dialogEnter_offset": true,
+        "dialogLeave_duration": true,
+        "dialogLeave_props_only_opacity_transform": true,
+        "dialogLeave_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "运行时 Drawer 面板 Web Animations 过渡时长",
+      "category": "motion",
+      "target": "ui-drawer-live",
+      "viewport": null,
+      "measured": {
+        "enter": [
+          {
+            "property": "opacity",
+            "duration": 200
+          },
+          {
+            "property": "transform",
+            "duration": 200
+          }
+        ],
+        "leave": [
+          {
+            "property": "opacity",
+            "duration": 160
+          },
+          {
+            "property": "transform",
+            "duration": 160
+          }
+        ]
+      },
+      "conditions": {
+        "enter_running_200": true,
+        "leave_running_160": true,
+        "props_only_opacity_transform": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（系统 prefers-reduced-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "系统 prefers-reduced-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（根类 .reduce-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "根类 .reduce-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Transparency 下配置吸顶实底回退",
+      "category": "assistive",
+      "target": "/settings",
+      "viewport": null,
+      "measured": {
+        "mediaMatches": true,
+        "glassStrongVar": "#FFFFFF",
+        "surfaceVar": "#FFFFFF",
+        "headerBg": "rgb(255, 255, 255)",
+        "headerBlur": "none"
+      },
+      "conditions": {
+        "media_active": true,
+        "glass_token_solid": true,
+        "header_no_blur": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Transparency 下 Dialog 面板实底无模糊",
+      "category": "assistive",
+      "target": "dialog-reduce-transparency",
+      "viewport": null,
+      "measured": {
+        "bg": "rgb(255, 255, 255)",
+        "blur": "none",
+        "rgba": false
+      },
+      "conditions": {
+        "no_blur": true,
+        "opaque_bg": true
+      },
+      "passed": true
+    },
+    {
+      "name": "关闭 Reduce Transparency 后玻璃模糊恢复",
+      "category": "assistive",
+      "target": "dialog-default-glass",
+      "viewport": null,
+      "measured": {
+        "backdropFilter": "blur(32px) saturate(1.2)"
+      },
+      "conditions": {
+        "blur_restored": true
+      },
+      "passed": true
+    },
+    {
+      "name": "forced-colors 下分段选中项外框与返回可见",
+      "category": "assistive",
+      "target": "/settings",
+      "viewport": null,
+      "measured": {
+        "mediaActive": true,
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineColor": "rgba(5, 0, 73, 0.8)",
+        "backVisible": true,
+        "backColor": "rgb(0, 0, 159)",
+        "envH": 32
+      },
+      "conditions": {
+        "media_active": true,
+        "outline_solid_2px": true,
+        "back_visible": true,
+        "env_control_visible": true
+      },
+      "passed": true
+    },
+    {
+      "name": "forced-colors 下对话框叉号与键盘焦点可见",
+      "category": "assistive",
+      "target": "dialog-forced-colors",
+      "viewport": null,
+      "measured": {
+        "close": {
+          "closeColor": "rgb(0, 0, 0)",
+          "svgW": 16,
+          "svgH": 16,
+          "closeVisible": true
+        },
+        "focus": {
+          "insideDialog": true,
+          "tag": "BUTTON",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px"
+        }
+      },
+      "conditions": {
+        "close_28_svg16": true,
+        "focus_inside_dialog": true,
+        "focus_outline_visible": true
+      },
+      "passed": true
+    }
+  ]
+}

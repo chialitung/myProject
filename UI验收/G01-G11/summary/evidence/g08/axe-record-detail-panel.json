@@ -1,0 +1,9 @@
+{
+  "scenario": "record-detail",
+  "scope": "panel",
+  "selector": ".record-drawer[data-depth=\"0\"]",
+  "total_violations": 0,
+  "critical_serious_count": 0,
+  "by_impact": {},
+  "violations": []
+}

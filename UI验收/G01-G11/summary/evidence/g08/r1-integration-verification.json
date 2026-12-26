@@ -1,0 +1,39 @@
+{
+  "temp_worktree": "removed after run",
+  "base_newmp": "2d0f5de (includes G-10 and M7 177c81b)",
+  "m5_branch_tip": "feat/overlay-remediation-g03-g11 @ b43881b",
+  "merge_into_newmp": "clean merge, zero conflicts; M6 working tree applied via git diff from merge-base fd6c010 (three-dot equivalent full working diff)",
+  "vitest_full": {
+    "files_passed": 50,
+    "tests_passed": 391,
+    "failed": 0
+  },
+  "typecheck_exit": 0,
+  "suite1_m5_m6_e2e": {
+    "files": [
+      "test_g04_forms.py",
+      "test_g08_drawers.py",
+      "test_g03_close_contract.py",
+      "test_g11_modal_whitelist.py",
+      "test_g11_strict_and_tab.py",
+      "test_requirements_drawer_upgrade.py",
+      "test_requirements_ui.py"
+    ],
+    "passed": 34,
+    "failed": 0
+  },
+  "suite2_g10_home_record_integration": {
+    "command_files": [
+      "test_g10_states_gantt.py",
+      "test_v1_home_restoration.py",
+      "test_m6_views.py"
+    ],
+    "passed": 50,
+    "failed": 0,
+    "note": "50 项在 test_g01_sync_feedback.py 同次合跑前已全数通过；同次合跑唯一的 test_g01 甘特重试项在合并树单独运行 test_g01_sync_feedback.py 时 11 passed。已提交 out-of-scope finding 记录该跨文件共享库顺序敏感问题。"
+  },
+  "g01_alone_on_integration_tree": {
+    "passed": 11,
+    "failed": 0
+  }
+}

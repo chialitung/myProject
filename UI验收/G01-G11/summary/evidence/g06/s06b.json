@@ -1,0 +1,15 @@
+{
+  "ui_back_link_hardcoded_old": false,
+  "dev_components_back_text": "返回项目进展总览",
+  "sidebar_home_label": "项目进展总览",
+  "sidebar_home_aria": "项目进展总览",
+  "topbar_segment_texts": [
+    "项目进展总览",
+    "工作看板",
+    "甘特"
+  ],
+  "palette_home_options": [
+    "项目进展总览"
+  ],
+  "pass": true
+}

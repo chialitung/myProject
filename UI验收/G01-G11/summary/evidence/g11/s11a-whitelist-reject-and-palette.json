@@ -1,0 +1,9 @@
+{
+  "checked_at": "2026-12-26T03:07:27",
+  "result": "通过",
+  "second_dialog_dom_count": 0,
+  "second_drawer_dom_count": 0,
+  "active_modal_count_during_attempts": 1,
+  "ctrl_k_over_modal_palette_count": 0,
+  "palette_escape_restores_trigger_focus": true
+}
