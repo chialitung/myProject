@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
-import { UiButton, UiEmptyState } from '../components/ui';
-
-const router = useRouter();
+import { UiBackLink, UiEmptyState } from '../components/ui';
 </script>
 
 <template>
-  <UiEmptyState title="页面不存在" action-label="返回工作台" @action="router.push('/')" />
+  <UiEmptyState title="页面不存在">
+    <template #actions>
+      <UiBackLink to="/" />
+    </template>
+  </UiEmptyState>
 </template>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import type { ModuleNode, StageNode } from '../../api/types';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { moduleTotalCount, stageTotalCount } from './sidebarUtils';
+import { PAGE_NAMES } from './commandPaletteLogic';
 
 const props = withDefaults(
   defineProps<{
@@ -27,8 +28,8 @@ const projectName = computed(() => workspace.project?.name || '项目进展看�
 const visibleModules = computed(() => (Array.isArray(workspace.modules) ? workspace.modules : []));
 
 const builtInViews = [
-  { path: '/', label: '首页看板', icon: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
-  { path: '/board', label: '工作看板', icon: 'M3 4h18v16H3zM9 4v16m6-16v16' },
+  { path: '/', label: PAGE_NAMES['/'], icon: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z' },
+  { path: '/board', label: PAGE_NAMES['/board'], icon: 'M3 4h18v16H3zM9 4v16m6-16v16' },
   { path: '/gantt', label: '甘特', icon: 'M3 3v18h18M7 6h7m-4 5h10M6 16h6' },
 ];
 
@@ -166,34 +167,34 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         to="/requirements"
         class="nav-row link-row"
         :class="{ 'is-active': route.path === '/requirements' }"
-        aria-label="需求管理"
-        :title="!showLabels ? '需求管理' : undefined"
+        :aria-label="PAGE_NAMES['/requirements']"
+        :title="!showLabels ? PAGE_NAMES['/requirements'] : undefined"
         @click="emit('navigate')"
       >
         <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3ZM3 14h6l1 2h4l1-2h6"/></svg>
-        <span v-if="showLabels" class="nav-label">需求管理</span>
+        <span v-if="showLabels" class="nav-label">{{ PAGE_NAMES['/requirements'] }}</span>
       </RouterLink>
       <RouterLink
         to="/reports"
         class="nav-row link-row"
         :class="{ 'is-active': isBottomLinkActive('/reports') }"
-        aria-label="周报"
-        :title="!showLabels ? '周报' : undefined"
+        :aria-label="PAGE_NAMES['/reports']"
+        :title="!showLabels ? PAGE_NAMES['/reports'] : undefined"
         @click="emit('navigate')"
       >
         <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5ZM9 10h6m-6 4h6m-6 4h4"/></svg>
-        <span v-if="showLabels" class="nav-label">周报</span>
+        <span v-if="showLabels" class="nav-label">{{ PAGE_NAMES['/reports'] }}</span>
       </RouterLink>
       <RouterLink
         to="/settings"
         class="nav-row link-row"
         :class="{ 'is-active': isBottomLinkActive('/settings') }"
-        aria-label="配置"
-        :title="!showLabels ? '配置' : undefined"
+        :aria-label="PAGE_NAMES['/settings']"
+        :title="!showLabels ? PAGE_NAMES['/settings'] : undefined"
         @click="emit('navigate')"
       >
         <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M8 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>
-        <span v-if="showLabels" class="nav-label">配置</span>
+        <span v-if="showLabels" class="nav-label">{{ PAGE_NAMES['/settings'] }}</span>
       </RouterLink>
 
       <button

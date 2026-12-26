@@ -6,6 +6,7 @@ import SavedViewsBar from '../../features/views/SavedViewsBar.vue';
 import { useDraftStore } from '../../stores/draft';
 import { useSessionStore } from '../../stores/session';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { PAGE_NAMES } from './commandPaletteLogic';
 
 withDefaults(defineProps<{ mobileOpen?: boolean }>(), { mobileOpen: false });
 
@@ -30,8 +31,8 @@ function submitGlobalSearch() {
 }
 
 const views = [
-  { path: '/', label: '总览' },
-  { path: '/board', label: '工作看板' },
+  { path: '/', label: PAGE_NAMES['/'] },
+  { path: '/board', label: PAGE_NAMES['/board'] },
   { path: '/gantt', label: '甘特' },
 ];
 

@@ -31,7 +31,7 @@ describe('UiBackLink and UiCloseButton shared controls', () => {
     expect(link.exists()).toBe(true);
     expect(link.attributes('href')).toBe('/');
     expect(link.classes()).toContain('ui-back-link');
-    expect(wrapper.text()).toBe('返回项目看板');
+    expect(wrapper.text()).toBe('返回项目进展总览');
     const svg = wrapper.find('svg');
     expect(svg.attributes('width')).toBe('16');
     expect(svg.attributes('height')).toBe('16');
@@ -705,7 +705,7 @@ describe('UiPageHeader shared page header', () => {
       const back = main.find('.ui-back-link');
       expect(kids[kids.length - 1]).toBe(back.element);
       expect(back.attributes('href')).toBe('/');
-      expect(back.text()).toBe('返回项目看板');
+      expect(back.text()).toBe('返回项目进展总览');
       expect(wrapper.find('.ui-page-header-toolbar').exists()).toBe(false);
     } finally {
       wrapper.unmount();
