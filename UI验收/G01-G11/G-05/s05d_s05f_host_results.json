@@ -1,0 +1,100 @@
+{
+  "drawer": {
+    "escape_in_host": {
+      "popOpen": false,
+      "hostOpen": true,
+      "focusExact": true
+    },
+    "popover": {
+      "ok": true,
+      "cx": 781.5078125,
+      "cy": 176.96035766601562,
+      "hitTag": "BUTTON",
+      "panelRect": {
+        "left": 741,
+        "top": 155.21035766601562,
+        "right": 1030.03125,
+        "bottom": 198.71035766601562
+      },
+      "z": 1250,
+      "host_z": 1101
+    },
+    "select": {
+      "ok": true,
+      "cx": 821,
+      "cy": 231.36541748046875,
+      "hitTag": "LI",
+      "panelRect": {
+        "left": 741,
+        "top": 211.36541748046875,
+        "right": 901,
+        "bottom": 311.36541748046875
+      },
+      "z": 1250,
+      "host_z": 1101
+    },
+    "dropdown": {
+      "ok": true,
+      "cx": 831,
+      "cy": 264.1064987182617,
+      "hitTag": "BUTTON",
+      "panelRect": {
+        "left": 741,
+        "top": 243.1064910888672,
+        "right": 921,
+        "bottom": 317.10650634765625
+      },
+      "z": 1250,
+      "host_z": 1101
+    }
+  },
+  "dialog": {
+    "escape_in_host": {
+      "popOpen": false,
+      "hostOpen": true,
+      "focusExact": true
+    },
+    "popover": {
+      "ok": true,
+      "cx": 341.5078125,
+      "cy": 446.9600524902344,
+      "hitTag": "BUTTON",
+      "panelRect": {
+        "left": 301,
+        "top": 425.2100524902344,
+        "right": 590.03125,
+        "bottom": 468.7100524902344
+      },
+      "z": 1250,
+      "host_z": 1200
+    },
+    "select": {
+      "ok": true,
+      "cx": 381,
+      "cy": 501.210205078125,
+      "hitTag": "LI",
+      "panelRect": {
+        "left": 301,
+        "top": 481.210205078125,
+        "right": 461,
+        "bottom": 581.210205078125
+      },
+      "z": 1250,
+      "host_z": 1200
+    },
+    "dropdown": {
+      "ok": true,
+      "cx": 391,
+      "cy": 534.2103881835938,
+      "hitTag": "BUTTON",
+      "panelRect": {
+        "left": 301,
+        "top": 513.2103881835938,
+        "right": 481,
+        "bottom": 587.2103881835938
+      },
+      "z": 1250,
+      "host_z": 1200
+    }
+  }
+}

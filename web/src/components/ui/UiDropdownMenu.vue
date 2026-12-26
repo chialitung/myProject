@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId, watch } from 'vue';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue';
 import { useSevenState, type SevenState } from './shared';
 import UiButton from './UiButton.vue';
@@ -59,10 +59,24 @@ function openMenu() {
   nextTick(() => focusItem(activeIndex.value));
 }
 
+function resolveTriggerEl(): HTMLElement | null {
+  const btn = triggerButton.value as unknown as { $el?: HTMLElement } | HTMLElement | null;
+  const exposedEl = btn && '$el' in btn && btn.$el instanceof HTMLElement ? btn.$el : null;
+  return exposedEl ?? reference.value?.querySelector<HTMLElement>('button:not([disabled]), [role="button"], [tabindex]:not([tabindex="-1"])') ?? null;
+}
+
+function syncTriggerAria() {
+  const el = resolveTriggerEl();
+  if (!el) return;
+  el.setAttribute('aria-haspopup', 'menu');
+  el.setAttribute('aria-expanded', isOpen.value ? 'true' : 'false');
+  el.setAttribute('aria-controls', menuId);
+}
+
 function closeMenu(restoreFocus = true) {
   if (!isOpen.value) return;
   setOpen(false);
-  if (restoreFocus) triggerButton.value?.focus();
+  if (restoreFocus) (resolveTriggerEl() ?? triggerButton.value)?.focus();
 }
 
 function focusItem(index: number) {
@@ -95,6 +109,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
     else choose(activeIndex.value);
   } else if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();
     closeMenu(true);
   }
 }
@@ -115,12 +130,37 @@ function onDocPointerdown(event: PointerEvent) {
   if (!reference.value?.contains(target) && !menuRef.value?.contains(target)) closeMenu(false);
 }
 
+const handledEscape = new WeakSet<KeyboardEvent>();
+
+function onWindowKeydownCapture(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !isOpen.value || handledEscape.has(event)) return;
+  handledEscape.add(event);
+  event.preventDefault();
+  event.stopPropagation();
+  closeMenu(true);
+}
+
 watch(isOpen, (value) => {
-  if (value) document.addEventListener('pointerdown', onDocPointerdown, true);
-  else document.removeEventListener('pointerdown', onDocPointerdown, true);
+  if (value) {
+    document.addEventListener('pointerdown', onDocPointerdown, true);
+    window.addEventListener('keydown', onWindowKeydownCapture, true);
+    document.addEventListener('keydown', onWindowKeydownCapture, true);
+  } else {
+    document.removeEventListener('pointerdown', onDocPointerdown, true);
+    window.removeEventListener('keydown', onWindowKeydownCapture, true);
+    document.removeEventListener('keydown', onWindowKeydownCapture, true);
+  }
+  void nextTick(syncTriggerAria);
 });
 
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerdown, true));
+onMounted(syncTriggerAria);
+onUpdated(syncTriggerAria);
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerdown, true);
+  window.removeEventListener('keydown', onWindowKeydownCapture, true);
+  document.removeEventListener('keydown', onWindowKeydownCapture, true);
+});
 </script>
 
 <template>

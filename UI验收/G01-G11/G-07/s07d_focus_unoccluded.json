@@ -1,0 +1,146 @@
+{
+  "pages": [
+    {
+      "banner": false,
+      "path": "/board",
+      "scroll": "middle",
+      "presses": 75,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/board",
+      "scroll": "bottom",
+      "presses": 74,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/requirements",
+      "scroll": "middle",
+      "presses": 67,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/requirements",
+      "scroll": "bottom",
+      "presses": 66,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/reports",
+      "scroll": "middle",
+      "presses": 81,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/reports",
+      "scroll": "bottom",
+      "presses": 81,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/settings",
+      "scroll": "middle",
+      "presses": 62,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": false,
+      "path": "/settings",
+      "scroll": "bottom",
+      "presses": 63,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/board",
+      "scroll": "middle",
+      "presses": 75,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/board",
+      "scroll": "bottom",
+      "presses": 74,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/requirements",
+      "scroll": "middle",
+      "presses": 67,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/requirements",
+      "scroll": "bottom",
+      "presses": 66,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/reports",
+      "scroll": "middle",
+      "presses": 81,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/reports",
+      "scroll": "bottom",
+      "presses": 81,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/settings",
+      "scroll": "middle",
+      "presses": 66,
+      "checked": 60,
+      "fails": 0
+    },
+    {
+      "banner": true,
+      "path": "/settings",
+      "scroll": "bottom",
+      "presses": 67,
+      "checked": 60,
+      "fails": 0
+    }
+  ],
+  "overlays": [
+    {
+      "kind": "drawer",
+      "checked": 30,
+      "visitedFields": 24,
+      "fails": 0
+    },
+    {
+      "kind": "dialog",
+      "checked": 30,
+      "visitedFields": 24,
+      "fails": 0
+    }
+  ]
+}

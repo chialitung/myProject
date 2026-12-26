@@ -1,0 +1,80 @@
+[
+  {
+    "panel": ".ui-drawer-panel",
+    "viewport": [
+      1440,
+      900
+    ],
+    "area": 0,
+    "cancelRight": 1329.984375,
+    "primaryRight": 1420,
+    "panelRight": 1440,
+    "cancelH": 34,
+    "primaryH": 34
+  },
+  {
+    "panel": ".ui-drawer-panel",
+    "viewport": [
+      800,
+      600
+    ],
+    "area": 0,
+    "cancelRight": 689.984375,
+    "primaryRight": 780,
+    "panelRight": 800,
+    "cancelH": 34,
+    "primaryH": 34
+  },
+  {
+    "panel": ".ui-drawer-panel",
+    "viewport": [
+      390,
+      844
+    ],
+    "area": 0,
+    "cancelRight": 279.984375,
+    "primaryRight": 370,
+    "panelRight": 390,
+    "cancelH": 34,
+    "primaryH": 34
+  },
+  {
+    "panel": ".ui-dialog-panel",
+    "viewport": [
+      1440,
+      900
+    ],
+    "area": 0,
+    "cancelRight": 888.984375,
+    "primaryRight": 979,
+    "panelRight": 1000,
+    "cancelH": 34,
+    "primaryH": 34
+  },
+  {
+    "panel": ".ui-dialog-panel",
+    "viewport": [
+      800,
+      600
+    ],
+    "area": 0,
+    "cancelRight": 568.984375,
+    "primaryRight": 659,
+    "panelRight": 680,
+    "cancelH": 34,
+    "primaryH": 34
+  },
+  {
+    "panel": ".ui-dialog-panel",
+    "viewport": [
+      390,
+      844
+    ],
+    "area": 0,
+    "cancelRight": 262.984375,
+    "primaryRight": 353,
+    "panelRight": 374,
+    "cancelH": 34,
+    "primaryH": 34
+  }
+]

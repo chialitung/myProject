@@ -1,12 +1,13 @@
 """可重复执行的二级独立页 Header 与共享浮层浏览器审核。
 
-仅使用 conftest.py 的独立临时测试库与随机端口子进程，截图与 JSON 输出到
-UI验收/macOS-HIG/page-shell/（只写本目录自己的文件，不改动历史基线截图）。
+仅使用 conftest.py 的独立临时测试库与随机端口子进程，截图与 JSON 默认输出到
+UI验收/macOS-HIG/page-shell/（可通过环境变量 TM2_SHELL_AUDIT_DIR 指定其他输出目录）。
 """
 
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from datetime import date
 from pathlib import Path
@@ -16,7 +17,7 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE_DIR = ROOT / "UI验收" / "macOS-HIG" / "page-shell"
+EVIDENCE_DIR = Path(os.environ["TM2_SHELL_AUDIT_DIR"]) if os.environ.get("TM2_SHELL_AUDIT_DIR") else ROOT / "UI验收" / "macOS-HIG" / "page-shell"
 AXE_JS = (ROOT / "web" / "node_modules" / "axe-core" / "axe.min.js").read_text(encoding="utf-8")
 
 PAGES = [
@@ -370,6 +371,14 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                       const bcs = getComputedStyle(back);
                       const br = back.getBoundingClientRect();
                       const mainR = main.getBoundingClientRect();
+                      let backOverlapMax = 0;
+                      for (const child of Array.from(main.children)) {
+                        if (child === back || child.contains(back)) continue;
+                        const cr = child.getBoundingClientRect();
+                        const ox = Math.max(0, Math.min(br.right, cr.right) - Math.max(br.left, cr.left));
+                        const oy = Math.max(0, Math.min(br.bottom, cr.bottom) - Math.max(br.top, cr.top));
+                        backOverlapMax = Math.max(backOverlapMax, ox * oy);
+                      }
                       const rect = el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, x: r.x, y: r.y }; };
                       const csOf = el => { const cs = getComputedStyle(el); return { h: el.getBoundingClientRect().height, pl: cs.paddingLeft, pr: cs.paddingRight, font: cs.fontSize, lh: cs.lineHeight }; };
                       const shell = document.querySelector('.ui-page-header-shell');
@@ -393,7 +402,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         iconX: icon ? icon.getBoundingClientRect().x : -1,
                         h1X: h1 ? h1.getBoundingClientRect().x : -1,
                         backRight: br.right,
-                        mainMinH: mcs.minHeight, mainColGap: mcs.columnGap, mainRowGap: mcs.rowGap, mainAlign: mcs.alignItems,
+                        mainMinH: mcs.minHeight, mainColGap: mcs.columnGap, mainRowGap: mcs.rowGap, mainAlign: mcs.alignItems, mainWrap: mcs.flexWrap,
                         mainFont: mcs.fontSize, mainLine: mcs.lineHeight,
                         h1Font: hcs.fontSize, h1Line: hcs.lineHeight, h1Weight: hcs.fontWeight, h1MarginTop: hcs.marginTop,
                         contextFont: ctxInfo ? getComputedStyle(ctxInfo).fontSize : mcs.fontSize,
@@ -448,6 +457,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         })(),
                         scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth,
                         backRect: rect(back), h1Top: h1.getBoundingClientRect().top, mainRect: { w: mainR.width, h: mainR.height },
+                        backPos: bcs.position, backOverlapMax,
                       };
                     }"""
                 )
@@ -510,7 +520,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                     tpw = m["settingsTabpanelWidthDelta"]
                     conditions["settings_tabpanel_no_extra_spacing"] = bool(tpw) and tpw["dw"] <= 1 and tpw["display"] == "flex" and tpw["rowGap"] in ("normal", "0px")
 
-                positions_by_w[w][path] = (m["iconX"], m["h1X"], m["backRight"], m["backRect"]["y"] - m["h1Top"])
+                positions_by_w[w][path] = (m["iconX"], m["h1X"], m["backRight"], m["backRect"]["y"] - m["h1Top"], m["backOverlapMax"], m["backPos"], m["mainWrap"])
                 store.add_check(
                     "header-matrix",
                     f"{path}@{w}x{h}",
@@ -531,11 +541,9 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                 "icon_x_matches_pad": all(abs(v[0] - expected_pad_x) <= 1 for v in vals),
                 "back_right_matches_pad": all(abs(v[2] - (w - expected_pad_x)) <= 1 for v in vals),
             }
-            if w <= 800:
-                deltas = [v[3] for v in vals]
-                aligned_conditions["back_on_h1_row_same_relation"] = (
-                    max(deltas) - min(deltas) <= 1 and all(abs(d) <= 4 for d in deltas)
-                )
+            aligned_conditions["back_natural_flow_no_overlap"] = all(
+                v[4] <= 1 and v[5] != "absolute" and v[6] == "wrap" for v in vals
+            )
             store.add_check(
                 "header-matrix",
                 f"四页 Header 水平几何一致@{w}x{h}",

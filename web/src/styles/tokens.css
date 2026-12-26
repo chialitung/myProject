@@ -37,5 +37,6 @@
   --z-sticky: 500;
   --z-drawer: 1100;
   --z-dialog: 1200;
+  --z-popover: 1250;
   --z-toast: 1300;
 }

@@ -1,0 +1,206 @@
+{
+  "normal": {
+    "/board": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/requirements": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/reports": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/settings": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    }
+  },
+  "without_v1_theme": {
+    "/board": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/requirements": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/reports": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    },
+    "/settings": {
+      "shell": {
+        "position": "sticky",
+        "backgroundColor": "rgba(255, 255, 255, 0.64)",
+        "backgroundImage": "linear-gradient(color(srgb 1 1 1 / 0.94), color(srgb 1 1 1 / 0.94))",
+        "backdropFilter": "blur(30px) saturate(1.2)",
+        "borderBottomColor": "rgba(30, 43, 50, 0.11)",
+        "borderBottomWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px",
+        "zIndex": "500"
+      },
+      "back": {
+        "color": "rgb(18, 111, 98)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderColor": "rgb(222, 227, 230)",
+        "borderWidth": "1px",
+        "boxShadow": "rgba(23, 34, 42, 0.035) 0px 1px 3px 0px"
+      },
+      "rootZSticky": "500",
+      "rootZPopover": "1250"
+    }
+  },
+  "popoverZ": {
+    "normal": 1250,
+    "plain": 1250
+  },
+  "overlays": {
+    "popover": {
+      "z": 1250,
+      "bg": "rgba(255, 255, 255, 0.72)",
+      "bc": "rgba(30, 43, 50, 0.11)",
+      "color": "rgb(32, 38, 43)"
+    },
+    "drawer": {
+      "z": 1101,
+      "w": 560,
+      "bg": "rgba(255, 255, 255, 0.72)"
+    },
+    "dialog": {
+      "overlayZ": 1200,
+      "bg": "rgba(255, 255, 255, 0.72)",
+      "radius": "18px"
+    }
+  },
+  "intercepted": {
+    "count": 5,
+    "urls": [
+      "http://127.0.0.1:45457/src/styles/v1/theme.css",
+      "http://127.0.0.1:45457/src/styles/v1/theme.css",
+      "http://127.0.0.1:45457/src/styles/v1/theme.css",
+      "http://127.0.0.1:45457/src/styles/v1/theme.css",
+      "http://127.0.0.1:45457/src/styles/v1/theme.css"
+    ]
+  }
+}
