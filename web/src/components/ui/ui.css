@@ -528,9 +528,9 @@ html[data-reduced-motion="1"] .ui-back-link:hover svg {
   padding: 0 12px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--shadow-pop);
   color: var(--ink);
   font-size: var(--fs-sm);

@@ -76,7 +76,7 @@
 | 正文纸面 `--surface` / 次纸面 `--surface-subtle` | `#FFFFFF` / `#F7F8F9` | `#252729` / `#2C2F32` |
 | 标题与正文 `--text` / `--ink` | `#20262B` | `#EFF1F2` |
 | 辅助信息 `--secondary` / 弱提示 `--muted` | `#505A62` / `#606970` | `#C2C8CC` / `#ACB4BA` |
-| 分隔线 `--line` / 控件边界 `--line-strong` | `#DEE3E6` / `#879097` | `#3E4347` / `#788288` |
+| 分隔线 `--line` / 控件边界 `--line-strong` | `#DEE3E6` / `#7D878E` | `#3E4347` / `#788288` |
 | 完成 `--ok`（软底 `--ok-soft`） | `#187342`（`#DDF5E7`） | `#77D99B`（`#1E4030`） |
 | 提醒 `--warn`（软底 `--warn-soft`） | `#935007`（`#FFF0D6`） | `#F9BD63`（`#48331B`） |
 | 逾期与错误 `--danger`（软底 `--danger-soft`） | `#BA3038`（`#FFE6E7`） | `#FF9598`（`#51292F`） |
@@ -378,7 +378,7 @@
 | 需求 `/requirements` | `pages/RequirementsPage.vue`：`.ui-page-header-shell.req-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="heading"`，仅 icon+H1+back；`.panel` 内 `.req-tabs-bar` 含 `nav#tabs` 与 `.req-header-actions`（`#add` / `req-new-btn`、`.req-ai-link`） |
 | 周报 `/reports` | `features/reports/ReportsCenter.vue`：`.ui-page-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="rep-titlebar"`，H1「周报中心」；正文 `<main class="rep-shell rep-main">` |
 | 配置 `/settings` | `pages/SettingsPage.vue`：`.ui-page-header-shell.settings-header`，`main-class="settings-header-inner"`，图标 `.ui-page-header-icon.settings-brand-mark`，`actions` 为 `#environment-switch`（外框高 32 px，保留 `settings-env-switch`、`env-btn-production`、`env-btn-test` testid）；正文 `.settings-width` |
-| 抽屉与弹窗 | `components/ui/UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`ui.css`、`styles/motion.css`；共享焦点与锁逻辑在 `components/ui/shared.ts`（`useOverlayFocus`、`lockBodyScroll`、`unlockBodyScroll`、`hasOpenModal`、`getFocusable`） |
+| 抽屉与弹窗 | `components/ui/UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`ui.css`、`styles/motion.css`；共享焦点与锁逻辑在 `components/ui/shared.ts`（`useOverlayFocus`、`lockBodyScroll`、`unlockBodyScroll`、`hasOpenModal`、`hasOpenDrawerOrModal`、`getFocusable`） |
 | 记录抽屉栈 | `components/layout/DrawerStack.vue` 与 `useDrawerStack.ts`：自管栈、引用计数 `lockBodyScroll`、下层 `inert`、栈顶 `aria-modal` 与焦点回退 |
 | 自绘业务抽屉结构 | `components/record/RecordDrawerShell.vue`、`pages/RequirementsPage.vue` 需求抽屉、`features/kanban/BoardCreateDrawer.vue` 复用 `.ui-drawer-panel` 尺寸类、`.ui-drawer-header`、`.ui-drawer-title`、`.ui-drawer-body`、`.ui-drawer-footer`、左上关闭与底栏尺寸；同时保留各自外层栈/表单/生命周期管理（见例外表） |
 | 状态与通知 | `components/ui/UiSyncStatus.vue`、`components/ui/UiToast.vue`、`composables/useToast.ts`、`components/ui/UiSkeleton.vue`、`UiEmptyState.vue` |
@@ -442,6 +442,7 @@
 | 编号 | 结果 | 验证与证据 |
 |---|---|---|
 | G-01 | 通过 | 2026-12-25 Linux Chromium 临时测试库：Vitest 301 通过、S-01 E2E 及相关回归 28 通过；`UI验收/G01-G11/G-01/验收记录.md` |
+| G-02 | 通过 | 2026-12-26 Linux Chromium 临时测试库：Vitest 308 通过、S-02 E2E 5 项及材质基线 4 项通过，受影响回归累计 67 项通过；首页矩阵最小合成比值 5.57∶1、IC 最小 5.6∶1；`UI验收/G01-G11/G-02/验收记录.md` |
 
 其他超范围代码观察（不在本次文档任务内修改源码）：抽屉/弹窗内 `UiPopover` 或下拉菜单的 z-index 低于宿主面板的遮挡风险已另行提交项目 finding 记录，与 G-05、G-11 一并跟踪。
 

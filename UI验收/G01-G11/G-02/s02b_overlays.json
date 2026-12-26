@@ -1,0 +1,38 @@
+{
+  "runs": [
+    {
+      "menu_opacity": 0,
+      "menu_blur": 0,
+      "pass": true
+    },
+    {
+      "menu_opacity": 0,
+      "menu_blur": 48,
+      "pass": true
+    },
+    {
+      "menu_opacity": 72,
+      "menu_blur": 0,
+      "pass": true
+    },
+    {
+      "menu_opacity": 72,
+      "menu_blur": 48,
+      "pass": true
+    }
+  ],
+  "error_pill": {
+    "count": 2,
+    "minText": 6.04,
+    "minInfo": {
+      "ratio": 6.04,
+      "fg": "#126f62",
+      "bg": "#ffffff",
+      "selector": "sync-error",
+      "kind": "text",
+      "label": "重试"
+    },
+    "pass": true,
+    "textThreshold": 4.5
+  }
+}

@@ -314,14 +314,16 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### S-02（G-02，P1）全材质极值、背景图与 Increase Contrast 对比度
 
+整改验收结果：通过（2026-12-26，Linux Chromium 临时测试库；S-02a～S-02d 全部实际执行通过，命令、测量数值与 JSON/截图证据见 `UI验收/G01-G11/G-02/验收记录.md`；macOS 原生辅助技术朗读见 S-12，未验证）。
+
 必须按 2.4 节计算合成后的实际比值。背景图覆盖纯色、「地球晨光」、「莓红渐变」以及一张测试用高对比自定义图片（在测试内用 canvas 生成 2×1 左黑 `#000000` 右白 `#FFFFFF` 或 50% 灰度棋盘 PNG 的 `data:` URL，转 Blob 后体积 <2 MB，通过背景设置界面上传，模拟最不利的极端明暗背景，不读取用户私人图片）。
 
-- [ ] **S-02a 材质不透明度与模糊极值矩阵**：在配置中心「区域不透明度与模糊度」对每类被测区域（至少测 `toolbar`、`stats`、`timeline`、`tasks`/`risks`/`agenda`、`fields`、`sidebar`、`topbar`、`menu`、`dialog`、`drawer`）分别设置不透明度 `{0, 25, 50, 100}%`（滑块范围 0–100 内的代表极值，外加默认档）与模糊 `{0, 48}px`（`fields` 默认无模糊也测 0）。组合维度：4 种 `data-theme`（jade、cranberry、jade-dark、cranberry-dark）× 上述背景选项（至少纯色、地球晨光、莓红渐变、黑白极端测试图各 1 组核心矩阵，其余背景在 P1 回归抽查）。用 localStorage `tm2.materials` 批量写入 + 同源 storage 事件同步方式加速矩阵遍历（每个组合重新加载页面确认样式真正应用，核对 `getComputedStyle` 中 `rgba` alpha 与设置值一致）。
+- [x] **S-02a 材质不透明度与模糊极值矩阵**：在配置中心「区域不透明度与模糊度」对每类被测区域（至少测 `toolbar`、`stats`、`timeline`、`tasks`/`risks`/`agenda`、`fields`、`sidebar`、`topbar`、`menu`、`dialog`、`drawer`）分别设置不透明度 `{0, 25, 50, 100}%`（滑块范围 0–100 内的代表极值，外加默认档）与模糊 `{0, 48}px`（`fields` 默认无模糊也测 0）。组合维度：4 种 `data-theme`（jade、cranberry、jade-dark、cranberry-dark）× 上述背景选项（至少纯色、地球晨光、莓红渐变、黑白极端测试图各 1 组核心矩阵，其余背景在 P1 回归抽查）。用 localStorage `tm2.materials` 批量写入 + 同源 storage 事件同步方式加速矩阵遍历（每个组合重新加载页面确认样式真正应用，核对 `getComputedStyle` 中 `rgba` alpha 与设置值一致）。
   - 通过判据：每个区域标题、正文、辅助文字、按钮文字、输入框 placeholder/已输入值的最小合成对比度 ≥4.5∶1（大号文字 ≥3∶1 需先核实字号字重满足大号定义，默认按 4.5 更严格口径记录），焦点环与控件边界非文字对比度 ≥3∶1。输出 `min_ratio` 及最差组合的完整参数与截图。
   - 滚动测试：让正文长列表滚动到玻璃页头/菜单下方，文字穿过玻璃下方时正文的对比度仍达标（文字区有保底衬底或玻璃材质自身满足对比度），不出现滚动文字透出干扰。
-- [ ] **S-02b 浮层叠玻璃与状态胶囊极值**：在背景为黑白测试图、菜单不透明度设为 0% 与 72%、`menu` 模糊为 0 与 48 px 时，分别打开 `UiPopover`、下拉菜单、`UiSelect` 菜单、`UiToast` 与 `UiSyncStatus`（busy/success/error 三态），测量其文字在合成背景上的比值全部 ≥4.5∶1；状态胶囊在页面滚动、卡片滑到胶囊下方时依然可读。
-- [ ] **S-02c 自定义图片规格边界**：上传 >2 MB 的 JPG/PNG/WebP（代码生成 2.1 MB 假数据文件）被拒绝并给出可见大小提示；上传文本改后缀的伪图片（MIME 伪装但内容非图片）不显示破图（或提示无法读取），界面保留原背景且文字仍可读；合法的 2 MB 以内 PNG/JPG/WebP 可设置成功并写入 `tm2.homeBackground`，点击「移除自定义图片」恢复内置默认；切到「纯色」后原自定义图片数据保留（再切回图片设置可见），刷新后同源标签页同步。
-- [ ] **S-02d Increase Contrast（`prefers-contrast: more`）**：通过 `page.emulate_media(contrast="more")` 或 CDP `Emulation.setEmulatedMedia` features `{"name":"prefers-contrast","value":"more"}` 开启，覆盖 4 种主题与背景图（地球晨光、莓红渐变、黑白测试图）。对材质列表（`.ui-page-header-shell`、侧栏、菜单/Popover 面板、打开的弹窗面板、打开的抽屉面板，以及首页已开启对应材质的可见容器）按下列 A–E 分别独立断言，任一不通过即判 S-02d 失败，任何一项不得用另一项的结果豁免：
+- [x] **S-02b 浮层叠玻璃与状态胶囊极值**：在背景为黑白测试图、菜单不透明度设为 0% 与 72%、`menu` 模糊为 0 与 48 px 时，分别打开 `UiPopover`、下拉菜单、`UiSelect` 菜单、`UiToast` 与 `UiSyncStatus`（busy/success/error 三态），测量其文字在合成背景上的比值全部 ≥4.5∶1；状态胶囊在页面滚动、卡片滑到胶囊下方时依然可读。
+- [x] **S-02c 自定义图片规格边界**：上传 >2 MB 的 JPG/PNG/WebP（代码生成 2.1 MB 假数据文件）被拒绝并给出可见大小提示；上传文本改后缀的伪图片（MIME 伪装但内容非图片）不显示破图（或提示无法读取），界面保留原背景且文字仍可读；合法的 2 MB 以内 PNG/JPG/WebP 可设置成功并写入 `tm2.homeBackground`，点击「移除自定义图片」恢复内置默认；切到「纯色」后原自定义图片数据保留（再切回图片设置可见），刷新后同源标签页同步。
+- [x] **S-02d Increase Contrast（`prefers-contrast: more`）**：通过 `page.emulate_media(contrast="more")` 或 CDP `Emulation.setEmulatedMedia` features `{"name":"prefers-contrast","value":"more"}` 开启，覆盖 4 种主题与背景图（地球晨光、莓红渐变、黑白测试图）。对材质列表（`.ui-page-header-shell`、侧栏、菜单/Popover 面板、打开的弹窗面板、打开的抽屉面板，以及首页已开启对应材质的可见容器）按下列 A–E 分别独立断言，任一不通过即判 S-02d 失败，任何一项不得用另一项的结果豁免：
   - **A. 材质合成 alpha 必断言（独立）**：读取每个材质元素的计算 `background-color`（若为多层 rgba 背景或带伪元素玻璃层，解析并逐层合成材质层自身的背景不透明度），断言其 alpha **≥0.98**（实底 `--surface` 为 `1.0`）。此项只看背景不透明度数值，**不与对比度做「或」分支**，也不以「文字已经能读」放宽。
   - **B. 取消模糊必断言（独立）**：对 A 的同一批元素，断言 `getComputedStyle(el).backdropFilter === 'none'`（若样式使用 `-webkit-backdrop-filter` 且非空，其计算值也必须为 `'none'`）。不得用未定义的状态描述替代该严格相等断言。
   - **C. 文字对比度必断言（独立，在 A、B 测量后分别计算）**：按 2.4 节计算各页标题、正文、辅助信息、返回链接、输入框文字在最终背景上的合成对比度，断言普通文字与辅助文字均 **≥4.5∶1**（同时单独记录辅助文字是否达到 ≥7∶1 参考值）。文字对比度达标不能反向豁免 A 或 B 的失败。

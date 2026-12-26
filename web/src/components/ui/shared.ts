@@ -147,6 +147,13 @@ export function hasOpenModal(doc: Document = document): boolean {
     .some((el) => !isHiddenByAttrOrStyle(el));
 }
 
+export function hasOpenDrawerOrModal(doc: Document = document): boolean {
+  if (hasOpenModal(doc)) return true;
+  return Array.from(doc.querySelectorAll<HTMLElement>(
+    '.ui-drawer-panel, .record-drawer, .req-v1-drawer, .board-create-drawer, #ws-current, #ws-source',
+  )).some((el) => !isHiddenByAttrOrStyle(el));
+}
+
 export function useOverlayFocus(
   open: () => boolean,
   panelRef: Ref<HTMLElement | null>,
