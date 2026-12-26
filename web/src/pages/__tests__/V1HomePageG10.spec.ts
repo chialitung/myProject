@@ -282,4 +282,33 @@ describe('V1HomePage G-10 页面状态矩阵', () => {
     expect(document.querySelector<HTMLInputElement>('#tk-title')?.value).toBe('服务端最新标题');
     expect(apiClient.patch).toHaveBeenCalledTimes(1);
   });
+
+  it('核心快照 rev9 表单不会搭配排期 rev12 的 If-Match 绕过服务端版本检查', async () => {
+    const b = boardFixture();
+    const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (path: string) =>
+      path === '/home-board' ? ok(b, 9) as never : ok(rawStagesFor(b), 12) as never);
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockImplementation(async (_path: string, _body?: unknown, opts?: { ifMatch?: number | string | null }) => {
+      if (opts?.ifMatch !== 11) throw new ApiError(412, 'revision_conflict', '数据已被修改');
+      return ok({ item: { id: 1 } }, 12) as never;
+    });
+
+    await mountHome({ rec: 'task:1', stubGantt: true });
+    const store = useHomeBoardStore();
+    expect(store.revision).toBe(9);
+    expect(store.coreRevision).toBe(9);
+    expect(store.scheduleRevision).toBe(12);
+
+    const input = document.querySelector<HTMLInputElement>('#tk-title')!;
+    input.value = '旧核心表单修改标题';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await wrapper?.vm.$nextTick();
+    document.querySelector<HTMLButtonElement>('[data-ws-save]')!.click();
+    await flushPromises();
+
+    expect(getSpy).toHaveBeenCalledWith('/stages');
+    expect(patchSpy).toHaveBeenCalledTimes(1);
+    expect(patchSpy.mock.calls[0][2]).toMatchObject({ ifMatch: 9 });
+    expect(document.querySelector<HTMLDialogElement>('#v1-conflict-dialog')?.hasAttribute('open')).toBe(true);
+    expect(input.value).toBe('旧核心表单修改标题');
+  });
 });

@@ -239,4 +239,37 @@ describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
     await btn.trigger('click');
     expect(w.emitted('manage-modules')).toHaveLength(1);
   });
+
+  it('排期先成功而核心模块元数据未就绪时保持骨架与 busy，不显示假空态', async () => {
+    const { wrapper: w, store } = await mountGantt();
+    store.board = null;
+    store.loaded = false;
+    store.partitions.core.loaded = false;
+    store.partitions.core.loading = true;
+    store.partitions.core.error = '';
+    store.partitions.schedule.loaded = true;
+    store.partitions.schedule.loading = false;
+    store.ganttStages = stageList();
+    await flushPromises();
+
+    expect(w.find('[data-testid="gantt-empty"]').exists()).toBe(false);
+    expect(w.find('[data-testid="gantt-loading"]').exists()).toBe(true);
+    expect(w.find('#gantt-scroll').attributes('aria-busy')).toBe('true');
+    expect(w.text()).not.toContain('暂无模块');
+
+    store.board = boardFixture();
+    store.partitions.core.loaded = true;
+    store.partitions.core.loading = false;
+    store.loaded = true;
+    await flushPromises();
+    expect(w.findAll('.g-row.mod')).toHaveLength(2);
+    expect(w.find('#gantt-scroll').attributes('aria-busy')).toBe('false');
+
+    store.board = null;
+    store.partitions.core.loaded = false;
+    store.partitions.core.error = '核心元数据 500';
+    await flushPromises();
+    expect(w.find('[data-testid="gantt-module-error"]').exists()).toBe(true);
+    expect(w.find('[data-testid="gantt-empty"]').exists()).toBe(false);
+  });
 });

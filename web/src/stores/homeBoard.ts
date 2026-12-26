@@ -87,7 +87,10 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   const board = shallowRef<HomeBoardData | null>(null);
   const ganttStages = shallowRef<HomeStage[]>([]);
   const partitions = reactive({ core: createPartitionState(), schedule: createPartitionState() });
-  const revision = ref(0);
+  const coreRevision = ref(0);
+  const revision = coreRevision;
+  const scheduleRevision = ref(0);
+  const noticeRevision = ref(0);
   const loading = ref(false);
   const loaded = ref(false);
   const loadError = ref('');
@@ -271,8 +274,12 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
     syncLoading();
     try {
       const res = await apiClient.get<HomeBoardData>('/home-board');
+      if (typeof res.revision === 'number' && res.revision < coreRevision.value) {
+        coreAgain = true;
+        return;
+      }
       board.value = res.data;
-      revision.value = res.revision ?? revision.value;
+      coreRevision.value = res.revision ?? coreRevision.value;
       loaded.value = true;
       loadError.value = '';
       p.loaded = true;
@@ -302,8 +309,12 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
         ? res.data
         : Array.isArray(res.data?.items) ? res.data.items : Array.isArray(res.data?.stages) ? res.data.stages : null;
       if (!rawList) throw new Error('排期接口返回的数据格式不正确');
+      if (typeof res.revision === 'number' && res.revision < scheduleRevision.value) {
+        scheduleAgain = true;
+        return;
+      }
       ganttStages.value = (rawList as RawStageRow[]).map((row) => normalizeScheduleStage(row));
-      revision.value = res.revision ?? revision.value;
+      scheduleRevision.value = res.revision ?? scheduleRevision.value;
       p.loaded = true;
       p.error = '';
       p.status = null;
@@ -375,7 +386,10 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
     const onNotice = (event: MessageEvent) => {
       try {
         const parsed = JSON.parse(String(event.data || '{}')) as { revision?: number };
-        if (typeof parsed.revision === 'number' && parsed.revision > revision.value) scheduleLoad();
+        if (typeof parsed.revision === 'number') {
+          noticeRevision.value = Math.max(noticeRevision.value, parsed.revision);
+          if (noticeRevision.value > coreRevision.value) scheduleLoad();
+        }
       } catch {
         // ignore non-JSON frames
       }
@@ -409,7 +423,7 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   }
 
   return {
-    board, ganttStages, partitions, revision, loading, loaded, loadError, today, mentionNames,
+    board, ganttStages, partitions, revision, coreRevision, scheduleRevision, noticeRevision, loading, loaded, loadError, today, mentionNames,
     expanded,
     indexes, taskPath, riskPath, homePathHtml,
     load, loadCore, loadSchedule, startRealtime, stopRealtime, scheduleLoad, toggleExpanded, edgesFor, relatedCount,

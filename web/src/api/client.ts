@@ -125,13 +125,15 @@ function notifyTransportState(state: 'failed' | 'reachable'): void {
   window.dispatchEvent(new CustomEvent('tm2:network-reachable'));
 }
 
-function isVersionConflictCode(status: number, code: string, details: Record<string, unknown> | null, url: string): boolean {
-  if (code === 'revision_conflict' || code === 'version_conflict' || code === 'revision_mismatch') return true;
-  if (status !== 409) return false;
+function isVersionConflictCode(status: number, code: string, details: Record<string, unknown> | null, url: string, message: string): boolean {
+  if (code === 'revision_conflict' || code === 'version_conflict' || code === 'revision_mismatch' || code === 'version_mismatch') return true;
+  if (status !== 409 || code === 'conflict') return false;
   if (code === 'unfinished_dependencies' || code === 'id_conflict' || code === 'retired_id' || code === 'confirm_deletion') return false;
   if (!/\/(records|stages|modules)(\/|$|\?)/.test(url) && !url.includes('/commands')) return false;
-  return code === 'http_409' || code === 'conflict' || code.includes('version') || code.includes('revision')
-    || typeof details?.current_revision === 'number';
+  if (/版本/.test(message) || /\b(revision|version)\b/i.test(message)) {
+    return /冲突|过旧|过期|落后|不一致|不匹配|已变更|已更新|conflict|mismatch|outdated|stale/i.test(message);
+  }
+  return /数据已被(他人)?修改/.test(message) || (typeof details?.current_revision === 'number' && code !== 'http_409');
 }
 
 function requiresIfMatch(method: string, path: string, options: RequestOptions): boolean {
@@ -358,11 +360,12 @@ export class ApiClient {
     const details = err?.details && typeof err.details === 'object' ? err.details : null;
     const rawCurrent = details && typeof details.current_revision === 'number' ? details.current_revision : envelopeRevision;
     const rawCode = err?.code ?? `http_${response.status}`;
-    const code = isVersionConflictCode(response.status, rawCode, details, requestUrl) ? 'revision_conflict' : rawCode;
+    const message = err?.message || detailMessage || `请求失败（${response.status}）`;
+    const code = isVersionConflictCode(response.status, rawCode, details, requestUrl, message) ? 'revision_conflict' : rawCode;
     return new ApiError(
       response.status,
       code,
-      err?.message || detailMessage || `请求失败（${response.status}）`,
+      message,
       details,
       { currentRevision: rawCurrent, requestId: err?.request_id },
     );

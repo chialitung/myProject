@@ -67,6 +67,36 @@ describe('apiClient G-10 离线写保护与冲突错误归一', () => {
     expect(e4.code).not.toBe('revision_conflict');
   });
 
+  it('模块与阶段显式重复 ID 的真实 409 conflict 包络保留业务码，不进版本冲突', async () => {
+    setOnLine(true);
+    const dupBody = {
+      error: { code: 'conflict', message: '该 ID 已存在', details: { kind: 'module', id: 12 } },
+      revision: 12,
+    };
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(dupBody, 409))
+      .mockResolvedValueOnce(jsonResponse({ ...dupBody, error: { ...dupBody.error, details: { kind: 'stage', id: 11, current_revision: 15 } } }, 409))
+      .mockResolvedValueOnce(jsonResponse({ detail: '该 ID 已存在' }, 409))
+      .mockResolvedValueOnce(jsonResponse({ error: { code: 'conflict', message: '资源状态冲突' } }, 409))
+      .mockResolvedValueOnce(jsonResponse({ detail: '版本冲突：revision 不一致' }, 409));
+    const client = new ApiClient({ fetchImpl });
+
+    const modDup = await client.post('/modules', { id: 12, name: '重复' }).catch((e) => e);
+    expect(modDup).toMatchObject({ status: 409, code: 'conflict', message: '该 ID 已存在' });
+
+    const stgDup = await client.post('/stages', { id: 11, name: '重复阶段' }).catch((e) => e);
+    expect(stgDup).toMatchObject({ status: 409, code: 'conflict', message: '该 ID 已存在' });
+
+    const detailDup = await client.post('/modules', { id: 12 }).catch((e) => e);
+    expect(detailDup.code).toBe('http_409');
+
+    const genericConflict = await client.patch('/stages/11', { changes: {} }, { ifMatch: 4 }).catch((e) => e);
+    expect(genericConflict.code).toBe('conflict');
+
+    const realVer = await client.patch('/stages/11', { changes: {} }, { ifMatch: 4 }).catch((e) => e);
+    expect(realVer.code).toBe('revision_conflict');
+  });
+
   it('网络不可达发送 network-error 事件，下一次可达响应发送 network-reachable 事件', async () => {
     setOnLine(true);
     const events: string[] = [];

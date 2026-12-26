@@ -685,3 +685,289 @@ def test_s10h_zoom_center_date_anchor_limits_and_stable_typography(clean_page, s
         page.wait_for_timeout(60)
     expect(page.locator("#zoom-reset")).to_contain_text("300%")
     expect(page.locator("#zoom-in")).to_be_disabled()
+
+
+def _http_session(base: str) -> tuple[httpx.Client, dict]:
+    client = httpx.Client(base_url=base, trust_env=False, timeout=20.0)
+    sess = client.get("/api/v2/session").json()["data"]
+    client.headers.update({"X-CSRF-Token": sess["csrf_token"], "X-Requested-With": "XMLHttpRequest", "Origin": base})
+    hb = client.get("/api/v2/home-board").json()
+    st = {"rev": int(hb["revision"])}
+    return client, st
+
+
+def _api_write(client: httpx.Client, st: dict, method: str, path: str, body: dict, ok=(200, 201)) -> httpx.Response:
+    resp = client.request(
+        method, path, json=body,
+        headers={"If-Match": f'"rev-{st["rev"]}"', "Idempotency-Key": uuid.uuid4().hex},
+    )
+    payload = resp.json()
+    if isinstance(payload, dict) and isinstance(payload.get("revision"), int):
+        st["rev"] = payload["revision"]
+    assert resp.status_code in ok, f"{method} {path} -> {resp.status_code}: {payload}"
+    return resp
+
+
+def test_g10_r1_gantt_waits_core_metadata_no_fake_empty(clean_page, server) -> None:
+    page, _ = clean_page
+    board = _make_board()
+    mode = {"core_hold": True, "core_status": 200}
+    held_core: list = []
+    sched_done = {"n": 0}
+
+    def handle_core(route):
+        if route.request.method != "GET":
+            route.fallback()
+            return
+        if mode["core_hold"]:
+            held_core.append(route)
+            return
+        if mode["core_status"] != 200:
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "核心元数据模拟500"}, ensure_ascii=False))
+            return
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": board, "revision": 7}, ensure_ascii=False))
+
+    def handle_stages(route):
+        if route.request.method != "GET":
+            route.fallback()
+            return
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": _raw_stages(board), "revision": 9}, ensure_ascii=False))
+        sched_done["n"] += 1
+
+    page.route(re.compile(r".*/api/v2/home-board(\?.*)?$"), handle_core)
+    page.route(re.compile(r".*/api/v2/stages(\?.*)?$"), handle_stages)
+
+    page.goto(server["base_url"] + "/")
+    deadline = time.monotonic() + 10
+    while sched_done["n"] == 0 and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert sched_done["n"] > 0 and held_core, "排期应先成功返回且核心请求仍挂起"
+
+    expect(page.locator("#gantt-scroll")).to_have_attribute("aria-busy", "true")
+    expect(page.get_by_test_id("gantt-loading")).to_be_visible()
+    expect(page.get_by_test_id("gantt-empty")).to_have_count(0)
+    expect(page.locator(".gantt-wrap")).not_to_contain_text("暂无模块")
+    expect(page.locator(".g-row.mod")).to_have_count(0)
+
+    mode["core_hold"] = False
+    for r in held_core:
+        r.fulfill(status=200, content_type="application/json", body=json.dumps({"data": board, "revision": 7}, ensure_ascii=False))
+    held_core.clear()
+
+    expect(page.locator("#gantt-scroll")).to_have_attribute("aria-busy", "false")
+    expect(page.locator(".g-row.mod")).to_have_count(2)
+    expect(page.get_by_test_id("gantt-empty")).to_have_count(0)
+
+    # 反向场景：排期成功但核心模块元数据失败时也不显示“暂无模块”假空态
+    mode["core_status"] = 500
+    page.reload()
+    expect(page.get_by_test_id("gantt-module-error")).to_be_visible()
+    expect(page.get_by_test_id("gantt-empty")).to_have_count(0)
+    expect(page.locator(".gantt-wrap")).not_to_contain_text("暂无模块")
+
+
+@pytest.mark.parametrize("order", ["core_first", "schedule_first"])
+def test_g10_r1_write_if_match_uses_core_snapshot_both_orders(clean_page, server, order: str) -> None:
+    page, _ = clean_page
+    board = _make_board()
+    core_rev, sched_rev = 41, 57
+    held_second: list = []
+    first_done = {"done": False}
+
+    def handle_core(route):
+        if route.request.method != "GET":
+            route.fallback()
+            return
+        if order == "schedule_first":
+            held_second.append(route)
+            return
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": board, "revision": core_rev}, ensure_ascii=False))
+        first_done["done"] = True
+
+    def handle_stages(route):
+        if route.request.method != "GET":
+            route.fallback()
+            return
+        if order == "core_first":
+            held_second.append(route)
+            return
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": _raw_stages(board), "revision": sched_rev}, ensure_ascii=False))
+        first_done["done"] = True
+
+    record_if_match: list[str] = []
+    stage_if_match: list[str] = []
+
+    def handle_rec_patch(route):
+        if route.request.method != "PATCH":
+            route.fallback()
+            return
+        record_if_match.append(route.request.headers.get("if-match") or "")
+        route.fulfill(status=412, content_type="application/json", body=json.dumps({"detail": "版本冲突"}, ensure_ascii=False))
+
+    def handle_stg_patch(route):
+        if route.request.method != "PATCH":
+            route.fallback()
+            return
+        stage_if_match.append(route.request.headers.get("if-match") or "")
+        route.fulfill(status=412, content_type="application/json", body=json.dumps({"detail": "版本冲突"}, ensure_ascii=False))
+
+    page.route(re.compile(r".*/api/v2/home-board(\?.*)?$"), handle_core)
+    page.route(re.compile(r".*/api/v2/stages(\?.*)?$"), handle_stages)
+    page.route(re.compile(r".*/api/v2/records/task/501$"), handle_rec_patch)
+    page.route(re.compile(r".*/api/v2/stages/1003$"), handle_stg_patch)
+
+    page.goto(server["base_url"] + "/")
+    deadline = time.monotonic() + 10
+    while (not first_done["done"] or not held_second) and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert first_done["done"] and held_second
+
+    for r in held_second:
+        body = {"data": _raw_stages(board), "revision": sched_rev} if order == "core_first" else {"data": board, "revision": core_rev}
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False))
+    held_second.clear()
+
+    expect(page.locator("#stats")).to_have_attribute("aria-busy", "false")
+    expect(page.locator(".g-row.mod .bar").first).to_be_visible()
+
+    # 记录写入 If-Match 必须为核心快照 rev41，而非排期快照 rev57
+    page.locator('#keywork-list .mini-row[data-task="501"] .mini-title').click()
+    expect(page.locator("#tk-title")).to_be_visible()
+    page.locator("#tk-title").fill("快照IfMatch验证标题")
+    page.locator("#workspace [data-ws-save]").first.click()
+    deadline = time.monotonic() + 5
+    while not record_if_match and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert record_if_match and record_if_match[0] == '"rev-41"', f"记录写入 If-Match 错配: {record_if_match}"
+    expect(page.get_by_test_id("conflict-dialog")).to_be_visible()
+    page.get_by_test_id("conflict-dialog").get_by_role("button", name="继续编辑", exact=True).click()
+    page.keyboard.press("Escape")
+    if page.locator("[data-leave-discard]").is_visible():
+        page.locator("[data-leave-discard]").click()
+    expect(page.get_by_test_id("v1-workspace")).to_be_hidden()
+
+    # 阶段写入同样绑定核心快照 rev41
+    mod_btn = page.locator('button.g-label[data-toggle="102"]')
+    if mod_btn.get_attribute("aria-expanded") != "true":
+        mod_btn.click()
+    page.locator('.g-row.stg .g-label button.name[data-stage="1003"]').click()
+    expect(page.locator("#st-end")).to_be_visible()
+    page.locator("#st-end").fill(_iso(50))
+    page.locator("#st-save").click()
+    deadline = time.monotonic() + 5
+    while not stage_if_match and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert stage_if_match and stage_if_match[0] == '"rev-41"', f"阶段写入 If-Match 错配: {stage_if_match}"
+
+
+def test_g10_r1_stale_core_form_blocked_by_real_concurrent_server_rev(clean_page, server) -> None:
+    page, _ = clean_page
+    seed = _seed_real_task(server)
+    base = seed["base"]
+    tid = seed["task_id"]
+    client, st = _http_session(base)
+
+    snap = client.get("/api/v2/home-board").json()
+    snap_rev = int(snap["revision"])
+    _api_write(client, st, "PATCH", f"/api/v2/records/task/{tid}", {"changes": {"owner": "外部并发负责人"}})
+    _api_write(client, st, "POST", "/api/v2/modules", {"name": f"推进版本模块{uuid.uuid4().hex[:5]}"})
+    assert st["rev"] > snap_rev
+
+    patch_if_match: list[str] = []
+
+    def on_request(req):
+        if req.method == "PATCH" and f"/api/v2/records/task/{tid}" in req.url:
+            patch_if_match.append(req.headers.get("if-match") or "")
+
+    page.on("request", on_request)
+    page.route(
+        re.compile(r".*/api/v2/home-board(\?.*)?$"),
+        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(snap, ensure_ascii=False)),
+    )
+    # /stages 走真实后端，响应 revision 为最新 server_rev（高于核心快照 rev_snap）
+    page.goto(f"{base}/?rec=task:{tid}")
+    expect(page.locator("#tk-title")).to_have_value("冲突原始标题")
+
+    page.locator("#tk-title").fill("本地旧核心快照表单标题")
+    page.locator("#workspace [data-ws-save]").first.click()
+
+    expect(page.get_by_test_id("conflict-dialog")).to_be_visible(timeout=10000)
+    assert patch_if_match and patch_if_match[0] == f'"rev-{snap_rev}"', f"旧核心表单不应使用新排期/服务端 revision: {patch_if_match}"
+
+    detail = client.get(f"/api/v2/records/task/{tid}").json()["data"]
+    client.close()
+    assert detail["title"] == "冲突原始标题", "旧核心表单静默覆盖了并发修改"
+    assert detail["owner"] == "外部并发负责人", "外部并发修改被旧表单覆盖"
+    expect(page.locator("#tk-title")).to_have_value("本地旧核心快照表单标题")
+
+
+def test_g10_r1_duplicate_explicit_id_real_envelope_keeps_business_flow(clean_page, server) -> None:
+    page, _ = clean_page
+    base = server["base_url"]
+    client, st = _http_session(base)
+    mod = _api_write(client, st, "POST", "/api/v2/modules", {"name": f"R1显式ID模块{uuid.uuid4().hex[:5]}"}).json()["data"]
+    stage = _api_write(client, st, "POST", "/api/v2/stages", {
+        "module_id": mod["id"], "stage_key": "dev", "name": "R1显式ID开发阶段",
+        "plan_start": _iso(0), "plan_end": _iso(15),
+    }).json()["data"]
+
+    r_dup_mod = _api_write(client, st, "POST", "/api/v2/modules", {"id": mod["id"], "name": "另一个同名ID模块"}, ok=(409,))
+    mod_err_payload = json.loads(r_dup_mod.text)
+    assert r_dup_mod.status_code == 409 and mod_err_payload["error"]["code"] == "conflict"
+
+    r_dup_stg = _api_write(client, st, "POST", "/api/v2/stages", {
+        "id": stage["id"], "module_id": mod["id"], "stage_key": "dev", "name": "另一个同ID阶段",
+        "plan_start": _iso(0), "plan_end": _iso(15),
+    }, ok=(409,))
+    stg_err_payload = json.loads(r_dup_stg.text)
+    assert r_dup_stg.status_code == 409 and stg_err_payload["error"]["code"] == "conflict"
+    client.close()
+
+    mod_hits: list = []
+    stg_hits: list = []
+
+    def handle_mod_post(route):
+        if route.request.method != "POST":
+            route.fallback()
+            return
+        mod_hits.append(1)
+        route.fulfill(status=r_dup_mod.status_code, content_type="application/json", body=r_dup_mod.text)
+
+    def handle_stg_patch(route):
+        if route.request.method != "PATCH":
+            route.fallback()
+            return
+        stg_hits.append(1)
+        route.fulfill(status=r_dup_stg.status_code, content_type="application/json", body=r_dup_stg.text)
+
+    page.route(re.compile(r".*/api/v2/modules$"), handle_mod_post)
+    page.route(re.compile(rf".*/api/v2/stages/{stage['id']}$"), handle_stg_patch)
+
+    page.goto(base + "/")
+    page.locator("#gantt-toggle").click()
+    page.locator("#manage-modules").click()
+    expect(page.locator("#module-manager-dialog")).to_be_visible()
+
+    page.locator("#module-name").fill("显式ID冲突模块草稿")
+    page.locator('#module-add-form button[type="submit"]').click()
+    expect(page.locator("#module-manager-dialog .field-err")).to_contain_text("该 ID 已存在")
+    expect(page.locator("#module-name")).to_have_value("显式ID冲突模块草稿")
+    expect(page.get_by_test_id("conflict-dialog")).not_to_be_visible()
+    assert len(mod_hits) == 1
+
+    page.evaluate("document.querySelector('#module-manager-dialog').close()")
+    page.locator("#gantt-toggle").click()
+    expect(page.locator("#gantt-actions")).to_be_hidden()
+    mod_btn = page.locator(f'button.g-label[data-toggle="{mod["id"]}"]')
+    if mod_btn.get_attribute("aria-expanded") != "true":
+        mod_btn.click()
+    page.locator(f'.g-row.stg .g-label button.name[data-stage="{stage["id"]}"]').click()
+    expect(page.locator("#st-status")).to_be_visible()
+
+    page.locator("#st-status").select_option("in_progress")
+    page.locator("#st-save").click()
+    expect(page.locator("#workspace .field-err")).to_contain_text("该 ID 已存在")
+    expect(page.locator("#st-status")).to_have_value("in_progress")
+    expect(page.get_by_test_id("v1-workspace")).to_be_visible()
+    expect(page.get_by_test_id("conflict-dialog")).not_to_be_visible()
+    assert len(stg_hits) == 1, f"ID 冲突不应自动重发或进入版本冲突重试: {stg_hits}"

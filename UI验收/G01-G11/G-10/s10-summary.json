@@ -59,5 +59,42 @@
     "S-10g": "通过",
     "S-10h": "通过"
   },
-  "macos_native_verification": "未验证（Linux 环境，按任务约束不做 VoiceOver / Accessibility Inspector / 原生菜单栏实机验证）"
+  "macos_native_verification": "未验证（Linux 环境，按任务约束不做 VoiceOver / Accessibility Inspector / 原生菜单栏实机验证）",
+  "r1_rework": {
+    "reviewed_commit": "c02e6d7e09cdc89bd3c2c175d988474177d52b8949c82757b264881a6461a7a2",
+    "verdict_addressed": "p1-3items（P1 快照 revision、P1 409 code 误归一、P2 核心未就绪甘特假空态）",
+    "commands": [
+      {
+        "command": "(cd web && vue-tsc --noEmit && vitest run)",
+        "exit_code": 0,
+        "summary": "43 个测试文件、348 个用例全部通过（较 R0 新增 8 个单测）"
+      },
+      {
+        "command": "bash scripts/test.sh tests/e2e/test_g10_states_gantt.py -v",
+        "exit_code": 0,
+        "summary": "14 passed, 0 failed（原 9 项 S-10 加 5 项 R1 参数化/场景用例）"
+      },
+      {
+        "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py tests/e2e/test_g02_contrast.py -q",
+        "exit_code": 0,
+        "summary": "16 passed, 0 failed（G-01 11 项 + G-02 5 项）"
+      },
+      {
+        "command": "python3 scripts/check_boundaries.py && git diff --check",
+        "exit_code": 0,
+        "summary": "边界与 diff 检查通过"
+      }
+    ],
+    "new_cases": [
+      "Vitest 核心 rev9 与排期 rev12 正反两种完成顺序下 coreRevision/revision=9、scheduleRevision=12",
+      "Vitest 本地并发写推进 revision 后旧响应丢弃并自动补拉，核心/排期 revision 均不倒退",
+      "Vitest SSE 通知只推进 noticeRevision，不直接改写写入使用的核心 revision",
+      "Vitest 模块/阶段显式重复 ID code=conflict（含 details.current_revision）及 http_409 均不归一为 revision_conflict",
+      "Vitest 首页旧核心表单 rev9 保存携带 ifMatch=9 并被服务端当前 rev11 拒绝进入冲突框",
+      "E2E 排期先成功核心挂起时甘特保持骨架与 aria-busy=true，不出现暂无模块；核心 500 时显示模块元数据错误而非空态",
+      "E2E 正反向完成顺序下记录 PATCH 与阶段 PATCH 的 If-Match 均为核心快照 \"rev-41\" 而非排期 \"rev-57\"",
+      "E2E 真实后端并发修改推进 rev 后，旧核心表单 If-Match 为快照 rev、被真实 412 拦截并弹出冲突框，服务端并发字段不被覆盖",
+      "E2E 先取真实后端模块/阶段显式重复 ID 的 409 error.code=conflict 包络驱动 UI：显示原「该 ID 已存在」、草稿保留、不进版本冲突框且不自动重发"
+    ]
+  }
 }

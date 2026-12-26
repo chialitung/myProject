@@ -113,9 +113,14 @@ onBeforeUnmount(() => {
 });
 
 const schedulePart = computed(() => store.partitions.schedule);
+const corePart = computed(() => store.partitions.core);
 const scheduleInitialLoading = computed(() => !schedulePart.value.loaded && !schedulePart.value.error);
+const coreMetadataPending = computed(() => !corePart.value.loaded && !corePart.value.error);
+const ganttInitialLoading = computed(() => scheduleInitialLoading.value || coreMetadataPending.value);
+const coreModuleErrorOnly = computed(() => Boolean(corePart.value.error) && !corePart.value.loaded && !store.board);
 const scheduleShowErrorOnly = computed(() => Boolean(schedulePart.value.error) && !schedulePart.value.loaded);
-const scheduleShowGrid = computed(() => !scheduleInitialLoading.value && !scheduleShowErrorOnly.value && geom.value.modViews.length > 0);
+const scheduleShowGrid = computed(() =>
+  !ganttInitialLoading.value && !scheduleShowErrorOnly.value && !coreModuleErrorOnly.value && geom.value.modViews.length > 0);
 
 const scheduleStagesByModule = computed(() => {
   const map = new Map<number, HomeStage[]>();
@@ -618,7 +623,7 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
       <button type="button" class="btn tiny" id="gantt-retry" data-testid="gantt-retry" :disabled="schedulePart.loading" @click="store.loadSchedule">重试</button>
     </div>
     <div v-show="!tipHidden" id="gantt-tip" ref="tipRef" role="tooltip" :style="{ left: tipPos.left + 'px', top: tipPos.top + 'px' }">{{ tipText }}</div>
-    <div id="gantt-scroll" ref="scRef" class="gantt-scroll" tabindex="0" aria-label="甘特图，可滚动查看排期" :aria-busy="schedulePart.loading || scheduleInitialLoading" :style="{ '--label': labelPx + 'px' }" @scroll.passive="onScroll" @keydown="onScrollKeydown">
+    <div id="gantt-scroll" ref="scRef" class="gantt-scroll" tabindex="0" aria-label="甘特图，可滚动查看排期" :aria-busy="schedulePart.loading || corePart.loading || ganttInitialLoading" :style="{ '--label': labelPx + 'px' }" @scroll.passive="onScroll" @keydown="onScrollKeydown">
       <div id="gantt" ref="rootRef" class="gantt" :style="scheduleShowGrid ? { width: (geom.label + geom.width + geom.rail) + 'px' } : undefined" @focusin="showBarTip" @focusout="hideBarTip">
         <template v-if="scheduleShowGrid">
           <div class="g-row g-head">
@@ -695,11 +700,12 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
             </div>
           </template>
         </template>
-        <div v-else-if="scheduleInitialLoading" class="empty-mini gantt-loading" data-testid="gantt-loading" style="padding:60px">
-          <UiSkeleton :lines="4" />
-          <p>正在加载排期…</p>
-        </div>
         <div v-else-if="scheduleShowErrorOnly" class="empty-mini" data-testid="gantt-error-placeholder" style="padding:60px">排期加载失败，未显示排期条。请点击上方「重试」重新加载排期分区。</div>
+        <div v-else-if="ganttInitialLoading" class="empty-mini gantt-loading" data-testid="gantt-loading" style="padding:60px">
+          <UiSkeleton :lines="4" />
+          <p>正在加载模块与排期…</p>
+        </div>
+        <div v-else-if="coreModuleErrorOnly" class="empty-mini" data-testid="gantt-module-error" style="padding:60px">模块元数据加载失败，暂无法显示模块排期；请使用上方核心分区的「重试」恢复。</div>
         <div v-else class="empty-mini" data-testid="gantt-empty" style="padding:60px"><span>{{ store.indexes.modulesWithStages.length ? '所有模块均已归档，当前尚无排期。' : '尚无模块与排期数据（暂无模块）。' }}</span><button type="button" class="btn tiny" id="gantt-add-module" @click="emit('manage-modules')">{{ store.indexes.modulesWithStages.length ? '管理模块' : '新增模块' }}</button></div>
       </div>
     </div>
