@@ -1,0 +1,9 @@
+{
+  "checked_at": "2026-12-26T02:00:28",
+  "result": "通过",
+  "modal_panel_count_during_ai": 1,
+  "active_modal_count_during_ai": 1,
+  "escape_kept_completion_open_with_draft": true,
+  "applied_result_text": "优化成稿完成内容",
+  "mock_ai_call_count": 2
+}

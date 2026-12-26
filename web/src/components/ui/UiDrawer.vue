@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue';
-import { useOverlayFocus, useSevenState, type SevenState } from './shared';
+import { nextTick, ref, useId } from 'vue';
+import { useOverlayFocus, useSevenState, type CloseRequestReason, type SevenState } from './shared';
 import UiSkeleton from './UiSkeleton.vue';
 import UiCloseButton from './UiCloseButton.vue';
 
@@ -25,23 +25,32 @@ const panelRef = ref<HTMLElement | null>(null);
 const titleId = `ui-drawer-${useId()}-title`;
 const { rootProps, errorText } = useSevenState(props);
 
-function requestClose() {
+let requestPending = false;
+function requestClose(_reason: CloseRequestReason = 'close-button') {
+  if (!props.open || requestPending) return;
+  requestPending = true;
   emit('cancel');
   emit('update:open', false);
-  emit('close');
+  void nextTick(() => {
+    requestPending = false;
+  });
 }
 
-useOverlayFocus(() => props.open, panelRef, requestClose);
+const { admitted, onAfterLeave } = useOverlayFocus(() => props.open, panelRef, requestClose, {
+  kind: 'drawer',
+  get closeOnOverlay() { return props.closeOnOverlay; },
+  onClose: () => emit('close'),
+});
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="drawer-overlay">
-      <div v-if="open" class="ui-drawer-root" @mousedown="closeOnOverlay && requestClose()" />
+      <div v-if="open && admitted" class="ui-drawer-root" @mousedown="closeOnOverlay && requestClose('overlay')" />
     </Transition>
-    <Transition name="drawer-panel">
+    <Transition name="drawer-panel" @after-leave="onAfterLeave">
       <div
-        v-if="open"
+        v-if="open && admitted"
         ref="panelRef"
         role="dialog"
         aria-modal="true"
@@ -53,7 +62,7 @@ useOverlayFocus(() => props.open, panelRef, requestClose);
         :data-state="rootProps['data-state']"
       >
         <div class="ui-drawer-header">
-          <UiCloseButton label="关闭抽屉" class="ui-drawer-close" @click="requestClose" />
+          <UiCloseButton label="关闭抽屉" class="ui-drawer-close" @click="requestClose('close-button')" />
           <slot name="header" :title-id="titleId">
             <h2 v-if="title" :id="titleId" class="ui-drawer-title">{{ title }}</h2>
           </slot>

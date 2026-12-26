@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import CompletionDialog from '../CompletionDialog.vue';
-import { UiDialog } from '../../ui';
 import { updateRecord } from '../../../api/modules';
+import { aiFieldReview } from '../../../api/ai';
 import type { RecordDetail } from '../../../api/types';
 import { useCompletionDialog } from '../../../features/records/useCompletionDialog';
 import { toastItems } from '../../../composables/useToast';
@@ -30,18 +30,9 @@ vi.mock('../../../features/home-v1/V1MdField.vue', () => ({
   },
 }));
 
-vi.mock('../../../features/ai/FieldAiReviewDialog.vue', () => ({
-  default: {
-    name: 'FieldAiReviewDialog',
-    props: ['open', 'text', 'label'],
-    emits: ['update:open', 'apply'],
-    template: `
-      <div v-if="open" data-testid="mock-ai-dialog">
-        <span class="ai-source">{{ text }}</span>
-        <button type="button" data-testid="mock-ai-apply" @click="$emit('apply', text + '（优化）'); $emit('update:open', false)">采纳</button>
-      </div>
-    `,
-  },
+vi.mock('../../../api/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/ai')>()),
+  aiFieldReview: vi.fn(),
 }));
 
 const wrappers: VueWrapper[] = [];
@@ -60,7 +51,7 @@ function mountDialog(item: Record<string, unknown>, onSubmit: SubmitFn = vi.fn(a
     },
     template: '<CompletionDialog :open="open" :item="item" :on-submit="onSubmit" @update:open="(v) => { open = v; }" />',
   }, {
-    global: { plugins: [createPinia()] },
+    global: { plugins: [createPinia()], directives: { 'safe-html': { mounted() {}, updated() {} } } },
     attachTo: document.body,
   });
   wrappers.push(wrapper);
@@ -85,6 +76,10 @@ async function fill(selector: string, value: string) {
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.mocked(updateRecord).mockReset();
+  vi.mocked(aiFieldReview).mockReset();
+  vi.mocked(aiFieldReview).mockResolvedValue({
+    data: { items: [{ issue: '措辞', quote: '完成', replacement: '优化完成', reason: '表达更自然' }], model: 'unit-mock', cached: false },
+  } as never);
 });
 
 afterEach(() => {
@@ -169,14 +164,17 @@ describe('CompletionDialog', () => {
     await flushPromises();
 
     await click('[data-testid="completion-result"] .stub-ai');
-    expect(document.querySelector('[data-testid="mock-ai-dialog"]')).toBeNull();
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).toBeNull();
     expect(toastItems.some((t) => t.message.includes('请先填写完成结果'))).toBe(true);
 
     await fill('[data-testid="completion-result"] textarea', '完成联调与验收');
     await click('[data-testid="completion-result"] .stub-ai');
-    expect(document.querySelector('[data-testid="mock-ai-dialog"]')).not.toBeNull();
-    await click('[data-testid="mock-ai-apply"]');
-    expect((document.querySelector('[data-testid="completion-result"] textarea') as HTMLTextAreaElement).value).toBe('完成联调与验收（优化）');
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).not.toBeNull();
+    expect(document.querySelectorAll('.ui-dialog-panel')).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-modal="true"]')).toHaveLength(1);
+    expect(document.querySelector('.ui-dialog-body [data-testid="field-ai-dialog"]')).toBeTruthy();
+    await click('[data-testid="field-ai-apply"]');
+    expect((document.querySelector('[data-testid="completion-result"] textarea') as HTMLTextAreaElement).value).toBe('优化完成联调与验收');
     expect(document.querySelector('[data-testid="completion-result"] .stub-restore')).not.toBeNull();
     await click('[data-testid="completion-result"] .stub-restore');
     expect((document.querySelector('[data-testid="completion-result"] textarea') as HTMLTextAreaElement).value).toBe('完成联调与验收');
@@ -219,43 +217,39 @@ describe('CompletionDialog', () => {
     expect(updateRecord).toHaveBeenCalledWith('risk', 11, expect.objectContaining({ status: 'ignored' }), expect.any(Object));
   });
 
-  it('closes only the top overlay on Escape and restores focus to the trigger inside parent dialog', async () => {
-    const host = mount({
-      components: { UiDialog },
-      setup() {
-        const parentOpen = ref<boolean>(true);
-        const childOpen = ref<boolean>(false);
-        return { parentOpen, childOpen };
-      },
-      template: `
-        <button type="button" class="outer-btn">外层触发</button>
-        <UiDialog :open="parentOpen" title="底层弹窗" @update:open="(v) => { parentOpen = v; }">
-          <button type="button" class="inner-btn">内部按钮</button>
-        </UiDialog>
-        <UiDialog :open="childOpen" title="上层弹窗" @update:open="(v) => { childOpen = v; }">
-          <p>AI 审查内容</p>
-        </UiDialog>
-      `,
-    }, { attachTo: document.body });
-    wrappers.push(host);
-    await nextTick();
-    const innerBtn = document.querySelector<HTMLButtonElement>('.inner-btn')!;
-    innerBtn.focus();
-    const state = host.vm as unknown as { parentOpen: boolean; childOpen: boolean };
-    state.childOpen = true;
-    await nextTick();
-    await nextTick();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  it('runs AI review inline in a single modal layer with Escape returning to preserved form before closing dialog', async () => {
+    const { wrapper } = mountDialog({ kind: 'task', id: 9, result: '' });
     await flushPromises();
-    expect(state.childOpen).toBe(false);
-    expect(state.parentOpen).toBe(true);
-    expect(document.querySelectorAll('.ui-dialog-panel').length).toBe(1);
-    expect(document.activeElement).toBe(innerBtn);
+    const state = wrapper.vm as unknown as { open: boolean };
+    await fill('[data-testid="completion-result"] textarea', '完成阶段验收');
+    const aiBtn = document.querySelector<HTMLButtonElement>('[data-testid="completion-result"] .stub-ai')!;
+    aiBtn.focus();
+    await click('[data-testid="completion-result"] .stub-ai');
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(state.open).toBe(true);
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).not.toBeNull();
+    expect(document.querySelectorAll('.ui-dialog-panel')).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-modal="true"]')).toHaveLength(1);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await flushPromises();
-    expect(state.parentOpen).toBe(false);
-    expect(document.querySelectorAll('.ui-dialog-panel').length).toBe(0);
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).toBeNull();
+    expect(state.open).toBe(true);
+    expect((document.querySelector('[data-testid="completion-result"] textarea') as HTMLTextAreaElement).value).toBe('完成阶段验收');
+    await nextTick();
+    expect(document.activeElement?.closest('.ui-dialog-panel')).not.toBeNull();
+
+    aiBtn.focus();
+    await click('[data-testid="completion-result"] .stub-ai');
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).not.toBeNull();
+    await click('[data-testid="field-ai-cancel"]');
+    expect(document.querySelector('[data-testid="field-ai-dialog"]')).toBeNull();
+    expect(state.open).toBe(true);
+    expect((document.querySelector('[data-testid="completion-result"] textarea') as HTMLTextAreaElement).value).toBe('完成阶段验收');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flushPromises();
+    expect(state.open).toBe(false);
+    expect(document.querySelector('.ui-dialog-panel')).toBeNull();
   });
 });

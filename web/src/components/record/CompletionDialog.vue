@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import type { ApiError } from '../../api/client';
 import type { RecordDetail } from '../../api/types';
 import { localToday } from '../../features/records/format';
@@ -100,6 +100,33 @@ function close() {
   emit('update:open', false);
 }
 
+let lastAiTrigger: HTMLElement | null = null;
+
+watch(reviewOpen, (open) => {
+  if (open) {
+    lastAiTrigger = (document.activeElement as HTMLElement | null) ?? null;
+    return;
+  }
+  const target = lastAiTrigger;
+  lastAiTrigger = null;
+  void nextTick(() => {
+    if (props.open && target && target.isConnected && !target.closest('[inert]')) target.focus();
+  });
+});
+
+function onDialogOpenChange(value: boolean) {
+  if (value) return;
+  if (reviewOpen.value) {
+    reviewOpen.value = false;
+    return;
+  }
+  close();
+}
+
+function onInlineReviewOpenChange(value: boolean) {
+  if (!value) reviewOpen.value = false;
+}
+
 function extractDeps(err: unknown): string[] {
   const e = err as ApiError;
   const d = (e?.details ?? {}) as Record<string, unknown>;
@@ -118,6 +145,7 @@ function handleAiClick(field: string) {
   };
   const cfg = configs[field];
   if (!cfg || !props.item) return;
+  lastAiTrigger = (document.activeElement as HTMLElement | null) ?? null;
   const text = cfg.get();
   if (!text.trim()) {
     fieldErrors[field] = `请先填写${cfg.label}`;
@@ -206,9 +234,9 @@ async function submit(acks: Array<{ type: string; id: number }> = []) {
     :title="dialogTitle"
     size="lg"
     :close-on-overlay="!reviewOpen"
-    @update:open="(v) => !v && close()"
+    @update:open="onDialogOpenChange"
   >
-    <div v-if="item" class="completion-body" data-testid="completion-body" :data-kind="item.kind">
+    <div v-if="item" v-show="!reviewOpen" class="completion-body" data-testid="completion-body" :data-kind="item.kind">
       <div class="completion-summary">
         <span class="completion-kind">{{ KIND_LABELS[item.kind] || item.kind }}</span>
         <p class="completion-target">{{ item.title }}</p>
@@ -313,19 +341,20 @@ async function submit(acks: Array<{ type: string; id: number }> = []) {
       </template>
       <p v-if="errorText" class="ui-field-error completion-error" role="alert">{{ errorText }}</p>
     </div>
-    <template #footer>
+    <FieldAiReviewDialog
+      v-if="reviewOpen"
+      inline
+      :open="reviewOpen"
+      v-bind="reviewProps"
+      @update:open="onInlineReviewOpenChange"
+      @apply="applyReview"
+    />
+    <template v-if="!reviewOpen" #footer>
       <UiButton variant="secondary" :disabled="submitting" @click="close">取消</UiButton>
       <UiButton v-if="phase === 'fields'" variant="primary" :loading="submitting" data-testid="completion-submit" @click="submit()">确认完成</UiButton>
       <UiButton v-else variant="primary" :loading="submitting" data-testid="completion-ack-deps" @click="submit([{ type: 'dependencies', id: item!.id }])">仍要完成</UiButton>
     </template>
   </UiDialog>
-
-  <FieldAiReviewDialog
-    :open="reviewOpen"
-    v-bind="reviewProps"
-    @update:open="(v) => { reviewOpen = v; }"
-    @apply="applyReview"
-  />
 </template>
 
 <style scoped>

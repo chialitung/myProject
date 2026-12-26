@@ -98,7 +98,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <UiDialog :open="open" title="确认删除" size="sm" :close-on-overlay="false" @update:open="(v) => !v && close()">
+  <UiDialog :open="open" title="确认删除" size="sm" :close-on-overlay="false" confirm-capability="delete-confirm" @update:open="(v) => !v && close()">
     <div v-if="target" class="del-body" data-testid="delete-preview-dialog">
       <p class="del-target">{{ target.name }}</p>
       <p v-if="summary && (summary.records || summary.stages)" class="del-impact tabular" data-testid="delete-impact">
