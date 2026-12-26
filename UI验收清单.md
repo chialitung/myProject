@@ -298,7 +298,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### S-01（G-01，P1）状态反馈三态、慢请求持续 busy 与保存失败不报成功
 
-整改验收结果：通过（含 2026-12-26 R1 返修复测，Linux Chromium 临时测试库；S-01a～S-01e 及新增 412 冲突重试保护、真实 Toast 重试请求计数用例全部执行通过，命令与证据见 `UI验收/G01-G11/G-01/验收记录.md` 和 `UI验收/G01-G11/r1-summary.json`）。
+整改验收结果：通过（含 2026-12-26 R1、R2 返修复测（412 延迟/失败重载不绕过守卫，切换视图/改选后旧 Toast 不作用于新目标），Linux Chromium 临时测试库；S-01a～S-01e 及新增 412 冲突重试保护、真实 Toast 重试请求计数用例全部执行通过，命令与证据见 `UI验收/G01-G11/G-01/验收记录.md` 和 `UI验收/G01-G11/r1-summary.json`）。
 
 前置：在测试库环境使用 Playwright `page.route` 拦截对应后端接口（如需求列表/保存接口），不改变服务端源码。通过状态胶囊（`#sync` 或 `.ui-sync-status`）与页面错误块共同观测。
 

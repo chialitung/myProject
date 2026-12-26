@@ -236,8 +236,9 @@ def test_s01_412_conflict_retry_never_bypasses(page: Page, server) -> None:
     # 普通保存重试按钮在 412 时必须隐藏
     assert page.get_by_test_id("req-retry-btn").count() == 0
 
-    # 1) 未显式解决冲突前直接再次点击保存主按钮，也不得发出第二次保存
-    page.get_by_test_id("req-save-btn").click()
+    # 1) 未显式解决冲突前保存按钮禁用，且直接触发表单提交处理器也不发第二次保存
+    expect(page.get_by_test_id("req-save-btn")).to_be_disabled()
+    page.locator("#edit").evaluate("f => f.requestSubmit()")
     page.wait_for_timeout(500)
     assert len(save_posts) == 1, f"412 后直接点击保存绕过冲突保护发出了第 {len(save_posts)} 次请求"
     expect(page.get_by_test_id("req-title")).to_have_value("412并发保护验证")
@@ -387,3 +388,151 @@ def test_s01_gantt_shift_failure_toast_retry_request_count(browser, server) -> N
     expect(page.locator('.ui-toast[data-kind="ok"]', has_text="排期已更新")).to_be_visible(timeout=8000)
     assert len(patch_attempts) == 2, f"排期 Toast 重试应恰好发出第 2 次 PATCH，实际 {len(patch_attempts)}"
     context.close()
+
+
+def test_s01_412_delayed_reload_blocks_save(page: Page, server) -> None:
+    save_posts: list = []
+    held_gets: list = []
+    hold_once = {"flag": False}
+
+    def handle_save(route):
+        save_posts.append(route.request.post_data)
+        route.fulfill(
+            status=412,
+            content_type="application/json",
+            body=json.dumps({"detail": "版本冲突：他人已修改"}, ensure_ascii=False),
+        )
+
+    pattern = re.compile(r".*/api/v2/requirements(\?.*)?$")
+
+    def handle_get(route):
+        if route.request.method == "GET" and hold_once["flag"]:
+            hold_once["flag"] = False
+            held_gets.append(route)
+        else:
+            route.fallback()
+
+    page.route("**/api/v2/requirements/save", handle_save)
+    page.route(pattern, handle_get)
+    page.goto(server["base_url"] + "/requirements")
+    page.wait_for_timeout(500)
+    _fill_valid_requirement(page, "延迟重载竞态验证")
+    page.get_by_test_id("req-save-btn").click()
+    expect(page.get_by_test_id("req-reload-btn")).to_be_visible()
+    assert len(save_posts) == 1
+
+    hold_once["flag"] = True
+    page.locator(".ui-sync-status-retry").click()
+    deadline = time.monotonic() + 5
+    while not held_gets and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert held_gets, "重载 GET 未被挂起"
+    page.wait_for_timeout(300)
+
+    save_btn = page.get_by_test_id("req-save-btn")
+    # 延迟重载期间直接触发表单提交处理器，并断言 POST 不增加
+    page.locator("#edit").evaluate("f => f.requestSubmit()")
+    page.wait_for_timeout(1000)
+    assert len(save_posts) == 1, f"延迟重载期间保存发出了额外 POST，共 {len(save_posts)} 次"
+    assert save_btn.is_disabled(), "延迟重载期间保存按钮未禁用"
+
+    for r in held_gets:
+        try:
+            _fulfill_json(r, {"items": [], "links": []})
+        except Exception:
+            pass
+    expect(save_btn).to_be_enabled(timeout=5000)
+    assert len(save_posts) == 1, "重载完成后仍发出了额外 POST"
+    expect(page.get_by_test_id("req-title")).to_have_value("延迟重载竞态验证")
+
+
+def test_s01_412_failed_reload_keeps_save_blocked(page: Page, server) -> None:
+    save_posts: list = []
+    fail_next_get = {"flag": False}
+
+    def handle_save(route):
+        save_posts.append(route.request.post_data)
+        route.fulfill(
+            status=412,
+            content_type="application/json",
+            body=json.dumps({"detail": "版本冲突：他人已修改"}, ensure_ascii=False),
+        )
+
+    pattern = re.compile(r".*/api/v2/requirements(\?.*)?$")
+
+    def handle_get(route):
+        if route.request.method == "GET" and fail_next_get["flag"]:
+            fail_next_get["flag"] = False
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "重载列表失败"}, ensure_ascii=False))
+        else:
+            route.fallback()
+
+    page.route("**/api/v2/requirements/save", handle_save)
+    page.route(pattern, handle_get)
+    page.goto(server["base_url"] + "/requirements")
+    page.wait_for_timeout(500)
+    _fill_valid_requirement(page, "重载失败守卫验证")
+    page.get_by_test_id("req-save-btn").click()
+    expect(page.get_by_test_id("req-reload-btn")).to_be_visible()
+    assert len(save_posts) == 1
+
+    fail_next_get["flag"] = True
+    page.locator(".ui-sync-status-retry").click()
+    expect(page.get_by_test_id("req-error")).to_contain_text("重载列表失败", timeout=8000)
+    expect(page.get_by_test_id("req-reload-btn")).to_be_visible()
+    save_btn = page.get_by_test_id("req-save-btn")
+    assert save_btn.is_disabled(), "重载失败后 lastWas412 未保留导致保存按钮可用"
+    page.locator("#edit").evaluate("f => f.requestSubmit()")
+    page.wait_for_timeout(800)
+    assert len(save_posts) == 1, f"重载失败后点击保存发出了 POST，共 {len(save_posts)} 次"
+    expect(page.get_by_test_id("req-title")).to_have_value("重载失败守卫验证")
+
+    # 再次通过胶囊重试（这次重载放行）恢复，全程无新增保存 POST
+    page.locator(".ui-sync-status-retry").click()
+    expect(page.get_by_test_id("req-error")).to_be_hidden(timeout=8000)
+    assert len(save_posts) == 1
+
+
+def test_s01_saved_view_delete_toast_never_deletes_newly_selected_view(page: Page, server) -> None:
+    delete_targets: list[str] = []
+    views = [
+        {"id": "view-a", "name": "视图甲", "view_kind": "gantt", "config": {"route": "/gantt", "query": {}}, "is_default": False},
+        {"id": "view-b", "name": "视图乙", "view_kind": "gantt", "config": {"route": "/gantt", "query": {}}, "is_default": False},
+    ]
+
+    page.route(
+        re.compile(r".*/api/v2/views(\?.*)?$"),
+        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"data": views, "revision": 7})),
+    )
+
+    def handle_delete(route):
+        m = re.search(r"/api/v2/views/([^/]+)/delete", route.request.url)
+        if m and route.request.method == "POST":
+            delete_targets.append(m.group(1))
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "模拟删除视图失败"}, ensure_ascii=False))
+        else:
+            route.fallback()
+
+    page.route("**/api/v2/views/*/delete", handle_delete)
+    page.goto(server["base_url"] + "/gantt")
+    sel = page.locator('[data-testid="saved-view-select"]')
+    expect(sel).to_be_visible(timeout=15000)
+    expect(page.locator('[data-testid="saved-view-select"] option[value="view-a"]')).to_have_count(1, timeout=10000)
+    sel.select_option("view-a")
+    expect(sel).to_have_value("view-a")
+
+    page.locator('[aria-label="删除所选视图"]').click()
+    toast = page.locator('.ui-toast[data-kind="danger"]', has_text="模拟删除视图失败")
+    expect(toast).to_be_visible()
+    assert delete_targets == ["view-a"], f"首次删除请求目标错误: {delete_targets}"
+
+    # 破坏性删除 Toast 不渲染重试按钮；即使遗留旧 Toast 也不会删除后来选中的 B
+    assert toast.locator(".ui-toast-retry").count() == 0
+
+    sel.select_option("view-b")
+    expect(sel).to_have_value("view-b")
+    if toast.locator(".ui-toast-retry").count() > 0:
+        toast.locator(".ui-toast-retry").first.click()
+    page.wait_for_timeout(600)
+    assert delete_targets == ["view-a"], f"切换视图后旧 Toast 删除了新目标: {delete_targets}"
+    expect(sel).to_have_value("view-b")

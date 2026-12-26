@@ -49,6 +49,7 @@ const drawerOpen = ref(false);
 const sourceBlockOpen = ref(false);
 const loading = ref(true);
 const saving = ref(false);
+const conflictReloading = ref(false);
 
 const filterStatus = ref('');
 const filterModule = ref('');
@@ -182,7 +183,7 @@ const syncStatusKind = computed<'busy' | 'success' | 'error' | undefined>(() => 
 });
 
 function onSyncRetry() {
-  if (saving.value || loading.value) return;
+  if (saving.value || loading.value || conflictReloading.value) return;
   if (lastWas412.value) {
     void onReloadAfterConflict();
     return;
@@ -695,7 +696,7 @@ function upsertItem(item: RequirementItem) {
 }
 
 async function onSave() {
-  if (saving.value || lastWas412.value) return;
+  if (saving.value || lastWas412.value || conflictReloading.value) return;
   const wasCreate = isCreate.value;
   clearErrors();
   noticeMsg.value = '';
@@ -816,13 +817,21 @@ async function onSave() {
 }
 
 async function onReloadAfterConflict() {
-  lastWas412.value = false;
+  if (conflictReloading.value) return;
+  conflictReloading.value = true;
   saveFailed.value = false;
   const prevId = form.id;
-  await loadAll();
-  const found = items.value.find((it) => it.id === prevId);
-  if (found) selectRequirement(found);
-  if (!loadError.value) bannerError.value = '';
+  try {
+    await loadAll();
+    if (!loadError.value) {
+      lastWas412.value = false;
+      const found = items.value.find((it) => it.id === prevId);
+      if (found) selectRequirement(found);
+      bannerError.value = '';
+    }
+  } finally {
+    conflictReloading.value = false;
+  }
 }
 
 async function onConfirmDelete() {
@@ -1131,7 +1140,7 @@ onBeforeUnmount(() => {
         <footer class="ui-drawer-footer req-drawer-footer">
           <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn ui-footer-start" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>
           <button type="button" class="btn" @click="closeDrawer">取消</button>
-          <button class="btn primary" type="submit" id="save" data-testid="req-save-btn" :disabled="saving">{{ saving ? '保存中…' : '保存需求' }}</button>
+          <button class="btn primary" type="submit" id="save" data-testid="req-save-btn" :disabled="saving || lastWas412 || conflictReloading">{{ saving ? '保存中…' : '保存需求' }}</button>
         </footer>
         </form>
       </aside>
