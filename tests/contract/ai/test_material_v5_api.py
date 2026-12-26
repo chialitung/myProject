@@ -125,3 +125,43 @@ def test_material_run_sync_v5_options_and_default_envelope(client, app):
         assert bad.status_code in (400, 422)
     finally:
         app.dependency_overrides.pop(get_ai_gateway_dep, None)
+
+
+def test_layered_sync_queued_parity_and_guards(client, app):
+    ctx = app.state.ctx
+    _seed(ctx)
+    def group(req):
+        return {"items": [dict(title="完成支付接口联调", kind="task", ids=[req.user_payload["facts"][0]["id"]],
+                               layer="primary", uncertain=False, fields={"owner": "张三"})]}
+    text = "张三负责完成支付接口联调。"
+    provider = FakeProvider(by_purpose={
+        "material_facts": {"items": [dict(line=0, quote=text, role="action", topic="接口")]},
+        "material_group": group,
+    })
+    gw = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
+    app.dependency_overrides[get_ai_gateway_dep] = lambda: gw
+    body = dict(text=text, pipeline_version="layered", module_id=1, kinds=["task"], max_cost_yuan=1.0)
+    route = "/api/v2/ai/material/"
+    try:
+        for invalid in ({"pipeline_version": "future"}, {"allow_external": "false"}, {"kinds": []},
+                        {"max_cost_yuan": -1}, {"module_id": 9999}):
+            assert client.post(route+"jobs", json={**body, **invalid}).status_code == 422
+        sync = client.post(route+"run-sync", json=body)
+        assert sync.status_code == 200, sync.text
+        result = sync.json()["data"]
+        assert len(result["review_groups"]["primary"]) == 1
+        jid = client.post(route+"jobs", json=body).json()["data"]["job_id"]
+        endpoint = f"/api/v2/ai/jobs/{jid}"
+        assert "result" not in client.get(endpoint + "?compact=true").json()["data"]
+        ctx.job_runner.start()
+        try:
+            assert ctx.job_runner.run_until_idle(timeout=15.0)
+        finally:
+            ctx.job_runner.stop(timeout=5.0)
+        queued = client.get(endpoint).json()["data"]["result"]
+        assert queued["pipeline_version"] == "layered"
+        assert queued["review_groups"] == result["review_groups"]
+        assert queued["analysis"]["facts"] == result["analysis"]["facts"]
+        assert queued["stats"]["cache_hits"] == 2
+    finally:
+        app.dependency_overrides.pop(get_ai_gateway_dep, None)

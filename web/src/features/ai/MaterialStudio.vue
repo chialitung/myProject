@@ -27,6 +27,7 @@ import type {
 } from '../../api/ai';
 import { UiBadge, UiButton, UiEmptyState, UiTag } from '../../components/ui';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
+import { useEnvironment } from '../../composables/useEnvironment';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { notifyRecordsChanged } from '../records/recordCache';
 import MaterialDecisionCard from './MaterialDecisionCard.vue';
@@ -88,10 +89,33 @@ const moduleId = ref<string>('');
 const selectedKinds = ref<string[]>(['requirement', 'task', 'risk', 'agenda']);
 const allowExternal = ref(false);
 const maxCostYuan = ref<string>('');
+const { isTest } = useEnvironment();
 const pipelineVersion = ref<'v11' | 'layered'>('v11');
 const layered = computed(() => job.value?.result?.pipeline_version === 'layered');
 const analysis = computed(() => job.value?.result?.analysis);
 const factMap = computed(() => new Map(analysis.value?.facts.map(f => [f.id, f])));
+const sections = computed(() => {
+  const topics = analysis.value?.topics ?? [];
+  const byHeading = new Map<string, typeof topics>();
+  for (const topic of topics) {
+    const heading = topic.heading || '材料要点';
+    if (!byHeading.has(heading)) byHeading.set(heading, []);
+    byHeading.get(heading)?.push(topic);
+  }
+  return Array.from(byHeading.entries(), ([heading, rows]) => ({ heading, rows }));
+});
+function topicLabel(state: string, ids: string[]) {
+  if (state === 'possible_answer') return '可能已答复';
+  if (state === 'conflict') return '存在分歧';
+  if (state === 'withdrawn') return '已撤销';
+  if (state === 'pending') return '未完成';
+  const roles = ids.map(id => factMap.value.get(id)?.role);
+  for (const [role, label] of Object.entries({
+    correction: '变更', action: '下一步', requirement: '需求', risk: '风险', agenda: '待议',
+    decision: '决定', proposal: '建议', progress: '进展',
+  })) if (roles.includes(role)) return label;
+  return '背景';
+}
 const analysisEvidence = ref<MaterialEvidence | null>(null);
 const layer = ref<ReviewLayer>('primary');
 const layers = [
@@ -116,6 +140,7 @@ const activeTab = ref<DecisionFilter>('pending');
 const kindFilter = ref('');
 const searchQuery = ref('');
 const decisions = ref<Record<string, ReviewDecision>>({});
+const acceptedPreviews = ref<Record<string, string>>({});
 const checkedIds = ref<string[]>([]);
 const appliedIds = ref<string[]>([]);
 const selectedRelationIndices = ref<number[]>([]);
@@ -174,7 +199,7 @@ const allCandidates = computed<MaterialCandidate[]>(() => {
 });
 
 function layerOf(c: MaterialCandidate): ReviewLayer {
-  if (c.layer === 'isolated') return 'isolated';
+  if (c.layer === 'isolated') return drafts.value[c.candidate_id]?.extra.corrected === true ? 'primary' : 'isolated';
   if (drafts.value[c.candidate_id]?.extra.promoted === true) return 'primary';
   if (previewById.value[c.candidate_id]?.match?.operation === 'duplicate') return 'reference';
   return c.layer ?? 'primary';
@@ -261,7 +286,7 @@ const costEstimate = computed(() => {
   const chunks = Math.ceil(text.value.trim().length / 1200);
   const estimate = (calls: number, generated: number) =>
     (chunks * calls * (1800 * price + generated * output) / 1_000_000).toFixed(2);
-  return { tokens, yuan: yuan.toFixed(4), low: estimate(2, 900), high: estimate(5, 3800) };
+  return { tokens, yuan: yuan.toFixed(4), low: estimate(1, 500), high: estimate(4, 1800) };
 });
 
 const receiptRows = computed(() => (applyResult.value ? buildApplyReceiptRows(applyResult.value) : []));
@@ -290,6 +315,14 @@ const effectiveSelectedRelationCount = computed(
 
 const triageView = computed(() => materialTriageView(job.value));
 const stageStats = computed(() => materialStageStats(job.value));
+interface StageUse { purpose: string; status: string; calls: number; tokens: number; yuan: number; model: string }
+const usageRows = computed(() => (job.value?.result?.stats?.usage as StageUse[] | undefined) ?? []);
+function stageName(key: string) {
+  const labels: Record<string, string> = {
+    facts: '读取事实', gap: '补漏', outline: '全文议题', group: '归组与补字段', check: '复核', links: '关联建议', infer: '风险预判',
+  };
+  return (labels[key.split('_')[1]] ?? key) + (key.endsWith('_repair') ? '重试' : '');
+}
 const tokenUsage = computed(() => materialTokenUsage(job.value));
 const showSkipSummary = computed(() => {
   const st = activeJobStatus.value;
@@ -446,6 +479,11 @@ function mergePreviewItems(items: MaterialReviewItem[], targetJobId: string, seq
     const currentRev = draftRevisions[cid] ?? 0;
     if (currentRev !== (startRevisions[cid] ?? 0)) continue;
     if (seq < (lastAppliedPreviewSeq[cid] ?? 0)) continue;
+    if (layered.value && decisions.value[cid] === 'accepted' && !appliedSet.value.has(cid)
+        && (!item.preview_token || acceptedPreviews.value[cid] !== item.preview_token)) {
+      setDecision(cid, 'pending');
+      previewError.value = '上次确认的内容已变化，请重新核对后接受。';
+    }
     next[cid] = item;
     lastAppliedPreviewSeq[cid] = seq;
     applied += 1;
@@ -536,10 +574,12 @@ function resetReviewState() {
   for (const k of Object.keys(draftRevisions)) delete draftRevisions[k];
   for (const k of Object.keys(lastAppliedPreviewSeq)) delete lastAppliedPreviewSeq[k];
   decisions.value = {};
+  acceptedPreviews.value = {};
   checkedIds.value = [];
   appliedIds.value = [];
   selectedRelationIndices.value = [];
   drafts.value = {};
+  analysisEvidence.value = null;
   mergedAwayIds.value = [];
   mergedLabels.value = {};
   mergedEvidences.value = {};
@@ -584,6 +624,7 @@ function initializeCandidates(j: AiJobData) {
   for (const c of rawAll) nextDrafts[c.candidate_id] = restoreMaterialDraft(c, saved?.drafts?.[c.candidate_id]);
   drafts.value = nextDrafts;
   decisions.value = restoreReviewDecisions(rawAll, saved?.decisions);
+  acceptedPreviews.value = { ...saved?.acceptedPreviews };
   checkedIds.value = (saved?.checkedIds ?? []).filter((id) => visibleRaw.some((c) => c.candidate_id === id));
   appliedIds.value = (saved?.appliedIds ?? []).filter((id) => rawAll.some((c) => c.candidate_id === id));
   selectedRelationIndices.value = [...(saved?.selectedRelationIndices ?? [])];
@@ -775,6 +816,7 @@ function saveReviewNow() {
     saveMaterialReviewState({
       jobId: jobId.value,
       decisions: decisions.value,
+      ...(layered.value ? { acceptedPreviews: acceptedPreviews.value } : {}),
       drafts: drafts.value,
       checkedIds: checkedIds.value,
       selectedRelationIndices: selectedRelationIndices.value,
@@ -813,6 +855,8 @@ function setDecision(cid: string, value: ReviewDecision) {
     if (c) openDetail(c);
     return;
   }
+  if (layered.value && value === 'accepted') acceptedPreviews.value[cid] = previewById.value[cid].preview_token!;
+  else delete acceptedPreviews.value[cid];
   const next = { ...decisions.value, [cid]: value };
   decisions.value = next;
   pruneSelectedRelations();
@@ -828,6 +872,12 @@ function setBatchDecisions(cids: string[], value: ReviewDecision) {
     return value !== 'accepted' || (c.layer === 'primary' && c.status === 'accepted'
       && c.origin !== 'inferred' && p?.operation === 'create' && !p.duplicates.length && readyToApply(id));
   });
+  if (layered.value) {
+    for (const id of ids) {
+      if (value === 'accepted') acceptedPreviews.value[id] = previewById.value[id].preview_token!;
+      else delete acceptedPreviews.value[id];
+    }
+  }
   decisions.value = withBatchDecision(decisions.value, ids, value);
   pruneSelectedRelations();
 }
@@ -918,6 +968,7 @@ function updateDraft(cid: string, patch: Partial<MaterialDraft>) {
     if (previous) previewById.value[cid] = { ...previous, preview_token: undefined, can_apply: false };
     setDecision(cid, 'pending');
     if (patch.extra?.promoted !== undefined) switchLayer(patch.extra.promoted ? 'primary' : 'reference');
+    if (patch.extra?.corrected !== undefined) switchLayer(patch.extra.corrected ? 'primary' : 'isolated');
   }
   bumpDraftRevision(cid);
   scheduleSinglePreview(cid);
@@ -1034,10 +1085,13 @@ function overridesFor(cand: MaterialCandidate): Record<string, unknown> {
   const d = drafts.value[cand.candidate_id] ?? createMaterialDraft(cand);
   const next = overridesForDraft(cand, d);
   if (!layered.value) return next;
+  if (cand.layer === 'isolated' && d.extra.corrected) return next;
   const base = overridesForDraft(cand, createMaterialDraft(cand));
-  return Object.fromEntries(Object.entries(next).filter(([key, value]) =>
-    JSON.stringify(value) !== JSON.stringify(base[key])));
-
+  const changes: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(next), ...Object.keys(base)])) {
+    if (JSON.stringify(next[key]) !== JSON.stringify(base[key])) changes[key] = next[key] ?? null;
+  }
+  return changes;
 }
 
 async function onApply() {
@@ -1046,7 +1100,7 @@ async function onApply() {
   studioError.value = '';
   try {
     const targetIds = pendingApplyIds.value;
-    if (layered.value && !targetIds.every(readyToApply)) {
+    if (layered.value && !targetIds.every(id => readyToApply(id) && acceptedPreviews.value[id] === previewById.value[id]?.preview_token)) {
       await loadReviewPreview();
       throw new Error('已刷新预览，请核对变更后再次提交');
     }
@@ -1054,11 +1108,14 @@ async function onApply() {
       .map((cid) => allCandidates.value.find((c) => c.candidate_id === cid))
       .filter((c): c is MaterialCandidate => Boolean(c))
       .map((cand) => ({ candidate_id: cand.candidate_id, overrides: overridesFor(cand),
-        ...(layered.value ? { preview_token: previewById.value[cand.candidate_id]?.preview_token } : {}) }));
+        ...(layered.value ? { preview_token: acceptedPreviews.value[cand.candidate_id] } : {}) }));
     const relations = selectedRelationObjects(
       jobRelations.value, selectedRelationIndices.value, allCandidates.value, selectedIds.value,
     );
     const rev = await freshWorkspaceRevision();
+    if (layered.value && selected.some(item => item.preview_token !== acceptedPreviews.value[item.candidate_id])) {
+      throw new Error('提交前内容已变更，请重新预览');
+    }
     const res = await applyMaterial(
       { job_id: jobId.value, selected, relations, ...(moduleId.value ? { module_id: Number(moduleId.value) } : {}) },
       rev,
@@ -1210,7 +1267,7 @@ defineExpose({
         </label>
       </div>
       <div class="toolbar-v5-row">
-        <label class="field-label">分析方式
+        <label v-if="isTest" class="field-label">分析方式
           <select v-model="pipelineVersion" class="form-select v5-select" data-testid="pipeline-version" :disabled="isJobActive">
             <option value="v11">经典分析</option>
             <option value="layered">分层分析（试用）</option>
@@ -1260,7 +1317,7 @@ defineExpose({
         <div class="job-actions">
           <UiTag v-if="triageView.hasTriage || triageView.mode !== 'balanced'" data-testid="material-mode-tag">{{ triageView.mode === 'high_recall' ? '高召回' : '均衡' }}</UiTag>
           <UiTag v-if="triageView.documentTypeLabel" data-testid="material-doctype-tag">{{ triageView.documentTypeLabel }}</UiTag>
-          <span v-if="tokenUsage" class="usage-text tabular" data-testid="material-token-usage">本次 tokens {{ tokenUsage.tokens }} · ¥{{ tokenUsage.costYuan }}</span>
+          <span v-if="tokenUsage" class="usage-text tabular" data-testid="material-token-usage">本次 tokens {{ tokenUsage.tokens }} · {{ layered ? '按费率估算 ' : '' }}¥{{ tokenUsage.costYuan }}</span>
           <UiButton v-if="isJobActive" size="sm" variant="secondary" data-testid="material-cancel" @click="onCancelJob">取消任务</UiButton>
         </div>
       </div>
@@ -1273,6 +1330,13 @@ defineExpose({
         <label class="resume-label">追加预算（元）<input v-model="extraBudget" type="number" min="0.01" step="0.1" class="form-input resume-input" data-testid="resume-budget-input" /></label>
         <UiButton size="sm" variant="primary" :loading="resuming" data-testid="resume-budget-btn" @click="onResumeJob">追加预算继续</UiButton>
       </div>
+      <details v-if="layered && usageRows.length" class="usage-details">
+        <summary>分阶段用量 · 缓存复用 {{ job.result?.stats?.cache_hits ?? 0 }} 次</summary>
+        <div v-for="row in usageRows" :key="row.purpose + row.status + row.model" class="usage-line">
+          <span>{{ stageName(row.purpose) }} · {{ row.model }} · {{ row.calls }} 次调用</span>
+          <span>{{ row.tokens }} tokens · {{ row.status === 'settled' ? '估算' : '待结算' }} ¥{{ row.yuan.toFixed(4) }}</span>
+        </div>
+      </details>
       <div v-if="stageStats.length" class="stage-stats-bar" data-testid="material-stage-stats" aria-label="整理阶段统计">
         <div v-for="st in stageStats" :key="st.key" class="stage-stat" :data-stat="st.key" data-testid="stage-stat-item">
           <span class="stage-stat-label">{{ st.label }}</span>
@@ -1297,21 +1361,26 @@ defineExpose({
     </div>
 
     <details v-if="analysis && !showSkipSummary" class="surface-card analysis-block" open data-testid="material-analysis">
-      <summary>全文分析 · {{ analysis.topics.length }} 个主题 · {{ analysis.facts.length }} 条事实</summary>
+      <summary>全文分析 · {{ sections.length }} 个议题 · {{ analysis.facts.length }} 条事实</summary>
       <p v-if="analysis.incomplete" class="error-text" role="alert">
         部分内容未核实，{{ job?.result?.failed_chunks?.length ?? 0 }} 处处理异常，{{ analysis.quarantine.length }} 条引文待核对。请对照原文。
       </p>
       <div class="analysis-topics">
-        <details v-for="(topic, i) in analysis.topics" :key="i">
-          <summary>{{ topic.title }}
-            <UiBadge v-if="topic.state !== 'current'" variant="warn">{{ topic.state === 'conflict' ? '待核实' : '已撤销' }}</UiBadge>
-          </summary>
-          <p>{{ topic.conclusion }}</p>
-          <p>{{ topic.reason }}</p>
-          <button v-for="id in topic.fact_ids" :key="id" type="button" class="fact-jump" @click="locateFact(id)">
-            {{ factMap.get(id)?.state === 'superseded' ? '原说法' : '查看原文' }} · {{ factMap.get(id)?.evidence.quote }}
-          </button>
-        </details>
+        <section v-for="section in sections" :key="section.heading" class="analysis-section">
+          <h3>{{ section.heading }}</h3>
+          <details v-for="(topic, i) in section.rows" :key="i">
+            <summary>
+              <UiBadge :variant="topic.state === 'current' ? 'neutral' : 'warn'">{{ topicLabel(topic.state, topic.fact_ids) }}</UiBadge>
+              {{ topic.title }}
+            </summary>
+            <p v-if="topic.reason">{{ topic.reason }}</p>
+            <p v-if="topic.state !== 'current'">{{ topic.conclusion }}</p>
+            <button v-for="id in topic.fact_ids" :key="id" type="button" class="fact-jump" @click="locateFact(id)">
+              <span>{{ factMap.get(id)?.state === 'superseded' ? '原说法' : '查看原文' }}</span>
+              {{ factMap.get(id)?.evidence.quote }}
+            </button>
+          </details>
+        </section>
       </div>
       <details v-if="analysis.quarantine.length"><summary>无法定位的引文</summary>
         <p v-for="(entry,i) in analysis.quarantine" :key="i">{{ entry.chunk < 0 ? '补漏' : '第 ' + (entry.chunk + 1) + ' 段' }} · {{ entry.reason }}</p>
@@ -1662,12 +1731,18 @@ defineExpose({
 .evidence-mark-secondary { background: var(--warn-soft); color: var(--text); text-decoration: underline; text-decoration-color: var(--warn); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .evidence-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 
+.usage-details { font-size: var(--fs-sm); color: var(--secondary); }
+.usage-details summary { cursor: pointer; }
+.usage-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
 .analysis-block { padding: var(--space-4); overflow-wrap: anywhere; }
 .analysis-block summary { font-weight: 600; cursor: pointer; padding-block: var(--space-2); }
-.analysis-topics { max-height: 260px; overflow-y: auto; }
+.analysis-section h3 { font-size: var(--fs-md); color: var(--text); margin: var(--space-3) 0 var(--space-2); }
+.analysis-section summary { font-weight: 500; }
+.analysis-topics { max-height: 300px; overflow-y: auto; }
 .analysis-topics details { border-top: 1px solid var(--line); }
 .analysis-topics p { white-space: pre-line; }
-.fact-jump { display: block; text-align: left; color: var(--accent); background: transparent; border: 0; cursor: pointer; padding: var(--space-2); }
+.fact-jump span { color: var(--secondary); margin-right: var(--space-2); }
+.fact-jump { display: block; width: 100%; text-align: left; color: var(--text); background: transparent; border: 0; cursor: pointer; padding: var(--space-2); }
 .layer-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3); }
 .review-progress-wrap { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .review-progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); overflow: hidden; }

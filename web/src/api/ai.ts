@@ -134,7 +134,7 @@ export interface MaterialSourceData {
 
 export type ReviewLayer = 'primary' | 'reference' | 'isolated';
 export interface MaterialAnalysis {
-  topics: Array<{ title: string; state: string; conclusion: string; fact_ids: string[]; reason: string }>;
+  topics: Array<{ heading?: string; title: string; state: string; conclusion: string; fact_ids: string[]; reason: string }>;
   facts: Array<{ id: string; state: string; role: string; topic: string; evidence: MaterialEvidence }>;
   incomplete: boolean;
   quarantine: Array<{ reason: string; chunk: number }>;
@@ -460,6 +460,7 @@ export interface MaterialReviewItem {
     total: number; truncated: boolean; suggested_fields: string[];
   };
   available_fields?: string[];
+  field_options?: Record<string, { before: unknown; value: string }>;
   preview_token?: string;
   candidate_id: string;
   kind: string;

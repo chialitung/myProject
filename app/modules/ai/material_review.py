@@ -519,6 +519,8 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
             original = overrides
             if layered:
                 kind, data, overrides = prepare_layered(conn, job_result, cand, overrides or {}, db_path, item, cache)
+                if cand.get("layer") == "isolated":
+                    cand = {**cand, "manual_correction": True, "original_title": cand.get("title")}
             else:
                 kind, data = prepare_candidate_for_apply(cand, overrides, db_path, default_module_id)
             item["kind"] = kind
@@ -610,7 +612,8 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
             item["preview_token"] = preview_token(job_id, item, original)
             if prepared is not None:
                 prepared.append(({"candidate_id": cid, "status": cand.get("status"),
-                                  "reason_codes": cand.get("reason_codes") or [], "overrides": overrides},
+                                  "reason_codes": cand.get("reason_codes") or [], "overrides": overrides,
+                                  "review_input": original or {}},
                                  kind, data, cand))
 
     raw_relations = job_result.get("relations") if isinstance(job_result.get("relations"), list) else []

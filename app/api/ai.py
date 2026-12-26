@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -66,6 +67,7 @@ from app.modules.requirements.application.service import save_requirement
 from app.modules.requirements.queries import list_requirement_links
 from app.platform.db import engine
 from app.platform.events.hub import format_sse
+from app.platform.sandbox import RUNTIME_DIR
 from app.platform.security.idempotency import hash_request_body, lookup
 from app.platform.security.ratelimit import rate_limit_dependency
 
@@ -280,6 +282,39 @@ def ai_usage(ctx: AppContext = Depends(get_context)):
 _ai_jobs_rate_limit = rate_limit_dependency("ai_material_jobs", capacity=20.0, refill_per_second=1.0)
 
 
+def _require_material_test_db(request: Request) -> None:
+    manager = getattr(request.app.state, "env_manager", None)
+    if ((manager and manager.environment != "test") or
+            request.app.state.ctx.db_path.resolve() == (RUNTIME_DIR / "db/board.sqlite3").resolve()):
+        raise field_error("pipeline_version", "分层分析试用仅在测试环境开放")
+
+
+def _check_material_environment(request: Request, payload: dict) -> None:
+    if payload.get("pipeline_version") != "layered":
+        return
+    _require_material_test_db(request)
+    if type(payload.get("allow_external", False)) is not bool:
+        raise field_error("allow_external", "外发许可须为布尔值")
+    kinds = payload.get("kinds")
+    if kinds is not None and (not isinstance(kinds, list) or not kinds or
+                              not all(isinstance(k, str) and k in TARGET_KINDS for k in kinds)):
+        raise field_error("kinds", "请选择有效线索类型")
+    for key in ("max_cost_yuan", "max_tokens", "chunk_chars"):
+        value = payload.get(key)
+        if value is None:
+            continue
+        if (type(value) not in (float, int) or not 0 < value < 1e12 or not math.isfinite(value)
+                or (key != "max_cost_yuan" and type(value) is not int)):
+            raise field_error(key, "预算或分段长度无效")
+    mid = payload.get("module_id")
+    if mid is not None:
+        with engine.connection(request.app.state.ctx.db_path, readonly=True) as conn:
+            if type(mid) is not int or mid <= 0 or mid >= 2**63 or not conn.execute(
+                "SELECT id FROM modules WHERE id=? AND kind='formal' AND archived=0 AND deleted=0", (mid,)
+            ).fetchone():
+                raise field_error("module_id", "请选择有效模块")
+
+
 def _material_mode_options(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         mode = normalize_extraction_mode(payload.get("extraction_mode") or "balanced")
@@ -334,6 +369,7 @@ def _material_mode_options(payload: dict[str, Any]) -> dict[str, Any]:
 
 @router.post("/api/v2/ai/material/jobs", dependencies=[Depends(_ai_jobs_rate_limit)])
 def create_material_job(
+    request: Request,
     payload: dict[str, Any],
     ctx: AppContext = Depends(get_context),
     gateway: AiGateway = Depends(get_ai_gateway_dep),
@@ -341,6 +377,7 @@ def create_material_job(
     text = payload.get("text") if isinstance(payload, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise field_error("text", "材料正文 text 不能为空")
+    _check_material_environment(request, payload)
     allow_external = bool(payload.get("allow_external", False)) if isinstance(payload, dict) else False
     gateway.preflight(allow_external=allow_external, purpose="material_extract")
     ctx._ai_gateway = gateway
@@ -468,6 +505,7 @@ def material_review_preview(
 
 @router.post("/api/v2/ai/material/apply")
 def apply_material(
+    request: Request,
     payload: dict[str, Any],
     if_match: int = Depends(if_match_dependency),
     idempotency_key: str = Depends(idempotency_key_dependency),
@@ -482,6 +520,8 @@ def apply_material(
     if version not in ("v11", "layered"):
         raise field_error("pipeline_version", "未知任务版本，不能写入")
     layered = version == "layered"
+    if layered:
+        _require_material_test_db(request)
     all_cands = list(job_data.get("candidates") or []) + list(job_result.get("rejected_candidates") or [])
     by_cid = {c["candidate_id"]: c for c in all_cands if isinstance(c, dict) and c.get("candidate_id")}
 
@@ -591,6 +631,8 @@ def apply_material(
         verify_if_match(if_match, int(engine.current_revision(uow.conn)))
 
         if layered:
+            if "selected" not in payload:
+                raise field_error("selected", "请明确选择要提交的事项")
             current = uow.conn.execute("SELECT kind,status,result_json FROM job_queue WHERE id=?", (job_id,)).fetchone()
             if (not current or current[0] != "ai.material" or current[1] != "succeeded"
                     or json.loads(current[2] or "{}") != job_result):
@@ -627,7 +669,7 @@ def apply_material(
                     uow, job_id, source_text, prompt_version, filename=filename
                 )
                 merged_data = dict(cand.get("data") or {})
-                for k_ov, v_ov in (meta.get("overrides") or {}).items():
+                for k_ov, v_ov in (meta.get("review_input", meta.get("overrides")) or {}).items():
                     if v_ov is None:
                         merged_data.pop(k_ov, None)
                     else:
@@ -695,7 +737,7 @@ def apply_material(
                         target_kind=kind,
                         target_id=target_id_str,
                         operation=operation,
-                        overrides=meta.get("overrides"),
+                        overrides=meta.get("review_input", meta.get("overrides")),
                         merged_data=merged_data,
                         applied_data=applied_payload,
                     )
@@ -1007,6 +1049,7 @@ def copilot_undo(
 
 @router.post("/api/v2/ai/material/run-sync")
 def material_run_sync(
+    request: Request,
     payload: dict[str, Any],
     ctx: AppContext = Depends(get_context),
     gateway: AiGateway = Depends(get_ai_gateway_dep),
@@ -1014,6 +1057,7 @@ def material_run_sync(
     text = payload.get("text") if isinstance(payload, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise field_error("text", "材料正文 text 不能为空")
+    _check_material_environment(request, payload)
     allow_external = bool(payload.get("allow_external", False))
     gateway.preflight(allow_external=allow_external, purpose="material_extract")
     options = _material_mode_options(payload)

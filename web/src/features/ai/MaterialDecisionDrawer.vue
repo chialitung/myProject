@@ -50,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 const opKey = computed(() => (props.candidate ? operationGroupKey(props.candidate, props.preview) : 'create'));
+const editingExisting = computed(() => Boolean(props.candidate?.layer && opKey.value === 'update'));
 const advice = computed(() => (props.candidate ? aiAdviceBadge(props.candidate, props.preview) : { label: '需复核', variant: 'warn' as const }));
 const drawerTitle = computed(() => (props.draft?.title || props.candidate?.title || '候选详情'));
 const currentRelations = computed(() =>
@@ -64,14 +65,28 @@ const afterFallback = computed(() => {
     .map(([field, after]) => ({ field, label: field, before: undefined, after }));
 });
 
+let bannerObserver: ResizeObserver | undefined;
 const vScopeDrawerPanel = {
   mounted(el: HTMLElement) {
     const scopeAttr = Array.from(el.attributes).map((a) => a.name).find((n) => n.startsWith('data-v-'));
-    const panel = el.closest('.ui-drawer-panel');
+    const panel = el.closest<HTMLElement>('.ui-drawer-panel');
     if (scopeAttr && panel) {
       panel.classList.add('mdr-scoped-panel');
       panel.setAttribute(scopeAttr, '');
+      const banner = document.querySelector('.global-test-banner');
+      if (banner) {
+        const fit = () => panel.style.setProperty('--material-banner-height', `${banner.getBoundingClientRect().height}px`);
+        fit();
+        if (typeof ResizeObserver !== 'undefined') {
+          bannerObserver = new ResizeObserver(fit);
+          bannerObserver.observe(banner);
+        }
+      }
     }
+  },
+  beforeUnmount() {
+    bannerObserver?.disconnect();
+    bannerObserver = undefined;
   },
 };
 
@@ -155,14 +170,19 @@ function relationCountText(rel: MaterialReviewRelation): string {
         <div v-if="candidate.layer" class="mdr-edit-grid" data-testid="local-match">
           <div class="mdr-field mdr-wide">
             <p>{{ candidate.layer_reason }}</p>
+            <label v-if="candidate.layer === 'isolated'">
+              <input type="checkbox" :checked="draft.extra.corrected === true"
+                @change="changeExtra({ corrected: ($event.target as HTMLInputElement).checked, operation: 'create' })" />
+              已核对原文并人工改正标题，移入主清单复核
+            </label>
             <p v-if="preview?.match">{{ preview.match.reason }}</p>
-            <UiButton v-if="candidate.layer === 'reference' && preview?.match?.operation !== 'duplicate'"
+            <UiButton v-if="candidate.layer === 'reference' && candidate.review !== 'conflict' && preview?.match?.operation !== 'duplicate'"
               size="sm" variant="secondary" data-testid="toggle-promote"
               @click="changeExtra({ promoted: !draft.extra.promoted })">
               {{ draft.extra.promoted ? '移回备查' : '移入主清单' }}
             </UiButton>
           </div>
-          <template v-if="candidate.layer !== 'isolated' && preview?.match?.operation !== 'duplicate'">
+          <template v-if="(candidate.layer !== 'isolated' || draft.extra.corrected) && preview?.match?.operation !== 'duplicate'">
             <label class="mdr-field">写入操作
               <select class="form-select" data-testid="layered-operation" :value="draft.extra.operation ?? preview?.operation"
                 @change="changeExtra({ operation: ($event.target as HTMLSelectElement).value, selected_fields: [] })">
@@ -189,6 +209,9 @@ function relationCountText(rel: MaterialReviewRelation): string {
                 <input type="checkbox" :checked="selectedFields.includes(key)" :data-confirm-field="key"
                   @change="toggleField(key, ($event.target as HTMLInputElement).checked)" />
                 {{ mergeFieldLabel(key) }} {{ preview.match?.suggested_fields.includes(key) ? '（建议）' : '' }}
+                <span v-if="preview.field_options?.[key]" class="mdr-confirm-field">
+                  {{ preview.field_options[key].before || '空' }} → {{ preview.field_options[key].value }}
+                </span>
               </label>
             </div>
           </template>
@@ -197,13 +220,13 @@ function relationCountText(rel: MaterialReviewRelation): string {
           <label class="mdr-field mdr-wide">标题
             <input :value="draft.title" type="text" class="form-input" data-field="title" aria-label="候选标题" @input="patch('title', ($event.target as HTMLInputElement).value)" />
           </label>
-          <label class="mdr-field">模块
+          <label v-if="!candidate.layer || opKey === 'create'" class="mdr-field">模块
             <select :value="draft.module_id" class="form-select" aria-label="候选模块" data-field="module_id" @change="patch('module_id', ($event.target as HTMLSelectElement).value)">
               <option value="">默认</option>
               <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
             </select>
           </label>
-          <label v-if="candidate.kind !== 'requirement'" class="mdr-field">阶段
+          <label v-if="!editingExisting && candidate.kind !== 'requirement'" class="mdr-field">阶段
             <select :value="draft.stage_id" class="form-select" aria-label="候选阶段" data-field="stage_id" @change="patch('stage_id', ($event.target as HTMLSelectElement).value)">
               <option value="">默认</option>
               <option v-for="s in stages" :key="s.id" :value="String(s.id)">{{ s.name }}</option>
@@ -215,7 +238,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
           </label>
 
           <template v-if="candidate.kind === 'requirement'">
-            <label class="mdr-field">状态
+            <label v-if="!editingExisting" class="mdr-field">状态
               <select :value="draft.status" class="form-select" data-field="status" aria-label="需求状态" @change="patch('status', ($event.target as HTMLSelectElement).value)">
                 <option value="">未指定</option>
                 <option v-for="opt in statusOptions(candidate.kind)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
@@ -237,13 +260,13 @@ function relationCountText(rel: MaterialReviewRelation): string {
               />
               <UiBadge v-if="opKey === 'update' && !draft.target_requirement_id" variant="warn">待选择目标需求</UiBadge>
             </div>
-            <label class="mdr-field mdr-wide">用户故事
+            <label v-if="!editingExisting" class="mdr-field mdr-wide">用户故事
               <textarea :value="draft.user_story" class="form-textarea" rows="2" data-field="user_story" @input="patch('user_story', ($event.target as HTMLTextAreaElement).value)" />
             </label>
-            <label class="mdr-field">验收标准
+            <label v-if="!editingExisting" class="mdr-field">验收标准
               <textarea :value="draft.acceptance_criteria" class="form-textarea" rows="3" placeholder="每行一条" data-field="acceptance_criteria" @input="patch('acceptance_criteria', ($event.target as HTMLTextAreaElement).value)" />
             </label>
-            <label class="mdr-field">待核查问题
+            <label v-if="!editingExisting" class="mdr-field">待核查问题
               <textarea :value="draft.open_questions" class="form-textarea" rows="3" placeholder="每行一条" data-field="open_questions" @input="patch('open_questions', ($event.target as HTMLTextAreaElement).value)" />
             </label>
           </template>
@@ -255,24 +278,24 @@ function relationCountText(rel: MaterialReviewRelation): string {
             <label class="mdr-field">截止日期
               <input :value="draft.due_date" type="date" class="form-input" data-field="due" @input="patch('due_date', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">状态
+            <label v-if="!editingExisting" class="mdr-field">状态
               <select :value="draft.status" class="form-select" data-field="status" @change="patch('status', ($event.target as HTMLSelectElement).value)">
                 <option v-for="opt in statusOptions(candidate.kind)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
               </select>
             </label>
-            <label class="mdr-field">复核日期
+            <label v-if="!editingExisting" class="mdr-field">复核日期
               <input :value="draft.review_date" type="date" class="form-input" data-field="review_date" @input="patch('review_date', ($event.target as HTMLInputElement).value)" />
             </label>
             <label class="mdr-field">风险事件
               <input :value="draft.event" type="text" class="form-input" data-field="event" @input="patch('event', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">原因
+            <label v-if="!editingExisting" class="mdr-field">原因
               <input :value="draft.cause" type="text" class="form-input" data-field="cause" @input="patch('cause', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">影响
+            <label v-if="!editingExisting" class="mdr-field">影响
               <input :value="draft.impact" type="text" class="form-input" data-field="impact" @input="patch('impact', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">触发条件
+            <label v-if="!editingExisting" class="mdr-field">触发条件
               <input :value="draft.trigger" type="text" class="form-input" data-field="trigger" @input="patch('trigger', ($event.target as HTMLInputElement).value)" />
             </label>
             <label class="mdr-field mdr-wide">应对措施
@@ -281,13 +304,13 @@ function relationCountText(rel: MaterialReviewRelation): string {
           </template>
 
           <template v-else>
-            <label class="mdr-field">负责人
+            <label v-if="!candidate.layer || candidate.kind === 'task'" class="mdr-field">负责人
               <input :value="draft.owner" type="text" class="form-input" data-field="owner" @input="patch('owner', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">截止日期
+            <label v-if="!candidate.layer || candidate.kind === 'task'" class="mdr-field">截止日期
               <input :value="draft.due_date" type="date" class="form-input" data-field="due_date" @input="patch('due_date', ($event.target as HTMLInputElement).value)" />
             </label>
-            <label class="mdr-field">状态
+            <label v-if="!editingExisting" class="mdr-field">状态
               <select :value="draft.status" class="form-select" data-field="status" @change="patch('status', ($event.target as HTMLSelectElement).value)">
                 <option v-for="opt in statusOptions(candidate.kind)" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
               </select>
@@ -457,6 +480,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
 .mdr-quote { margin: 0; padding: 0; border: 0; color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mdr-reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .mdr-reason-item { font-size: var(--fs-xs); color: var(--text); background: var(--warn-soft); border-radius: var(--radius-xs); padding: 2px var(--space-2); }
+.mdr-confirm-field { display: block; color: var(--secondary); white-space: pre-line; overflow-wrap: anywhere; padding-left: var(--space-4); }
 .mdr-footer { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 @media (max-width: 640px) {
@@ -472,6 +496,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
 </style>
 
 <style scoped>
+.mdr-scoped-panel { top: var(--material-banner-height, 0px); height: calc(100dvh - var(--material-banner-height, 0px)); }
 .mdr-scoped-panel :deep(.ui-drawer-header .ui-drawer-title) { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .mdr-scoped-panel :deep(.ui-drawer-header .ui-close-btn) { flex: none; }
 </style>
