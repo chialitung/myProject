@@ -110,6 +110,30 @@ function isUnsafeMethod(method: string): boolean {
   return !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }
 
+let transportFailureNotified = false;
+
+function notifyTransportState(state: 'failed' | 'reachable'): void {
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
+  if (state === 'failed') {
+    if (transportFailureNotified) return;
+    transportFailureNotified = true;
+    window.dispatchEvent(new CustomEvent('tm2:network-error'));
+    return;
+  }
+  if (!transportFailureNotified) return;
+  transportFailureNotified = false;
+  window.dispatchEvent(new CustomEvent('tm2:network-reachable'));
+}
+
+function isVersionConflictCode(status: number, code: string, details: Record<string, unknown> | null, url: string): boolean {
+  if (code === 'revision_conflict' || code === 'version_conflict' || code === 'revision_mismatch') return true;
+  if (status !== 409) return false;
+  if (code === 'unfinished_dependencies' || code === 'id_conflict' || code === 'retired_id' || code === 'confirm_deletion') return false;
+  if (!/\/(records|stages|modules)(\/|$|\?)/.test(url) && !url.includes('/commands')) return false;
+  return code === 'http_409' || code === 'conflict' || code.includes('version') || code.includes('revision')
+    || typeof details?.current_revision === 'number';
+}
+
 function requiresIfMatch(method: string, path: string, options: RequestOptions): boolean {
   if (options.skipIfMatch) return false;
   if (method === 'PATCH' || method === 'PUT' || method === 'DELETE') return true;
@@ -167,7 +191,7 @@ export class ApiClient {
           signal: controller.signal,
           headers: { 'X-Requested-With': 'XMLHttpRequest' },
         });
-        if (!response.ok) throw await this.toApiError(response);
+        if (!response.ok) throw await this.toApiError(response, this.buildUrl('/session'));
         const body = (await response.json()) as Envelope<SessionData> | SessionData;
         const data = (body && typeof body === 'object' && 'data' in body ? (body as Envelope<SessionData>).data : body) as SessionData;
         if (data?.csrf_token) this.csrfToken = data.csrf_token;
@@ -218,6 +242,10 @@ export class ApiClient {
   async request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<ApiResult<T>> {
     const upperMethod = method.toUpperCase();
     const url = this.buildUrl(path, options.params);
+    if (isUnsafeMethod(upperMethod) && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      notifyTransportState('failed');
+      throw new ApiError(0, 'offline', '当前处于离线状态，修改未提交到服务器；本地输入已保留，请恢复网络后重试。');
+    }
     const headers = new Headers(options.headers);
     headers.set('X-Requested-With', 'XMLHttpRequest');
     headers.set('Accept', 'application/json');
@@ -270,8 +298,9 @@ export class ApiClient {
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });
+      notifyTransportState('reachable');
 
-      if (!response.ok) throw await this.toApiError(response);
+      if (!response.ok) throw await this.toApiError(response, url);
 
       if (response.status === 204) {
         return { data: undefined as T, revision: null, etag: response.headers.get('ETag'), meta: { etag: response.headers.get('ETag'), revision: null, headers: response.headers } };
@@ -297,7 +326,9 @@ export class ApiClient {
         }
         throw error;
       }
-      throw this.normalizeTransportError(error, timeoutMs, timedOut);
+      const normalized = this.normalizeTransportError(error, timeoutMs, timedOut);
+      if (normalized instanceof NetworkError) notifyTransportState('failed');
+      throw normalized;
     } finally {
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', onExternalAbort);
@@ -311,7 +342,7 @@ export class ApiClient {
     return new NetworkError('网络连接失败，请稍后重试', error);
   }
 
-  private async toApiError(response: Response): Promise<ApiError> {
+  private async toApiError(response: Response, requestUrl = response.url): Promise<ApiError> {
     let body: Partial<ApiErrorBody> = {};
     let envelopeRevision: number | undefined;
     try {
@@ -326,9 +357,11 @@ export class ApiClient {
     const detailMessage = typeof rawDetail === 'string' && rawDetail.trim() ? rawDetail : '';
     const details = err?.details && typeof err.details === 'object' ? err.details : null;
     const rawCurrent = details && typeof details.current_revision === 'number' ? details.current_revision : envelopeRevision;
+    const rawCode = err?.code ?? `http_${response.status}`;
+    const code = isVersionConflictCode(response.status, rawCode, details, requestUrl) ? 'revision_conflict' : rawCode;
     return new ApiError(
       response.status,
-      err?.code ?? `http_${response.status}`,
+      code,
       err?.message || detailMessage || `请求失败（${response.status}）`,
       details,
       { currentRevision: rawCurrent, requestId: err?.request_id },

@@ -29,8 +29,64 @@ export function recordKey(kind: string, id: number | string): string {
   return `${kind}:${id}`;
 }
 
+export interface HomePartitionState {
+  loading: boolean;
+  loaded: boolean;
+  error: string;
+  status: number | null;
+  code: string;
+  lastUpdated: string | null;
+}
+
+type RawStageRow = Record<string, unknown>;
+
+function normalizeScheduleStage(raw: RawStageRow): HomeStage {
+  const id = Number(raw.id);
+  const moduleId = Number(raw.moduleId ?? raw.module_id);
+  if (!Number.isFinite(id) || !Number.isFinite(moduleId) || id <= 0 || moduleId <= 0) {
+    throw new Error('排期数据缺少有效的阶段或模块标识');
+  }
+  const camel = 'moduleId' in raw || 'planStart' in raw || 'stageKey' in raw;
+  const strOrNull = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  return {
+    id,
+    moduleId,
+    seq: Number(camel ? raw.seq ?? 0 : raw.seq ?? raw.order_no ?? 0) || 0,
+    stageKey: String(camel ? raw.stageKey ?? '' : raw.stage_key ?? ''),
+    name: (raw.name as string | null | undefined) ?? null,
+    status: String(raw.status || 'not_started'),
+    planStart: strOrNull(camel ? raw.planStart : raw.plan_start),
+    planEnd: strOrNull(camel ? raw.planEnd : raw.plan_end),
+    actualStart: strOrNull(camel ? raw.actualStart : raw.actual_start),
+    actualEnd: strOrNull(camel ? raw.actualEnd : raw.actual_end),
+    progress: Number(raw.progress ?? 0) || 0,
+    isEstimated: camel ? (raw.isEstimated as number | boolean | undefined) ?? 0 : Number(raw.is_estimated ?? 0) || 0,
+    nextAction: (camel ? raw.nextAction : raw.next_action) as string | null | undefined ?? null,
+    note: (raw.note as string | null | undefined) ?? null,
+    archived: Boolean(raw.archived),
+    orderNo: Number(camel ? raw.orderNo ?? 0 : raw.order_no ?? 0) || 0,
+  };
+}
+
+function createPartitionState(): HomePartitionState {
+  return reactive<HomePartitionState>({
+    loading: false, loaded: false, error: '', status: null, code: '', lastUpdated: null,
+  });
+}
+
+function readPartitionError(err: unknown, fallback: string) {
+  const e = err as { status?: number; code?: string; message?: string };
+  return {
+    error: e?.message ? e.message : fallback,
+    status: typeof e?.status === 'number' && e.status > 0 ? e.status : null,
+    code: e?.code || '',
+  };
+}
+
 export const useHomeBoardStore = defineStore('homeBoard', () => {
   const board = shallowRef<HomeBoardData | null>(null);
+  const ganttStages = shallowRef<HomeStage[]>([]);
+  const partitions = reactive({ core: createPartitionState(), schedule: createPartitionState() });
   const revision = ref(0);
   const loading = ref(false);
   const loaded = ref(false);
@@ -198,43 +254,110 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
     return `<span class="home-path" title="${escapeHtml(title)}">${html}</span>`;
   };
 
-  let inflight: Promise<void> | null = null;
-  let pendingAgain = false;
+  let coreInflight: Promise<void> | null = null;
+  let coreAgain = false;
+  let scheduleInflight: Promise<void> | null = null;
+  let scheduleAgain = false;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let eventSource: EventSource | null = null;
 
-  async function doLoadOnce(): Promise<void> {
-    loading.value = true;
+  function syncLoading() {
+    loading.value = partitions.core.loading || partitions.schedule.loading;
+  }
+
+  async function doLoadCore(): Promise<void> {
+    const p = partitions.core;
+    p.loading = true;
+    syncLoading();
     try {
       const res = await apiClient.get<HomeBoardData>('/home-board');
       board.value = res.data;
       revision.value = res.revision ?? revision.value;
       loaded.value = true;
       loadError.value = '';
+      p.loaded = true;
+      p.error = '';
+      p.status = null;
+      p.code = '';
+      p.lastUpdated = new Date().toISOString();
     } catch (err) {
-      loadError.value = err instanceof Error ? err.message : '看板数据加载失败';
-      throw err;
+      const info = readPartitionError(err, '首页概览与列表加载失败');
+      p.error = info.error;
+      p.status = info.status;
+      p.code = info.code;
+      loadError.value = p.error;
     } finally {
-      loading.value = false;
+      p.loading = false;
+      syncLoading();
     }
   }
 
-  function load(): Promise<void> {
-    if (inflight) {
-      pendingAgain = true;
-      return inflight;
+  async function doLoadSchedule(): Promise<void> {
+    const p = partitions.schedule;
+    p.loading = true;
+    syncLoading();
+    try {
+      const res = await apiClient.get<HomeStage[] | { items?: unknown; stages?: unknown }>('/stages');
+      const rawList = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.items) ? res.data.items : Array.isArray(res.data?.stages) ? res.data.stages : null;
+      if (!rawList) throw new Error('排期接口返回的数据格式不正确');
+      ganttStages.value = (rawList as RawStageRow[]).map((row) => normalizeScheduleStage(row));
+      revision.value = res.revision ?? revision.value;
+      p.loaded = true;
+      p.error = '';
+      p.status = null;
+      p.code = '';
+      p.lastUpdated = new Date().toISOString();
+    } catch (err) {
+      const info = readPartitionError(err, '甘特排期加载失败');
+      p.error = info.error;
+      p.status = info.status;
+      p.code = info.code;
+    } finally {
+      p.loading = false;
+      syncLoading();
     }
-    inflight = (async () => {
+  }
+
+  function loadCore(): Promise<void> {
+    if (coreInflight) {
+      coreAgain = true;
+      return coreInflight;
+    }
+    coreInflight = (async () => {
       try {
         do {
-          pendingAgain = false;
-          await doLoadOnce();
-        } while (pendingAgain);
+          coreAgain = false;
+          await doLoadCore();
+        } while (coreAgain);
       } finally {
-        inflight = null;
+        coreInflight = null;
       }
     })();
-    return inflight.catch(() => undefined);
+    return coreInflight;
+  }
+
+  function loadSchedule(): Promise<void> {
+    if (scheduleInflight) {
+      scheduleAgain = true;
+      return scheduleInflight;
+    }
+    scheduleInflight = (async () => {
+      try {
+        do {
+          scheduleAgain = false;
+          await doLoadSchedule();
+        } while (scheduleAgain);
+      } finally {
+        scheduleInflight = null;
+      }
+    })();
+    return scheduleInflight;
+  }
+
+  function load(): Promise<void> {
+    return Promise.all([loadCore(), loadSchedule()]).then(() => undefined);
   }
 
   function scheduleLoad() {
@@ -286,10 +409,10 @@ export const useHomeBoardStore = defineStore('homeBoard', () => {
   }
 
   return {
-    board, revision, loading, loaded, loadError, today, mentionNames,
+    board, ganttStages, partitions, revision, loading, loaded, loadError, today, mentionNames,
     expanded,
     indexes, taskPath, riskPath, homePathHtml,
-    load, startRealtime, stopRealtime, scheduleLoad, toggleExpanded, edgesFor, relatedCount,
+    load, loadCore, loadSchedule, startRealtime, stopRealtime, scheduleLoad, toggleExpanded, edgesFor, relatedCount,
     riskTitle,
   };
 });

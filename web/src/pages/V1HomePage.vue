@@ -4,6 +4,7 @@ import { autoUpdate, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
 import { useHomeBoardStore, recordKey } from '../stores/homeBoard';
+import { UiSkeleton } from '../components/ui';
 import { useHomeBackground } from '../features/settings/homeBackground';
 import V1Gantt from '../features/home-v1/V1Gantt.vue';
 import V1RecordEditor from '../features/home-v1/V1RecordEditor.vue';
@@ -220,6 +221,12 @@ let metricOrigin: number | null = null;
 
 const names = computed(() => store.mentionNames);
 const metricsBundle = computed(() => store.indexes.metricsBundle);
+const corePart = computed(() => store.partitions.core);
+const coreInitialLoading = computed(() => !corePart.value.loaded && !corePart.value.error);
+const coreNoDataError = computed(() => Boolean(corePart.value.error) && !corePart.value.loaded);
+const coreAuthStatus = computed(() => (corePart.value.status === 401 || corePart.value.status === 403 ? corePart.value.status : null));
+const metricUnavailable = computed(() => coreInitialLoading.value || coreNoDataError.value);
+const loginHref = computed(() => `/?reauth=1&next=${encodeURIComponent(route.fullPath || '/')}`);
 const kwRows = computed(() => store.indexes.workTasks);
 const riskRows = computed(() => store.indexes.openRisks);
 const agendaRows = computed(() => store.indexes.pendingAgendas);
@@ -375,7 +382,13 @@ async function onLeaveSave() {
 watch(isDrawerOpen, (open) => {
   if (mainRef.value) mainRef.value.inert = open;
   if (typeof document !== 'undefined') document.body.style.overflow = open ? 'hidden' : '';
-  if (!open && openerElement?.isConnected) {
+  if (open) {
+    void nextTick(() => {
+      if (!isDrawerOpen.value || !wsRef.value) return;
+      const target = wsRef.value.querySelector<HTMLElement>('.dr-x, button, input, select, textarea, a[href]');
+      target?.focus({ preventScroll: true });
+    });
+  } else if (openerElement?.isConnected) {
     openerElement.focus({ preventScroll: true });
     openerElement = null;
   }
@@ -633,7 +646,9 @@ async function onModuleOp(fn: () => Promise<unknown>, okMsg?: string) {
     if (okMsg) toast(okMsg);
     return true;
   } catch (err) {
-    toast((err as Error)?.message || '模块操作失败', true);
+    const msg = (err as Error)?.message || '模块操作失败';
+    if (moduleDlgRef.value?.open) moduleErr.value = msg;
+    toast(msg, true);
     return false;
   } finally {
     moduleBusy.value = false;
@@ -757,6 +772,10 @@ function onTm2Save() {
   void entrySave();
 }
 
+function onReconnectRefresh() {
+  void store.load();
+}
+
 function onDocClick(event: MouseEvent) {
   const target = event.target as Node | null;
   if (!target) return;
@@ -787,6 +806,7 @@ onMounted(async () => {
   document.body.classList.add('v1-home-body');
   window.addEventListener('keydown', onKeydown);
   window.addEventListener('tm2:save', onTm2Save);
+  window.addEventListener('tm2:reconnect', onReconnectRefresh);
   document.addEventListener('click', onDocClick);
   store.startRealtime();
   await store.load();
@@ -799,6 +819,7 @@ onBeforeUnmount(() => {
   document.body.style.overflow = '';
   window.removeEventListener('keydown', onKeydown);
   window.removeEventListener('tm2:save', onTm2Save);
+  window.removeEventListener('tm2:reconnect', onReconnectRefresh);
   document.removeEventListener('click', onDocClick);
   if (toastTimer) clearTimeout(toastTimer);
   store.stopRealtime();
@@ -813,8 +834,34 @@ void mdText;
   <img v-if="wallpaper" :src="wallpaper" class="home-wallpaper" :class="{ horizon: background.mode === 'earth' }" alt="" :style="{ filter: 'blur(' + background.blur + 'px) saturate(.72)' }" />
   <main ref="mainRef" class="v1-main" :class="{ 'with-wallpaper': wallpaper }">
     <h1 class="sr-only">项目进展总览</h1>
+    <div v-if="coreAuthStatus" class="home-state-banner home-auth-banner" role="alert" data-testid="home-auth-error" :data-status="coreAuthStatus">
+      <div class="home-state-text" v-if="coreAuthStatus === 401">
+        <strong>登录状态已失效（401），请重新认证后查看项目数据。</strong>
+        <span>当前数据不可用，指标不以 0 冒充；页面不会自动反复重试。重新认证将携带当前路径回跳。</span>
+        <span class="home-state-links">
+          <a :href="loginHref" class="home-state-link" data-testid="home-reauth-link">重新登录 / 重新认证</a>
+          <a href="/" class="home-state-link" data-testid="home-safe-link">返回首页</a>
+        </span>
+      </div>
+      <div class="home-state-text" v-else>
+        <strong>当前账号没有查看项目数据的权限（403），请联系管理员开通权限。</strong>
+        <span>指标与列表已暂停展示，不以 0 冒充正常值。您可以返回安全页面。</span>
+        <span class="home-state-links">
+          <a href="/" class="home-state-link" data-testid="home-safe-link">返回首页</a>
+          <a href="/board" class="home-state-link">前往工作看板</a>
+        </span>
+      </div>
+    </div>
+    <div v-else-if="corePart.error" class="home-state-banner" role="alert" data-testid="core-error-banner">
+      <div class="home-state-text">
+        <strong>首页指标与列表加载失败：{{ corePart.error }}</strong>
+        <span v-if="corePart.loaded">下方显示上次更新数据，指标数值未清零。</span>
+        <span v-else>失败指标显示为「—」，列表不以空数据冒充。</span>
+      </div>
+      <button type="button" class="btn tiny" data-testid="core-retry" :disabled="corePart.loading" @click="store.loadCore">重试</button>
+    </div>
     <header class="page-meta">
-      <section class="stats" id="stats" aria-label="项目概览">
+      <section class="stats" id="stats" aria-label="项目概览" :aria-busy="corePart.loading || coreInitialLoading" :data-state="metricUnavailable ? (coreNoDataError ? 'error' : 'loading') : 'ready'">
         <button
           v-for="(m, i) in metricsBundle.metrics"
           :key="m.label"
@@ -822,13 +869,14 @@ void mdText;
           :class="'stat ' + m.tone"
           aria-haspopup="dialog"
           :data-metric="i"
+          :disabled="metricUnavailable"
           :title="'查看' + m.label"
           @click="openMetric(i)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="m.icon" /></svg>
           <span class="k">{{ m.label }}</span>
-          <span class="v"><template v-if="i === 0"><template v-if="metricsBundle.planned.length">{{ metricsBundle.percent }}<small>%</small></template><template v-else>—</template></template><template v-else>{{ m.rows.length }}<small v-if="i === 1 && metricsBundle.planned.length">/ {{ metricsBundle.planned.length }}</small></template></span>
-          <span v-if="i === 0" class="stat-bar"><i :style="{ width: metricsBundle.percent + '%' }"></i></span>
+          <span class="v" :data-unavailable="metricUnavailable ? 'true' : undefined"><template v-if="metricUnavailable">—</template><template v-else-if="i === 0"><template v-if="metricsBundle.planned.length">{{ metricsBundle.percent }}<small>%</small></template><template v-else>—</template></template><template v-else>{{ m.rows.length }}<small v-if="i === 1 && metricsBundle.planned.length">/ {{ metricsBundle.planned.length }}</small></template></span>
+          <span v-if="i === 0 && !metricUnavailable" class="stat-bar"><i :style="{ width: metricsBundle.percent + '%' }"></i></span>
         </button>
       </section>
       <div class="board-tools">
@@ -923,9 +971,14 @@ void mdText;
             </span>
           </div>
         </div>
-        <div id="keywork-list" class="panel-list">
+        <div id="keywork-list" class="panel-list" :aria-busy="corePart.loading || coreInitialLoading">
+          <UiSkeleton v-if="coreInitialLoading" :lines="3" class="panel-skeleton" />
+          <div v-if="corePart.error" class="panel-state-note" :data-testid="'kw-state-note'">
+            <span>{{ corePart.status === 401 ? '登录状态失效' : corePart.status === 403 ? '无权限查看工作数据' : '工作数据加载失败' }}<template v-if="kwRows.length">（当前为上次更新数据）</template></span>
+            <button type="button" class="btn tiny" data-testid="kw-retry" :disabled="corePart.loading" @click="store.loadCore">重试</button>
+          </div>
           <div
-            v-for="x in kwShown"
+            v-for="x in coreInitialLoading ? [] : kwShown"
             :key="x.id"
             class="mini-row"
             :data-task="x.id"
@@ -943,10 +996,10 @@ void mdText;
             </div>
             <span class="mini-date plain">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}</span>
           </div>
-          <div v-if="!kwRows.length" class="empty-mini">
-            <span>没有未完成的工作项。</span><button type="button" class="btn tiny" data-empty-add="task" @click="openRecordDrawer('task', null)">＋ 新增工作项</button>
+          <div v-if="!kwRows.length && !coreInitialLoading && !corePart.error" class="empty-mini" data-testid="kw-empty">
+            <span>尚无未完成的工作项。</span><button type="button" class="btn tiny" data-empty-add="task" @click="openRecordDrawer('task', null)">＋ 新增工作项</button>
           </div>
-          <button v-if="kwShown.length < kwRows.length" type="button" class="btn tiny show-more" @click="kwLimit += 12">继续查看（余 {{ kwRows.length - kwShown.length }} 项）</button>
+          <button v-if="!coreInitialLoading && !corePart.error && kwShown.length < kwRows.length" type="button" class="btn tiny show-more" @click="kwLimit += 12">继续查看（余 {{ kwRows.length - kwShown.length }} 项）</button>
         </div>
       </section>
 
@@ -960,9 +1013,14 @@ void mdText;
             </span>
           </div>
         </div>
-        <div id="risk-list" class="panel-list">
+        <div id="risk-list" class="panel-list" :aria-busy="corePart.loading || coreInitialLoading">
+          <UiSkeleton v-if="coreInitialLoading" :lines="3" class="panel-skeleton" />
+          <div v-if="corePart.error" class="panel-state-note" :data-testid="'risk-state-note'">
+            <span>{{ corePart.status === 401 ? '登录状态失效' : corePart.status === 403 ? '无权限查看风险数据' : '风险数据加载失败' }}<template v-if="riskRows.length">（当前为上次更新数据）</template></span>
+            <button type="button" class="btn tiny" data-testid="risk-retry" :disabled="corePart.loading" @click="store.loadCore">重试</button>
+          </div>
           <div
-            v-for="r in riskShown"
+            v-for="r in coreInitialLoading ? [] : riskShown"
             :key="r.id"
             class="mini-row"
             :data-risk="r.id"
@@ -980,10 +1038,10 @@ void mdText;
             </div>
             <span class="mini-date plain">{{ r.due ? fmtFull(r.due) : '未定' }}</span>
           </div>
-          <div v-if="!riskRows.length" class="empty-mini">
+          <div v-if="!riskRows.length && !coreInitialLoading && !corePart.error" class="empty-mini" data-testid="risk-empty">
             <span>没有待解决的风险点。</span><button type="button" class="btn tiny" data-empty-add="risk" @click="openRecordDrawer('risk', null)">＋ 新增风险点</button>
           </div>
-          <button v-if="riskShown.length < riskRows.length" type="button" class="btn tiny show-more" @click="riskLimit += 12">继续查看（余 {{ riskRows.length - riskShown.length }} 项）</button>
+          <button v-if="!coreInitialLoading && !corePart.error && riskShown.length < riskRows.length" type="button" class="btn tiny show-more" @click="riskLimit += 12">继续查看（余 {{ riskRows.length - riskShown.length }} 项）</button>
         </div>
       </section>
 
@@ -997,9 +1055,14 @@ void mdText;
             </span>
           </div>
         </div>
-        <div id="agenda-list" class="panel-list">
+        <div id="agenda-list" class="panel-list" :aria-busy="corePart.loading || coreInitialLoading">
+          <UiSkeleton v-if="coreInitialLoading" :lines="3" class="panel-skeleton" />
+          <div v-if="corePart.error" class="panel-state-note" :data-testid="'agenda-state-note'">
+            <span>{{ corePart.status === 401 ? '登录状态失效' : corePart.status === 403 ? '无权限查看事项数据' : '事项数据加载失败' }}<template v-if="agendaRows.length">（当前为上次更新数据）</template></span>
+            <button type="button" class="btn tiny" data-testid="agenda-retry" :disabled="corePart.loading" @click="store.loadCore">重试</button>
+          </div>
           <div
-            v-for="x in agendaShown"
+            v-for="x in coreInitialLoading ? [] : agendaShown"
             :key="x.id"
             class="mini-row"
             :data-agenda="x.id"
@@ -1016,10 +1079,10 @@ void mdText;
             </div>
             <span class="mini-date plain">{{ x.dueDate ? fmtFull(x.dueDate) : '未定' }}</span>
           </div>
-          <div v-if="!agendaRows.length" class="empty-mini">
+          <div v-if="!agendaRows.length && !coreInitialLoading && !corePart.error" class="empty-mini" data-testid="agenda-empty">
             <span>没有待处理的事项。</span><button type="button" class="btn tiny" data-empty-add="agenda" @click="openRecordDrawer('agenda', null)">＋ 新增事项</button>
           </div>
-          <button v-if="agendaShown.length < agendaRows.length" type="button" class="btn tiny show-more" @click="agendaLimit += 12">继续查看（余 {{ agendaRows.length - agendaShown.length }} 项）</button>
+          <button v-if="!coreInitialLoading && !corePart.error && agendaShown.length < agendaRows.length" type="button" class="btn tiny show-more" @click="agendaLimit += 12">继续查看（余 {{ agendaRows.length - agendaShown.length }} 项）</button>
         </div>
       </section>
     </div>
@@ -1226,6 +1289,47 @@ void mdText;
 </template>
 
 <style scoped>
+.home-state-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.home-auth-banner { border-color: var(--warn, var(--danger)); }
+.home-state-text { display: flex; flex-direction: column; gap: 4px; }
+.home-state-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; }
+.home-state-link { color: var(--primary); font-weight: 600; text-decoration: underline; }
+.home-state-link:focus-visible,
+.home-state-banner button:focus-visible,
+.panel-state-note button:focus-visible,
+.stat:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+.panel-state-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+.panel-skeleton { padding: 8px 4px; }
+.stat:disabled { cursor: default; opacity: 1; }
 .messages-popover.board-dialog {
   box-sizing: border-box;
   display: flex;
