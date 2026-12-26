@@ -87,26 +87,64 @@ export function getFocusable(container: HTMLElement | null): HTMLElement[] {
     'select:not([disabled])',
     '[tabindex]:not([tabindex="-1"])',
   ].join(',');
-  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
-    (el) => el.getAttribute('aria-hidden') !== 'true' && !el.hasAttribute('hidden'),
-  );
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+    if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
+    if (el.getAttribute('type') === 'hidden' || el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+    }
+    return true;
+  });
 }
 
 let scrollLockCount = 0;
 let savedOverflow = '';
+let savedAppInert: string | null = null;
 const overlayStack: symbol[] = [];
 
-function acquireBodyLock() {
+export function lockBodyScroll() {
+  if (typeof document === 'undefined') return;
   if (scrollLockCount === 0) {
     savedOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const appRoot = document.getElementById('app');
+    savedAppInert = appRoot ? appRoot.getAttribute('inert') : null;
+    if (appRoot && !appRoot.hasAttribute('inert')) appRoot.setAttribute('inert', '');
   }
   scrollLockCount += 1;
 }
 
-function releaseBodyLock() {
-  if (scrollLockCount > 0) scrollLockCount -= 1;
-  if (scrollLockCount === 0) document.body.style.overflow = savedOverflow;
+export function unlockBodyScroll() {
+  if (scrollLockCount === 0) return;
+  scrollLockCount -= 1;
+  if (scrollLockCount === 0 && typeof document !== 'undefined') {
+    document.body.style.overflow = savedOverflow;
+    const appRoot = document.getElementById('app');
+    if (appRoot) {
+      if (savedAppInert === null) appRoot.removeAttribute('inert');
+      else appRoot.setAttribute('inert', savedAppInert);
+    }
+    savedAppInert = null;
+  }
+}
+
+function isHiddenByAttrOrStyle(el: HTMLElement): boolean {
+  if (el.hasAttribute('hidden') || el.closest('[hidden]')) return true;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+      const style = window.getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return true;
+    }
+  }
+  return false;
+}
+
+export function hasOpenModal(doc: Document = document): boolean {
+  return Array.from(doc.querySelectorAll<HTMLElement>('dialog[open], [aria-modal="true"]'))
+    .some((el) => !isHiddenByAttrOrStyle(el));
 }
 
 export function useOverlayFocus(
@@ -155,7 +193,7 @@ export function useOverlayFocus(
       stackToken = null;
     }
     document.removeEventListener('keydown', onKeydown, true);
-    releaseBodyLock();
+    unlockBodyScroll();
     const target = previousActive;
     previousActive = null;
     if (target && typeof target.focus === 'function' && target.isConnected !== false) {
@@ -171,7 +209,7 @@ export function useOverlayFocus(
         stackToken = Symbol('overlay');
         overlayStack.push(stackToken);
         previousActive = (document.activeElement as HTMLElement | null) ?? null;
-        acquireBodyLock();
+        lockBodyScroll();
         document.addEventListener('keydown', onKeydown, true);
         nextTick(() => {
           const panel = panelRef.value;

@@ -413,3 +413,69 @@ def test_requirement_update_explicit_empty_target_rejected(client, app, tmp_path
         assert int(conn.execute("SELECT COUNT(*) FROM requirements").fetchone()[0]) == reqs0
     assert req_after["title"] == req_before["title"] == "支付需求一"
     assert req_after["description"] == req_before["description"]
+
+
+def _layer_job(ctx):
+    _seed_base(ctx)
+    return _seed_job(ctx, result={
+        "pipeline_version": "layered", "requested_kinds": ["task", "requirement"], "module_id": 1,
+        "text": "支付接口联调改到2027-01-02，支付需求一增加菜单规则",
+        "candidates": [
+            {"candidate_id": "t", "layer": "primary", "kind": "task", "status": "accepted",
+             "title": "支付接口联调", "is_change": True, "field_evidence": {"due_date": ["ev1"]},
+             "data": {"kind": "task", "title": "支付接口联调", "due_date": "2027-01-02",
+                      "detail": "不应覆盖的材料", "status": "done", "owner": "他人"},
+             "evidences": [{"quote": "支付接口联调改到2027-01-02", "evidence_id": "ev1", "start": 0, "end": 18}]},
+            {"candidate_id": "q", "layer": "reference", "kind": "requirement", "status": "needs_review",
+             "title": "支付需求一", "is_change": True, "data": {"kind": "requirement", "statement": "增加菜单规则"}},
+        ],
+    })
+
+
+def test_layered_preview_commit_and_old_client(client, app):
+    ctx = app.state.ctx
+    jid = _layer_job(ctx)
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev, _ = _snapshot(conn)
+    headers = {"If-Match": f"rev-{rev}", "Idempotency-Key": "layered-update-one"}
+    path = "/api/v2/ai/material/"
+    payload = {"job_id": jid, "selected": [{"candidate_id": "t", "overrides": {"selected_fields": ["due_date"]}},
+                                           {"candidate_id": "q", "overrides": {"promoted": True, "selected_fields": ["statement"]}}]}
+    preview = client.post(path + "review-preview", json=payload).json()["data"]["items"]
+    assert all(p["can_apply"] for p in preview), preview
+    assert preview[0]["match"]["operation"] == "update"
+    assert preview[0]["match"]["target_id"] == 101
+    assert preview[0]["after"]["detail"] == "原联调详情"
+    assert client.post(path + "apply", json=payload, headers=headers).status_code == 422
+    for entry, item in zip(payload["selected"], preview):
+        entry["preview_token"] = item["preview_token"]
+    res = client.post(path + "apply", json=payload, headers=headers)
+    assert res.status_code == 200, res.text
+    assert all(item["status"] == "applied" for item in res.json()["data"]["results"]), res.text
+    assert client.post(path + "apply", json=payload, headers=headers).json() == res.json()
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        d = get_record_detail(conn, "task", 101)
+        assert (d["owner"], d["detail"], d["stage_id"], d["due_date"], d["status"]) == (
+            "张三", "原联调详情", 1, "2027-01-02", "todo")
+        assert conn.execute("SELECT description FROM requirements WHERE id='Q1'").fetchone()[0] == "需求一描述\n\n增加菜单规则"
+
+
+def test_layered_stale_target_or_reference_blocked(client, app):
+    ctx = app.state.ctx
+    jid = _layer_job(ctx)
+    path = "/api/v2/ai/material/"
+    initial = client.post(path + "review-preview", json={"job_id": jid}).json()["data"]["items"]
+    assert not any(i["can_apply"] for i in initial)
+    entry = {"candidate_id": "t", "overrides": {"operation": "link", "target_id": 101}}
+    body = {"job_id": jid, "selected": [entry]}
+    preview = client.post(path + "review-preview", json=body).json()["data"]["items"][0]
+    assert preview["before"] == preview["after"]
+    entry["preview_token"] = preview["preview_token"]
+    with ctx.uow() as uow:
+        uow.execute("UPDATE records SET owner='新负责人' WHERE id=101 AND kind='task'")
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rev, cnt = _snapshot(conn)
+    headers = {"If-Match": f"rev-{rev}", "Idempotency-Key": "layered-stale-check"}
+    assert client.post(path + "apply", json=body, headers=headers).status_code == 409
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert _snapshot(conn) == (rev, cnt)

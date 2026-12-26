@@ -33,7 +33,7 @@ function onCreated(item: { id: number; kind: string; title: string }) {
 </script>
 
 <template>
-  <UiDialog :open="createDialogState.open" :title="`新建${KIND_LABELS[createDialogState.kind] || '记录'}`" width="680px" @update:open="onClose">
+  <UiDialog :open="createDialogState.open" :title="`新建${KIND_LABELS[createDialogState.kind] || '记录'}`" size="lg" @update:open="onClose">
     <RecordForm
       v-if="createDialogState.open"
       :key="`${createDialogState.kind}-${createDialogState.nonce}`"

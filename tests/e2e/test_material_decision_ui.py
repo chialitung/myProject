@@ -231,7 +231,7 @@ def _install_routes(page: Page, dist_dir: Path, bundle: dict, state: dict) -> No
 
     page.route("**/api/v2/environment", handle_env)
     page.route("**/api/v2/ai/material/jobs", handle_jobs)
-    page.route(f"**/api/v2/ai/jobs/{JOB_ID}", handle_job_get)
+    page.route(f"**/api/v2/ai/jobs/{JOB_ID}*", handle_job_get)
     page.route("**/api/v2/ai/material/review-preview", handle_preview)
     page.route("**/api/v2/ai/material/apply", handle_apply)
 
@@ -378,8 +378,27 @@ def test_material_decision_review_full_desktop_flow(browser, server, review_dist
         detail_btn.click()
         drawer = page.locator(".ui-drawer-panel")
         expect(drawer).to_be_visible()
+        page.wait_for_timeout(250)
         box = drawer.bounding_box()
-        assert box and 750 <= box["width"] <= 762
+        assert box and abs(box["width"] - 720) <= 1
+        close_box = drawer.locator(".ui-close-btn").bounding_box()
+        title_box = drawer.locator("h2.ui-drawer-title").bounding_box()
+        assert close_box and title_box and close_box["x"] < title_box["x"]
+        drawer_chrome = drawer.evaluate(
+            """el => {
+              const header = el.querySelector('.ui-drawer-header');
+              const footer = el.querySelector('.ui-drawer-footer');
+              const body = el.querySelector('.ui-drawer-body');
+              return {
+                closeFirst: header.firstElementChild === header.querySelector('.ui-close-btn'),
+                footerLast: footer && footer.parentElement === el && !body.contains(footer),
+                minH: footer && getComputedStyle(footer).minHeight,
+                wrap: footer && getComputedStyle(footer).flexWrap,
+              };
+            }"""
+        )
+        assert drawer_chrome["closeFirst"] and drawer_chrome["footerLast"], drawer_chrome
+        assert drawer_chrome["minH"] == "64px" and drawer_chrome["wrap"] == "nowrap", drawer_chrome
         expect(drawer.get_by_test_id("drawer-diff-row")).to_have_count(3)
         expect(drawer.get_by_test_id("drawer-issues")).to_contain_text("负责人归属建议复核")
         expect(drawer.get_by_test_id("drawer-duplicates")).to_contain_text("相似导出需求")
@@ -626,7 +645,9 @@ def test_material_review_390_light_touch_targets_and_reduced_motion(browser, ser
         dbox = drawer.bounding_box()
         assert dbox and dbox["x"] >= -0.5 and dbox["x"] + dbox["width"] <= 390.5
         close_box = drawer.locator(".ui-close-btn").bounding_box()
-        assert close_box and close_box["width"] >= 44 and close_box["height"] >= 44
+        assert close_box and abs(close_box["width"] - 28) <= 1 and abs(close_box["height"] - 28) <= 1
+        m_title_box = drawer.locator("h2.ui-drawer-title").bounding_box()
+        assert m_title_box and close_box["x"] < m_title_box["x"]
         drawer.locator('input[data-field="owner"]').fill("窄屏负责人")
         drawer.get_by_test_id("drawer-accept").scroll_into_view_if_needed()
         abox = drawer.get_by_test_id("drawer-accept").bounding_box()
@@ -639,5 +660,76 @@ def test_material_review_390_light_touch_targets_and_reduced_motion(browser, ser
         _no_h_overflow(page)
         _run_axe(page, "mobile-dark-review")
         assert errors == [], errors
+    finally:
+        context.close()
+
+
+def test_layered_review_and_evidence(browser, server, review_dist):
+    bundle = _seed_bundle()
+    state = _new_state()
+    main, ref, update, *_ = bundle["candidates"]
+    bad = bundle["candidates"][5]
+    for c, layer in [(main, "primary"), (ref, "reference"), (update, "primary"), (bad, "isolated")]:
+        c.update(layer=layer, layer_reason="原文要求核对月底交付范围")
+    for item in bundle["preview"]["items"]:
+        item.update(preview_token="token-" + item["candidate_id"],
+                    available_fields=["statement", "requester"], can_apply=True,
+                    match=dict(reason="同类型标题唯一匹配" if item["operation"] == "update" else "未找到相近记录",
+                               operation=item["operation"], target_id="REQ-100", options=[], suggested_fields=["statement"]))
+    fact = {"id": "a1", "role": "action", "state": "current", "evidence": main["evidences"][0]}
+    topic = {"title": "支付网关交付", "fact_ids": ["a1"], "conclusion": fact["evidence"]["quote"],
+             "state": "current", "reason": "月底前完成联调"}
+    bundle["job"].update(candidates=[main, ref, update])
+    bundle["job"]["result"].update(candidates=[main, ref, update], rejected_candidates=[bad], relations=[],
+                                  pipeline_version="layered", analysis=dict(facts=[fact], topics=[topic],
+                                                                           incomplete=False, quarantine=[]))
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN", reduced_motion="reduce")
+    context.add_init_script(f"localStorage.setItem('{ENV_KEY}', 'test');")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    _install_routes(page, review_dist, bundle, state)
+    try:
+        page.goto(server["base_url"] + "/ai/material")
+        page.get_by_test_id("pipeline-version").select_option("layered")
+        page.get_by_test_id("material-text").fill(bundle["source_text"])
+        page.get_by_test_id("material-consent").check()
+        with page.expect_request("**/api/v2/ai/material/jobs") as start:
+            page.get_by_test_id("material-start").click()
+        assert start.value.post_data_json["pipeline_version"] == "layered"
+        expect(page.get_by_test_id("count-pending")).to_have_text("2")
+        expect(page.get_by_test_id("layer-reference")).to_contain_text("(1)")
+        page.locator(".analysis-topics summary").press("Enter")
+        page.locator(".fact-jump").press("Enter")
+        expect(page.locator("mark.evidence-mark-active")).to_contain_text("月底")
+        for width, height, theme in [(1440, 900, "brand"), (1280, 800, "jade"), (1024, 768, "cranberry"),
+                                      (800, 600, "brand"), (390, 844, "jade")]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("t => document.documentElement.dataset.theme=t", theme)
+            page.emulate_media(color_scheme="dark" if width in (1280, 800) else "light")
+            _no_h_overflow(page)
+            if os.environ.get("MATERIAL_SHOTS"):
+                page.screenshot(path=str(Path(os.environ["MATERIAL_SHOTS"]) / f"layered-{width}.png"), full_page=True)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        _run_axe(page, "layered results")
+        page.get_by_test_id("layer-reference").click()
+        expect(page.get_by_test_id("count-pending")).to_have_text("1")
+        expect(page.get_by_test_id("batch-accept")).to_have_count(0)
+        page.get_by_test_id("card-detail").first.click()
+        page.get_by_test_id("toggle-promote").click()
+        expect(page.get_by_test_id("toggle-promote")).to_have_text("移回备查")
+        page.keyboard.press("Escape")
+        expect(page.get_by_test_id("count-pending")).to_have_text("3")
+        page.locator('[data-cid="c_upd_1"]').get_by_test_id("card-detail").click()
+        expect(page.get_by_test_id("layered-operation")).to_have_value("update")
+        with page.expect_request(lambda r: r.url.endswith("/ai/material/review-preview")
+                                 and r.post_data_json["selected"][0]["candidate_id"] == "c_upd_1") as preview:
+            page.locator('[data-confirm-field="statement"]').check()
+        assert preview.value.post_data_json["selected"][0]["overrides"]["selected_fields"] == ["statement"]
+        page.get_by_test_id("drawer-accept").click()
+        page.get_by_test_id("material-apply").click()
+        expect(page.get_by_test_id("material-apply-receipt")).to_be_visible()
+        assert state["apply_requests"][-1]["selected"][0]["preview_token"] == "token-c_upd_1"
+        assert not errors
     finally:
         context.close()

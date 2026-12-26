@@ -7,7 +7,9 @@ import { ApiError, apiClient } from '../../../api/client';
 import { vSafeHtml } from '../../../directives/safeHtml';
 import { createDialogState, openCreateDialog } from '../../../features/records/createBus';
 import { useWorkspaceStore } from '../../../stores/workspace';
+import { ref } from 'vue';
 import DrawerStack from '../DrawerStack.vue';
+import CommandPalette from '../CommandPalette.vue';
 import CreateRecordDialog from '../../record/CreateRecordDialog.vue';
 
 const RichTextStub = { props: ['modelValue'], emits: ['update:modelValue'], template: '<div />' };
@@ -91,6 +93,252 @@ describe('DrawerStack URL 与键盘栈行为', () => {
     expect(document.querySelectorAll('.record-drawer')).toHaveLength(1);
 
     wrapper.unmount();
+  });
+
+  it('DrawerStack 与 CommandPalette 共用嵌套锁，全部关闭后恢复滚动、inert 与焦点', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => apiResult({
+      id: 1, kind: 'task', title: '任务一', status: 'doing', progress: [], links: [], revision: 1,
+    }));
+    const appRoot = document.createElement('div');
+    appRoot.id = 'app';
+    const originBtn = document.createElement('button');
+    originBtn.textContent = '来源按钮';
+    appRoot.appendChild(originBtn);
+    document.body.appendChild(appRoot);
+    originBtn.focus();
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<div>view</div>' } }],
+    });
+    await router.push('/');
+    await router.isReady();
+    const paletteOpen = ref(false);
+    const Host = defineComponent({
+      components: { DrawerStack, CommandPalette },
+      setup() {
+        return { paletteOpen };
+      },
+      template: '<div><DrawerStack ref="ds" /><CommandPalette v-model:open="paletteOpen" /></div>',
+    });
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [createPinia(), router], directives: { 'safe-html': vSafeHtml } },
+    });
+    try {
+      (wrapper.findComponent(DrawerStack).vm as unknown as { push: (r: string) => Promise<unknown> }).push('task:1');
+      await flushPromises();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(1);
+      expect(document.body.style.overflow).toBe('hidden');
+      expect(appRoot.hasAttribute('inert')).toBe(true);
+
+      paletteOpen.value = true;
+      await flushPromises();
+      expect(document.querySelector('[data-testid="command-palette"]')).toBeTruthy();
+      expect(appRoot.hasAttribute('inert')).toBe(true);
+
+      paletteOpen.value = false;
+      await flushPromises();
+      expect(document.querySelector('[data-testid="command-palette"]')).toBeNull();
+      expect(document.body.style.overflow).toBe('hidden');
+      expect(appRoot.hasAttribute('inert')).toBe(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+      await nextTick();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(0);
+      expect(document.body.style.overflow).toBe('');
+      expect(appRoot.hasAttribute('inert')).toBe(false);
+    } finally {
+      wrapper.unmount();
+      appRoot.remove();
+      document.body.style.overflow = '';
+    }
+  });
+
+  it('卡片触发节点在抽屉打开期间被替换后，Escape 关闭仍按 data-card-key 找回焦点', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => apiResult({
+      id: 1, kind: 'task', title: '任务一', status: 'doing', progress: [], links: [], revision: 1,
+    }));
+    const appRoot = document.createElement('div');
+    appRoot.id = 'app';
+    document.body.appendChild(appRoot);
+    const makeCard = () => {
+      const card = document.createElement('article');
+      card.setAttribute('data-card-key', 'task:1');
+      card.className = 'kanban-card';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'card-open';
+      btn.textContent = '打开卡片';
+      card.appendChild(btn);
+      return { card, btn };
+    };
+    const first = makeCard();
+    appRoot.appendChild(first.card);
+    first.btn.focus();
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<div>view</div>' } }],
+    });
+    await router.push('/board');
+    await router.isReady();
+    const Host = defineComponent({
+      components: { DrawerStack },
+      template: '<div><DrawerStack /></div>',
+    });
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [createPinia(), router], directives: { 'safe-html': vSafeHtml } },
+    });
+    try {
+      (wrapper.findComponent(DrawerStack).vm as unknown as { push: (r: string) => Promise<unknown> }).push('task:1');
+      await flushPromises();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(1);
+
+      const replacement = makeCard();
+      first.card.replaceWith(replacement.card);
+      replacement.btn.focus();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+      await nextTick();
+
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(0);
+      expect(replacement.card.contains(document.activeElement)).toBe(true);
+      expect((document.activeElement as HTMLElement).closest('[data-card-key]')?.getAttribute('data-card-key')).toBe('task:1');
+
+      // Active element already moved to body before push watch runs; lastOutsideFocus keeps the card.
+      const firstBtn = replacement.btn;
+      firstBtn.focus();
+      firstBtn.blur();
+      (wrapper.findComponent(DrawerStack).vm as unknown as { push: (r: string) => Promise<unknown> }).push('task:1');
+      await flushPromises();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(1);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+      await nextTick();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(0);
+      expect(replacement.card.contains(document.activeElement)).toBe(true);
+    } finally {
+      wrapper.unmount();
+      appRoot.remove();
+    }
+  });
+
+  it('关闭抽屉时卡片稍后重新挂载，短暂重试后焦点仍回到该卡片', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => apiResult({
+      id: 1, kind: 'task', title: '任务一', status: 'doing', progress: [], links: [], revision: 1,
+    }));
+    const appRoot = document.createElement('div');
+    appRoot.id = 'app';
+    const card = document.createElement('article');
+    card.setAttribute('data-card-key', 'task:1');
+    card.innerHTML = '<button type="button" class="card-open">打开</button>';
+    appRoot.appendChild(card);
+    document.body.appendChild(appRoot);
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/board', component: { template: '<div>view</div>' } }],
+    });
+    await router.push('/board');
+    await router.isReady();
+    const Host = defineComponent({
+      components: { DrawerStack },
+      template: '<div><DrawerStack /></div>',
+    });
+    const wrapper = mount(Host, {
+      attachTo: document.body,
+      global: { plugins: [createPinia(), router], directives: { 'safe-html': vSafeHtml } },
+    });
+    try {
+      (card.querySelector('.card-open') as HTMLElement).focus();
+      (wrapper.findComponent(DrawerStack).vm as unknown as { push: (r: string) => Promise<unknown> }).push('task:1');
+      await flushPromises();
+      card.remove();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await flushPromises();
+      await nextTick();
+      expect(document.querySelectorAll('.record-drawer')).toHaveLength(0);
+      expect(document.activeElement).not.toBe(card);
+
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const later = card.cloneNode(true) as HTMLElement;
+      appRoot.appendChild(later);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(later.contains(document.activeElement)).toBe(true);
+    } finally {
+      wrapper.unmount();
+      appRoot.remove();
+    }
+  });
+
+  it('卡片已不存在时按 palette trigger、看板新建、app-main/main 顺序回退焦点', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async () => apiResult({
+      id: 1, kind: 'task', title: '任务一', status: 'doing', progress: [], links: [], revision: 1,
+    }));
+    const appRoot = document.createElement('div');
+    appRoot.id = 'app';
+    document.body.appendChild(appRoot);
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/board', component: { template: '<div>view</div>' } }],
+    });
+    await router.push('/board');
+    await router.isReady();
+    const Host = defineComponent({
+      components: { DrawerStack },
+      template: '<div><DrawerStack /></div>',
+    });
+
+    for (const expected of ['palette', 'kanban-new', 'app-main', 'main'] as const) {
+      appRoot.innerHTML = '';
+      const paletteBtn = document.createElement('button');
+      paletteBtn.setAttribute('data-palette-trigger', '');
+      const newBtn = document.createElement('button');
+      newBtn.setAttribute('data-testid', 'kanban-new-btn');
+      newBtn.textContent = '新建';
+      const appMain = document.createElement('div');
+      appMain.className = 'app-main';
+      appMain.tabIndex = -1;
+      const mainEl = document.createElement('main');
+      mainEl.tabIndex = -1;
+      if (expected === 'palette') appRoot.appendChild(paletteBtn);
+      if (expected === 'palette' || expected === 'kanban-new') appRoot.appendChild(newBtn);
+      if (expected !== 'main') appRoot.appendChild(appMain);
+      appRoot.appendChild(mainEl);
+
+      const origin = document.createElement('button');
+      origin.className = 'card-open';
+      document.body.appendChild(origin);
+      origin.focus();
+
+      const wrapper = mount(Host, {
+        attachTo: document.body,
+        global: { plugins: [createPinia(), router], directives: { 'safe-html': vSafeHtml } },
+      });
+      try {
+        (wrapper.findComponent(DrawerStack).vm as unknown as { push: (r: string) => Promise<unknown> }).push('task:1');
+        await flushPromises();
+        origin.remove();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await flushPromises();
+        await nextTick();
+
+        if (expected === 'palette') expect(document.activeElement).toBe(paletteBtn);
+        if (expected === 'kanban-new') expect(document.activeElement).toBe(newBtn);
+        if (expected === 'app-main') expect(document.activeElement).toBe(appMain);
+        if (expected === 'main') expect(document.activeElement).toBe(mainEl);
+      } finally {
+        wrapper.unmount();
+        origin.remove();
+      }
+    }
+    appRoot.remove();
   });
 });
 
@@ -351,5 +599,36 @@ describe('抽屉表单保存后关闭与失败保留', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/records', expect.objectContaining({ kind: 'task' }));
     expect(createDialogState.open).toBe(false);
     expect(document.body.querySelector('[data-testid="record-form"]')).toBeNull();
+  });
+
+  it('记录抽屉共享结构：左上关闭→标题，底栏固定末项且详情编辑在右删除在左、编辑保存入底栏', async () => {
+    await mountStack('task:1');
+    const drawer = document.querySelector<HTMLElement>('.record-drawer[data-endpoint="task:1"]')!;
+    expect(drawer.classList.contains('ui-drawer-panel')).toBe(true);
+    expect(drawer.classList.contains('ui-drawer-panel--md')).toBe(true);
+
+    const header = drawer.querySelector<HTMLElement>('.ui-drawer-header')!;
+    const closeBtn = header.querySelector<HTMLButtonElement>('.ui-close-btn')!;
+    expect(header.firstElementChild).toBe(closeBtn);
+    const title = header.querySelector('h2.drawer-title')!;
+    expect(closeBtn.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const body = drawer.querySelector<HTMLElement>('.ui-drawer-body')!;
+    const footer = drawer.querySelector<HTMLElement>('.ui-drawer-footer')!;
+    expect(footer.parentElement).toBe(drawer);
+    expect(body.contains(footer)).toBe(false);
+
+    const deleteBtn = footer.querySelector<HTMLButtonElement>('[data-testid="drawer-delete-btn"]')!;
+    const editBtn = footer.querySelector<HTMLButtonElement>('[data-testid="drawer-edit-btn"]')!;
+    expect(deleteBtn.compareDocumentPosition(editBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(footer.lastElementChild).toBe(editBtn);
+
+    editBtn.click();
+    await flushPromises();
+    expect(drawer.querySelectorAll('[data-testid="form-save-btn"]')).toHaveLength(1);
+    const saveBtn = footer.querySelector<HTMLButtonElement>('[data-testid="form-save-btn"]')!;
+    expect(footer.lastElementChild).toBe(saveBtn);
+    expect(saveBtn.previousElementSibling?.textContent).toBe('取消');
+    expect(body.contains(saveBtn)).toBe(false);
   });
 });

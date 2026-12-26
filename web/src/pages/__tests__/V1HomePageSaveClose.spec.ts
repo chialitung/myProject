@@ -6,6 +6,7 @@ import { ApiError, apiClient } from '../../api/client';
 import { vSafeHtml } from '../../directives/safeHtml';
 import { useHomeBoardStore } from '../../stores/homeBoard';
 import V1HomePage from '../V1HomePage.vue';
+import V1Gantt from '../../features/home-v1/V1Gantt.vue';
 import V1RecordEditor from '../../features/home-v1/V1RecordEditor.vue';
 
 const MdFieldStub = {
@@ -305,5 +306,82 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
     expect(lateAgenda.querySelector('.task-alert')?.textContent).toContain('已逾期');
     expect(lateAgenda.querySelector('.mini-date')?.textContent).toBe('2026-12-21');
     expect(document.body.textContent).not.toContain('已解决风险不应出现');
+  });
+
+  describe('管理模块抽屉内联重命名', () => {
+    async function openModuleDialog() {
+      const w = await mountHome('/');
+      w.findComponent(V1Gantt).vm.$emit('manage-modules');
+      await w.vm.$nextTick();
+      const row = document.querySelector<HTMLElement>('[data-module-row="1"]')!;
+      const input = row.querySelector<HTMLInputElement>('.module-rename-input')!;
+      return { w, row, input };
+    }
+
+    async function typeDraft(w: VueWrapper, input: HTMLInputElement, value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await w.vm.$nextTick();
+    }
+
+    it('仅在草稿 trim 非空且不同于当前名称时显示保存和清除图标，无文字重命名按钮', async () => {
+      const { w, row, input } = await openModuleDialog();
+      const saveBtn = () => row.querySelector<HTMLButtonElement>('.module-rename-btn.save');
+      const clearBtn = () => row.querySelector<HTMLButtonElement>('.module-rename-btn.clear');
+
+      expect(row.textContent).not.toContain('重命名');
+      expect(saveBtn()).toBeNull();
+      expect(clearBtn()).toBeNull();
+
+      for (const value of ['   ', '研发模块']) {
+        await typeDraft(w, input, value);
+        expect(saveBtn()).toBeNull();
+        expect(clearBtn()).toBeNull();
+      }
+
+      await typeDraft(w, input, '  研发新名  ');
+      expect(saveBtn()).not.toBeNull();
+      expect(clearBtn()).not.toBeNull();
+      expect(saveBtn()!.getAttribute('aria-label')).toBe('保存名称 研发模块');
+      expect(saveBtn()!.title).toBe('保存名称');
+      expect(saveBtn()!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(clearBtn()!.getAttribute('aria-label')).toBe('清除重命名 研发模块');
+      expect(clearBtn()!.title).toBe('清除');
+      expect(clearBtn()!.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('清除按钮把草稿恢复为空并隐藏图标，不发起请求', async () => {
+      const { w, row, input } = await openModuleDialog();
+      await typeDraft(w, input, '待清除名称');
+      expect(row.querySelector('.module-rename-actions')).not.toBeNull();
+
+      row.querySelector<HTMLButtonElement>('.module-rename-btn.clear')!.click();
+      await w.vm.$nextTick();
+
+      expect(input.value).toBe('');
+      expect(row.querySelector('.module-rename-actions')).toBeNull();
+      expect(apiClient.patch).not.toHaveBeenCalled();
+    });
+
+    it('保存按钮调用 updateModule 接口并在完成后清空草稿，busy 期间禁用图标按钮', async () => {
+      const { w, row, input } = await openModuleDialog();
+      await typeDraft(w, input, '  新研发模块  ');
+
+      let resolvePatch!: (value: unknown) => void;
+      vi.mocked(apiClient.patch).mockImplementationOnce(() => new Promise((resolve) => { resolvePatch = resolve; }) as never);
+
+      row.querySelector<HTMLButtonElement>('.module-rename-btn.save')!.click();
+      await w.vm.$nextTick();
+
+      expect(apiClient.patch).toHaveBeenCalledWith('/modules/1', { changes: { name: '新研发模块' } }, { ifMatch: expect.any(Number) });
+      expect(row.querySelector<HTMLButtonElement>('.module-rename-btn.save')?.disabled).toBe(true);
+      expect(row.querySelector<HTMLButtonElement>('.module-rename-btn.clear')?.disabled).toBe(true);
+
+      resolvePatch({ data: { item: { id: 1, name: '新研发模块' } }, revision: 2, etag: null, meta: {} });
+      await flushPromises();
+
+      expect(input.value).toBe('');
+      expect(row.querySelector('.module-rename-actions')).toBeNull();
+    });
   });
 });

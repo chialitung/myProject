@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import CreateRecordDialog from '../record/CreateRecordDialog.vue';
 import { openCreateDialog } from '../../features/records/createBus';
 import type { RecordKind } from '../../api/types';
+import { getFocusable } from '../ui/shared';
 import DrawerStack from './DrawerStack.vue';
 import SidebarNav from './SidebarNav.vue';
 import TopContextBar from './TopContextBar.vue';
@@ -43,6 +44,62 @@ const stored = readStoredCollapsed();
 const userToggled = ref(stored !== null);
 const collapsed = ref(stored ?? (typeof window !== 'undefined' && window.innerWidth < 1280));
 const mobileOpen = ref(false);
+const isNarrow = ref(typeof window !== 'undefined' && window.innerWidth < 768);
+const shellRef = ref<HTMLElement | null>(null);
+const sidebarRef = ref<HTMLElement | null>(null);
+const sidebarInert = computed(() => isNarrow.value && !mobileOpen.value);
+
+function closeMobileNav(restoreFocus = false) {
+  mobileOpen.value = false;
+  if (restoreFocus) {
+    void nextTick(() => {
+      const btn = shellRef.value?.querySelector<HTMLElement>('.mobile-menu-btn');
+      if (btn && !btn.closest('[inert]')) btn.focus();
+    });
+  }
+}
+
+function toggleMobileNav() {
+  if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+  mobileOpen.value = !mobileOpen.value;
+}
+
+function onMobileNavKeydown(event: KeyboardEvent) {
+  if (!mobileOpen.value || !isNarrow.value) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeMobileNav(true);
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const sidebar = sidebarRef.value;
+  if (!sidebar) return;
+  const focusables = getFocusable(sidebar);
+  if (!focusables.length) {
+    event.preventDefault();
+    sidebar.focus();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = document.activeElement as HTMLElement | null;
+  if (event.shiftKey && (current === first || !sidebar.contains(current))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (current === last || !sidebar.contains(current))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+watch(mobileOpen, (open) => {
+  if (!open || !isNarrow.value) return;
+  void nextTick(() => {
+    const sidebar = sidebarRef.value;
+    if (!sidebar) return;
+    (getFocusable(sidebar)[0] ?? sidebar).focus();
+  });
+});
 
 function persistCollapsed(value: boolean) {
   try {
@@ -64,6 +121,7 @@ function toggleSidebar() {
 
 function onResize() {
   if (typeof window === 'undefined') return;
+  isNarrow.value = window.innerWidth < 768;
   if (window.innerWidth >= 768) mobileOpen.value = false;
   if (!userToggled.value) collapsed.value = window.innerWidth < 1280;
 }
@@ -79,21 +137,31 @@ function onOpenCreateEvent(event: Event) {
 }
 
 onMounted(() => {
+  onResize();
   window.addEventListener('resize', onResize);
   window.addEventListener('tm2:open-create', onOpenCreateEvent);
+  document.addEventListener('keydown', onMobileNavKeydown);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize);
   window.removeEventListener('tm2:open-create', onOpenCreateEvent);
+  document.removeEventListener('keydown', onMobileNavKeydown);
 });
 
 defineExpose({ collapsed, mobileOpen });
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'is-collapsed': collapsed }">
-    <div class="shell-sidebar" :class="{ 'is-mobile-open': mobileOpen }">
+  <div ref="shellRef" class="app-shell" :class="{ 'is-collapsed': collapsed }">
+    <div
+      id="shell-sidebar"
+      ref="sidebarRef"
+      class="shell-sidebar"
+      :class="{ 'is-mobile-open': mobileOpen }"
+      :inert="sidebarInert"
+      tabindex="-1"
+    >
       <SidebarNav
         :collapsed="mobileOpen ? false : collapsed"
         :mobile-open="mobileOpen"
@@ -101,16 +169,17 @@ defineExpose({ collapsed, mobileOpen });
         @navigate="mobileOpen = false"
       />
     </div>
-    <div v-if="mobileOpen" class="mobile-nav-backdrop" aria-hidden="true" @click="mobileOpen = false" />
+    <div v-if="mobileOpen" class="mobile-nav-backdrop" aria-hidden="true" @click="closeMobileNav(true)" />
 
-    <div class="shell-topbar">
+    <div class="shell-topbar" :inert="mobileOpen">
       <TopContextBar
+        :mobile-open="mobileOpen"
         @open-palette="emit('open-palette')"
-        @toggle-mobile-nav="mobileOpen = !mobileOpen"
+        @toggle-mobile-nav="toggleMobileNav"
       />
     </div>
 
-    <main class="app-main" tabindex="-1">
+    <main class="app-main" tabindex="-1" :inert="mobileOpen">
       <slot />
     </main>
 
@@ -126,6 +195,7 @@ defineExpose({ collapsed, mobileOpen });
   grid-template-columns: var(--shell-sidebar-w) minmax(0, 1fr);
   grid-template-rows: 48px minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
   width: 100%;
   overflow: hidden;
   background: var(--chrome-base);

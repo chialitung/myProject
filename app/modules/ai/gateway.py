@@ -101,12 +101,10 @@ def _utc_now() -> str:
 
 
 def compute_cache_key(model: str, req: LlmRequest) -> str:
-    return sha256_hex(
-        model
-        + req.prompt_version
-        + canonical_json(req.response_schema)
-        + canonical_json(req.user_payload)
-    )
+    return sha256_hex(canonical_json([
+        "gateway-2", model, req.purpose, req.prompt_version, req.system_prompt,
+        req.response_schema, req.user_payload, req.max_tokens,
+    ]))
 
 
 def _ensure_db_migrated(db_path: Path) -> None:
@@ -286,22 +284,28 @@ class AiGateway:
         }
 
     def _budget_precheck(
-        self, req: LlmRequest, est_prompt_tokens: int, est_cost_yuan: float
+        self, req: LlmRequest, est_prompt_tokens: int, est_cost_yuan: float, reserve
     ) -> None:
-        if not req.job_id:
-            return
         conn = engine.connect(self.db_path)
         try:
             conn.execute("BEGIN IMMEDIATE")
-            budget = self._read_job_budget(conn, req.job_id)
+            state = conn.execute("SELECT status FROM job_queue WHERE id=?", (req.job_id,)).fetchone()
+            if state and state[0] == "paused_budget":
+                raise BudgetExceededError(details={"job_id": req.job_id, "reason": "paused_budget"})
+            if state and state[0] in ("cancelled", "canceled"):
+                from app.platform.jobs.runner import JobCancelled
+                raise JobCancelled()
+            budget = self._read_job_budget(conn, req.job_id) if req.job_id else None
             if budget is None:
+                reserve(conn)
                 conn.execute("COMMIT")
                 return
             sums = conn.execute(
-                "SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0), "
+                "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN prompt_tokens + completion_tokens "
+                "ELSE MAX(COALESCE(reserved_tokens,0), prompt_tokens + completion_tokens) END), 0), "
                 "COALESCE(SUM(CASE WHEN status='settled' THEN COALESCE(actual_cost_yuan, estimated_cost_yuan) "
                 "ELSE estimated_cost_yuan END), 0) "
-                "FROM ai_usage_ledger WHERE job_id = ? AND status IN ('settled', 'reserved')",
+                "FROM ai_usage_ledger WHERE job_id = ? AND status IN ('settled', 'reserved', 'unsettled')",
                 (req.job_id,),
             ).fetchone()
             used_tokens, used_cost = float(sums[0] or 0), float(sums[1] or 0)
@@ -348,6 +352,7 @@ class AiGateway:
                         "max_cost_yuan": max_cost,
                     }
                 )
+            reserve(conn)
             conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
@@ -377,8 +382,24 @@ class AiGateway:
         self._check_config_consent_ssrf(provider, cfg, allow_external=req.allow_external)
 
         model = str(getattr(provider, "model", None) or cfg.get("model") or "model")
-        cache_key = compute_cache_key(model, req)
+        if req.prompt_version.startswith("layered.") and self._external_target(provider, cfg):
+            if model != "deepseek-flash" or self._target_base_url(provider, cfg).rstrip("/") not in (
+                "https://api.deepseek.com", "https://api.deepseek.com/v1"
+            ):
+                raise AiDisabledError("分层分析仅允许 DeepSeek V4.1 Flash 官方接口")
+        cache_key = compute_cache_key(canonical_json([
+            model, self._target_base_url(provider, cfg), getattr(provider, "temperature", None),
+            getattr(provider, "top_p", None), getattr(provider, "provider_name", type(provider).__name__),
+        ]), req)
         cached = self._cache_get(cache_key)
+        if cached is None and req.job_id and req.prompt_version.startswith("layered."):
+            # Resume the split decision without caching a truncated answer as a valid response.
+            with engine.connection(self.db_path, readonly=True) as conn:
+                split = conn.execute("SELECT 1 FROM ai_job_steps WHERE job_id=? AND step_key=? "
+                                     "AND input_hash=? AND status='succeeded'",
+                                     (req.job_id, "split:" + cache_key, cache_key)).fetchone()
+            if split:
+                return LlmResult({}, "", 0, 0, model, "length", False, True, 0)
         if cached is not None:
             return LlmResult(
                 data=cached["data"],
@@ -398,14 +419,11 @@ class AiGateway:
             req.system_prompt + canonical_json(req.response_schema) + canonical_json(req.user_payload)
         )
         est_cost_yuan = (est_prompt_tokens * price_in + int(req.max_tokens) * price_out) / 1_000_000.0
-        self._budget_precheck(req, est_prompt_tokens, est_cost_yuan)
-
         ledger_id = uuid.uuid4().hex
         now = _utc_now()
         provider_name = str(getattr(provider, "provider_name", type(provider).__name__.lower()))
-        conn = engine.connect(self.db_path)
-        try:
-            conn.execute("BEGIN IMMEDIATE")
+
+        def reserve(conn: sqlite3.Connection) -> None:
             conn.execute(
                 "INSERT INTO ai_usage_ledger "
                 "(id, job_id, provider, model, purpose, status, prompt_tokens, completion_tokens, "
@@ -416,13 +434,8 @@ class AiGateway:
                     est_prompt_tokens, est_cost_yuan, est_prompt_tokens + int(req.max_tokens), now, now,
                 ),
             )
-            conn.execute("COMMIT")
-        except BaseException:
-            if conn.in_transaction:
-                conn.execute("ROLLBACK")
-            raise
-        finally:
-            conn.close()
+
+        self._budget_precheck(req, est_prompt_tokens, est_cost_yuan, reserve)
 
         is_external_target = self._external_target(provider, cfg)
         last_error: AiProviderError | None = None
@@ -502,6 +515,13 @@ class AiGateway:
 
         if finish_reason == "length":
             self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model)
+            if req.job_id and not req.job_id.startswith("adhoc-") and req.prompt_version.startswith("layered."):
+                with engine.connection(self.db_path) as conn:
+                    conn.execute("INSERT OR IGNORE INTO ai_job_steps "
+                                 "(job_id,step_key,status,input_hash,attempt,result_json,updated_at) "
+                                 "SELECT id,?,'succeeded',?,1,?,? FROM job_queue WHERE id=?",
+                                 ("split:" + cache_key, cache_key, '{"split":true}', _utc_now(), req.job_id))
+                    conn.commit()
             return LlmResult(
                 data=data if data is not None else {},
                 raw_text=resp.text,
@@ -516,7 +536,7 @@ class AiGateway:
 
         errors = validate_root_structure(data, req.response_schema) if data is not None else ["输出非合法 JSON"]
         if data is None or errors:
-            self._release_ledger(ledger_id)
+            self._settle_ledger(ledger_id, p_tok, c_tok, cost, resp_model)
             raise AiOutputInvalid(
                 "模型输出未通过 JSON 解析或根结构校验",
                 details={"errors": errors[:8], "model": resp_model},

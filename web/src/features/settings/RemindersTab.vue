@@ -479,7 +479,7 @@ onMounted(() => {
 
     <DeliveryLogPanel ref="deliveryPanel" />
 
-    <UiDialog v-model:open="deleteOpen" title="确认删除提醒计划" width="400px">
+    <UiDialog v-model:open="deleteOpen" title="确认删除提醒计划" variant="alert">
       <p class="dialog-fact">删除后不可恢复：{{ deleteTarget?.name }}</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" @click="deleteOpen = false">取消</UiButton>
@@ -487,7 +487,7 @@ onMounted(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="runOpen" title="立即运行一次提醒计划" width="440px">
+    <UiDialog v-model:open="runOpen" title="立即运行一次提醒计划" variant="alert">
       <p class="dialog-fact">确认立即执行「{{ runTarget?.name }}」一次？</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" :disabled="running" @click="runOpen = false">取消</UiButton>

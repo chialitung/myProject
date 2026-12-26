@@ -320,6 +320,8 @@ def build_pipeline_kwargs(
             do_infer_risk=False,
             do_enrich=True,
         )
+    elif version in ("v12", "v12-review"):
+        kwargs.update(pipeline_version="layered", full_review=version == "v12-review")
     elif version != "v3":
         raise ValueError(f"不支持的版本: {version}")
     return kwargs
@@ -328,7 +330,7 @@ def build_pipeline_kwargs(
 def resolve_sampling(
     version: str, temperature: float | None = None, top_p: float | None = None
 ) -> dict[str, float | None]:
-    if version == "v11":
+    if version in ("v11", "v12", "v12-review"):
         return {
             "temperature": 0.0 if temperature is None else float(temperature),
             "top_p": 1.0 if top_p is None else float(top_p),
@@ -861,6 +863,9 @@ def evaluate_document(raw: dict[str, Any], gold: dict[str, Any], text: str) -> d
     relations = list(raw.get("relations") or [])
     usage = dict(raw.get("usage") or {})
     return {
+        "analysis": raw.get("analysis"),
+        "review_groups": raw.get("review_groups"),
+        "experiment": raw.get("experiment"),
         "document": raw.get("document"),
         "version": raw.get("version"),
         "job_id": raw.get("job_id"),
@@ -1249,7 +1254,16 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
 
     ctx = None
     try:
-        prod_cfg = load_ai_config(project_root / ".runtime" / "db" / "board.sqlite3")
+        prod_cfg = load_ai_config(project_root / ".runtime" / "test-env" / "db" / "board.sqlite3")
+        if getattr(args, "eval_model", None) or args.version.startswith("v12"):
+            prod_cfg = dict(prod_cfg)
+            if args.eval_model:
+                prod_cfg.update(model=args.eval_model, input_price_yuan_per_million=args.input_price,
+                                output_price_yuan_per_million=args.output_price)
+            if prod_cfg.get("model") != "deepseek-flash" or str(prod_cfg.get("base_url")).rstrip("/") not in (
+                "https://api.deepseek.com", "https://api.deepseek.com/v1"
+            ):
+                raise ValueError("本轮仅允许 DeepSeek V4.1 Flash")
         api_key = str(prod_cfg.get("effective_api_key") or "")
         if api_key:
             secrets.append(api_key)
@@ -1358,6 +1372,8 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
         "model": model,
         "code_root": str(code_root),
         "sampling": sampling,
+        "analysis": res.get("analysis"),
+        "review_groups": res.get("review_groups"),
         "candidates": res.get("candidates") or [],
         "rejected_candidates": res.get("rejected_candidates") or [],
         "relations": res.get("relations") or [],
@@ -1444,6 +1460,9 @@ def _execute_document(
         "--timeout-s",
         str(args.timeout_s),
     ]
+    if getattr(args, "eval_model", None):
+        cmd.extend(["--eval-model", args.eval_model, "--input-price", str(args.input_price),
+                    "--output-price", str(args.output_price)])
     if getattr(args, "temperature", None) is not None:
         cmd.extend(["--temperature", str(args.temperature)])
     if getattr(args, "top_p", None) is not None:
@@ -1504,7 +1523,7 @@ def main(argv: list[str] | None = None) -> int:
         "--git-ref", default="HEAD", help="v3 未指定 --code-root 时的归档引用（默认 HEAD）"
     )
     parser.add_argument(
-        "--version", choices=["v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11"], default="v4"
+        "--version", choices=["v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v12-review"], default="v4"
     )
     parser.add_argument(
         "--temperature", type=float, default=None, help="采样温度；v11 默认 0.0，其他版本默认 None"
@@ -1525,6 +1544,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--max-token-budget", type=int, default=DEFAULT_MAX_TOKEN_BUDGET, help="每 job 累计 token 预算"
     )
+    parser.add_argument("--eval-model", choices=["deepseek-flash"])
+    parser.add_argument("--input-price", type=float)
+    parser.add_argument("--output-price", type=float)
     parser.add_argument("--chunk-chars", type=int, default=DEFAULT_CHUNK_CHARS)
     parser.add_argument("--timeout-s", type=float, default=60.0, help="单次模型请求超时秒数")
     parser.add_argument("--out", help="结果目录，默认 .artifacts/live-material/<run>")
@@ -1538,6 +1560,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", help=argparse.SUPPRESS)
     parser.add_argument("--worker-out", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.eval_model or args.input_price is not None or args.output_price is not None:
+        if not args.eval_model or not all(x and 0 < x < float("inf") for x in (args.input_price, args.output_price)):
+            parser.error("独立评测须指定模型和完整正数费率")
 
     if args._worker:
         run_worker(args)
@@ -1600,6 +1625,13 @@ def main(argv: list[str] | None = None) -> int:
     for entry in entries:
         report_path = docs_dir / f"{entry['key']}.json"
         text = entry["doc_path"].read_text(encoding="utf-8")
+        fingerprint = hashlib.sha256()
+        for source in sorted((code_root / "app/modules/ai").rglob("*.py")):
+            fingerprint.update(source.read_bytes())
+        fingerprint.update(text.encode())
+        experiment = dict(hash=fingerprint.hexdigest(), model=args.eval_model,
+                          prices=[args.input_price, args.output_price], chunk=args.chunk_chars,
+                          limit=args.max_tokens, sampling=sampling)
         report = None
         if args.resume and report_path.is_file():
             try:
@@ -1608,6 +1640,7 @@ def main(argv: list[str] | None = None) -> int:
                 saved = None
             if (
                 isinstance(saved, dict)
+                and (saved.get("experiment") == experiment or (not args.version.startswith("v12") and not args.eval_model and not saved.get("experiment")))
                 and saved.get("status") == "succeeded"
                 and saved.get("version") == args.version
                 and saved.get("code_root") == str(code_root)
@@ -1624,6 +1657,7 @@ def main(argv: list[str] | None = None) -> int:
                 entry=entry,
                 args=args,
             )
+            raw["experiment"] = experiment
             report = evaluate_document(raw, entry["gold"], text)
             write_json_atomic(report_path, report)
         reports.append(report)

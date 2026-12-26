@@ -100,6 +100,10 @@ def test_stakeholder_and_tombstones():
     assert s["enabled"] == 0 and s["role"] == ""
     assert_validation_error(lambda: validate_stakeholder({"name": ""}), "name")
     assert_validation_error(lambda: validate_stakeholder({"name": "x", "enabled": 3}), "enabled")
+    assert validate_stakeholder({"name": "李工", "note": "[]"})["note"] == ""
+    assert validate_stakeholder({"name": "李工", "note": "每周同步"})["note"] == "每周同步"
+    assert validate_stakeholder({"note": "[]"}, prev={"name": "李工", "note": "旧备注"})["note"] == ""
+    assert validate_stakeholder({"role": "客户"}, prev={"name": "李工", "note": "[]"})["note"] == ""
 
     check_tombstone([{"kind": "task", "entity_id": 3}], "task", 4)
     with pytest.raises(AppError) as ei:

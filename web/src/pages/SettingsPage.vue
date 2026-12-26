@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import KnowledgePanel from '../features/knowledge/KnowledgePanel.vue';
 import { postEnvironment } from '../api/environment';
-import { UiButton, UiDialog } from '../components/ui';
+import { UiButton, UiDialog, UiPageHeader } from '../components/ui';
 import AiSettingsTab from '../features/settings/AiSettingsTab.vue';
 import AppearanceTab from '../features/settings/AppearanceTab.vue';
 import DataSettingsTab from '../features/settings/DataSettingsTab.vue';
@@ -16,13 +16,11 @@ import MailTemplatesTab from '../features/settings/MailTemplatesTab.vue';
 import WeeklyMailTab from '../features/settings/WeeklyMailTab.vue';
 import ReportContextTab from '../features/settings/ReportContextTab.vue';
 import DatabaseAdminTab from '../features/settings/DatabaseAdminTab.vue';
-import { useWorkspaceStore } from '../stores/workspace';
 import { useEnvironment } from '../composables/useEnvironment';
 import '../features/settings/settings-v1.css';
 
 const route = useRoute();
 const router = useRouter();
-const workspace = useWorkspaceStore();
 const { envInfo, loadEnvironment, storeScope } = useEnvironment();
 
 const envSwitchOpen = ref(false);
@@ -86,7 +84,6 @@ const groups = computed(() =>
 );
 
 const validKeys = tabs.map((t) => t.key) as readonly string[];
-const projectName = computed(() => workspace.project?.name || '项目进展看板');
 
 const activeTab = computed(() => {
   const raw = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab;
@@ -94,6 +91,10 @@ const activeTab = computed(() => {
   const key = aliased === 'general' || !aliased ? 'appearance' : String(aliased);
   return validKeys.includes(key) ? key : 'appearance';
 });
+
+const activeTabLabel = computed(
+  () => groups.value.flatMap((g) => g.items).find((t) => t.key === activeTab.value)?.label ?? '配置内容',
+);
 
 const linksRef = ref<HTMLElement | null>(null);
 
@@ -132,29 +133,25 @@ function selectTab(key: string) {
 
 <template>
   <div class="settings-v1" data-view="settings">
-    <header class="settings-header">
-      <div class="settings-width settings-header-inner">
-        <div class="settings-brand">
-          <span class="settings-brand-mark" aria-hidden="true">
+    <header class="ui-page-header-shell settings-header">
+      <UiPageHeader title="配置中心" main-class="settings-header-inner">
+        <template #icon>
+          <span class="ui-page-header-icon settings-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M4 7h8m4 0h4M4 17h4m4 0h8" /><circle cx="14" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>
           </span>
-          <h1>配置中心</h1>
-        </div>
-        <bdi id="settings-project">{{ projectName }}</bdi>
-        <div id="environment-switch" role="group" aria-label="数据库环境" data-testid="settings-env-switch">
-          <button type="button" data-environment="production" :aria-pressed="envInfo?.environment === 'production'" :disabled="!envInfo?.switchable || envSwitchBusy" data-testid="env-btn-production" @click="requestEnvSwitch('production')">生产环境</button>
-          <button type="button" data-environment="test" :aria-pressed="envInfo?.environment === 'test'" :disabled="!envInfo?.switchable || envSwitchBusy" data-testid="env-btn-test" @click="requestEnvSwitch('test')">测试环境</button>
-        </div>
-        <router-link to="/" id="back-to-board">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
-          返回看板
-        </router-link>
-      </div>
+        </template>
+        <template #actions>
+          <div id="environment-switch" role="group" aria-label="数据库环境" data-testid="settings-env-switch">
+            <button type="button" data-environment="production" :aria-pressed="envInfo?.environment === 'production'" :disabled="!envInfo?.switchable || envSwitchBusy" data-testid="env-btn-production" @click="requestEnvSwitch('production')">生产环境</button>
+            <button type="button" data-environment="test" :aria-pressed="envInfo?.environment === 'test'" :disabled="!envInfo?.switchable || envSwitchBusy" data-testid="env-btn-test" @click="requestEnvSwitch('test')">测试环境</button>
+          </div>
+        </template>
+      </UiPageHeader>
     </header>
 
     <div class="settings-width settings-layout">
-      <nav id="settings-nav" class="settings-nav" role="tablist" aria-label="配置分组" aria-orientation="vertical">
-        <div ref="linksRef" class="settings-links" role="presentation">
+      <nav id="settings-nav" class="settings-nav">
+        <div ref="linksRef" class="settings-links" role="tablist" aria-label="配置分组" aria-orientation="vertical">
           <div v-for="g in groups" :key="g.label" class="settings-group" role="presentation">
             <h2 aria-hidden="true">{{ g.label }}</h2>
             <button
@@ -175,26 +172,28 @@ function selectTab(key: string) {
         </div>
       </nav>
 
-      <main class="settings-content settings-v1-content" role="tabpanel" :data-active-tab="activeTab">
-        <AppearanceTab v-if="activeTab === 'appearance'" />
-        <AiSettingsTab v-else-if="activeTab === 'ai'" />
-        <SmtpSettingsTab v-else-if="activeTab === 'smtp'" />
-        <RemindersTab v-else-if="activeTab === 'reminders'" />
-        <MailTemplatesTab v-else-if="activeTab === 'templates'" />
-        <WeeklyMailTab v-else-if="activeTab === 'weekly-mail'" />
-        <ReportContextTab v-else-if="activeTab === 'report-context'" />
-        <DatabaseAdminTab v-else-if="activeTab === 'database'" />
-        <StakeholdersTab v-else-if="activeTab === 'stakeholders'" />
-        <DataSettingsTab v-else-if="activeTab === 'data'" />
-        <div v-else-if="activeTab === 'knowledge'" data-testid="settings-knowledge">
-          <KnowledgePanel />
+      <main class="settings-content settings-v1-content" :data-active-tab="activeTab">
+        <div class="settings-tabpanel" role="tabpanel" :aria-label="activeTabLabel">
+          <AppearanceTab v-if="activeTab === 'appearance'" />
+          <AiSettingsTab v-else-if="activeTab === 'ai'" />
+          <SmtpSettingsTab v-else-if="activeTab === 'smtp'" />
+          <RemindersTab v-else-if="activeTab === 'reminders'" />
+          <MailTemplatesTab v-else-if="activeTab === 'templates'" />
+          <WeeklyMailTab v-else-if="activeTab === 'weekly-mail'" />
+          <ReportContextTab v-else-if="activeTab === 'report-context'" />
+          <DatabaseAdminTab v-else-if="activeTab === 'database'" />
+          <StakeholdersTab v-else-if="activeTab === 'stakeholders'" />
+          <DataSettingsTab v-else-if="activeTab === 'data'" />
+          <div v-else-if="activeTab === 'knowledge'" data-testid="settings-knowledge">
+            <KnowledgePanel />
+          </div>
+          <SystemSettingsTab v-else-if="activeTab === 'system'" />
+          <DiagnosticsTab v-else-if="activeTab === 'diagnostics'" />
         </div>
-        <SystemSettingsTab v-else-if="activeTab === 'system'" />
-        <DiagnosticsTab v-else-if="activeTab === 'diagnostics'" />
       </main>
     </div>
 
-    <UiDialog v-model:open="envSwitchOpen" :title="`切换到${envSwitchTarget === 'test' ? '测试环境' : '生产环境'}`" width="460px">
+    <UiDialog v-model:open="envSwitchOpen" :title="`切换到${envSwitchTarget === 'test' ? '测试环境' : '生产环境'}`" variant="alert">
       <div class="env-dialog-body">
         <p>切换后，整个本机网页服务都会使用该数据库，重启后仍保持该选择，切换后自动刷新页面。</p>
         <p v-if="envSwitchTarget === 'test' && !envInfo?.test_db_exists">首次切换会从生产库在线复制生成测试库（存量工作项、风险项、事项标题加 T 前缀），不会修改生产库。</p>

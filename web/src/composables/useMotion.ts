@@ -1,4 +1,4 @@
-import { onMounted, ref, type Ref } from 'vue';
+import { computed, onMounted, ref, type Ref } from 'vue';
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -8,7 +8,35 @@ function queryReducedMotion(): boolean {
     : false;
 }
 
+export const MANUAL_MOTION_KEY = 'tm2.reducedMotion.manual';
+
+export function readManualReducedMotion(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MANUAL_MOTION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const prefersReducedMotion = ref(queryReducedMotion());
+export const manualReducedMotion = ref(readManualReducedMotion());
+export const effectiveReducedMotion = computed(() => manualReducedMotion.value || prefersReducedMotion.value);
+
+export function applyReducedMotionDom(effective: boolean) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.reducedMotion = effective ? '1' : '0';
+  document.documentElement.classList.toggle('reduce-motion', effective);
+}
+
+export function setManualReducedMotion(value: boolean) {
+  manualReducedMotion.value = value;
+  try {
+    localStorage.setItem(MANUAL_MOTION_KEY, value ? '1' : '0');
+  } catch {
+    // storage unavailable
+  }
+}
+
 let mediaBound = false;
 
 function ensureMediaBinding() {
@@ -32,7 +60,7 @@ export interface FlipRect {
 
 export function flip(el: HTMLElement, beforeRect: FlipRect): Animation | undefined {
   ensureMediaBinding();
-  if (prefersReducedMotion.value || queryReducedMotion()) return undefined;
+  if (effectiveReducedMotion.value || queryReducedMotion()) return undefined;
   if (typeof el.animate !== 'function') return undefined;
   const after = el.getBoundingClientRect();
   const dx = beforeRect.left - after.left;

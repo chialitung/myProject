@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flip, prefersReducedMotion } from '../useMotion';
+import { flip, manualReducedMotion, prefersReducedMotion } from '../useMotion';
 
 describe('useMotion FLIP', () => {
   beforeEach(() => {
     prefersReducedMotion.value = false;
+    manualReducedMotion.value = false;
   });
 
   it('skips animation when reduced motion is enabled', () => {
@@ -12,6 +13,15 @@ describe('useMotion FLIP', () => {
     el.animate = vi.fn();
     const result = flip(el, { left: 0, top: 0 });
     expect(result).toBeUndefined();
+    expect(el.animate).not.toHaveBeenCalled();
+  });
+
+  it('skips animation when manual reduced motion is enabled even if system is false', () => {
+    manualReducedMotion.value = true;
+    const el = document.createElement('div');
+    el.getBoundingClientRect = () => ({ left: 50, top: 30, width: 100, height: 40, right: 150, bottom: 70, x: 50, y: 30, toJSON() {} });
+    el.animate = vi.fn();
+    expect(flip(el, { left: 20, top: 10 })).toBeUndefined();
     expect(el.animate).not.toHaveBeenCalled();
   });
 

@@ -1,0 +1,1075 @@
+{
+  "summary": {
+    "checks_total": 90,
+    "checks_passed": 90,
+    "checks_failed": 0,
+    "failed_check_names": [],
+    "axe_runs_total": 51,
+    "axe_clean_runs": 51,
+    "axe_runs_with_violations": 0,
+    "axe_total_violations": 0,
+    "related_axe_failed_targets": [],
+    "unrelated_recorded_axe_targets": [],
+    "unrelated_recorded_axe_unique_rules": [],
+    "screenshots_registered": 44
+  },
+  "interaction_checks": [
+    {
+      "name": "Drawer sm 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-sm",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 400,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 1061,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1115,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 189,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer sm 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-sm@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer md 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-md",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 560,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 901,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 955,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 349,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer md 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-md@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer lg 桌面尺寸与底栏结构",
+      "category": "overlay",
+      "target": "drawer-lg",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 720,
+        "height": 900,
+        "maxWidth": 1440,
+        "maxWIsVw": "1440px",
+        "headerMinH": "60px",
+        "headerActualH": 60,
+        "headerPadL": "20px",
+        "headerPadR": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeFirst": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "closeLeftOfTitle": true,
+        "headerDomOrder": [
+          "ui-close-btn",
+          "ui-drawer-title",
+          "ui-drawer-header-actions"
+        ],
+        "footerMinH": "64px",
+        "footerActualH": 64,
+        "footerWrap": "nowrap",
+        "footerPadT": "12px",
+        "footerPadB": "12px",
+        "footerPadL": "20px",
+        "footerGap": "8px",
+        "footerShadow": "color(srgb 0.12549 0.14902 0.168627 / 0.06) 0px -4px 12px 0px",
+        "footerBorderTop": "1px",
+        "footerLast": true,
+        "footerOutsideBody": true,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "bodyAboveFooter": true,
+        "buttons": [
+          {
+            "x": 741,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 795,
+            "bottom": 885.5,
+            "testid": "drawer-danger-btn"
+          },
+          {
+            "x": 1304,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1358,
+            "bottom": 885.5,
+            "testid": "drawer-cancel-btn"
+          },
+          {
+            "x": 1366,
+            "y": 851.5,
+            "top": 851.5,
+            "w": 54,
+            "h": 34,
+            "right": 1420,
+            "bottom": 885.5,
+            "testid": "drawer-primary-btn"
+          }
+        ],
+        "singleRowButtons": true,
+        "dangerLeftGap": 509,
+        "viewportW": 1440
+      },
+      "conditions": {
+        "width_tier": true,
+        "height_100dvh": true,
+        "header_60_20": true,
+        "title_16_24": true,
+        "close_first_28_left": true,
+        "footer_64_12_20_8_nowrap": true,
+        "footer_fixed_outside_body": true,
+        "danger_cancel_primary_order": true,
+        "shadow_and_border": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer lg 390px 最大视口约束",
+      "category": "overlay",
+      "target": "drawer-lg@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 0,
+        "w": 390,
+        "right": 390,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "fits_width": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog sm 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-sm",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 400,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog sm 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-sm@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog md 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-md",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 560,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog md 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-md@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog lg 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-lg",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 720,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog lg 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-lg@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog xl 尺寸、关闭与视口约束",
+      "category": "overlay",
+      "target": "dialog-xl",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "measured": {
+        "width": 880,
+        "maxHComputed": "852px",
+        "maxHPx": 852,
+        "innerH": 900,
+        "headerMinH": "60px",
+        "headerPadL": "20px",
+        "titleFont": "16px",
+        "titleLine": "24px",
+        "closeLast": true,
+        "closeRightOfTitle": true,
+        "closeSize": {
+          "w": 28,
+          "h": 28
+        },
+        "footerMinH": "64px",
+        "footerWrap": "nowrap",
+        "footerGap": "8px",
+        "footerPadL": "20px",
+        "footerOutsideBody": true,
+        "footerFixed": true,
+        "role": "dialog",
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "width_tier": true,
+        "max_height_48": true,
+        "header_60_20_title16_24": true,
+        "close_last_right_28": true,
+        "footer_64_nowrap": true,
+        "aria_dialog": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Dialog xl 390px 左右 16px 边距",
+      "category": "overlay",
+      "target": "dialog-xl@390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured": {
+        "x": 16,
+        "right": 374,
+        "w": 358,
+        "innerW": 390,
+        "scrollW": 390
+      },
+      "conditions": {
+        "left_margin_16": true,
+        "right_margin_16": true,
+        "no_page_h_overflow": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 400px 无叉号与明确按钮",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "w": 400,
+        "closeCount": 0,
+        "role": "alertdialog",
+        "ariaModal": "true",
+        "headerChildren": 1,
+        "hasCancel": true,
+        "hasResult": true
+      },
+      "conditions": {
+        "width_400": true,
+        "no_close_x": true,
+        "alert_role_modal": true,
+        "explicit_cancel_result": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 遮罩点击不关闭",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "still_visible": true
+      },
+      "conditions": {
+        "overlay_keeps_open": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert Escape 等同取消",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "action_before": "none",
+        "action_after_escape": "none"
+      },
+      "conditions": {
+        "no_result_on_escape": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Alert 取消按钮不执行结果",
+      "category": "overlay",
+      "target": "alert",
+      "viewport": null,
+      "measured": {
+        "action_after_escape": "none",
+        "action_after_cancel": "none"
+      },
+      "conditions": {
+        "cancel_equals_escape": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer 打开锁定 body 滚动并设置 #app inert",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "overflow": "hidden",
+        "appInert": true,
+        "ariaModal": "true"
+      },
+      "conditions": {
+        "body_locked": true,
+        "app_inert": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Tab 焦点约束在抽屉内循环",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "outside_hits": 0
+      },
+      "conditions": {
+        "focus_trapped": true
+      },
+      "passed": true
+    },
+    {
+      "name": "长正文滚到底聚焦末尾输入不被底栏遮挡",
+      "category": "long-body",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "activeIsInput": true,
+        "inputTop": 756.640625,
+        "inputBottom": 790.640625,
+        "bodyTop": 60,
+        "bodyBottom": 836,
+        "footerTop": 836,
+        "footerFixedDuringScroll": true,
+        "insideBodyViewport": true,
+        "inputAboveFooter": true
+      },
+      "conditions": {
+        "active_input": true,
+        "input_above_footer": true,
+        "fully_visible_in_body": true,
+        "footer_stays_fixed": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer Escape 关闭后恢复滚动锁与焦点返回触发器",
+      "category": "focus-lock",
+      "target": "long-body-drawer",
+      "viewport": null,
+      "measured": {
+        "overflow": "",
+        "appInert": false,
+        "activeTestId": "open-long-drawer"
+      },
+      "conditions": {
+        "overflow_restored": true,
+        "app_inert_restored": true,
+        "focus_returned_to_trigger": true
+      },
+      "passed": true
+    },
+    {
+      "name": "无修改时关闭叉号直接关闭不弹确认",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawer_count": 0,
+        "alert_count": 0
+      },
+      "conditions": {
+        "closed_clean": true
+      },
+      "passed": true
+    },
+    {
+      "name": "未保存时按 Escape 弹出确认而不直接丢弃",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "alertOpen": true,
+        "inputValue": true,
+        "guardCancel": true,
+        "guardDiscard": true
+      },
+      "conditions": {
+        "drawer_kept_open": true,
+        "alert_shown": true,
+        "draft_preserved": true,
+        "guard_buttons": true
+      },
+      "passed": true
+    },
+    {
+      "name": "栈顶 Alert 的 Escape 等同取消并恢复抽屉内焦点",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "alertOpen": false,
+        "inputValue": true,
+        "focusInsideDrawer": true,
+        "activeTag": "INPUT:dirty-draft-input"
+      },
+      "conditions": {
+        "drawer_still_open": true,
+        "draft_kept": true,
+        "focus_back_in_drawer": true
+      },
+      "passed": true
+    },
+    {
+      "name": "遮罩点击触发 dirty guard 且取消保留草稿",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": true,
+        "inputKept": true
+      },
+      "conditions": {
+        "guard_from_overlay_and_cancel_kept": true
+      },
+      "passed": true
+    },
+    {
+      "name": "左上关闭叉号触发 guard 且放弃后完全关闭并释放锁",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "drawerOpen": false,
+        "alertOpen": false,
+        "overflow": "",
+        "appInert": false,
+        "action": "dirty-discarded"
+      },
+      "conditions": {
+        "both_closed": true,
+        "lock_released": true,
+        "discard_recorded": true
+      },
+      "passed": true
+    },
+    {
+      "name": "保存主操作不弹确认并保存草稿",
+      "category": "dirty-guard",
+      "target": "dirty-drawer",
+      "viewport": null,
+      "measured": {
+        "savedDraft": "已保存的草稿标题",
+        "alertOpen": false,
+        "overflow": ""
+      },
+      "conditions": {
+        "saved_value": true,
+        "no_guard_alert": true,
+        "lock_released": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Drawer/Dialog enter 200ms leave 160ms 仅 opacity/transform",
+      "category": "motion",
+      "target": "ui-overlays",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 16, 0)",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            200,
+            200
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            160,
+            160
+          ],
+          "props": [
+            "transform",
+            "opacity"
+          ],
+          "transform": "matrix(1, 0, 0, 1, 0, 4)",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_duration": true,
+        "drawerEnter_props_only_opacity_transform": true,
+        "drawerEnter_offset": true,
+        "drawerLeave_duration": true,
+        "drawerLeave_props_only_opacity_transform": true,
+        "drawerLeave_offset": true,
+        "dialogEnter_duration": true,
+        "dialogEnter_props_only_opacity_transform": true,
+        "dialogEnter_offset": true,
+        "dialogLeave_duration": true,
+        "dialogLeave_props_only_opacity_transform": true,
+        "dialogLeave_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "运行时 Drawer 面板 Web Animations 过渡时长",
+      "category": "motion",
+      "target": "ui-drawer-live",
+      "viewport": null,
+      "measured": {
+        "enter": [
+          {
+            "property": "opacity",
+            "duration": 200
+          },
+          {
+            "property": "transform",
+            "duration": 200
+          }
+        ],
+        "leave": [
+          {
+            "property": "opacity",
+            "duration": 160
+          },
+          {
+            "property": "transform",
+            "duration": 160
+          }
+        ]
+      },
+      "conditions": {
+        "enter_running_200": true,
+        "leave_running_160": true,
+        "props_only_opacity_transform": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（系统 prefers-reduced-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "系统 prefers-reduced-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    },
+    {
+      "name": "Reduce Motion（根类 .reduce-motion）<=1ms 且无位移",
+      "category": "motion",
+      "target": "根类 .reduce-motion",
+      "viewport": null,
+      "measured": {
+        "drawerEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "drawerLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogEnter": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        },
+        "dialogLeave": {
+          "durationsMs": [
+            1
+          ],
+          "props": [
+            "none"
+          ],
+          "transform": "none",
+          "opacity": "0"
+        }
+      },
+      "conditions": {
+        "drawerEnter_le_1ms": true,
+        "drawerEnter_no_offset": true,
+        "drawerLeave_le_1ms": true,
+        "drawerLeave_no_offset": true,
+        "dialogEnter_le_1ms": true,
+        "dialogEnter_no_offset": true,
+        "dialogLeave_le_1ms": true,
+        "dialogLeave_no_offset": true
+      },
+      "passed": true
+    }
+  ]
+}

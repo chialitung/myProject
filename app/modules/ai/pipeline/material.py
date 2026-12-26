@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import bisect
 import difflib
 import json
 import os
@@ -85,7 +84,7 @@ __all__ = [
 
 _ACTION_VERB_RE = re.compile(r"完成|上线|交付|发布|评审|验收|修复|推进|确认|提交|跟进|排查|部署|联调|回归")
 _PARA_SPLIT_RE = re.compile(r"\n\s*\n")
-_SENTENCE_RE = re.compile(r"[^。！？!?\n]+[。！？!?]?")
+_SENTENCE_RE = re.compile(r"[^。！？!?；;\n]+[。！？!?；;]*|[。！？!?；;]+")
 
 
 @dataclass(frozen=True)
@@ -156,7 +155,15 @@ def chunk_material(text: str, max_chars: int = 1200) -> list[Chunk]:
     for s, e in paras:
         if e - s > max_chars:
             sub = _sentence_spans(text[s:e], s)
-            units.extend(sub)
+            for left, right in sub:
+                while right - left > max_chars:
+                    end = left + max_chars
+                    soft = list(re.finditer(r"[，,:：、\s]", text[left:end]))
+                    if soft and soft[-1].end() >= max_chars // 3:
+                        end = left + soft[-1].end()
+                    units.append((left, end))
+                    left = end
+                units.append((left, right))
         else:
             units.append((s, e))
     # Pack units into main chunks (target size max_chars) while tracking individual paragraph windows
@@ -174,14 +181,11 @@ def chunk_material(text: str, max_chars: int = 1200) -> list[Chunk]:
     if gs is not None and ge > gs:
         groups.append((gs, ge))
 
-    para_starts = [s for s, _e in paras]
     headings = [(m.start(), len(m.group(1)), m.group(2).strip()) for m in _HEADING_RE.finditer(text)]
     chunks: list[Chunk] = []
     for idx, (s, e) in enumerate(groups):
-        p_idx = max(0, bisect.bisect_right(para_starts, s) - 1)
-        before = text[paras[p_idx - 1][0] : paras[p_idx - 1][1]][-300:] if p_idx > 0 else ""
-        after_p = p_idx + 1
-        after = text[paras[after_p][0] : paras[after_p][1]][:300] if after_p < len(paras) and paras[after_p][0] >= e else ""
+        before = text[max(0, s - 300):s].rstrip()
+        after = text[e:e + 300].lstrip()
         chunks.append(
             Chunk(
                 index=idx,
@@ -203,7 +207,7 @@ def split_in_half_with_pos(text: str) -> tuple[tuple[str, int], tuple[str, int]]
     best_cut = None
     for m in re.finditer(r"\n+|[。！？!?；;]", text):
         cut = m.end()
-        if abs(cut - mid) < abs((best_cut or mid) - mid) and 0 < cut < len(text):
+        if abs(cut - mid) <= mid // 2 and (best_cut is None or abs(cut - mid) < abs(best_cut - mid)):
             best_cut = cut
     if best_cut is None:
         best_cut = mid
@@ -303,6 +307,8 @@ def merge_canonical(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "message": f"同标题候选存在字段冲突（{'、'.join(conflict_fields)}），请人工核对",
                 }
         any_review = any(c.get("status") == "needs_review" for c in items) or bool(conflict_fields)
+        grounded = {e["quote"] for e in ev_list if e.get("evidence_id")}
+        ev_list = [e for e in ev_list if e.get("evidence_id") or e["quote"] not in grounded]
         out["evidences"] = ev_list
         out["evidence_quotes"] = [e["quote"] for e in ev_list]
         out["evidence_quote"] = ev_list[0]["quote"] if ev_list else out.get("evidence_quote")
@@ -1493,6 +1499,22 @@ def run_material_pipeline(
 
             raise JobCancelled()
 
+    version = extra_options.get("pipeline_version", "v11")
+    if version == "layered":
+        from app.modules.ai.pipeline.layered import run_layered
+
+        return run_layered(
+            db_path=db_path, gateway=gateway, job_id=job_id, text=text, chunks=chunks,
+            allow_external=allow_external, kinds=requested_kinds, module_id=module_id,
+            triage=triage_info, mode=mode, whitelist=whitelist, precheck=precheck_fn,
+            max_tokens=max_tokens, timeout_s=timeout_s, check_cancel=check_cancel,
+            gap=do_gap_fill is not False, review=do_precision_review is not False,
+            full_review=extra_options.get("full_review", False),
+            infer=do_infer_risk, links=do_link_extract, on_progress=on_progress,
+        )
+    if version != "v11":
+        raise ValueError("不支持的材料分析版本")
+
     async def extract_block(
         block_text: str,
         context_before: str,
@@ -1616,12 +1638,12 @@ def run_material_pipeline(
                     (left_t, left_off), (right_t, right_off) = halves
                     stats["resplits"] += 1
                     left_res, left_tok = await extract_block(
-                        left_t, context_before, "", abs_offset + left_off,
+                        left_t, context_before, (right_t + context_after)[:300], abs_offset + left_off,
                         depth=depth + 1, cur_max_tokens=cur_max_tokens, boosted=boosted,
                         heading_path=heading_path, chunk_index=chunk_index,
                     )
                     right_res, right_tok = await extract_block(
-                        right_t, "", context_after, abs_offset + right_off,
+                        right_t, (context_before + left_t)[-300:], context_after, abs_offset + right_off,
                         depth=depth + 1, cur_max_tokens=cur_max_tokens, boosted=boosted,
                         heading_path=heading_path, chunk_index=chunk_index,
                     )

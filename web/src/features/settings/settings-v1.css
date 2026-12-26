@@ -10,7 +10,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 28px;
   color: var(--ink, #103d46);
 }
 
@@ -107,6 +107,13 @@
 
 .settings-v1 .settings-v1-content > * {
   min-width: 0;
+}
+
+.settings-v1 .settings-tabpanel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
 }
 
 .settings-v1 .settings-v1-content .tab-panel {
@@ -496,7 +503,7 @@
   text-align: left;
 }
 
-.settings-v1 .settings-v1-content > .tab-panel > .ui-empty {
+.settings-v1 .settings-v1-content .tab-panel > .ui-empty {
   padding: 14px 20px;
   background: var(--surface);
   border: 1px solid var(--line, #dbe4e6);

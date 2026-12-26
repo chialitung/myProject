@@ -205,6 +205,29 @@ def test_delete_stages_scoped_and_name_confirmation(client, csrf_headers, app):
         assert conn.execute("SELECT COUNT(*) FROM records WHERE id = ?", (t2,)).fetchone()[0] == 1
 
 
+def test_stakeholder_note_legacy_placeholder_normalized(client, csrf_headers):
+    b = write_json(client, csrf_headers, "POST", "/api/v2/stakeholders", {"name": "赵工", "note": "[]"}, idem_key="sh-note-1")
+    assert b.status_code == 201 and b.json()["data"]["note"] == ""
+    sid, rev = b.json()["data"]["id"], b.json()["revision"]
+
+    u = write_json(client, csrf_headers, "PATCH", f"/api/v2/stakeholders/{sid}", {"note": "正常备注"}, if_match=rev)
+    assert u.status_code == 200 and u.json()["data"]["note"] == "正常备注"
+    rev = u.json()["revision"]
+
+    u = write_json(client, csrf_headers, "PATCH", f"/api/v2/stakeholders/{sid}", {"role": "客户"}, if_match=rev)
+    assert u.status_code == 200 and u.json()["data"]["note"] == "正常备注"
+    rev = u.json()["revision"]
+
+    u = write_json(client, csrf_headers, "PATCH", f"/api/v2/stakeholders/{sid}", {"note": "[]"}, if_match=rev)
+    assert u.status_code == 200 and u.json()["data"]["note"] == ""
+    rev = u.json()["revision"]
+
+    lst = client.get("/api/v2/stakeholders")
+    assert lst.json()["data"][0]["note"] == ""
+    d = client.post(f"/api/v2/stakeholders/{sid}/delete", headers={**csrf_headers, "If-Match": f'rev-{rev}'})
+    assert d.status_code == 200
+
+
 def test_stakeholder_crud_and_optimistic_lock(client, csrf_headers):
     b = write_json(client, csrf_headers, "POST", "/api/v2/stakeholders", {"name": "王经理", "role": "客户", "email": "w@example.com"}, idem_key="sh1")
     assert b.status_code == 201 and b.json()["revision"] >= 1

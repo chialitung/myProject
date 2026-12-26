@@ -92,7 +92,7 @@ const decisionVariant = computed(() => {
 
     <div class="dc-badges dc-subbadges">
       <UiTag v-for="tag in extraTags" :key="tag" :data-testid="tag === '冲突' ? 'badge-conflict' : tag.includes('推断') ? 'badge-inferred' : undefined">{{ tag }}</UiTag>
-      <UiTag v-if="preview && !preview.can_apply" class="dc-cant-apply">预览校验未通过</UiTag>
+      <UiTag v-if="preview && !preview.can_apply && !candidate.layer" class="dc-cant-apply">预览校验未通过</UiTag>
       <UiTag v-if="preview?.issues?.length" class="dc-issue-count">{{ preview.issues.length }} 个问题</UiTag>
     </div>
 
@@ -109,6 +109,9 @@ const decisionVariant = computed(() => {
       </li>
     </ul>
 
+    <div v-if="candidate.layer" class="dc-meta">
+      <span>{{ preview?.match?.reason || candidate.layer_reason }}</span>
+    </div>
     <div class="dc-meta">
       <span class="tabular" data-testid="card-relation-count">关联 {{ relationCount ?? 0 }}</span>
       <span v-if="existingRelationCount" class="tabular">已有关系 {{ existingRelationCount }}</span>
@@ -124,7 +127,7 @@ const decisionVariant = computed(() => {
           variant="primary"
           data-testid="decision-accept"
           @click="emit('decision', 'accepted')"
-        >{{ decision === 'rejected' ? '重新接受' : '接受' }}</UiButton>
+        >{{ candidate.layer && !preview?.preview_token ? '查看详情' : decision === 'rejected' ? '重新接受' : '接受' }}</UiButton>
         <UiButton
           v-if="!applied && decision === 'accepted'"
           size="sm"

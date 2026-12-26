@@ -262,7 +262,7 @@ onMounted(() => {
       </table>
     </div>
 
-    <UiDialog v-model:open="clearDialogOpen" title="清理并重建索引" width="440px">
+    <UiDialog v-model:open="clearDialogOpen" title="清理并重建索引" variant="alert">
       <p class="kb-confirm-text">仅清理并重建检索索引与向量，不会删除文档或业务记录。</p>
       <template #footer>
         <UiButton size="sm" variant="ghost" :disabled="controlBusy !== null" data-testid="kb-clear-index-cancel" @click="clearDialogOpen = false">取消</UiButton>

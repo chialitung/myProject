@@ -259,6 +259,38 @@ def test_b_drawer_form_required_precheck_progress_and_reopen(live_page, api, ser
     drawer = live_page.locator(f'[data-endpoint="task:{task["id"]}"]')
     drawer.wait_for()
     expect(drawer.locator(".drawer-title")).to_have_text("抽屉原始标题ABC")
+    rec_chrome = drawer.evaluate(
+        """el => {
+          const header = el.querySelector('.ui-drawer-header');
+          const body = el.querySelector('.drawer-body');
+          const footer = el.querySelector('.ui-drawer-footer');
+          const closeBtn = header.querySelector('.ui-close-btn');
+          const title = header.querySelector('h2.drawer-title');
+          const del = footer.querySelector('[data-testid="drawer-delete-btn"]');
+          const edit = footer.querySelector('[data-testid="drawer-edit-btn"]');
+          const fcs = getComputedStyle(footer);
+          return {
+            width: el.getBoundingClientRect().width,
+            closeFirst: header.firstElementChild === closeBtn,
+            closeLeftOfTitle: closeBtn.getBoundingClientRect().x < title.getBoundingClientRect().x,
+            titleLine: getComputedStyle(title).lineHeight,
+            headerMinH: parseFloat(getComputedStyle(header).minHeight),
+            footerFixed: footer.parentElement === el && !body.contains(footer),
+            footerSingleLine: fcs.flexWrap === 'nowrap',
+            footerMinH: parseFloat(fcs.minHeight),
+            footerPad: fcs.paddingTop + '/' + fcs.paddingLeft,
+            bodyAboveFooter: body.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1,
+            delLeftOfEdit: (del.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+            editLast: footer.lastElementChild === edit,
+          };
+        }"""
+    )
+    assert abs(rec_chrome["width"] - 560) <= 1, rec_chrome
+    assert rec_chrome["closeFirst"] and rec_chrome["closeLeftOfTitle"], rec_chrome
+    assert rec_chrome["titleLine"] == "24px" and rec_chrome["headerMinH"] >= 60, rec_chrome
+    assert rec_chrome["footerFixed"] and rec_chrome["footerSingleLine"] and rec_chrome["bodyAboveFooter"], rec_chrome
+    assert rec_chrome["footerMinH"] >= 64 and rec_chrome["footerPad"] == "12px/20px", rec_chrome
+    assert rec_chrome["delLeftOfEdit"] and rec_chrome["editLast"], rec_chrome
 
     drawer.get_by_test_id("drawer-edit-btn").click()
     form = drawer.get_by_test_id("record-form")
@@ -520,7 +552,6 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     headers = live_page.locator(".kanban-column .col-title")
     expect(headers).to_have_text(["待办", "进行中", "已完成"])
     assert live_page.locator(".kanban-column").count() == 3
-    assert live_page.locator(".card-move-select, select[aria-label^='移动']").count() == 0
     expect(live_page.get_by_text("紧凑", exact=True)).to_have_count(0)
     expect(live_page.locator(".is-compact")).to_have_count(0)
 
@@ -536,7 +567,6 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     live_page.locator('button.group-btn[data-group="module"]').click()
     live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"]').wait_for(timeout=8000)
     live_page.locator(f'[data-testid="kanban-col-{mod["id"]}"] [data-card-key="risk:{r_open["id"]}"]').wait_for(timeout=8000)
-    assert live_page.locator(".card-move-select").count() == 0
     live_page.locator('button.group-btn[data-group="status"]').click()
     live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="risk:{r_open["id"]}"]').wait_for(timeout=8000)
 
@@ -575,7 +605,25 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     r_doing_card.drag_to(live_page.locator('[data-drop-key="done"]').first)
     live_page.get_by_test_id("completion-submit").wait_for()
     panel_width = live_page.locator(".ui-dialog-panel").bounding_box()["width"]
-    assert 700 <= panel_width <= 760, panel_width
+    assert abs(panel_width - 720) <= 1, panel_width
+    dialog_chrome = live_page.evaluate(
+        """() => {
+          const panel = document.querySelector('.ui-dialog-panel');
+          const header = panel.querySelector('.ui-dialog-header');
+          const body = panel.querySelector('.ui-dialog-body');
+          const footer = panel.querySelector('.ui-dialog-footer');
+          const cs = getComputedStyle(panel);
+          return {
+            closeLast: header.lastElementChild === header.querySelector('.ui-close-btn'),
+            maxHOk: Math.abs(parseFloat(cs.maxHeight) - (window.innerHeight - 48)) <= 1,
+            footerOutsideBody: !body.contains(footer),
+            footerMinH: getComputedStyle(footer).minHeight,
+          };
+        }"""
+    )
+    assert dialog_chrome["closeLast"], dialog_chrome
+    assert dialog_chrome["maxHOk"], dialog_chrome
+    assert dialog_chrome["footerOutsideBody"] and dialog_chrome["footerMinH"] == "64px", dialog_chrome
     live_page.get_by_test_id("completion-submit").click()
     expect(live_page.locator('[data-testid="completion-risk-mode"]')).to_be_visible()
     assert api.detail("risk", r_doing["id"])["status"] == "doing"
@@ -955,12 +1003,15 @@ def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_
 
     live_page.set_viewport_size({"width": 390, "height": 844})
     live_page.goto(f"{base}/board?group=status&module_id={mod['id']}")
-    expect(date_from).to_have_value(def_from.isoformat())
-    expect(date_to).to_have_value(def_to.isoformat())
+    live_page.get_by_test_id("kanban-filter-btn").click()
+    popover = live_page.locator(".ui-popover-panel")
+    popover.wait_for(state="visible")
+    expect(popover.get_by_test_id("kanban-date-from")).to_have_value(def_from.isoformat())
+    expect(popover.get_by_test_id("kanban-date-to")).to_have_value(def_to.isoformat())
     live_page.locator(f'[data-card-key="task:{t_def_start["id"]}"]').first.wait_for(timeout=10000)
-    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+    live_page.wait_for_function("() => document.documentElement.scrollWidth <= 390")
     assert live_page.evaluate("() => document.body.scrollWidth <= 390")
-    for loc in (date_from, date_to):
+    for loc in (popover.get_by_test_id("kanban-date-from"), popover.get_by_test_id("kanban-date-to")):
         box = loc.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= 390.5, box
 

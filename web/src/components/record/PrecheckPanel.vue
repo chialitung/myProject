@@ -253,7 +253,7 @@ defineExpose({ result, loading });
       </div>
     </div>
 
-    <UiDialog v-model:open="consentOpen" title="确认外部模型核对" width="420px">
+    <UiDialog v-model:open="consentOpen" title="确认外部模型核对" variant="alert">
       <p class="consent-fact">将向外部模型发送当前候选字段与本地召回的相似记录摘要，可能产生 token 费用。</p>
       <label class="consent-check-label">
         <input v-model="externalConfirmed" type="checkbox" data-testid="ai-precheck-consent-check" />

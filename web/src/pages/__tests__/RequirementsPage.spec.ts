@@ -117,6 +117,35 @@ afterEach(() => {
   while (wrappers.length) wrappers.pop()!.unmount();
 });
 
+describe('RequirementsPage 页头与标签操作区', () => {
+  it('玻璃壳主行仅图标、H1 与返回，#add 与 AI资料录入位于标签栏右侧且不在主行', async () => {
+    const wrapper = await mountPage();
+    const shell = wrapper.get('header.ui-page-header-shell');
+    expect(shell.find('.ui-page-header-icon').attributes('aria-hidden')).toBe('true');
+    expect(shell.find('.ui-page-header-icon svg').exists()).toBe(true);
+    const main = shell.get('.ui-page-header-main');
+    expect(main.findAll('h1')).toHaveLength(1);
+    expect(main.get('h1').text()).toBe('需求管理');
+    expect(main.find('#count').exists()).toBe(false);
+    expect(wrapper.find('#count').exists()).toBe(false);
+    expect(main.find('#add').exists()).toBe(false);
+    const kids = Array.from(main.element.children);
+    expect(kids[0].classList.contains('ui-page-header-icon')).toBe(true);
+    expect(kids[1].tagName).toBe('H1');
+    expect(kids[kids.length - 1].classList.contains('ui-back-link')).toBe(true);
+
+    const tabsBar = wrapper.get('.req-tabs-bar');
+    expect(tabsBar.find('nav#tabs').exists()).toBe(true);
+    const actions = tabsBar.get('.req-header-actions');
+    expect(actions.get('#add').attributes('data-testid')).toBe('req-new-btn');
+    expect(actions.get('.req-ai-link').text()).toContain('AI资料录入');
+    expect(Array.from(tabsBar.element.children)[0].tagName).toBe('NAV');
+
+    await actions.get('#add').trigger('click');
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+  });
+});
+
 describe('RequirementsPage 提出人下拉选项', () => {
   it('提出人为原生 select，包含启用干系人与历史提出人、排除停用干系人并可直接选择', async () => {
     const wrapper = await mountPage();
@@ -264,5 +293,41 @@ describe('RequirementsPage 新建保存关闭与模块记忆', () => {
     expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
     expect(wrapper.get('[data-testid="req-error"]').text()).toContain('数据版本冲突');
     expect((wrapper.get('[data-testid="req-title"]').element as HTMLInputElement).value).toBe('冲突时保留的标题草稿');
+  });
+});
+
+describe('需求抽屉共享结构', () => {
+  it('使用共享尺寸与左上关闭、标题紧随、固定底栏保存且正文为唯一滚动区', async () => {
+    const wrapper = await mountPage();
+    await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
+
+    const drawer = wrapper.get('[data-testid="req-drawer"]');
+    expect(drawer.element.tagName).toBe('ASIDE');
+    expect(drawer.classes()).toContain('ui-drawer-panel');
+    expect(drawer.classes()).toContain('ui-drawer-panel--lg');
+    expect(wrapper.findAll('h1')).toHaveLength(1);
+
+    const header = drawer.find('.ui-drawer-header');
+    const closeBtn = header.find('[data-testid="req-drawer-close"]');
+    expect(closeBtn.classes()).toContain('ui-close-btn');
+    expect(closeBtn.attributes('aria-label')).toBe('关闭详情');
+    expect(header.element.firstElementChild).toBe(closeBtn.element);
+    expect(closeBtn.element.compareDocumentPosition(header.get('h2#dt').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const form = drawer.get('form#edit');
+    const scroll = form.find('.scroll');
+    const footer = form.find('footer.ui-drawer-footer');
+    expect(scroll.element.contains(footer.element)).toBe(false);
+    expect(scroll.classes()).toContain('ui-drawer-body');
+    const saveBtn = footer.get('[data-testid="req-save-btn"]');
+    expect(footer.element.lastElementChild).toBe(saveBtn.element);
+    expect(saveBtn.attributes('type')).toBe('submit');
+    expect(saveBtn.element.previousElementSibling?.textContent).toBe('取消');
+    expect(footer.find('[data-testid="req-delete-btn"]').exists()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(false);
+    wrapper.unmount();
   });
 });

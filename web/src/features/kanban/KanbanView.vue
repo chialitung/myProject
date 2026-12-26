@@ -8,7 +8,7 @@ import { useMotion } from '../../composables/useMotion';
 import { useWorkspaceStore } from '../../stores/workspace';
 import CompletionDialog from '../../components/record/CompletionDialog.vue';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
-import { UiBadge, UiButton, UiDialog, UiSkeleton, UiSwitch, UiTag } from '../../components/ui';
+import { UiBackLink, UiBadge, UiButton, UiDialog, UiPageHeader, UiPopover, UiSkeleton, UiSwitch, UiTag } from '../../components/ui';
 import { AGENDA_TYPE_LABELS, isRecordDone, KIND_LABELS, localToday, statusBadgeVariant } from '../records/format';
 import { cacheRecordSummaries, notifyRecordsChanged, onRecordsChanged } from '../records/recordCache';
 import { useCompletionDialog } from '../records/useCompletionDialog';
@@ -229,7 +229,7 @@ watch([dateFrom, dateTo], ([from, to]) => {
 });
 
 watch(
-  () => [route.query.q, route.query.module_id, route.query.stage_id, route.query.date_from, route.query.date_to] as const,
+  [() => route.query.q, () => route.query.module_id, () => route.query.stage_id, () => route.query.date_from, () => route.query.date_to] as const,
   () => {
     const q = queryText(route.query.q);
     if (localSearch.value !== q) localSearch.value = q;
@@ -301,6 +301,18 @@ function cardStatusLabel(card: RecordSummary): string {
 function cardKindLabel(card: RecordSummary): string {
   if (card.kind === 'agenda') return AGENDA_TYPE_LABELS[String(card.agenda_type ?? '')] || '事项';
   return card.kind === 'risk' ? '风险项' : '工作项';
+}
+
+const COMPACT_TOOLBAR_QUERY = '(max-width: 1024px)';
+const isCompactToolbar = ref(
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(COMPACT_TOOLBAR_QUERY).matches
+    : false,
+);
+let compactMedia: MediaQueryList | null = null;
+
+function onCompactMediaChange(event: MediaQueryListEvent) {
+  isCompactToolbar.value = event.matches;
 }
 
 const createMenuOpen = ref(false);
@@ -461,6 +473,20 @@ function findCardByKey(key: string): RecordSummary | undefined {
   return undefined;
 }
 
+function moveTargetColumns(col: KanbanColumnData): KanbanColumnData[] {
+  return columns.value.filter((c) => c.key !== col.key);
+}
+
+function onMoveCardSelect(event: Event, card: RecordSummary, fromCol: KanbanColumnData) {
+  const select = event.target as HTMLSelectElement;
+  const targetKey = select.value;
+  select.value = '';
+  if (!targetKey || targetKey === fromCol.key) return;
+  const targetCol = columns.value.find((c) => c.key === targetKey);
+  if (!targetCol) return;
+  void moveCardTo(card, fromCol, targetCol);
+}
+
 const { completionState, requestCompletion, submitCompletion } = useCompletionDialog();
 
 async function moveCardTo(card: RecordSummary, fromCol: KanbanColumnData, targetCol: KanbanColumnData) {
@@ -566,6 +592,11 @@ const stopRecordSync = onRecordsChanged((event) => {
 defineExpose({ reload: rebuildColumns });
 
 onMounted(() => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    compactMedia = window.matchMedia(COMPACT_TOOLBAR_QUERY);
+    isCompactToolbar.value = compactMedia.matches;
+    compactMedia.addEventListener?.('change', onCompactMediaChange);
+  }
   document.addEventListener('click', onCreateDocClick);
   const rawGroup = queryText(route.query.group);
   if (rawGroup && rawGroup !== groupBy.value) {
@@ -587,6 +618,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  compactMedia?.removeEventListener?.('change', onCompactMediaChange);
+  compactMedia = null;
   clearCreateCloseTimer();
   document.removeEventListener('click', onCreateDocClick);
   if (searchSyncTimer) clearTimeout(searchSyncTimer);
@@ -597,36 +630,58 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="kanban-view" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
-    <div class="kanban-topbar">
-      <div class="kanban-title-row">
-        <RouterLink to="/" class="board-back">‹ 返回项目看板</RouterLink>
-        <h1 class="view-title">工作看板</h1>
-        <div class="group-switch" role="group" aria-label="分组方式">
-          <button
-            v-for="g in (['status', 'module'] as KanbanGroupBy[])"
-            :key="g"
-            type="button"
-            class="group-btn"
-            :class="{ 'is-active': groupBy === g }"
-            :data-group="g"
-            :aria-pressed="groupBy === g"
-            @click="groupBy = g"
-          >{{ GROUP_LABELS[g] }}</button>
-        </div>
+    <header class="ui-page-header-shell">
+      <UiPageHeader main-class="kanban-topbar kanban-title-row">
+        <template #icon>
+          <span class="ui-page-header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="4.5" height="16" rx="1.2" /><rect x="9.75" y="4" width="4.5" height="11" rx="1.2" /><rect x="15.5" y="4" width="4.5" height="14" rx="1.2" /></svg>
+          </span>
+        </template>
+        <template #title>
+          <h1 class="view-title">工作看板</h1>
+        </template>
+        <template #context>
+          <div class="group-switch" role="group" aria-label="分组方式">
+            <button
+              v-for="g in (['status', 'module'] as KanbanGroupBy[])"
+              :key="g"
+              type="button"
+              class="group-btn"
+              :class="{ 'is-active': groupBy === g }"
+              :data-group="g"
+              :aria-pressed="groupBy === g"
+              @click="groupBy = g"
+            >{{ GROUP_LABELS[g] }}</button>
+          </div>
+        </template>
+        <template #back>
+          <UiBackLink class="board-back" />
+        </template>
+      </UiPageHeader>
+    </header>
+
+    <div class="kanban-filters">
+      <div class="kind-toggles" role="group" aria-label="记录类型">
+        <button
+          v-for="k in (['task', 'risk', 'agenda'] as RecordKind[])"
+          :key="k"
+          type="button"
+          class="kind-chip"
+          :class="{ 'is-active': kinds.includes(k) }"
+          :data-kind="k"
+          :aria-pressed="kinds.includes(k)"
+          @click="toggleKind(k)"
+        >{{ KIND_LABELS[k] }}</button>
       </div>
-      <div class="kanban-filters">
-        <div class="kind-toggles" role="group" aria-label="记录类型">
-          <button
-            v-for="k in (['task', 'risk', 'agenda'] as RecordKind[])"
-            :key="k"
-            type="button"
-            class="kind-chip"
-            :class="{ 'is-active': kinds.includes(k) }"
-            :data-kind="k"
-            :aria-pressed="kinds.includes(k)"
-            @click="toggleKind(k)"
-          >{{ KIND_LABELS[k] }}</button>
-        </div>
+      <input
+        v-model="localSearch"
+        type="search"
+        class="board-search"
+        data-testid="board-search"
+        aria-label="搜索看板卡片"
+        placeholder="搜索看板卡片"
+      />
+      <template v-if="!isCompactToolbar">
         <div class="date-range-filter" role="group" aria-label="截止日期筛选">
           <span class="date-range-label">截止</span>
           <input
@@ -647,47 +702,67 @@ onBeforeUnmount(() => {
             :aria-invalid="dateRangeError ? 'true' : 'false'"
           />
         </div>
-        <input
-          v-model="localSearch"
-          type="search"
-          class="board-search"
-          data-testid="board-search"
-          aria-label="搜索看板卡片"
-          placeholder="搜索看板卡片"
-        />
         <UiSwitch v-model="hideArchived" label="隐藏归档" />
-        <UiButton size="sm" variant="secondary" @click="rebuildColumns">刷新</UiButton>
-        <div
-          ref="createMenuRef"
-          class="create-menu"
-          data-testid="kanban-create-menu"
-          @mouseenter="onCreateMouseEnter"
-          @mouseleave="onCreateMouseLeave"
-          @focusout="onCreateFocusout"
-          @keydown="onCreateMenuKeydown"
+      </template>
+      <UiPopover v-else placement="bottom-start" aria-label="筛选条件">
+        <template #reference="{ open }">
+          <UiButton size="sm" variant="secondary" data-testid="kanban-filter-btn" :aria-expanded="open" aria-haspopup="dialog">筛选</UiButton>
+        </template>
+        <div class="filter-popover-body">
+          <div class="date-range-filter" role="group" aria-label="截止日期筛选">
+            <span class="date-range-label">截止</span>
+            <input
+              v-model="dateFrom"
+              type="date"
+              class="date-input"
+              data-testid="kanban-date-from"
+              aria-label="开始日期"
+              :aria-invalid="dateRangeError ? 'true' : 'false'"
+            />
+            <span class="date-range-sep" aria-hidden="true">至</span>
+            <input
+              v-model="dateTo"
+              type="date"
+              class="date-input"
+              data-testid="kanban-date-to"
+              aria-label="结束日期"
+              :aria-invalid="dateRangeError ? 'true' : 'false'"
+            />
+          </div>
+          <UiSwitch v-model="hideArchived" label="隐藏归档" />
+        </div>
+      </UiPopover>
+      <UiButton size="sm" variant="secondary" data-testid="kanban-refresh-btn" @click="rebuildColumns">刷新</UiButton>
+      <div
+        ref="createMenuRef"
+        class="create-menu"
+        data-testid="kanban-create-menu"
+        @mouseenter="onCreateMouseEnter"
+        @mouseleave="onCreateMouseLeave"
+        @focusout="onCreateFocusout"
+        @keydown="onCreateMenuKeydown"
+      >
+        <UiButton
+          ref="createBtnRef"
+          size="sm"
+          variant="primary"
+          class="create-trigger"
+          data-testid="kanban-new-btn"
+          aria-haspopup="menu"
+          :aria-expanded="createMenuOpen"
+          aria-controls="kanban-create-menu-list"
+          @click="onCreateToggle"
         >
-          <UiButton
-            ref="createBtnRef"
-            size="sm"
-            variant="primary"
-            class="create-trigger"
-            data-testid="kanban-new-btn"
-            aria-haspopup="menu"
-            :aria-expanded="createMenuOpen"
-            aria-controls="kanban-create-menu-list"
-            @click="onCreateToggle"
-          >
-            新建
-            <svg class="create-caret" :class="{ 'is-open': createMenuOpen }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </UiButton>
-          <div v-if="createMenuOpen" class="create-menu-pop">
-            <div id="kanban-create-menu-list" class="create-menu-panel" role="menu" aria-label="新建类型" data-testid="kanban-create-menu-list">
-              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-task" @click="pickCreate('task')">新建工作项</button>
-              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-risk" @click="pickCreate('risk')">新建风险项</button>
-              <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-agenda" @click="pickCreate('agenda')">新建事项</button>
-            </div>
+          新建
+          <svg class="create-caret" :class="{ 'is-open': createMenuOpen }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </UiButton>
+        <div v-if="createMenuOpen" class="create-menu-pop">
+          <div id="kanban-create-menu-list" class="create-menu-panel" role="menu" aria-label="新建类型" data-testid="kanban-create-menu-list">
+            <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-task" @click="pickCreate('task')">新建工作项</button>
+            <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-risk" @click="pickCreate('risk')">新建风险项</button>
+            <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-agenda" @click="pickCreate('agenda')">新建事项</button>
           </div>
         </div>
       </div>
@@ -736,18 +811,20 @@ onBeforeUnmount(() => {
             draggable="true"
             :data-kind="card.kind"
             :data-card-key="`${card.kind}:${card.id}`"
-            tabindex="0"
+            tabindex="-1"
             @dragstart="onDragStart($event, card, col)"
             @dragend="onDragEnd"
             @click="(e) => { if (!(e.target as HTMLElement).closest('button, select, input')) openCard(card); }"
             @keydown.enter.self="openCard(card)"
           >
-            <div class="card-top">
-              <span class="kind-badge" :data-kind-badge="card.kind">{{ cardKindLabel(card) }}</span>
-              <UiBadge v-if="groupBy !== 'status'" :variant="statusBadgeVariant(card.status)">{{ cardStatusLabel(card) }}</UiBadge>
-              <UiTag v-if="card.need_info">待补</UiTag>
-            </div>
-            <p class="card-title">{{ card.title }}</p>
+            <button type="button" class="card-open" @click="openCard(card)">
+              <div class="card-top">
+                <span class="kind-badge" :data-kind-badge="card.kind">{{ cardKindLabel(card) }}</span>
+                <UiBadge v-if="groupBy !== 'status'" :variant="statusBadgeVariant(card.status)">{{ cardStatusLabel(card) }}</UiBadge>
+                <UiTag v-if="card.need_info">待补</UiTag>
+              </div>
+              <p class="card-title">{{ card.title }}</p>
+            </button>
             <p v-if="cardErrors[`${card.kind}:${card.id}`]" class="card-inline-error" role="alert">{{ cardErrors[`${card.kind}:${card.id}`] }}</p>
             <div class="card-bottom">
               <div class="card-meta tabular">
@@ -774,6 +851,19 @@ onBeforeUnmount(() => {
                   <circle cx="12" cy="12" r="8.5" /><path d="M8 12.2l2.7 2.7 5.5-5.8" />
                 </svg>
               </span>
+            </div>
+            <div class="card-actions">
+              <select
+                class="card-move-select"
+                data-testid="card-move-select"
+                :value="''"
+                :aria-label="`移动到：${card.title}`"
+                @change="onMoveCardSelect($event, card, col)"
+                @click.stop
+              >
+                <option value="" disabled>移动到…</option>
+                <option v-for="target in moveTargetColumns(col)" :key="target.key" :value="target.key">{{ target.label }}</option>
+              </select>
             </div>
           </article>
           <div v-if="col.loading && !col.loaded" class="col-skeleton"><UiSkeleton :lines="4" /></div>
@@ -810,7 +900,7 @@ onBeforeUnmount(() => {
       @update:open="(v) => { completionState.open = v; }"
     />
 
-    <UiDialog :open="stagePick.open" title="选择目标模块阶段" width="400px" @update:open="(v) => { stagePick.open = v; }">
+    <UiDialog :open="stagePick.open" title="选择目标模块阶段" size="sm" @update:open="(v) => { stagePick.open = v; }">
       <label class="sp-label" for="stage-pick-select">目标阶段</label>
       <select id="stage-pick-select" v-model="stagePick.chosenStageId" class="sp-select" data-testid="stage-pick-select">
         <option v-for="s in stagePick.stages" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -824,19 +914,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.kanban-view { display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box; padding: var(--space-5) var(--space-7) var(--space-6); gap: var(--space-5); }
-.kanban-topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4) var(--space-5); }
-.kanban-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-5); min-width: 0; }
-.board-back { display: inline-flex; align-items: center; color: var(--primary); text-decoration: none; font-size: var(--fs-sm); line-height: 32px; white-space: nowrap; }
-.board-back:hover { text-decoration: underline; }
-.board-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.kanban-view { display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box; padding: 0 0 var(--space-6); gap: 16px; }
+.kanban-view > :not(.ui-page-header-shell) { margin-inline: var(--space-7); }
 .view-title { margin: 0; font-size: 20px; line-height: 28px; color: var(--ink); font-weight: 600; }
 .group-switch { display: flex; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
 .group-btn { height: 30px; padding: 0 var(--space-5); border: 0; background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
 .group-btn:hover { color: var(--primary); background: var(--accent-soft); }
 .group-btn.is-active { background-color: var(--primary); color: var(--on-primary); font-weight: 600; }
 .group-btn:focus-visible, .kind-chip:focus-visible, .board-search:focus-visible, .date-input:focus-visible, .create-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.kanban-filters { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.kanban-filters { display: flex; align-items: center; column-gap: var(--space-4); row-gap: var(--space-2); flex-wrap: wrap; min-width: 0; width: auto; }
+.filter-popover-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2); min-width: 260px; }
 .kind-toggles { display: flex; gap: var(--space-2); }
 .kind-chip { height: 30px; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .kind-chip.is-active { background-color: var(--accent-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
@@ -844,7 +931,7 @@ onBeforeUnmount(() => {
 .date-range-label, .date-range-sep { color: var(--secondary); font-size: var(--fs-sm); white-space: nowrap; }
 .date-input { width: 130px; min-width: 0; max-width: 100%; height: 30px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .date-input[aria-invalid="true"] { border-color: var(--danger); }
-.board-search { height: 30px; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 150px; min-width: 0; }
+.board-search { height: 30px; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 180px; min-width: 110px; flex: 0 1 180px; }
 .kanban-date-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
 .create-menu { position: relative; flex: none; }
 .create-caret { margin-left: 2px; transition: transform var(--motion-fast) var(--ease-standard); }
@@ -854,10 +941,13 @@ onBeforeUnmount(() => {
 .create-menu-item { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 var(--space-5); border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; white-space: nowrap; }
 .create-menu-item:hover, .create-menu-item:focus-visible { background: var(--accent-soft); color: var(--primary); outline-offset: -2px; }
 .kanban-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
-.kanban-board-scroll { display: flex; align-items: stretch; gap: var(--space-5); overflow: visible; padding-bottom: var(--space-4); }
+.kanban-board-scroll { display: flex; align-items: stretch; gap: var(--space-5); min-width: 0; max-width: 100%; overflow: visible; padding-bottom: var(--space-4); }
 .kanban-column { flex: 1 1 0; min-width: 0; background: var(--neutral-soft); border-radius: 14px; display: flex; flex-direction: column; height: auto; max-height: none; overflow: visible; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
 .kanban-column.is-drag-over { background-color: color-mix(in srgb, var(--accent-soft) 65%, var(--neutral-soft)); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.kanban-col-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: var(--surface); }
+.kanban-col-header { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: var(--surface); }
+@media (min-width: 801px) {
+  .kanban-col-header { position: sticky; top: 73px; }
+}
 .col-title-wrap { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .col-title-line { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .col-status-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--secondary); }
@@ -892,6 +982,12 @@ onBeforeUnmount(() => {
 .status-glyph.is-doing { color: var(--info); background: color-mix(in srgb, var(--info) 13%, var(--surface)); }
 .status-glyph.is-done { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--surface)); }
 .card-inline-error { margin: var(--space-3) 0 0; font-size: var(--fs-xs); color: var(--danger); }
+.card-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.card-actions { display: flex; align-items: center; margin-top: var(--space-3); }
+.card-move-select { max-width: 132px; height: 26px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; text-overflow: ellipsis; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.card-move-select:hover { background-color: var(--accent-soft); color: var(--primary); }
+.card-move-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .col-skeleton { padding: var(--space-3); }
 .col-empty { margin: var(--space-3); min-height: 96px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--secondary); font-size: var(--fs-xs); }
 .kanban-col-footer { margin-top: auto; padding: var(--space-2) var(--space-5); border-top: 1px solid var(--line); border-radius: 0 0 13px 13px; background: var(--surface); display: flex; justify-content: center; gap: var(--space-2); min-height: 38px; }
@@ -900,13 +996,12 @@ onBeforeUnmount(() => {
 .sp-label { display: block; font-size: var(--fs-xs); color: var(--secondary); margin-bottom: var(--space-2); }
 .sp-select { width: 100%; height: 34px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); padding: 0 var(--space-2); }
 @media (max-width: 767px) {
-  .kanban-view { padding: var(--space-4); gap: var(--space-4); }
-  .kanban-topbar { flex-direction: column; align-items: stretch; gap: var(--space-4); }
-  .kanban-title-row { gap: var(--space-3) var(--space-4); }
-  .group-switch { width: 100%; }
+  .kanban-view { padding: 0 0 var(--space-4); gap: 16px; }
+  .kanban-view > :not(.ui-page-header-shell) { margin-inline: var(--space-4); }
   .group-btn { flex: 1 1 0; padding: 0 var(--space-2); }
-  .kanban-filters { gap: var(--space-3) var(--space-4); }
+  .kanban-filters { column-gap: var(--space-4); row-gap: var(--space-2); }
   .board-search { flex: 1 1 140px; min-width: 0; width: auto; }
+  .create-menu-pop { left: 0; right: auto; }
   .kanban-board-scroll { flex-direction: row; gap: var(--space-4); overflow-x: auto; overflow-y: visible; }
   .kanban-column { flex: 0 0 84vw; width: 84vw; max-width: none; }
 }

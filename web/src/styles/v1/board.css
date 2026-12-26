@@ -252,6 +252,17 @@ body.no-data .gantt-wrap .gantt-scroll{max-height:none}
   .fl-item[data-module-row] .mini-note{margin-right:auto}
 }
 .fl-item .btn.tiny{flex:0 0 auto}
+.module-rename-field{position:relative;flex:1;min-width:140px;display:flex;align-items:center}
+.module-rename-field .module-rename-input{width:100%;min-width:0}
+.module-rename-field .module-rename-input.has-rename-actions{padding-right:68px}
+.module-rename-actions{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:0}
+.module-rename-btn{width:28px;height:28px;min-width:28px;padding:0;border:0;border-radius:var(--radius-sm);
+  background:transparent;color:var(--secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.module-rename-btn:hover:not(:disabled){background:var(--accent-soft);color:var(--primary)}
+.module-rename-btn:active:not(:disabled){background:var(--active-bg,var(--accent-soft))}
+.module-rename-btn:focus-visible{outline:2px solid var(--theme-focus,#1782ac);outline-offset:2px}
+.module-rename-btn:disabled{opacity:.5;cursor:not-allowed}
+.module-rename-btn svg{width:16px;height:16px;display:block}
 .fl-item .pk-main{flex:1;min-width:0}
 .fl-item .pill,.fl-item .tag{flex:0 0 auto;margin-top:0}
 .mini-row[data-task]:hover,.mini-row[data-risk]:hover,.mini-row[data-agenda]:hover,.panel-list .mini-row:focus-within{
@@ -322,7 +333,7 @@ body.no-data .gantt-wrap .gantt-scroll{max-height:none}
   -webkit-backdrop-filter:blur(var(--theme-blur-sm));backdrop-filter:blur(var(--theme-blur-sm))}
 .dr-footer>.btn.primary:last-child{margin-left:auto}
 .dr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.dr-head h3{font-size:12px;color:var(--text-2);font-weight:400}
+.dr-head h3,.dr-head .record-kind-label{margin:0;font-size:12px;color:var(--text-2);font-weight:400}
 .dr-head h2{font-size:20px;line-height:28px;margin-top:2px;font-weight:600}
 .dr-x{border:0;background:transparent;font-size:20px;color:var(--text-2);
   cursor:pointer;line-height:1;padding:0;min-width:36px;min-height:36px;border-radius:6px}
@@ -929,7 +940,7 @@ a.btn{text-decoration:none}
 /* 三类记录：轻量归类区、固定操作栏、按记录语义展示的进展和关联。 */
 #workspace .record-editor .record-identity{min-width:0;flex:1}
 #workspace .record-editor .record-identity h2{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-#workspace .record-editor .record-identity h3{font-size:12px;color:var(--primary);font-weight:600}
+#workspace .record-editor .record-identity .record-kind-label{font-size:12px;color:var(--primary);font-weight:600}
 #workspace .record-editor .more-menu[open] > .more-pop{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;
   inline-size:max-content;max-inline-size:min(420px,calc(100vw - 40px));overflow-x:auto}
 #workspace .record-editor .more-pop .btn{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}
@@ -999,7 +1010,7 @@ a.btn{text-decoration:none}
 :root[data-theme="cranberry"] .graph-node:not([data-graph-record^="risk:"],[data-graph-record^="agenda:"],.is-match){border-color:var(--theme-control)}
 :root[data-theme="cranberry"] #workspace .record-editor .progress-entry time{color:var(--text-2)}
 :root[data-theme="cranberry"] #workspace .record-editor .tl-head b{color:var(--text-2);background:var(--theme-neutral)}
-:root[data-theme="cranberry"] #workspace .record-editor .record-identity h3{color:var(--text-2)}
+:root[data-theme="cranberry"] #workspace .record-editor .record-identity .record-kind-label{color:var(--text-2)}
 :root[data-theme="cranberry"] .btn.primary:disabled{
   color:var(--text-3);background:var(--theme-neutral);border-color:var(--line);opacity:1}
 :root[data-theme="cranberry"] #workspace .ws-nav-bar [data-ws-back]:not(:hover){color:var(--text-2)}

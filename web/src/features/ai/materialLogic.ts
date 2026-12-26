@@ -28,6 +28,13 @@ export function resolveEvidenceRange(
     typeof start === 'number' && typeof end === 'number'
     && start >= 0 && end > start && end <= text.length
   ) {
+    // Python records Unicode code points. Browser selections use UTF-16 offsets.
+    if (/[\uD800-\uDBFF]/.test(text.slice(0, end))) {
+      const points = Array.from(text);
+      const utfStart = points.slice(0, start).join('').length;
+      const utfEnd = utfStart + points.slice(start, end).join('').length;
+      if (text.slice(utfStart, utfEnd) === quote) return { start: utfStart, end: utfEnd, quote };
+    }
     if (text.slice(start, end) === quote) return { start, end, quote };
     const slice = text.slice(start, end);
     if (slice.trim() === quote.trim() && slice.length === quote.length) return { start, end, quote };

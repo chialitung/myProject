@@ -1,27 +1,33 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
 import { useOverlayFocus, useSevenState, type SevenState } from './shared';
+import UiCloseButton from './UiCloseButton.vue';
+
+export type UiDialogSize = 'sm' | 'md' | 'lg' | 'xl';
 
 const props = withDefaults(
   defineProps<{
     open: boolean;
     title?: string;
-    width?: string;
+    size?: UiDialogSize;
+    variant?: 'default' | 'alert';
     closeOnOverlay?: boolean;
     state?: SevenState;
     error?: string | boolean;
     loading?: boolean;
   }>(),
-  { width: '480px', closeOnOverlay: true },
+  { size: 'md', variant: 'default', closeOnOverlay: true, loading: false },
 );
 
-const emit = defineEmits<{ 'update:open': [value: boolean]; close: [] }>();
+const emit = defineEmits<{ 'update:open': [value: boolean]; close: []; cancel: [] }>();
 const panelRef = ref<HTMLElement | null>(null);
 const titleId = `ui-dialog-${useId()}-title`;
 const { rootProps } = useSevenState(props);
-const panelWidth = computed(() => (props.width.includes('px') || props.width.includes('%') || props.width.includes('rem') ? props.width : `${props.width}px`));
+const isAlert = computed(() => props.variant === 'alert');
+const sizeClass = computed(() => (isAlert.value ? 'ui-dialog-panel--sm' : `ui-dialog-panel--${props.size}`));
 
 function requestClose() {
+  emit('cancel');
   emit('update:open', false);
   emit('close');
 }
@@ -31,29 +37,28 @@ useOverlayFocus(() => props.open, panelRef, requestClose);
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="ui-overlay" @mousedown.self="closeOnOverlay && requestClose()">
-      <div
-        ref="panelRef"
-        role="dialog"
-        aria-modal="true"
-        :aria-labelledby="title ? titleId : undefined"
-        tabindex="-1"
-        class="glass-surface ui-dialog-panel"
-        :class="rootProps.class"
-        :data-state="rootProps['data-state']"
-        :style="{ width: panelWidth }"
-      >
-        <div v-if="title || $slots.header || $slots['close-button'] !== undefined" class="ui-dialog-header">
-          <slot name="header">
-            <h2 v-if="title" :id="titleId" class="ui-dialog-title">{{ title }}</h2>
-          </slot>
-          <button type="button" class="ui-close-btn" aria-label="关闭" @click="requestClose">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-          </button>
+    <Transition name="ui-dialog">
+      <div v-if="open" class="ui-overlay" @mousedown.self="!isAlert && closeOnOverlay && requestClose()">
+        <div
+          ref="panelRef"
+          :role="isAlert ? 'alertdialog' : 'dialog'"
+          aria-modal="true"
+          :aria-labelledby="title || $slots.header ? titleId : undefined"
+          tabindex="-1"
+          class="glass-surface ui-dialog-panel"
+          :class="[sizeClass, { 'ui-dialog-panel--alert': isAlert }, rootProps.class]"
+          :data-state="rootProps['data-state']"
+        >
+          <div v-if="!isAlert || title || $slots.header" class="ui-dialog-header" :class="{ 'ui-dialog-header--alert': isAlert }">
+            <slot name="header" :title-id="titleId">
+              <h2 v-if="title" :id="titleId" class="ui-dialog-title">{{ title }}</h2>
+            </slot>
+            <UiCloseButton v-if="!isAlert" label="关闭" @click="requestClose" />
+          </div>
+          <div class="ui-dialog-body"><slot /></div>
+          <footer v-if="$slots.footer" class="ui-dialog-footer"><slot name="footer" /></footer>
         </div>
-        <div class="ui-dialog-body"><slot /></div>
-        <div v-if="$slots.footer" class="ui-dialog-footer"><slot name="footer" /></div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>

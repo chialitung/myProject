@@ -339,6 +339,18 @@ def test_drawer_edit_and_delete_saved_progress(drawer_seed, drawer_page) -> None
     assert any(p["id"] == entry["id"] for p in saved_after_cancel["progress"])
 
     card.get_by_test_id("req-progress-delete").click()
+    alert_dialog = page.get_by_role("alertdialog", name="删除进展")
+    expect(alert_dialog).to_be_visible()
+    assert alert_dialog.locator(".ui-close-btn").count() == 0
+    assert abs(alert_dialog.bounding_box()["width"] - 400) <= 1
+    page.mouse.click(8, 400)
+    expect(alert_dialog).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(alert_dialog).to_have_count(0)
+    expect(card).to_be_visible()
+    expect(page.get_by_test_id("req-drawer")).to_be_visible()
+
+    card.get_by_test_id("req-progress-delete").click()
     page.get_by_test_id("req-progress-delete-confirm").click()
     expect(page.get_by_text("确认删除这条进展？删除后不可直接恢复。")).to_be_hidden(timeout=15000)
     expect(card).to_have_count(0)

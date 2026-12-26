@@ -1,0 +1,8 @@
+{
+  "dialog": "新建工作项",
+  "error": "请填写标题；请选择所属阶段；请填写详情",
+  "recordsBefore": 6,
+  "recordsAfter": 6,
+  "dialogStillOpen": true,
+  "note": "Validation failure retained the dialog and inputs; no record was created."
+}

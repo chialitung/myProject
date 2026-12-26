@@ -6,10 +6,15 @@ def test_matte_surfaces_and_light_home(server, page):
     base = server["base_url"]
     page.goto(base + "/")
     page.evaluate("localStorage.setItem('tm2.theme', 'jade-dark')")
+    page.emulate_media(color_scheme="dark")
     page.reload()
-    expect(page.locator("html")).to_have_attribute("data-theme", "jade")
+    expect(page.locator("html")).to_have_attribute("data-theme", "jade-dark")
     assert page.evaluate("localStorage.getItem('tm2.theme')") == "jade"
+    page.emulate_media(color_scheme="light")
+    expect(page.locator("html")).to_have_attribute("data-theme", "jade")
     expect(page.locator(".appearance-switch")).to_have_count(0)
+    expect(page.locator("h1")).to_have_count(1)
+    expect(page.locator("#gantt-toggle")).to_have_attribute("aria-label", "图例与工具")
     expect(page.locator(".stat").first).to_have_css("backdrop-filter", "none")
     for width in (1440, 1280, 390):
         page.set_viewport_size({"width": width, "height": 900})
@@ -45,6 +50,9 @@ def test_matte_surfaces_and_light_home(server, page):
     trigger.click()
     dialog = page.get_by_role("dialog", name="保存当前视图")
     expect(dialog).to_be_visible()
+    page.keyboard.press("Control+k")
+    expect(page.get_by_test_id("command-palette")).to_have_count(0)
+    assert page.locator('[role="dialog"]').count() == 1
     assert "blur(32px)" in dialog.evaluate("el => getComputedStyle(el).backdropFilter")
     expect(dialog.locator(".ui-dialog-body")).to_have_css("backdrop-filter", "none")
     expect(dialog.locator("input")).to_have_css("background-color", "rgb(255, 255, 255)")
@@ -95,6 +103,20 @@ def test_home_background_preference(server, page):
     expect(mode).to_have_value("earth")
     page.goto(base + "/")
     expect(photo).to_have_attribute("src", original)
+
+
+def test_settings_glass_header_shell_without_project_label(server, page):
+    page.goto(server["base_url"] + "/settings?tab=appearance")
+    shell = page.locator("header.settings-header.ui-page-header-shell")
+    expect(shell).to_be_visible()
+    expect(shell).to_have_css("position", "sticky")
+    expect(shell).to_have_css("border-bottom-width", "1px")
+    assert "blur(" in shell.evaluate("el => getComputedStyle(el).backdropFilter")
+    expect(shell.locator(".ui-page-header-icon.settings-brand-mark")).to_be_visible()
+    expect(shell.locator("#environment-switch")).to_be_visible()
+    assert page.locator("#settings-project").count() == 0
+    box = shell.bounding_box()
+    assert abs(box["width"] - 1440) <= 1
 
 
 def test_material_controls_sync_and_reset(server, page):

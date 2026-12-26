@@ -28,6 +28,7 @@ const props = defineProps<{
   initialValues?: Record<string, unknown>;
   baseWorkspaceRevision?: number;
   stackedUnder?: boolean;
+  externalFooter?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -664,7 +665,12 @@ onBeforeUnmount(() => {
   if (optionTimer) clearTimeout(optionTimer);
 });
 
-defineExpose({ save: handleSave, isDirty });
+defineExpose({
+  save: handleSave,
+  isDirty,
+  isSaving: () => saving.value,
+  getFeedback: () => ({ state: saveState.value, notice: saveNotice.value, dirty: isDirty.value }),
+});
 </script>
 
 <template>
@@ -869,7 +875,7 @@ defineExpose({ save: handleSave, isDirty });
       @apply-patch="applyAiPrecheckPatch"
     />
 
-    <div class="form-footer-bar" data-testid="form-footer-bar">
+    <div v-if="!externalFooter" class="form-footer-bar" data-testid="form-footer-bar">
       <div class="save-feedback" aria-live="polite">
         <span v-if="saveState === 'saved'" class="save-ok" data-testid="form-saved-flag">✓ {{ saveNotice }}</span>
         <span v-else-if="isDirty" class="save-dirty">未保存</span>
@@ -879,7 +885,7 @@ defineExpose({ save: handleSave, isDirty });
       <UiButton variant="primary" type="submit" :loading="saving" data-testid="form-save-btn">保存</UiButton>
     </div>
 
-    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" width="420px">
+    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" variant="alert">
       <p>确认删除这条进展？删除后不可直接恢复。</p>
       <p v-if="progressDeleteError" class="ui-field-error" role="alert" data-testid="progress-delete-error">{{ progressDeleteError }}</p>
       <template #footer>

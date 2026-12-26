@@ -6,6 +6,7 @@ from typing import Any
 
 from app.domain_common import field_error
 from app.errors import AppError
+from app.modules.ai.material_matching import prepare_layered, preview_token
 from app.modules.ai.material_store import (
     TARGET_KINDS,
     build_requirement_item_for_save,
@@ -463,9 +464,14 @@ def _add_issue_once(item: dict, issue: dict) -> None:
     item["issues"].append(issue)
 
 
-def build_review_preview(conn, db_path, job_data: dict, payload: dict) -> dict:
+def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepared=None) -> dict:
     job_id = str(job_data.get("job_id") or "")
     job_result = job_data.get("result") if isinstance(job_data.get("result"), dict) else {}
+    version = job_result.get("pipeline_version", "v11")
+    if version not in ("v11", "layered"):
+        raise field_error("pipeline_version", "不支持的材料任务版本")
+    layered = version == "layered"
+    cache = {}
     raw_cands = list(job_data.get("candidates") or []) + list(job_result.get("rejected_candidates") or [])
     all_cands: list[dict] = []
     by_cid: dict[str, dict] = {}
@@ -484,6 +490,9 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict) -> dict:
 
     default_module_id = payload.get("module_id") if type(payload.get("module_id")) is int else None
     material_proposed_at = payload.get("proposed_at") or job_result.get("material_date")
+    if layered:
+        default_module_id = job_result.get("module_id")
+        material_proposed_at = job_result.get("material_date")
     labels = _LabelResolver(conn)
 
     overrides_by_cid: dict[str, dict] = {}
@@ -507,7 +516,11 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict) -> dict:
             if not isinstance(cid, str) or cid not in by_cid:
                 raise field_error("candidate_id", "候选 ID 不属于该材料任务结果", code="candidate_not_found")
             cand = by_cid[cid]
-            kind, data = prepare_candidate_for_apply(cand, overrides, db_path, default_module_id)
+            original = overrides
+            if layered:
+                kind, data, overrides = prepare_layered(conn, job_result, cand, overrides or {}, db_path, item, cache)
+            else:
+                kind, data = prepare_candidate_for_apply(cand, overrides, db_path, default_module_id)
             item["kind"] = kind
             item["operation"] = resolve_operation(cand, data, overrides, allowed=None)
 
@@ -593,6 +606,12 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict) -> dict:
         if any(i.get("severity") == "error" for i in item["issues"]):
             item["can_apply"] = False
         item["diff"] = _build_diff(item["before"], item["after"])
+        if layered and item["can_apply"]:
+            item["preview_token"] = preview_token(job_id, item, original)
+            if prepared is not None:
+                prepared.append(({"candidate_id": cid, "status": cand.get("status"),
+                                  "reason_codes": cand.get("reason_codes") or [], "overrides": overrides},
+                                 kind, data, cand))
 
     raw_relations = job_result.get("relations") if isinstance(job_result.get("relations"), list) else []
     relations: list[dict] = []

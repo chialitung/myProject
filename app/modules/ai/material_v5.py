@@ -170,6 +170,11 @@ def triage_document(
         elif len(progress_hits) >= 1:
             auto_code, signals = "progress", sorted(set(progress_hits))[:5]
 
+    if auto_code == "knowledge_sharing" and re.search(
+        r"(?:本项目|会后|客户(?:要求|提出)|下一步安排|项目组|项目行动|会议决定|落实事项)"
+        r"[^。！？\n]{0,100}(?:负责|交付|提交|必须|上线|截止|评审|改为|延期|完成)", text
+    ):
+        auto_code, signals = "advance", ["分享中包含项目行动"]
     code = explicit_code or auto_code
     label = DOCUMENT_TYPE_LABELS[code]
     explicit_non_ks_override = explicit_code is not None and code != "knowledge_sharing" and auto_code == "knowledge_sharing"

@@ -204,7 +204,7 @@ async function submit(acks: Array<{ type: string; id: number }> = []) {
   <UiDialog
     :open="open"
     :title="dialogTitle"
-    width="740px"
+    size="lg"
     :close-on-overlay="!reviewOpen"
     @update:open="(v) => !v && close()"
   >

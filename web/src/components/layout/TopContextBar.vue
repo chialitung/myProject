@@ -7,10 +7,15 @@ import { useDraftStore } from '../../stores/draft';
 import { useSessionStore } from '../../stores/session';
 import { useWorkspaceStore } from '../../stores/workspace';
 
+withDefaults(defineProps<{ mobileOpen?: boolean }>(), { mobileOpen: false });
+
 const emit = defineEmits<{
   'open-palette': [];
   'toggle-mobile-nav': [];
 }>();
+
+const ua = typeof navigator !== 'undefined' ? `${navigator.userAgent} ${navigator.platform}` : '';
+const paletteShortcut = /Macintosh|Mac OS X|MacIntel|iPhone|iPad|iPod/.test(ua) ? '⌘K' : 'Ctrl K';
 
 const route = useRoute();
 const router = useRouter();
@@ -53,36 +58,37 @@ function cycleTheme() {
   session.setTheme(next.key);
 }
 
-function goView(path: string) {
-  if (route.path === path) return;
-  void router.push({ path, query: route.query });
-}
 </script>
 
 <template>
   <header class="top-context-bar glass-surface">
     <div class="top-left">
-      <button type="button" class="mobile-menu-btn" aria-label="打开导航菜单" @click="emit('toggle-mobile-nav')">
+      <button
+        type="button"
+        class="mobile-menu-btn"
+        :aria-label="mobileOpen ? '关闭导航菜单' : '打开导航菜单'"
+        aria-controls="shell-sidebar"
+        :aria-expanded="mobileOpen"
+        @click="emit('toggle-mobile-nav')"
+      >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
       </button>
       <nav class="view-segments" aria-label="视图切换">
-        <div class="segment-track" role="tablist" aria-label="视图">
+        <div class="segment-track">
           <span
             v-if="activeIndex >= 0"
             class="segment-indicator"
             aria-hidden="true"
             :style="{ width: `calc((100% - 4px) / ${views.length})`, transform: `translateX(${activeIndex * 100}%)` }"
           />
-          <button
+          <RouterLink
             v-for="item in views"
             :key="item.path"
-            type="button"
-            role="tab"
+            :to="{ path: item.path, query: route.query }"
             class="segment-btn"
             :class="{ 'is-active': item.path === route.path }"
-            :aria-selected="item.path === route.path"
-            @click="goView(item.path)"
-          >{{ item.label }}</button>
+            :aria-current="item.path === route.path ? 'page' : undefined"
+          >{{ item.label }}</RouterLink>
         </div>
       </nav>
     </div>
@@ -98,9 +104,9 @@ function goView(path: string) {
         @keyup.enter="submitGlobalSearch"
       />
       <SavedViewsBar />
-      <button type="button" class="palette-trigger" data-palette-trigger aria-label="打开搜索与命令 Ctrl K" @click="emit('open-palette')">
+      <button type="button" class="palette-trigger" data-palette-trigger :aria-label="`打开搜索与命令 ${paletteShortcut}`" @click="emit('open-palette')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-        <kbd>Ctrl K</kbd>
+        <kbd>{{ paletteShortcut }}</kbd>
       </button>
 
       <div class="sync-status tabular" data-testid="sync-status" aria-live="polite">
@@ -171,6 +177,9 @@ function goView(path: string) {
   position: relative;
   z-index: 1;
   flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 28px;
   padding: 0 var(--space-4);
   border: 0;
@@ -178,6 +187,7 @@ function goView(path: string) {
   background: transparent;
   color: var(--secondary);
   font-size: var(--fs-sm);
+  text-decoration: none;
   white-space: nowrap;
 }
 .segment-btn:hover { color: var(--ink); }

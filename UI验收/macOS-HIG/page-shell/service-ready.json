@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-25",
+  "entry": "start-linux.sh",
+  "parent_pid": 374259,
+  "backend_pid": 374271,
+  "started_at": "2026-12-25T18:58:15-08:00",
+  "ready": true,
+  "status": "ready",
+  "schema_version": 6,
+  "required_version": 6,
+  "foreign_keys": true,
+  "revision_before": 46,
+  "revision_after": 46,
+  "db": "board.sqlite3"
+}
