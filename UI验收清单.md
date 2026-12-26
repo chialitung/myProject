@@ -236,7 +236,7 @@ def run_axe_scope(page, scope_name, selector=None):
      - 进入业务确认分支：弹出可见的阶段选择对话框（`[data-testid="stage-pick-confirm"]` 所在可见 Dialog）或完成确认对话框（`role="dialog"` 完成确认表单），此时**在点击确认按钮之前写请求计数为 0**。
      分支核查补充：源码或调用链确认 `<select>` 的 `change`（`onMoveCardSelect`）与拖拽 `drop`（`onDrop`）最终都调用同一个 `moveCardTo` 并经 `buildKanbanMovePlan` 计算变更，不存在「移动到」单独绕过校验的写接口分支。
   3. **确认分支不静默绕过（按状态移入完成列）**：在按状态分组（`groupBy = status`）下，对一张未完成卡片选择 `done`（已完成）列对应的 option value：断言打开完成确认对话框而非直接静默把卡片写入完成，按 Escape 或取消按钮关闭该对话框后，未发出完成写请求（或取消不执行结果写入），且该卡片仍在原列。
-  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（用同一列键判定：`card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey") == cur`，即仍位于原 `data-column-key` 对应的列内），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项未执行（不计通过）。
+  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（用同一列键判定：`card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey") == cur`，即仍位于原 `data-column-key` 对应的列内），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项为「未执行」，不计入通过。
 
 ### R-C 响应式与 Header 尺寸（迁自旧 C，去除魔法数实现绑定）
 
