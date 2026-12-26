@@ -310,6 +310,20 @@ const isCompactToolbar = ref(
     : false,
 );
 let compactMedia: MediaQueryList | null = null;
+const viewRootRef = ref<HTMLElement | null>(null);
+const headerShellRef = ref<HTMLElement | null>(null);
+let headerSizeObserver: ResizeObserver | null = null;
+
+function syncHeaderOffset() {
+  const header = headerShellRef.value;
+  const root = viewRootRef.value;
+  if (!header || !root) return;
+  const height = Math.ceil(header.getBoundingClientRect().height);
+  if (height > 0) {
+    root.style.setProperty('--kanban-header-h', `${height}px`);
+    root.style.setProperty('--focus-scroll-margin-top', `${height + 24}px`);
+  }
+}
 
 function onCompactMediaChange(event: MediaQueryListEvent) {
   isCompactToolbar.value = event.matches;
@@ -597,6 +611,12 @@ onMounted(() => {
     isCompactToolbar.value = compactMedia.matches;
     compactMedia.addEventListener?.('change', onCompactMediaChange);
   }
+  syncHeaderOffset();
+  if (typeof ResizeObserver !== 'undefined' && headerShellRef.value) {
+    headerSizeObserver = new ResizeObserver(() => syncHeaderOffset());
+    headerSizeObserver.observe(headerShellRef.value);
+  }
+  window.addEventListener('resize', syncHeaderOffset);
   document.addEventListener('click', onCreateDocClick);
   const rawGroup = queryText(route.query.group);
   if (rawGroup && rawGroup !== groupBy.value) {
@@ -624,13 +644,16 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onCreateDocClick);
   if (searchSyncTimer) clearTimeout(searchSyncTimer);
   stopRecordSync();
+  headerSizeObserver?.disconnect();
+  headerSizeObserver = null;
+  window.removeEventListener('resize', syncHeaderOffset);
   observer?.disconnect();
 });
 </script>
 
 <template>
-  <div class="kanban-view" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
-    <header class="ui-page-header-shell">
+  <div ref="viewRootRef" class="kanban-view" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
+    <header ref="headerShellRef" class="ui-page-header-shell">
       <UiPageHeader main-class="kanban-topbar kanban-title-row">
         <template #icon>
           <span class="ui-page-header-icon" aria-hidden="true">
@@ -918,20 +941,20 @@ onBeforeUnmount(() => {
 .kanban-view > :not(.ui-page-header-shell) { margin-inline: var(--space-7); }
 .view-title { margin: 0; font-size: 20px; line-height: 28px; color: var(--ink); font-weight: 600; }
 .group-switch { display: flex; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
-.group-btn { height: 30px; padding: 0 var(--space-5); border: 0; background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.group-btn { min-height: 30px; height: auto; padding: 0 var(--space-5); border: 0; background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
 .group-btn:hover { color: var(--primary); background: var(--accent-soft); }
 .group-btn.is-active { background-color: var(--primary); color: var(--on-primary); font-weight: 600; }
 .group-btn:focus-visible, .kind-chip:focus-visible, .board-search:focus-visible, .date-input:focus-visible, .create-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .kanban-filters { display: flex; align-items: center; column-gap: var(--space-4); row-gap: var(--space-2); flex-wrap: wrap; min-width: 0; width: auto; }
-.filter-popover-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2); min-width: 260px; }
-.kind-toggles { display: flex; gap: var(--space-2); }
-.kind-chip { height: 30px; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+.filter-popover-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2); min-width: min(260px, calc(100vw - 88px)); max-width: 100%; }
+.kind-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 100%; }
+.kind-chip { min-height: 30px; height: auto; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
 .kind-chip.is-active { background-color: var(--accent-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
 .date-range-filter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; max-width: 100%; }
 .date-range-label, .date-range-sep { color: var(--secondary); font-size: var(--fs-sm); white-space: nowrap; }
-.date-input { width: 130px; min-width: 0; max-width: 100%; height: 30px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.date-input { width: 130px; min-width: 0; max-width: 100%; min-height: 30px; height: auto; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .date-input[aria-invalid="true"] { border-color: var(--danger); }
-.board-search { height: 30px; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 180px; min-width: 110px; flex: 0 1 180px; }
+.board-search { min-height: 30px; height: auto; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 180px; min-width: 110px; flex: 0 1 180px; }
 .kanban-date-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
 .create-menu { position: relative; flex: none; }
 .create-caret { margin-left: 2px; transition: transform var(--motion-fast) var(--ease-standard); }
@@ -946,7 +969,7 @@ onBeforeUnmount(() => {
 .kanban-column.is-drag-over { background-color: color-mix(in srgb, var(--accent-soft) 65%, var(--neutral-soft)); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .kanban-col-header { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: var(--surface); }
 @media (min-width: 801px) {
-  .kanban-col-header { position: sticky; top: 73px; }
+  .kanban-col-header { position: sticky; top: var(--kanban-header-h, 73px); }
 }
 .col-title-wrap { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .col-title-line { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }

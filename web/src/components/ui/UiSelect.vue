@@ -93,6 +93,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
     else if (highlighted.value >= 0) choose(highlighted.value);
   } else if (event.key === 'Escape' && open.value) {
     event.preventDefault();
+    event.stopPropagation();
     closeMenu(true);
   } else if (event.key === 'Tab' && open.value) {
     closeMenu(false);
@@ -105,12 +106,33 @@ function onDocPointerdown(event: PointerEvent) {
   if (!rootRef.value?.contains(target) && !menuRef.value?.contains(target)) closeMenu(false);
 }
 
+const handledEscape = new WeakSet<KeyboardEvent>();
+
+function onWindowKeydownCapture(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !open.value || handledEscape.has(event)) return;
+  handledEscape.add(event);
+  event.preventDefault();
+  event.stopPropagation();
+  closeMenu(true);
+}
+
 watch(open, (value) => {
-  if (value) document.addEventListener('pointerdown', onDocPointerdown, true);
-  else document.removeEventListener('pointerdown', onDocPointerdown, true);
+  if (value) {
+    document.addEventListener('pointerdown', onDocPointerdown, true);
+    window.addEventListener('keydown', onWindowKeydownCapture, true);
+    document.addEventListener('keydown', onWindowKeydownCapture, true);
+  } else {
+    document.removeEventListener('pointerdown', onDocPointerdown, true);
+    window.removeEventListener('keydown', onWindowKeydownCapture, true);
+    document.removeEventListener('keydown', onWindowKeydownCapture, true);
+  }
 });
 
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerdown, true));
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointerdown, true);
+  window.removeEventListener('keydown', onWindowKeydownCapture, true);
+  document.removeEventListener('keydown', onWindowKeydownCapture, true);
+});
 </script>
 
 <template>

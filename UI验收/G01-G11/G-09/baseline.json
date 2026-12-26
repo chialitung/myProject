@@ -1,0 +1,18 @@
+{
+  "source": "HEAD (pre-M7)",
+  "ui_css_var_theme_occurrences": 8,
+  "ui_css_theme_refs": [
+    "var(--theme-accent-border",
+    "var(--theme-blur-md",
+    "var(--theme-glass-border",
+    "var(--theme-glass-solid",
+    "var(--theme-glass-subtle",
+    "var(--theme-shadow-sm",
+    "var(--theme-z-sticky"
+  ],
+  "ui_css_header_shell_z_rule": "z-index: calc(var(--theme-z-sticky, 20) + 1);",
+  "header_shell_computed_z_with_v1": 11,
+  "z_dropdown": 1000,
+  "z_drawer_panel": 1101,
+  "z_dialog": 1200
+}

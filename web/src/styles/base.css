@@ -38,6 +38,11 @@ button:disabled {
   outline-offset: 2px;
 }
 
+:where(a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])) {
+  scroll-margin-top: var(--focus-scroll-margin-top, 140px);
+  scroll-margin-bottom: var(--focus-scroll-margin-bottom, 40px);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

@@ -1,0 +1,6 @@
+{
+  "ui_css_var_theme_count": 0,
+  "shared_vue_style_var_theme": {},
+  "z_sticky_definition": 500,
+  "header_shell_z": "var(--z-sticky)"
+}
