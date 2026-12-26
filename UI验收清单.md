@@ -36,11 +36,11 @@
 
 Web DOM、ARIA、键盘事件、`getComputedStyle`、axe-core 和 Playwright 媒体模拟均可在 Linux Chromium 上验证，但它们不等于 macOS 原生辅助技术验收。在 Linux 环境执行时，下表项目必须填写 **未验证**，不得写「通过」或「已验证」：
 
-| 验收项 | 验证平台与方式 | Linux 结果栏填写 |
-|---|---|---|
-| VoiceOver 实际朗读顺序、 rotor 导航、模态内朗读边界与状态播报 | macOS 实机开启 VoiceOver（`⌘F5`）逐项操作并记录朗读文本 | 未验证（Linux 无 VoiceOver，仅完成 DOM/ARIA 检查） |
-| macOS Accessibility Inspector 审计（Accessibility Audit 与 Inspect） | macOS 实机运行 Xcode Accessibility Inspector | 未验证（Linux 无 Accessibility Inspector） |
-| macOS 原生菜单栏、系统级快捷键与原生对话框外观行为 | macOS 实机核对应用菜单栏与系统快捷键冲突 | 未验证（Linux 无 macOS 原生菜单栏） |
+| 验收项 | 验证平台与方式 | Linux 结果（仅填状态词） | Linux 原因说明 |
+|---|---|---|---|
+| VoiceOver 实际朗读顺序、 rotor 导航、模态内朗读边界与状态播报 | macOS 实机开启 VoiceOver（`⌘F5`）逐项操作并记录朗读文本 | 未验证 | Linux 无 VoiceOver，仅完成 DOM/ARIA 检查 |
+| macOS Accessibility Inspector 审计（Accessibility Audit 与 Inspect） | macOS 实机运行 Xcode Accessibility Inspector | 未验证 | Linux 无 Accessibility Inspector |
+| macOS 原生菜单栏、系统级快捷键与原生对话框外观行为 | macOS 实机核对应用菜单栏与系统快捷键冲突 | 未验证 | Linux 无 macOS 原生菜单栏 |
 
 ### 1.4 真实选择器与常见错误纠正
 
@@ -226,13 +226,17 @@ def run_axe_scope(page, scope_name, selector=None):
 - [ ] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块（看板 `.kanban-filters`、需求 `.panel`、周报主区首块、配置正文容器）顶缘与玻璃壳底缘间距为 `16px`（误差 ≤1 px，`.kanban-filters` 自带上下外边距时量其实际视觉起始间距并记录数值）。
 - [ ] **R-B5 壳外工具行与胶囊位置**：看板 `.kanban-filters` 是 `.kanban-view` 的直接子节点且在 `.ui-page-header-shell` 外；需求玻璃壳在 `<main>` 元素外，需求 `<main>` 计算 `padding-top` 为 `16px`。触发一次 `UiSyncStatus`（如需求页刷新加载）时，`.ui-sync-status` 的 `offsetParent` 为 `body`（Teleport），`getBoundingClientRect()` 水平中心与 `window.innerWidth / 2` 差值 ≤1 px，出现前后 `.ui-page-header` 高度差为 0，文档 `scrollHeight` 不因胶囊增加。
 - [ ] **R-B6 看板卡片「移动到」合法目标与拖拽校验复用**：在 `/board`（`1440×900`，测试库/隔离 mock 数据）分别在按状态分组（点击 `.group-btn[data-group="status"]`）与按模块分组（点击 `.group-btn[data-group="module"]`，等列加载完成后）执行以下检查。用 `page.on("request")` 监听记录所有非 GET 的 `/api/` 写请求（只读监听不篡改响应），并用一次 `page.route` 注入受控 500（仅用于第 4 步回滚测试）：
-  1. **结构与选项合法性**：取第一张可见卡片 `card = page.locator('.kanban-card[data-card-key]').first`：卡片内 `[data-testid="card-move-select"]` 数量为 1，`tagName` 为 `SELECT`，不在 `.card-open` 按钮内（`el.closest('.card-open') === null`），`aria-label` 以 `移动到：` 开头。用 JS 读取当前列 `cur = card.closest('[data-drop-key]').dataset.dropKey` 与所有可见列 `allKeys = [...document.querySelectorAll('[data-drop-key]')].map(el => el.dataset.dropKey)` 去重集合：select 中**非 disabled 的 option `value` 集合**严格等于 `allKeys` 去掉 `cur` 后的集合（当前列 `cur` 不在选项中，其他可见目标列一个不少），首个 option 为 `value=""` 且 `disabled`。切换 `groupBy` 后再次检查目标集合与当前分组列集合一致。
+  1. **结构与选项合法性**：取第一张可见卡片 `card = page.locator('.kanban-card[data-card-key]').first` 与 `sel = card.locator('[data-testid="card-move-select"]')`：断言 `sel` 数量为 1，`tagName` 为 `SELECT`，不在 `.card-open` 按钮内（`sel.evaluate("el => el.closest('.card-open') === null")` 返回 `True`，不在 Playwright Locator 上直接调 `closest`），`aria-label` 以 `移动到：` 开头。列身份统一使用列容器 `.kanban-column[data-column-key]` 的 `data-column-key`（注意 `data-drop-key` 在 `.kanban-col-header` 上，不是卡片祖先，不用它定位卡片所在列）：
+     - 当前列键：`cur = card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey")`，断言 `isinstance(cur, str) and cur != ''`；
+     - 所有可见列键：`all_keys = sorted(set(page.locator('.kanban-column[data-column-key]:visible').evaluate_all("els => els.map(el => el.dataset.columnKey)")))`；
+     - 目标选项值：`opt_values = sel.locator('option:not([disabled])').evaluate_all("opts => opts.map(o => o.value)")`。
+     断言 `sorted(opt_values) == sorted(k for k in all_keys if k != cur)` 且 `cur not in opt_values`（只列当前列以外的可见目标列，一个不少），且首个 option 为 `value=""` 并带 `disabled`。切换 `groupBy` 后按同一 `data-column-key` 口径再次检查目标集合与当前分组可见列集合一致。
   2. **选择后复位与走同一业务入口**：选择第一个非当前列的合法 `targetKey`（`select_option(targetKey)`）：下一帧读取 `select.input_value()` 必须为 `''`（选择后复位）。随后观察执行分支（两种结果之一且只属其一，记录实际分支）：
      - 直接发起移动：监听到针对该记录的非 GET 更新请求（请求由 `moveCardTo` 发起），此时看板没有为「选择下拉」额外弹出拦截询问（除第 3 步确认流程外）；
      - 进入业务确认分支：弹出可见的阶段选择对话框（`[data-testid="stage-pick-confirm"]` 所在可见 Dialog）或完成确认对话框（`role="dialog"` 完成确认表单），此时**在点击确认按钮之前写请求计数为 0**。
      分支核查补充：源码或调用链确认 `<select>` 的 `change`（`onMoveCardSelect`）与拖拽 `drop`（`onDrop`）最终都调用同一个 `moveCardTo` 并经 `buildKanbanMovePlan` 计算变更，不存在「移动到」单独绕过校验的写接口分支。
   3. **确认分支不静默绕过（按状态移入完成列）**：在按状态分组（`groupBy = status`）下，对一张未完成卡片选择 `done`（已完成）列对应的 option value：断言打开完成确认对话框而非直接静默把卡片写入完成，按 Escape 或取消按钮关闭该对话框后，未发出完成写请求（或取消不执行结果写入），且该卡片仍在原列。
-  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（DOM 位置回到原 `data-drop-key` 列），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项未执行（不计通过）。
+  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（用同一列键判定：`card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey") == cur`，即仍位于原 `data-column-key` 对应的列内），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项未执行（不计通过）。
 
 ### R-C 响应式与 Header 尺寸（迁自旧 C，去除魔法数实现绑定）
 
@@ -506,5 +510,5 @@ axe 结果（如适用）：
   - header（.ui-page-header-shell）：critical+serious = N，明细见 axe-header-*.json
   - panel（.ui-drawer-panel 等具体选择器）：critical+serious = N，明细见 axe-panel-*.json
 截图路径：仅测试库示例数据截图（相对路径）
-macOS 原生项：Linux 下固定写「未验证（Linux 无 VoiceOver / Accessibility Inspector）」
+macOS 原生项（仅 S-12）：结果栏填「未验证」，上方「原因/差异说明」字段填「Linux 无 VoiceOver / Accessibility Inspector」
 ```
