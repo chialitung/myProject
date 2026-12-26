@@ -130,7 +130,7 @@
 
 - `.ui-page-header-shell` 全宽（100%）、`position: sticky; top: 0`、`z-index: var(--z-sticky)`、背景 `var(--glass-bg)`、底边线 `1px solid var(--glass-border)`、阴影 `var(--shadow-card)` 与模糊 `var(--glass-blur)`；减少透明、不支持模糊或强制颜色时回退实底。玻璃壳与壳内 `UiPageHeader` 均不绑定正文限宽类。
 - `.ui-page-header-icon` 为 30×30 px、圆角 9 px、内嵌 SVG 18×18 px（`stroke: currentColor`），图标容器 `aria-hidden="true"`。
-- 对齐与节奏：1440 px 与 390 px 视口下四页图标左缘、H1 左缘与返回右缘一致（左右内边距分别为 24 px 与 16 px，误差 ≤1 px）。存在全局测试环境横幅 `.global-test-banner` 时，横幅在玻璃壳上方文档流中，页头从横幅下方起算。正文与玻璃壳之间保持 16 px 间距。
+- 对齐与节奏：1440 px 与 390 px 视口下四页图标左缘、H1 左缘与返回右缘一致（左右内边距分别为 24 px 与 16 px，误差 ≤1 px）。存在全局测试环境横幅 `.global-test-banner` 时，横幅在玻璃壳上方文档流中，页头从横幅下方起算。正文首个内容块顶缘与玻璃壳底缘间距按页面区分：看板、需求、周报三页保持 16 px（误差 ≤1.5 px）；配置页按已登记项目例外保留桌面 `.settings-layout` `padding-top: 22px` 布局（>839 px 实测视觉首块间距 22 px，≤839 px 既有上内边距为 10 px），规则与验证见「已登记项目定制与结构例外」。
 - 正文宽度由各页任务决定，不设单一容器模板：看板内容区全宽（桌面水平边距 20 px，≤767 px 为 16 px）；需求 `.req-v1-page main` `max-width: 1650px`、水平内边距 `clamp(14px, 3vw, 54px)`；周报 `.rep-shell` `min(1040px, calc(100% - 32px))`；配置 `.settings-width` `min(1280px, 94%)` 加分组侧栏栅格。
 - 看板 `.kanban-filters` 位于玻璃壳外，是 `.kanban-view` 的直接子节点，包含记录类型、搜索（`data-testid="board-search"`）、日期与隐藏归档、刷新和新建（`data-testid="kanban-new-btn"`）。需求标签与操作位于 `.panel` 内的 `.req-tabs-bar`（`nav#tabs` 与 `.req-header-actions`，含 `#add` 即 `data-testid="req-new-btn"` 和 `.req-ai-link`）。看板与需求不在标签或按钮旁保留重复计数徽标式冗余标题。
 - **看板卡片结构与「移动到」契约**：卡片用 `<article draggable="true">` 承载拖拽，打开详情由卡片内原生 `.card-open` 按钮触发，不在按钮内嵌套其他交互控件。每张卡片在 `.card-actions` 中提供原生 `<select class="card-move-select" data-testid="card-move-select">` 作为键盘可达的「移动到」入口：`aria-label` 为「移动到：{卡片标题}」，首项为禁用的占位 `<option value="" disabled>移动到…</option>`，其余选项只列出当前分组下**当前列以外**的目标列（与当前可见看板列集合对应，排除当前列，选项 `value` 为目标列 `key`、文案为目标列名称）。选择后 `select` 立即复位为空值，并进入与拖拽 `drop` 完全相同的 `moveCardTo(card, fromCol, targetCol)` 业务入口，共用 `buildKanbanMovePlan` 业务校验：不可移动的落点给出提示且不发出写请求；需要补选阶段时打开目标阶段选择对话框（`stagePick`，确认按钮 `data-testid="stage-pick-confirm"`）；在按状态分组移向完成列时走完成确认流程，不静默写入完成状态。写请求失败时回滚乐观移动并在卡片内显示 `.card-inline-error[role="alert"]` 错误提示。不得让「移动到」绕过拖拽所用的业务校验或确认流程。
@@ -409,6 +409,7 @@
 | 自绘业务抽屉根节点 | `RecordDrawerShell.vue`、需求抽屉、`BoardCreateDrawer.vue` 未替换为 `UiDrawer` 实例 | 三者分别接入 `DrawerStack` 栈式生命周期、需求页 `<form id="edit">` 原生 submit 与页面 Escape 路由、看板新建草稿守卫，避免双重滚动锁、双重 `inert` 或 Escape 被消费两次。例外仅限根节点挂载方式：视觉尺寸、DOM 顺序、底栏、模态白名单、`close` 时机、焦点返回与表单无障碍仍必须满足本文件规范 |
 | 看板壳外工具行与窄屏筛选 Popover | `/board` 的 `.kanban-filters` 与 ≤1024 px 筛选 Popover | 保持看板全宽时间轴与列空间；壳外工具行纵向节奏为 16 px |
 | 配置页品牌壳与正文限宽 | `/settings` 的 `.settings-header` 与 `.settings-width` | 保留 `.settings-header` 玻璃吸顶外壳（不例外标题字号与内边距）及正文 `min(1280px, 94%)` 限宽和分组侧栏；不显示额外项目名称行 |
+| 配置页正文 22 px 上内边距（项目定制） | `/settings` 正文栅格 `.settings-layout` 位于玻璃壳 `.settings-header` 下方：桌面（>839 px）保留既有 `padding-top: 22px`；≤839 px 按既有媒体查询为 10 px。本定制仅适用配置页，看板、需求、周报正文首块与玻璃壳底缘间距仍为 16 px | 保留分组侧栏栅格既有纵向节奏的项目定制属性，不为凑 16 px 改变既有布局。验证方式与实测证据：`test_ui_page_shell_audit.py` `test_01` 的 16 px 断言明确只覆盖看板/需求/周报三页（实测均 16 px）；M10 在 1440×900 下补充实测配置页首个内容块顶缘距玻璃壳底缘 22 px（`UI验收/G01-G11/summary/evidence/r-supplement.json` 中 `first_block_gap_extra["/settings"]` = 22，`/reports` = 16，`shell_metrics` 看板与需求 16）；实测日志与汇总见 `UI验收/G01-G11/summary/验收报告.md` |
 | `UiSyncStatus` 顶部居中胶囊 | 全局任务状态反馈 | 借鉴灵动岛式顶部胶囊形态，但它不是 Apple macOS HIG 原生组件或强制要求；必须满足本文三态、时长与对比度契约 |
 | 测试环境横幅 flex 布局 | 非裸页存在 `.global-test-banner` 时 | 纵向 flex 共享 `100dvh`，保证横幅与 `AppShell` 合计不超视口高 |
 

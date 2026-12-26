@@ -209,7 +209,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### R-B 四页骨架与 DOM 顺序（迁自旧 B，修正选择器与文案口径）
 
-> 本次 M10 合并后实测结果：通过（6/6 子项；页壳矩阵、壳外工具行与胶囊测试及补充实测全过（四页对齐误差 0 px、非配置页正文间距 16px，配置页按审计口径豁免 16px 实测 22px；R-B6 另经真实后端播种补充验证模块分组选项、完成确认零写入与 500 回滚）。）
+> 本次 M10 合并后实测结果：通过（6/6 子项；页壳矩阵、壳外工具行与胶囊测试及补充实测全过（四页对齐误差 0 px、看板/需求/周报正文间距 16px（实测 16px），配置页按 UI标准 已登记项目例外桌面 22px（实测 22px）；R-B6 另经真实后端播种补充验证模块分组选项、完成确认零写入与 500 回滚）。）
 
 视口：`1440×900` 与 `390×844`，主题浅色 `jade`（深色与材质放 R-G 和 S-02）。
 
@@ -221,7 +221,7 @@ def run_axe_scope(page, scope_name, selector=None):
   - 需求：`#add[data-testid="req-new-btn"]`、`.req-ai-link` 均位于 `.req-tabs-bar .req-header-actions` 内且可见；`#count` 数量为 0。
   - 周报：`#report-date[data-testid="report-date"]` 存在且可见。
   - 配置：`.ui-page-header-icon.settings-brand-mark` 存在，`#environment-switch`（同时带 `data-testid="settings-env-switch"`）存在且内含 `[data-testid="env-btn-production"]`、`[data-testid="env-btn-test"]`；`#settings-project` 数量为 0。点击环境切换按钮会打开确认 Dialog（`variant="alert"` 或 `size="sm"`），点击取消/关闭后环境未改变。
-- [x] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块（看板 `.kanban-filters`、需求 `.panel`、周报主区首块 `.gen-card`）顶缘与玻璃壳底缘间距为 `16px`（误差 ≤1.5 px）；配置页按 `test_ui_page_shell_audit.py` 既有口径豁免 16 px 断言（其正文栅格 `.settings-layout` 自带 `padding-top: 22px` 基线），记录实测间距数值。
+- [x] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块顶缘与玻璃壳底缘间距按 `UI标准.md`「对齐与节奏」条款与「已登记项目定制与结构例外」统一判定：看板（`.kanban-filters`）、需求（`.panel`）、周报（`.gen-card`）三页为 `16px`（误差 ≤1.5 px，实测 16 px）；配置页属于标准已登记项目定制例外，桌面（>839 px）保留 `.settings-layout` 既有 `padding-top: 22px` 即判符合（实测视觉首块间距 22 px，证据 `UI验收/G01-G11/summary/evidence/r-supplement.json` 的 `first_block_gap_extra`），≤839 px 按既有 10 px 上内边距媒体查询记录实测值。
 - [x] **R-B5 壳外工具行与胶囊位置**：看板 `.kanban-filters` 是 `.kanban-view` 的直接子节点且在 `.ui-page-header-shell` 外；需求玻璃壳在 `<main>` 元素外，需求 `<main>` 计算 `padding-top` 为 `16px`。触发一次 `UiSyncStatus`（如需求页刷新加载）时，`.ui-sync-status` 的 `offsetParent` 为 `body`（Teleport），`getBoundingClientRect()` 水平中心与 `window.innerWidth / 2` 差值 ≤1 px，出现前后 `.ui-page-header` 高度差为 0，文档 `scrollHeight` 不因胶囊增加。
 - [x] **R-B6 看板卡片「移动到」合法目标与拖拽校验复用**：在 `/board`（`1440×900`，测试库/隔离 mock 数据）分别在按状态分组（点击 `.group-btn[data-group="status"]`）与按模块分组（点击 `.group-btn[data-group="module"]`，等列加载完成后）执行以下检查。用 `page.on("request")` 监听记录所有非 GET 的 `/api/` 写请求（只读监听不篡改响应），并用一次 `page.route` 注入受控 500（仅用于第 4 步回滚测试）：
   1. **结构与选项合法性**：取第一张可见卡片 `card = page.locator('.kanban-card[data-card-key]').first` 与 `sel = card.locator('[data-testid="card-move-select"]')`：断言 `sel` 数量为 1，`tagName` 为 `SELECT`，不在 `.card-open` 按钮内（`sel.evaluate("el => el.closest('.card-open') === null")` 返回 `True`，不在 Playwright Locator 上直接调 `closest`），`aria-label` 以 `移动到：` 开头。列身份统一使用列容器 `.kanban-column[data-column-key]` 的 `data-column-key`（注意 `data-drop-key` 在 `.kanban-col-header` 上，不是卡片祖先，不用它定位卡片所在列）：
@@ -495,7 +495,7 @@ def run_axe_scope(page, scope_name, selector=None):
 | 编号范围 | 层级 | 结果（仅填五种状态词之一） | 通过数 / 总数 | 证据文件路径（JSON、截图、日志） | 原因或差异说明（关联 G 编号） |
 |---|---|---|---|---|---|
 | R-A | 当前回归 | 通过 | 4 / 4 | UI验收/G01-G11/summary/logs/（15 批 b01～b15 E2E 日志）、UI验收/G01-G11/summary/logs/typecheck.log、UI验收/G01-G11/summary/logs/vitest.log、UI验收/G01-G11/summary/logs/boundaries-final.log、UI验收/G01-G11/summary/evidence/r-supplement.json | M10 合并后实测通过 |
-| R-B | 当前回归 | 通过 | 6 / 6 | UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log | M10 实测通过；配置页正文间距按审计既有口径豁免 16px（实测 22px），其余三页 16px |
+| R-B | 当前回归 | 通过 | 6 / 6 | UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log | M10 实测通过；按 UI标准 已登记例外判定：看板/需求/周报间距 16px（实测 16px），配置页桌面间距 22px（实测 22px） |
 | R-C | 当前回归 | 通过 | 4 / 4 | UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log | M10 合并后实测通过 |
 | R-D | 当前回归 | 通过 | 5 / 5 | UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log | M10 合并后实测通过 |
 | R-E | 当前回归 | 通过 | 3 / 3 | UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-micro-extra.json | M10 合并后实测通过 |

@@ -25,4 +25,3 @@ Traceback (most recent call last):
 playwright._impl._errors.TimeoutError: Locator.click: Timeout 8000ms exceeded.
 Call log:
   - waiting for locator("[data-palette-trigger]").first
-
