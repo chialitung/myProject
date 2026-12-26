@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { createUuid } from '../../api/client';
 import { freshWorkspaceRevision } from '../../api/ai';
 import { fetchRecordDetail, trackWorkspaceRevision, updateRecord as patchRecord } from '../../api/modules';
 import { useHomeBoardStore, recordKey, type RelationEdge } from '../../stores/homeBoard';
 import type { HomeRisk, HomeTask } from './types';
 import V1MdField from './V1MdField.vue';
+import { findFirstInvalidControl, revealAndFocusField } from '../../components/record/formFocusUtils';
 import { UiCloseButton } from '../../components/ui';
 import FieldAiReviewDialog from '../ai/FieldAiReviewDialog.vue';
 import MaterialSourcePanel from '../ai/MaterialSourcePanel.vue';
@@ -308,13 +309,22 @@ function inspectFields(): Array<[string, string]> {
   return out;
 }
 
-function focusFirstError() {
-  setTimeout(() => {
-    const el = rootRef.value?.querySelector('[aria-invalid="true"]') as HTMLElement | null;
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: 'nearest' });
-  }, 0);
+async function focusFirstError() {
+  await nextTick();
+  revealAndFocusField(findFirstInvalidControl(rootRef.value), rootRef.value);
 }
+
+watch(
+  () => snapshotForm(),
+  () => {
+    const keys = Object.keys(fieldErrors);
+    if (!keys.length) return;
+    const active = new Map(inspectFields());
+    for (const key of keys) {
+      if (!active.has(key)) delete fieldErrors[key];
+    }
+  },
+);
 
 const totalProgress = computed(() => serverProgress.value.length + pendingProgress.value.length);
 
@@ -975,19 +985,19 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
         <div class="row2 record-category">
           <label class="field">
             <span>模块<template v-if="requiredStage"> <b class="req">*</b></template></span>
-            <select :id="fid(prefix + '-module')" v-model="moduleSel" :aria-invalid="err('module') ? 'true' : undefined" @change="onModuleChange">
+            <select :id="fid(prefix + '-module')" v-model="moduleSel" :aria-invalid="err('module') ? 'true' : undefined" :aria-describedby="err('module') ? `${fid(prefix + '-module')}-err` : undefined" @change="onModuleChange">
               <option value="">{{ requiredStage ? '请选择模块' : '待归类' }}</option>
               <option v-for="m in moduleOptions" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
             </select>
-            <div v-if="err('module')" class="field-err" role="alert" data-record-error="module">{{ err('module') }}</div>
+            <div v-if="err('module')" :id="`${fid(prefix + '-module')}-err`" class="field-err" role="alert" data-record-error="module">{{ err('module') }}</div>
           </label>
           <label class="field">
             <span>阶段<template v-if="requiredStage"> <b class="req">*</b></template></span>
-            <select :id="fid(prefix + '-stage')" v-model="stageSel" :disabled="!form.moduleId" :aria-invalid="err('stage') ? 'true' : undefined">
+            <select :id="fid(prefix + '-stage')" v-model="stageSel" :disabled="!form.moduleId" :aria-invalid="err('stage') ? 'true' : undefined" :aria-describedby="err('stage') ? `${fid(prefix + '-stage')}-err` : undefined">
               <option value="">{{ !form.moduleId ? '请先选择模块' : !stageOptions.length ? '该模块尚无阶段' : requiredStage ? '请选择阶段' : '待归类' }}</option>
               <option v-for="s in stageOptions" :key="s.id" :value="String(s.id)">{{ mdText(s.name || s.stageKey) }}</option>
             </select>
-            <div v-if="err('stage')" class="field-err" role="alert" data-record-error="stage">{{ err('stage') }}</div>
+            <div v-if="err('stage')" :id="`${fid(prefix + '-stage')}-err`" class="field-err" role="alert" data-record-error="stage">{{ err('stage') }}</div>
           </label>
         </div>
 
@@ -1000,14 +1010,14 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             </div>
           </div>
           <div class="row2">
-            <label class="field"><span>计划开始日期</span><input :id="fid('tk-plan-start')" type="date" v-model="form.planStart" :aria-invalid="err('plan-start') ? 'true' : undefined" /><div v-if="err('plan-start')" class="field-err" role="alert" data-record-error="plan-start">{{ err('plan-start') }}</div></label>
-            <label class="field"><span>计划完成日期<template v-if="requiredTaskInfo"> <b class="req">*</b></template></span><input :id="fid('tk-due')" type="date" v-model="form.dueDate" :aria-required="requiredTaskInfo ? 'true' : undefined" :aria-invalid="err('due') ? 'true' : undefined" /><div v-if="err('due')" class="field-err" role="alert" data-record-error="due">{{ err('due') }}</div></label>
+            <label class="field"><span>计划开始日期</span><input :id="fid('tk-plan-start')" type="date" v-model="form.planStart" :aria-invalid="err('plan-start') ? 'true' : undefined" :aria-describedby="err('plan-start') ? `${fid('tk-plan-start')}-err` : undefined" /><div v-if="err('plan-start')" :id="`${fid('tk-plan-start')}-err`" class="field-err" role="alert" data-record-error="plan-start">{{ err('plan-start') }}</div></label>
+            <label class="field"><span>计划完成日期<template v-if="requiredTaskInfo"> <b class="req">*</b></template></span><input :id="fid('tk-due')" type="date" v-model="form.dueDate" :aria-required="requiredTaskInfo ? 'true' : undefined" :aria-invalid="err('due') ? 'true' : undefined" :aria-describedby="err('due') ? `${fid('tk-due')}-err` : undefined" /><div v-if="err('due')" :id="`${fid('tk-due')}-err`" class="field-err" role="alert" data-record-error="due">{{ err('due') }}</div></label>
           </div>
           <div class="small muted" data-task-schedule>{{ scheduleText }}</div>
           <V1MdField :id="fid('tk-owner')" label="经办 / 联系人" v-model="form.owner" kind="contact" :required="requiredTaskInfo" :error="err('owner')" error-key="owner" />
           <V1MdField :id="fid('tk-detail')" label="工作项描述" v-model="form.detail" required placeholder="说明具体工作、交付物和验收要求" ai="detail" :can-restore="canRestore('detail', form.detail)" :error="err('detail')" error-key="detail" @ai-click="handleAiClick" @restore="restore('detail')" />
           <div :id="fid('tk-done-wrap')" class="record-outcome" v-show="form.status === 'done'">
-            <label class="field"><span>实际完成日期 <b class="req">*</b></span><input :id="fid('tk-actual')" type="date" v-model="form.actualDate" aria-required="true" :aria-invalid="err('actual') ? 'true' : undefined" /><div v-if="err('actual')" class="field-err" role="alert" data-record-error="actual">{{ err('actual') }}</div></label>
+            <label class="field"><span>实际完成日期 <b class="req">*</b></span><input :id="fid('tk-actual')" type="date" v-model="form.actualDate" aria-required="true" :aria-invalid="err('actual') ? 'true' : undefined" :aria-describedby="err('actual') ? `${fid('tk-actual')}-err` : undefined" /><div v-if="err('actual')" :id="`${fid('tk-actual')}-err`" class="field-err" role="alert" data-record-error="actual">{{ err('actual') }}</div></label>
             <V1MdField :id="fid('tk-result')" label="完成结果" v-model="form.result" placeholder="完成了什么、产出在哪里" required ai="result" :can-restore="canRestore('result', form.result)" :error="err('result')" error-key="result" @ai-click="handleAiClick" @restore="restore('result')" />
           </div>
         </template>
@@ -1025,18 +1035,19 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             <V1MdField :id="fid('rk-owner')" label="经办 / 联系人" v-model="form.owner" kind="contact" />
           </div>
           <V1MdField :id="fid('rk-desc')" label="风险描述" v-model="form.desc" required placeholder="可能影响什么，影响有多大" ai="desc" :can-restore="canRestore('desc', form.desc)" :error="err('desc')" error-key="desc" @ai-click="handleAiClick" @restore="restore('desc')" />
-          <V1MdField :id="fid('rk-action')" label="避险举措" v-model="form.action" placeholder="如何规避或应对这个风险" ai="action" :can-restore="canRestore('action', form.action)" @ai-click="handleAiClick" @restore="restore('action')" />
+          <V1MdField :id="fid('rk-action')" label="避险举措" v-model="form.action" :error="err('action')" error-key="action" placeholder="如何规避或应对这个风险" ai="action" :can-restore="canRestore('action', form.action)" @ai-click="handleAiClick" @restore="restore('action')" />
           <div :id="fid('rk-resolved-wrap')" class="record-outcome" v-show="form.status === 'resolved' || form.status === 'ignored'">
             <label class="field"><span>{{ form.status === 'ignored' ? '判定日期' : '解决日期' }}</span><input :id="fid('rk-resolved')" type="date" v-model="form.resolvedAt" /></label>
-            <V1MdField :id="fid('rk-note')" label="解决说明 / 忽略原因" v-model="form.note" placeholder="记录处理结果或忽略原因" ai="note" :can-restore="canRestore('note', form.note)" @ai-click="handleAiClick" @restore="restore('note')" />
+            <V1MdField :id="fid('rk-note')" label="解决说明 / 忽略原因" v-model="form.note" :error="err('note')" error-key="note" placeholder="记录处理结果或忽略原因" ai="note" :can-restore="canRestore('note', form.note)" @ai-click="handleAiClick" @restore="restore('note')" />
           </div>
           <details class="record-owner" :open="Boolean(form.taskId)">
             <summary>归属工作项（选填）</summary>
             <label class="field"><span>归属随工作项移动；普通关联请使用下方「关联记录」。</span>
-              <select :id="fid('rk-task')" v-model="taskSel" aria-label="归属工作项">
+              <select :id="fid('rk-task')" v-model="taskSel" aria-label="归属工作项" :aria-invalid="err('task') ? 'true' : undefined" :aria-describedby="err('task') ? `${fid('rk-task')}-err` : undefined">
                 <option value="">不归属工作项</option>
                 <option v-for="t in allTasksForSelect" :key="t.id" :value="String(t.id)">{{ t.title }}</option>
               </select>
+              <div v-if="err('task')" :id="`${fid('rk-task')}-err`" class="field-err" role="alert" data-record-error="task">{{ err('task') }}</div>
             </label>
           </details>
         </template>
@@ -1065,7 +1076,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
           <V1MdField :id="fid('ag-detail')" label="事项描述" v-model="form.detail" placeholder="背景、诉求、需要谁参与" ai="detail" :can-restore="canRestore('detail', form.detail)" @ai-click="handleAiClick" @restore="restore('detail')" />
           <div :id="fid('ag-reopen-note')" class="record-note" v-show="form.status !== 'done' && record?.status === 'done'">改回待处理将清空完成日期和处理结论，已补录的工作项会保留。</div>
           <div :id="fid('ag-done-wrap')" class="record-outcome" v-show="form.status === 'done'">
-            <label class="field"><span>完成日期 <b class="req">*</b></span><input :id="fid('ag-date')" type="date" v-model="form.doneDate" aria-required="true" :aria-invalid="err('date') ? 'true' : undefined" /><div v-if="err('date')" class="field-err" role="alert" data-record-error="date">{{ err('date') }}</div></label>
+            <label class="field"><span>完成日期 <b class="req">*</b></span><input :id="fid('ag-date')" type="date" v-model="form.doneDate" aria-required="true" :aria-invalid="err('date') ? 'true' : undefined" :aria-describedby="err('date') ? `${fid('ag-date')}-err` : undefined" /><div v-if="err('date')" :id="`${fid('ag-date')}-err`" class="field-err" role="alert" data-record-error="date">{{ err('date') }}</div></label>
             <V1MdField :id="fid('ag-conclusion')" label="处理结论" v-model="form.conclusion" placeholder="明确了什么、谁来跟进" required ai="conclusion" :can-restore="canRestore('conclusion', form.conclusion)" :error="err('conclusion')" error-key="conclusion" @ai-click="handleAiClick" @restore="restore('conclusion')" />
           </div>
         </template>

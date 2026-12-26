@@ -52,8 +52,9 @@ function mockSaveSuccess() {
   }) as never);
 }
 
-async function mountPage(): Promise<VueWrapper> {
+async function mountPage(attachToBody = false): Promise<VueWrapper> {
   const wrapper = mount(RequirementsPage, {
+    ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [pinia],
       stubs: {
@@ -302,7 +303,7 @@ describe('需求抽屉共享结构', () => {
     await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
 
     const drawer = wrapper.get('[data-testid="req-drawer"]');
-    expect(drawer.element.tagName).toBe('ASIDE');
+    expect(drawer.element.tagName).toBe('DIV');
     expect(drawer.classes()).toContain('ui-drawer-panel');
     expect(drawer.classes()).toContain('ui-drawer-panel--lg');
     expect(wrapper.findAll('h1')).toHaveLength(1);
@@ -329,5 +330,109 @@ describe('需求抽屉共享结构', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(false);
     wrapper.unmount();
+  });
+});
+
+describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
+  it('主表单空提交时标题、提出人、描述具备字段错误关联并聚焦标题，输入修正后移除 aria-invalid', async () => {
+    const wrapper = await mountPage(true);
+    await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
+    await wrapper.get('#edit').trigger('submit');
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    const title = document.getElementById('title') as HTMLInputElement;
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    const titleDesc = title.getAttribute('aria-describedby')!;
+    expect(document.getElementById(titleDesc)?.textContent).toContain('请填写需求标题');
+    expect(document.activeElement).toBe(title);
+
+    const requester = document.querySelector<HTMLSelectElement>('[data-testid="req-requester"]')!;
+    expect(requester.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(requester.getAttribute('aria-describedby')!)?.textContent).toContain('请填写提出人');
+
+    const desc = document.querySelector<HTMLElement>('#req-description.ProseMirror');
+    if (desc) {
+      expect(desc.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(desc.getAttribute('aria-describedby')!)?.textContent).toContain('请填写需求描述');
+    }
+
+    await wrapper.get('[data-testid="req-title"]').setValue('修正后的需求标题');
+    await wrapper.get('[data-testid="req-requester"]').setValue('林工');
+    await flushPromises();
+    expect(title.hasAttribute('aria-invalid')).toBe(false);
+    expect(title.hasAttribute('aria-describedby')).toBe(false);
+    expect(requester.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('新建关联子需求弹窗空提交有字段级 aria-invalid 与 describedby 并聚焦子需求标题', async () => {
+    const wrapper = await mountPage(true);
+    await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
+    await wrapper.get('[data-testid="req-link-new-open"]').trigger('click');
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[data-testid="req-link-new-confirm"]')!.click();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+
+    const title = document.querySelector<HTMLInputElement>('[data-testid="req-new-link-title"]')!;
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(title.getAttribute('aria-describedby')!)?.textContent).toContain('请填写需求标题');
+    expect(document.activeElement).toBe(title);
+
+    const desc = document.querySelector<HTMLElement>('#req-link-child-desc.ProseMirror');
+    if (desc) {
+      expect(desc.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(desc.getAttribute('aria-describedby')!)?.textContent).toContain('请填写需求描述');
+    }
+  });
+
+  it('脏数据关闭先弹确认：继续编辑保留输入，Escape 再触发后放弃修改才关闭并焦点返回新建按钮', async () => {
+    const wrapper = await mountPage(true);
+    const newBtn = wrapper.get('[data-testid="req-new-btn"]');
+    (newBtn.element as HTMLElement).focus();
+    await newBtn.trigger('click');
+    await wrapper.get('[data-testid="req-title"]').setValue('未保存的需求草稿');
+    await flushPromises();
+
+    await wrapper.get('[data-testid="req-drawer-close"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+    expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
+
+    document.querySelector<HTMLButtonElement>('[data-testid="req-dirty-stay"]')!.click();
+    await flushPromises();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect((wrapper.get('[data-testid="req-title"]').element as HTMLInputElement).value).toBe('未保存的需求草稿');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+    expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
+
+    document.querySelector<HTMLButtonElement>('[data-testid="req-dirty-discard"]')!.click();
+    await flushPromises();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(newBtn.element);
+  });
+
+  it('保存 500 后草稿保留、不显示成功反馈，按 Escape 触发未保存确认而非丢弃', async () => {
+    vi.mocked(saveRequirement).mockRejectedValueOnce(new ApiError(500, 'server_error', '服务器内部错误'));
+    const wrapper = await mountPage(true);
+    await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
+    await fillValidCreateForm(wrapper, '500 保护的需求草稿');
+    await wrapper.get('#edit').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+    expect((wrapper.get('[data-testid="req-title"]').element as HTMLInputElement).value).toBe('500 保护的需求草稿');
+    expect(wrapper.get('[data-testid="req-error"]').text()).toContain('服务器内部错误');
+    expect(wrapper.find('[data-testid="req-saved-notice"]').exists()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="req-drawer"]').exists()).toBe(true);
+    expect(document.querySelector('[role="alertdialog"]')).toBeTruthy();
+    expect((wrapper.get('[data-testid="req-title"]').element as HTMLInputElement).value).toBe('500 保护的需求草稿');
   });
 });

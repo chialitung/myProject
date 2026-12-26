@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../api/client';
 import { freshWorkspaceRevision } from '../api/ai';
@@ -13,6 +13,7 @@ import { UiButton, UiCloseButton, UiDialog, UiPageHeader, UiSyncStatus } from '.
 import ModuleSelect from '../components/requirements/ModuleSelect.vue';
 import ReqTable from '../components/requirements/ReqTable.vue';
 import V1MdField from '../features/home-v1/V1MdField.vue';
+import { findFirstInvalidControl, getFocusableElements, revealAndFocusField } from '../components/record/formFocusUtils';
 import FieldAiReviewDialog from '../features/ai/FieldAiReviewDialog.vue';
 import MaterialSourcePanel from '../features/ai/MaterialSourcePanel.vue';
 import { useFieldAiReview } from '../features/ai/useFieldAiReview';
@@ -46,6 +47,15 @@ const progress = ref<Array<{ id: string; date: string; body: string }>>([]);
 const selectedId = ref('');
 const isCreate = ref(false);
 const drawerOpen = ref(false);
+const drawerRef = ref<HTMLElement | null>(null);
+const formElRef = ref<HTMLFormElement | null>(null);
+const childFormRef = ref<HTMLElement | null>(null);
+const dirtyConfirmOpen = ref(false);
+const dirtySaving = ref(false);
+const formBaseline = ref('');
+const progressBaseline = ref('');
+let drawerOpener: HTMLElement | null = null;
+let savedBodyOverflow: string | null = null;
 const sourceBlockOpen = ref(false);
 const loading = ref(true);
 const saving = ref(false);
@@ -90,6 +100,7 @@ const childForm = reactive<RequirementFormState>({
 });
 const childLinkSpec = ref('depends:0');
 const childError = ref('');
+const childFieldErrors = reactive<Record<string, string>>({});
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const progressDate = ref(todayIso());
@@ -231,6 +242,67 @@ function clearErrors() {
   lastWas412.value = false;
 }
 
+function formSnapshot(): string {
+  return JSON.stringify({
+    title: form.title, requester: form.requester, proposed_at: form.proposed_at,
+    description: form.description, status: form.status, version: form.version,
+    reason: form.reason, module_id: form.module_id ?? null,
+  });
+}
+
+const drawerDirty = computed(() =>
+  formSnapshot() !== formBaseline.value ||
+  JSON.stringify(progress.value.map((p) => ({ id: p.id, date: p.date, body: p.body }))) !== progressBaseline.value ||
+  linksDirty.value ||
+  pendingReqs.value.length > 0 ||
+  Boolean(progressBody.value.trim()),
+);
+
+function syncModuleSelectA11y() {
+  const pairs: Array<[string, string | undefined, string]> = [
+    ['req-module-select', fieldErrors.module_id, 'req-module-error'],
+    ['req-new-link-module-select', childFieldErrors.module_id, 'req-new-link-module-error'],
+  ];
+  for (const [id, err, errId] of pairs) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    if (err) {
+      btn.setAttribute('aria-invalid', 'true');
+      btn.setAttribute('aria-describedby', errId);
+    } else {
+      btn.removeAttribute('aria-invalid');
+      btn.removeAttribute('aria-describedby');
+    }
+  }
+}
+
+watch(
+  () => [fieldErrors.module_id, childFieldErrors.module_id, drawerOpen.value, reqNewOpen.value] as const,
+  () => { void nextTick(syncModuleSelectA11y); },
+  { immediate: true },
+);
+
+watch(
+  () => ({ ...form }),
+  (snapshot) => {
+    const keys = Object.keys(fieldErrors);
+    if (!keys.length) return;
+    const current = validateRequirementForm(snapshot);
+    for (const key of keys) if (!current[key]) delete fieldErrors[key];
+  },
+);
+
+watch(
+  () => ({ ...childForm }),
+  (snapshot) => {
+    const keys = Object.keys(childFieldErrors);
+    if (!keys.length) return;
+    const current = validateRequirementForm(snapshot);
+    for (const key of keys) if (!current[key]) delete childFieldErrors[key];
+    childError.value = keys.map((k) => childFieldErrors[k]).filter(Boolean).join('；');
+  },
+);
+
 function assignFormFromItem(it: RequirementItem) {
   form.id = it.id;
   form.title = it.title;
@@ -246,6 +318,8 @@ function assignFormFromItem(it: RequirementItem) {
   progressEditError.value = '';
   linksDraft.value = allLinks.value.map((l) => ({ ...l }));
   resetLinkDraftState();
+  formBaseline.value = formSnapshot();
+  progressBaseline.value = JSON.stringify(progress.value.map((p) => ({ id: p.id, date: p.date, body: p.body })));
 }
 
 const linksBaseline = ref<RequirementLink[]>([]);
@@ -296,33 +370,92 @@ function startCreate() {
   progress.value = [];
   linksDraft.value = allLinks.value.map((l) => ({ ...l }));
   resetLinkDraftState();
+  formBaseline.value = formSnapshot();
+  progressBaseline.value = JSON.stringify(progress.value.map((p) => ({ id: p.id, date: p.date, body: p.body })));
+}
+
+function rememberDrawerOpener() {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body) drawerOpener = active;
 }
 
 function startCreateAndOpen() {
   userOpenedDrawer = true;
+  rememberDrawerOpener();
   startCreate();
   drawerOpen.value = true;
 }
 
 function onRowOpen(it: RequirementItem) {
   userOpenedDrawer = true;
+  rememberDrawerOpener();
   selectRequirement(it);
 }
 
-function closeDrawer() {
+function performCloseDrawer() {
   drawerOpen.value = false;
   reqPickerOpen.value = false;
   reqNewOpen.value = false;
+  dirtyConfirmOpen.value = false;
   clearErrors();
+  const back = drawerOpener;
+  drawerOpener = null;
+  void nextTick(() => {
+    const target = back && back.isConnected && !back.closest('[inert]')
+      ? back
+      : document.querySelector<HTMLElement>('[data-testid="req-new-btn"]');
+    target?.focus({ preventScroll: true });
+  });
+}
+
+function closeDrawer() {
+  if (!drawerOpen.value || saving.value) return;
+  if (drawerDirty.value) {
+    dirtyConfirmOpen.value = true;
+    return;
+  }
+  performCloseDrawer();
+}
+
+function onDirtyDiscard() {
+  dirtyConfirmOpen.value = false;
+  performCloseDrawer();
+}
+
+async function onDirtySave() {
+  if (dirtySaving.value) return;
+  dirtySaving.value = true;
+  try {
+    await onSave();
+  } finally {
+    dirtySaving.value = false;
+    dirtyConfirmOpen.value = false;
+  }
 }
 
 function onEsc() {
+  if (dirtyConfirmOpen.value) {
+    dirtyConfirmOpen.value = false;
+    return;
+  }
   if (reqNewOpen.value) {
     reqNewOpen.value = false;
     return;
   }
   if (deleteOpen.value) {
     deleteOpen.value = false;
+    return;
+  }
+  if (progressDeleteOpen.value) {
+    progressDeleteOpen.value = false;
+    return;
+  }
+  if (reviewOpen.value) {
+    reviewOpen.value = false;
+    return;
+  }
+  if (reqPickerOpen.value) {
+    reqPickerOpen.value = false;
     return;
   }
   if (drawerOpen.value) closeDrawer();
@@ -447,6 +580,7 @@ function applyPickedLinks() {
 
 function openNewLinkDialog() {
   const modRaw = reqLinkModule.value || form.module_id || modules.value[0]?.id || null;
+  for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
   Object.assign(childForm, {
     id: generateRequirementId(),
     title: reqLinkQuery.value.trim(),
@@ -463,10 +597,20 @@ function openNewLinkDialog() {
   reqNewOpen.value = true;
 }
 
-function confirmNewLink() {
+async function focusFirstChildError() {
+  await nextTick();
+  revealAndFocusField(findFirstInvalidControl(childFormRef.value), childFormRef.value);
+  syncModuleSelectA11y();
+}
+
+async function confirmNewLink() {
   const errors = validateRequirementForm(childForm);
+  for (const k of Object.keys(childFieldErrors)) delete childFieldErrors[k];
+  Object.assign(childFieldErrors, errors);
+  syncModuleSelectA11y();
   if (Object.keys(errors).length) {
     childError.value = Object.values(errors).join('；');
+    await focusFirstChildError();
     return;
   }
   const snapshot: PendingRequirement = { form: { ...childForm }, spec: childLinkSpec.value };
@@ -704,6 +848,9 @@ async function onSave() {
   if (Object.keys(localErrors).length) {
     Object.assign(fieldErrors, localErrors);
     bannerError.value = Object.values(localErrors).join('；');
+    void nextTick(syncModuleSelectA11y);
+    await nextTick();
+    revealAndFocusField(findFirstInvalidControl(formElRef.value), drawerRef.value);
     return;
   }
   if (progressBody.value.trim() && !progressDate.value) {
@@ -788,7 +935,7 @@ async function onSave() {
     }
     syncState.value = 'success';
     syncMsg.value = '已保存';
-    closeDrawer();
+    performCloseDrawer();
   } catch (err) {
     if (err instanceof ApiError) {
       bannerError.value = err.message;
@@ -797,6 +944,11 @@ async function onSave() {
       for (const f of details.fields ?? []) {
         if (f.field && f.field in form) fieldErrors[f.field] = f.message || err.message;
       }
+    }
+    if (Object.keys(fieldErrors).length) {
+      void nextTick(syncModuleSelectA11y);
+      await nextTick();
+      revealAndFocusField(findFirstInvalidControl(formElRef.value), drawerRef.value);
     } else {
       bannerError.value = err instanceof Error ? err.message : '保存失败';
     }
@@ -844,7 +996,7 @@ async function onConfirmDelete() {
     items.value = items.value.filter((it) => it.id !== selectedId.value);
     allLinks.value = allLinks.value.filter((l) => l.from !== selectedId.value && l.to !== selectedId.value);
     selectedIds.delete(selectedId.value);
-    closeDrawer();
+    performCloseDrawer();
   } catch (err) {
     bannerError.value = err instanceof Error ? err.message : '删除失败';
     deleteOpen.value = false;
@@ -865,21 +1017,65 @@ onMounted(async () => {
   await Promise.all([loadAll(), loadFutureModules()]);
   if (drawerOpen.value && isCreate.value && !form.module_id && modules.value.length) {
     form.module_id = Number(modules.value[0].id);
+    formBaseline.value = formSnapshot();
   }
 });
 
 function onKeydownWindow(e: KeyboardEvent) {
-  if (e.key === 'Escape' && !e.isComposing) onEsc();
+  if (e.key === 'Escape' && !e.isComposing) {
+    if (document.querySelector('dialog[open]')) return;
+    if (!drawerOpen.value && !dirtyConfirmOpen.value && !reqNewOpen.value && !deleteOpen.value && !progressDeleteOpen.value) return;
+    onEsc();
+    e.preventDefault();
+    return;
+  }
+  if (e.key !== 'Tab' || e.defaultPrevented || !drawerOpen.value || dirtyConfirmOpen.value) return;
+  if (document.querySelector('dialog[open]') || document.querySelector('.ui-overlay')) return;
+  const focusables = getFocusableElements(drawerRef.value);
+  if (!focusables.length) {
+    e.preventDefault();
+    drawerRef.value?.focus();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  if (e.shiftKey && (active === first || !drawerRef.value?.contains(active))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (active === last || !drawerRef.value?.contains(active))) {
+    e.preventDefault();
+    first.focus();
+  }
 }
+
+watch(drawerOpen, (open) => {
+  if (open) {
+    if (savedBodyOverflow === null) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    void nextTick(() => {
+      document.getElementById('title')?.focus({ preventScroll: true });
+    });
+  } else if (savedBodyOverflow !== null) {
+    document.body.style.overflow = savedBodyOverflow;
+    savedBodyOverflow = null;
+  }
+});
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydownWindow);
+  if (savedBodyOverflow !== null) {
+    document.body.style.overflow = savedBodyOverflow;
+    savedBodyOverflow = null;
+  }
 });
 </script>
 
 <template>
   <div class="req-v1-page" data-view="requirements">
-    <header class="ui-page-header-shell req-header-shell">
+    <header class="ui-page-header-shell req-header-shell" :inert="drawerOpen || undefined">
       <UiPageHeader title="需求管理" main-class="heading">
         <template #icon>
           <span class="ui-page-header-icon" aria-hidden="true">
@@ -888,7 +1084,7 @@ onBeforeUnmount(() => {
         </template>
       </UiPageHeader>
     </header>
-    <main>
+    <main :inert="drawerOpen || undefined">
       <UiSyncStatus id="sync" :text="syncText" :status="syncStatusKind" :busy="loading || saving" @retry="onSyncRetry" />
       <section class="panel">
         <div class="req-tabs-bar">
@@ -973,13 +1169,14 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
+    <div v-if="drawerOpen" class="req-drawer-backdrop" aria-hidden="true" @click="closeDrawer" />
     <Transition name="drawer-panel">
-      <aside v-if="drawerOpen" id="drawer" class="req-v1-drawer ui-drawer-panel ui-drawer-panel--lg" role="dialog" aria-modal="false" aria-labelledby="dt" data-testid="req-drawer">
+      <div v-if="drawerOpen" id="drawer" ref="drawerRef" class="req-v1-drawer ui-drawer-panel ui-drawer-panel--lg" role="dialog" aria-modal="true" aria-labelledby="dt" data-testid="req-drawer" tabindex="-1">
         <header class="ui-drawer-header req-drawer-header">
           <UiCloseButton label="关闭详情" data-testid="req-drawer-close" class="req-drawer-close-btn" @click="closeDrawer" />
           <h2 id="dt" class="ui-drawer-title">{{ isCreate ? '新增需求' : (form.title || '需求详情') }}</h2>
         </header>
-        <form id="edit" novalidate class="req-edit-form" :aria-busy="saving ? 'true' : undefined" @submit.prevent="onSave">
+        <form id="edit" ref="formElRef" novalidate class="req-edit-form" :aria-busy="saving ? 'true' : undefined" @submit.prevent="onSave">
         <div class="scroll ui-drawer-body">
           <p v-if="noticeMsg" class="req-notice" role="status" data-testid="req-saved-notice">{{ noticeMsg }}</p>
           <div class="md-field req-title-field">
@@ -990,7 +1187,8 @@ onBeforeUnmount(() => {
                 <button v-if="canRestore('title', form.title)" type="button" class="ai-restore-btn" data-ai-restore="title" title="恢复原文：需求标题" aria-label="恢复原文：需求标题" @click="restore('title')">↶</button>
               </span>
             </div>
-            <input id="title" v-model="form.title" placeholder="输入功能名称" required autofocus data-testid="req-title">
+            <input id="title" v-model="form.title" placeholder="输入功能名称" required data-testid="req-title" :aria-invalid="fieldErrors.title ? 'true' : undefined" :aria-describedby="fieldErrors.title ? 'req-title-error' : undefined">
+            <p v-if="fieldErrors.title" id="req-title-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.title }}</p>
           </div>
           <div class="pair">
             <div class="req-module-field">
@@ -1004,6 +1202,7 @@ onBeforeUnmount(() => {
                 :testid="'req-module'"
                 @changed="loadFutureModules"
               />
+              <p v-if="fieldErrors.module_id" id="req-module-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.module_id }}</p>
             </div>
             <label>需求状态
               <select :value="form.status" data-testid="req-status" @change="onStatusChange(($event.target as HTMLSelectElement).value)">
@@ -1013,16 +1212,30 @@ onBeforeUnmount(() => {
                 <option value="discarded">已废弃</option>
               </select>
             </label>
-            <label>提出人
-              <select v-model="form.requester" required data-testid="req-requester">
+            <div class="req-field-block">
+              <label for="req-requester-select">提出人</label>
+              <select id="req-requester-select" v-model="form.requester" required data-testid="req-requester" :aria-invalid="fieldErrors.requester ? 'true' : undefined" :aria-describedby="fieldErrors.requester ? 'req-requester-error' : undefined">
                 <option value="">请选择干系人</option>
                 <option v-for="p in requesterOptions" :key="p" :value="p">{{ p }}</option>
               </select>
-            </label>
-            <label>提出日期<input type="date" v-model="form.proposed_at" data-testid="req-proposed-at"></label>
+              <p v-if="fieldErrors.requester" id="req-requester-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.requester }}</p>
+            </div>
+            <div class="req-field-block">
+              <label for="req-proposed-at-input">提出日期</label>
+              <input id="req-proposed-at-input" type="date" v-model="form.proposed_at" data-testid="req-proposed-at" :aria-invalid="fieldErrors.proposed_at ? 'true' : undefined" :aria-describedby="fieldErrors.proposed_at ? 'req-proposed-at-error' : undefined">
+              <p v-if="fieldErrors.proposed_at" id="req-proposed-at-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.proposed_at }}</p>
+            </div>
           </div>
-          <label v-if="rules.showVersion">目标版本<input v-model="form.version" placeholder="版本号或名称" data-testid="req-version"></label>
-          <label v-if="rules.showReason">废弃原因<textarea v-model="form.reason" rows="2" data-testid="req-reason"></textarea></label>
+          <div v-if="rules.showVersion" class="req-field-block">
+            <label for="req-version-input">目标版本</label>
+            <input id="req-version-input" v-model="form.version" placeholder="版本号或名称" data-testid="req-version" :aria-invalid="fieldErrors.version ? 'true' : undefined" :aria-describedby="fieldErrors.version ? 'req-version-error' : undefined">
+            <p v-if="fieldErrors.version" id="req-version-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.version }}</p>
+          </div>
+          <div v-if="rules.showReason" class="req-field-block">
+            <label for="req-reason-input">废弃原因</label>
+            <textarea id="req-reason-input" v-model="form.reason" rows="2" data-testid="req-reason" :aria-invalid="fieldErrors.reason ? 'true' : undefined" :aria-describedby="fieldErrors.reason ? 'req-reason-error' : undefined"></textarea>
+            <p v-if="fieldErrors.reason" id="req-reason-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.reason }}</p>
+          </div>
 
           <V1MdField
             id="req-description"
@@ -1034,6 +1247,7 @@ onBeforeUnmount(() => {
             ai="description"
             :can-restore="canRestore('description', form.description)"
             :error="fieldErrors.description || ''"
+            error-key="description"
             data-testid="req-description-field"
             @ai-click="openReqAi('description')"
             @restore="restore('description')"
@@ -1143,7 +1357,7 @@ onBeforeUnmount(() => {
           <button class="btn primary" type="submit" id="save" data-testid="req-save-btn" :disabled="saving || lastWas412 || conflictReloading">{{ saving ? '保存中…' : '保存需求' }}</button>
         </footer>
         </form>
-      </aside>
+      </div>
     </Transition>
 
     <UiDialog v-model:open="progressDeleteOpen" title="删除进展" variant="alert">
@@ -1164,8 +1378,12 @@ onBeforeUnmount(() => {
     </UiDialog>
 
     <UiDialog v-model:open="reqNewOpen" title="新建需求并关联" size="md">
-      <div class="req-link-child-dialog">
-        <label>需求标题<input v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title"></label>
+      <div ref="childFormRef" class="req-link-child-dialog">
+        <div class="req-field-block">
+          <label for="req-new-link-title-input">需求标题</label>
+          <input id="req-new-link-title-input" v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title" :aria-invalid="childFieldErrors.title ? 'true' : undefined" :aria-describedby="childFieldErrors.title ? 'req-new-link-title-error' : undefined">
+          <p v-if="childFieldErrors.title" id="req-new-link-title-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.title }}</p>
+        </div>
         <div class="req-child-pair">
           <div class="req-module-field">
             <label for="req-new-link-module-select">所属模块</label>
@@ -1178,16 +1396,25 @@ onBeforeUnmount(() => {
               :testid="'req-new-link-module'"
               @changed="loadFutureModules"
             />
+            <p v-if="childFieldErrors.module_id" id="req-new-link-module-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.module_id }}</p>
           </div>
-          <label>提出人<input v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester"></label>
-          <label>提出日期<input type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date"></label>
+          <div class="req-field-block">
+            <label for="req-new-link-requester-input">提出人</label>
+            <input id="req-new-link-requester-input" v-model="childForm.requester" placeholder="姓名" data-testid="req-new-link-requester" :aria-invalid="childFieldErrors.requester ? 'true' : undefined" :aria-describedby="childFieldErrors.requester ? 'req-new-link-requester-error' : undefined">
+            <p v-if="childFieldErrors.requester" id="req-new-link-requester-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.requester }}</p>
+          </div>
+          <div class="req-field-block">
+            <label for="req-new-link-date-input">提出日期</label>
+            <input id="req-new-link-date-input" type="date" v-model="childForm.proposed_at" data-testid="req-new-link-date" :aria-invalid="childFieldErrors.proposed_at ? 'true' : undefined" :aria-describedby="childFieldErrors.proposed_at ? 'req-new-link-date-error' : undefined">
+            <p v-if="childFieldErrors.proposed_at" id="req-new-link-date-error" class="ui-field-error req-field-error" role="alert">{{ childFieldErrors.proposed_at }}</p>
+          </div>
           <label>关系
             <select v-model="childLinkSpec" aria-label="子需求关系类型与方向" data-testid="req-new-link-spec">
               <option v-for="opt in linkSpecOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
             </select>
           </label>
         </div>
-        <V1MdField id="req-link-child-desc" label="需求描述" v-model="childForm.description" :rows="3" required />
+        <V1MdField id="req-link-child-desc" label="需求描述" v-model="childForm.description" :rows="3" required :error="childFieldErrors.description || ''" error-key="description" />
         <div v-if="childError" class="req-link-child-error" role="alert" data-testid="req-link-new-error">{{ childError }}</div>
       </div>
       <template #footer>
@@ -1195,11 +1422,26 @@ onBeforeUnmount(() => {
         <UiButton size="sm" variant="primary" data-testid="req-link-new-confirm" @click="confirmNewLink">确认并关联</UiButton>
       </template>
     </UiDialog>
+    <UiDialog v-model:open="dirtyConfirmOpen" title="保存对当前需求的修改？" variant="alert">
+      <p>当前需求有未保存的修改。你可以继续编辑、放弃修改，或保存后关闭。</p>
+      <template #footer>
+        <UiButton size="sm" variant="secondary" data-dirty-action="stay" data-testid="req-dirty-stay" :disabled="dirtySaving" @click="dirtyConfirmOpen = false">继续编辑</UiButton>
+        <UiButton size="sm" variant="secondary" data-dirty-action="discard" data-testid="req-dirty-discard" :disabled="dirtySaving" @click="onDirtyDiscard">放弃修改</UiButton>
+        <UiButton size="sm" variant="primary" data-dirty-action="save" data-testid="req-dirty-save" :loading="dirtySaving" :disabled="dirtySaving" @click="onDirtySave">{{ dirtySaving ? '保存中…' : '保存并关闭' }}</UiButton>
+      </template>
+    </UiDialog>
     <FieldAiReviewDialog v-model:open="reviewOpen" v-bind="reviewProps" @apply="applyReview" />
   </div>
 </template>
 
 <style>
+.req-v1-page .req-drawer-backdrop {
+  position: fixed; inset: 0; z-index: 1190;
+  background: var(--overlay-backdrop, var(--theme-backdrop, rgba(15, 23, 42, 0.28)));
+}
+.req-v1-page .req-field-block { display: flex; flex-direction: column; min-width: 0; }
+.req-v1-page .req-field-block > label { font-weight: 550; }
+.req-v1-page .req-field-error { margin: 5px 0 0; }
 .req-v1-page .req-v1-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 1200; display: flex; flex-direction: column; margin: 0;
 }

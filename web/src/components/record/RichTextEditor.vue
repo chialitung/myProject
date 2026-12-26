@@ -10,8 +10,11 @@ const props = withDefaults(
     readonly?: boolean;
     format?: 'html' | 'markdown';
     label?: string;
+    id?: string;
+    error?: string;
+    errorId?: string;
   }>(),
-  { readonly: false, format: 'html', label: '详情正文' },
+  { readonly: false, format: 'html', label: '详情正文', id: undefined, error: '', errorId: undefined },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
@@ -106,7 +109,7 @@ onMounted(async () => {
       content: toEditorHtml(props.modelValue, props.format),
       editable: !props.readonly,
       editorProps: {
-        attributes: { 'aria-label': props.label },
+        attributes: { 'aria-label': props.label, role: 'textbox', 'aria-multiline': 'true', tabindex: '0' },
         handleDOMEvents: {
           beforeinput(view, event) {
             const inputEvent = event as InputEvent;
@@ -142,17 +145,32 @@ onMounted(async () => {
     baseMarkdown = props.modelValue;
     lastEmitted = props.modelValue;
     editorInstance.value = instance;
+    syncEditorA11y();
   } catch {
     loadError.value = '编辑器加载失败';
   }
 });
 
+function syncEditorA11y() {
+  const dom = editorInstance.value?.view.dom as HTMLElement | undefined;
+  if (!dom) return;
+  dom.setAttribute('role', 'textbox');
+  dom.setAttribute('aria-multiline', 'true');
+  dom.setAttribute('aria-label', props.label);
+  if (props.id) dom.id = props.id;
+  if (props.error) {
+    dom.setAttribute('aria-invalid', 'true');
+    if (props.errorId) dom.setAttribute('aria-describedby', props.errorId);
+    else dom.removeAttribute('aria-describedby');
+  } else {
+    dom.removeAttribute('aria-invalid');
+    dom.removeAttribute('aria-describedby');
+  }
+}
+
 watch(
-  () => props.label,
-  (label) => {
-    const dom = editorInstance.value?.view.dom;
-    if (dom) dom.setAttribute('aria-label', label);
-  },
+  () => [props.label, props.id, props.error, props.errorId] as const,
+  () => syncEditorA11y(),
 );
 
 watch(
@@ -219,11 +237,19 @@ onBeforeUnmount(() => {
   editorInstance.value = null;
 });
 
-defineExpose({ focus: () => editorInstance.value?.commands.focus(), flush: flushEmit });
+defineExpose({
+  focus: () => {
+    if (editorInstance.value) {
+      editorInstance.value.commands.focus();
+      (editorInstance.value.view.dom as HTMLElement).focus({ preventScroll: true });
+    }
+  },
+  flush: flushEmit,
+});
 </script>
 
 <template>
-  <div class="rich-text-editor surface-card" :class="{ 'is-readonly': readonly }" data-testid="rich-text-editor">
+  <div class="rich-text-editor surface-card" :class="{ 'is-readonly': readonly, 'is-invalid': Boolean(error) }" data-testid="rich-text-editor">
     <div v-if="!readonly" class="rte-toolbar" role="toolbar" aria-label="富文本格式">
       <UiButton size="sm" variant="ghost" :aria-pressed="isBold" :disabled="!editorInstance" @click="runCommand((e) => e.chain().focus().toggleBold().run())">加粗</UiButton>
       <UiButton size="sm" variant="ghost" :aria-pressed="isItalic" :disabled="!editorInstance" @click="runCommand((e) => e.chain().focus().toggleItalic().run())">斜体</UiButton>
@@ -258,6 +284,7 @@ defineExpose({ focus: () => editorInstance.value?.commands.focus(), flush: flush
 
 <style scoped>
 .rich-text-editor { overflow: hidden; background-color: var(--surface); }
+.rich-text-editor.is-invalid { border-color: var(--danger); }
 .rte-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
 .rte-toolbar :deep(.ui-btn[aria-pressed="true"]) { background-color: var(--accent-soft); color: var(--primary); }
 .rte-link-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); }

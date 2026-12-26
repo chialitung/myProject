@@ -398,6 +398,13 @@ def test_drawer_requester_select_options_and_keyboard(drawer_seed, drawer_page) 
     expect(requester).to_have_value(kb_name)
 
     page.get_by_test_id("req-drawer-close").click()
+    guard = page.get_by_role("alertdialog", name="保存对当前需求的修改？")
+    expect(guard).to_be_visible()
+    guard.locator('[data-dirty-action="stay"]').click()
+    expect(page.get_by_test_id("req-drawer")).to_be_visible()
+    page.get_by_test_id("req-drawer-close").click()
+    expect(guard).to_be_visible()
+    guard.locator('[data-dirty-action="discard"]').click()
     expect(page.get_by_test_id("req-drawer")).to_have_count(0)
 
 

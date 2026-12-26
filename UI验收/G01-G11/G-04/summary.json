@@ -1,0 +1,32 @@
+{
+  "group": "G-04 / S-04",
+  "environment": "Linux Chromium Playwright, isolated temporary SQLite test DB",
+  "vitest": {
+    "files_passed": 40,
+    "tests_passed": 321,
+    "failed": 0
+  },
+  "e2e": {
+    "core_combined": {
+      "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py tests/e2e/test_g04_forms.py tests/e2e/test_g08_drawers.py tests/e2e/test_requirements_ui.py tests/e2e/test_requirements_drawer_upgrade.py",
+      "passed": 32,
+      "failed": 0
+    },
+    "drawer_regression": {
+      "command": "bash scripts/test.sh tests/e2e/test_m6_views.py tests/e2e/test_shell.py tests/e2e/test_v1_home_restoration.py tests/e2e/test_record_progress_actions.py tests/e2e/test_g02_contrast.py",
+      "passed": 49,
+      "failed": 0
+    }
+  },
+  "checks": {
+    "typecheck_exit": 0,
+    "boundaries_exit": 0,
+    "diff_check_exit": 0
+  },
+  "criteria": {
+    "S-04a": "通过",
+    "S-04b": "通过",
+    "S-04c": "通过",
+    "S-04d": "通过"
+  }
+}

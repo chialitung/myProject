@@ -1,0 +1,9 @@
+{
+  "scenario": "board-create-error",
+  "scope": "panel",
+  "selector": "[data-testid=\"v1-workspace\"]",
+  "total_violations": 0,
+  "critical_serious_count": 0,
+  "by_impact": {},
+  "violations": []
+}

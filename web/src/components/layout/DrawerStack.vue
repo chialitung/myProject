@@ -1,11 +1,39 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { commandPaletteOpen } from '../../composables/useHotkeys';
 import RecordDrawerShell from '../record/RecordDrawerShell.vue';
 import { getFocusable, lockBodyScroll, unlockBodyScroll } from '../ui/shared';
+import { buildDrawerQuery } from './drawerStackUtils';
 import { useDrawerStack } from './useDrawerStack';
 
-const { refs, push, closeTop } = useDrawerStack();
+const route = useRoute();
+const router = useRouter();
+const { refs, push, closeTop: closeStackTop } = useDrawerStack();
+type ShellHandle = { requestClose: () => void; panelRef?: HTMLElement | null };
+const shellHandles: Array<ShellHandle | null> = [];
+
+function setShellRef(el: unknown, index: number) {
+  shellHandles[index] = (el as ShellHandle | null) ?? null;
+}
+
+function closeTop() {
+  return closeStackTop();
+}
+
+function closeAt(index: number) {
+  if (index < 0 || index >= refs.value.length) return;
+  const nextRefs = refs.value.slice(0, index);
+  shellHandles.length = nextRefs.length;
+  return router.replace({ path: route.path, query: buildDrawerQuery(route.query, nextRefs) });
+}
+
+function requestTopClose() {
+  const topIndex = refs.value.length - 1;
+  const handle = topIndex >= 0 ? shellHandles[topIndex] : null;
+  if (handle?.requestClose) handle.requestClose();
+  else return closeTop();
+}
 
 let previousLength = refs.value.length;
 let previousTop = refs.value[refs.value.length - 1] ?? '';
@@ -72,7 +100,11 @@ function applyFallbackFocus() {
     ?? document.querySelector<HTMLElement>('[data-testid="kanban-new-btn"]')
     ?? document.querySelector<HTMLElement>('.app-main')
     ?? document.querySelector<HTMLElement>('main');
-  fallback?.focus();
+  if (!fallback) return;
+  if (!fallback.matches('a, button, input, select, textarea') && fallback.tabIndex < 0 && !fallback.hasAttribute('tabindex')) {
+    fallback.setAttribute('tabindex', '-1');
+  }
+  fallback.focus();
 }
 
 function restoreFocusAfterClose(newLength: number) {
@@ -128,6 +160,7 @@ watch(refs, (next) => {
   previousLength = nextLength;
   previousTop = nextTop;
 
+  shellHandles.length = nextLength;
   if (nextLength > 0) lockBody();
   else unlockBody();
 
@@ -138,12 +171,44 @@ watch(refs, (next) => {
   });
 }, { deep: true });
 
+function isVisibleOverlay(el: HTMLElement): boolean {
+  if (el.hasAttribute('hidden') || el.closest('[hidden]')) return false;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return true;
+}
+
+function hasOverlayAbove(panel: HTMLElement): boolean {
+  const selectors = [
+    'dialog[open]',
+    '.ui-overlay',
+    '.ui-dialog-panel',
+    '.ui-drawer-root',
+    '.module-select-menu',
+    '.ui-select-menu',
+    '[role="alertdialog"]',
+  ];
+  for (const sel of selectors) {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+      if (panel.contains(el)) continue;
+      if (isVisibleOverlay(el)) return true;
+    }
+  }
+  return false;
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (commandPaletteOpen.value || !refs.value.length) return;
+  const activePanel = topPanel();
+  if (!activePanel || hasOverlayAbove(activePanel)) return;
+  if (event.key === 'Tab' && event.defaultPrevented) return;
   if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
-    void closeTop();
+    event.stopImmediatePropagation();
+    void requestTopClose();
     return;
   }
   if (event.key !== 'Tab') return;
@@ -169,7 +234,7 @@ function onKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener('focus', onFocusinCapture, true);
-  window.addEventListener('keydown', onKeydown, true);
+  document.addEventListener('keydown', onKeydown);
   if (refs.value.length) {
     lockBody();
     void nextTick(() => topPanel()?.focus());
@@ -179,7 +244,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearPendingCardTimer();
   document.removeEventListener('focus', onFocusinCapture, true);
-  window.removeEventListener('keydown', onKeydown, true);
+  document.removeEventListener('keydown', onKeydown);
   unlockBody();
 });
 
@@ -189,14 +254,15 @@ defineExpose({ push, closeTop, refs });
 <template>
   <Teleport to="body">
     <div v-if="refs.length" class="drawer-stack-root" data-testid="drawer-stack">
-      <div class="drawer-stack-backdrop" aria-hidden="true" @click="closeTop" />
+      <div class="drawer-stack-backdrop" aria-hidden="true" @click="requestTopClose" />
       <RecordDrawerShell
         v-for="(itemRef, index) in refs"
         :key="`${itemRef}-${index}`"
+        :ref="(el) => setShellRef(el, index)"
         :endpoint="itemRef"
         :depth="index"
         :stacked-under="index < refs.length - 1"
-        @close="closeTop"
+        @close="closeAt(index)"
         @open-ref="push"
       />
     </div>

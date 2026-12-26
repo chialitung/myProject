@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
 import type { ApiError } from '../../api/client';
 import { createUuid } from '../../api/client';
 import {
@@ -19,6 +19,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import { UiButton, UiDialog, UiInput, UiSwitch, UiTag } from '../ui';
 import ConflictDialog from './ConflictDialog.vue';
 import PrecheckPanel from './PrecheckPanel.vue';
+import { findFirstInvalidControl, revealAndFocusField } from './formFocusUtils';
 
 const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));
 
@@ -42,6 +43,8 @@ const emit = defineEmits<{
 const toast = useToast();
 const draftStore = useDraftStore();
 const workspace = useWorkspaceStore();
+const formUid = useId();
+const formRootRef = ref<HTMLFormElement | null>(null);
 
 const isCreate = computed(() => Boolean(props.createKind));
 const kind = computed<RecordKind>(() => props.createKind ?? props.item?.kind ?? 'task');
@@ -129,8 +132,21 @@ const pendingProgress = ref<Array<{ id: string; date: string; body: string }>>([
 const currentProgress = ref<ProgressEntry[]>(Array.isArray(props.item?.progress) ? [...props.item!.progress!] : []);
 
 const fieldErrors = reactive<Record<string, string>>({});
+function fieldErrorId(field: string): string {
+  return `rf-${formUid}-${field}-error`;
+}
+function fieldControlId(field: string): string {
+  return `rf-${formUid}-${field}`;
+}
+function fieldAriaInvalid(field: string): 'true' | undefined {
+  return fieldErrors[field] ? 'true' : undefined;
+}
+function fieldDescribedBy(field: string): string | undefined {
+  return fieldErrors[field] ? fieldErrorId(field) : undefined;
+}
 const errorBanner = ref('');
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle');
+const serverSaveFailed = ref(false);
 const saving = computed(() => saveState.value === 'saving');
 const saveNotice = ref('');
 const isDirty = ref(false);
@@ -170,9 +186,26 @@ watch(
   values,
   () => {
     recomputeDirty();
+    for (const key of Object.keys(fieldErrors)) {
+      if (!fieldStillInvalid(key)) delete fieldErrors[key];
+    }
   },
   { deep: true },
 );
+
+function fieldStillInvalid(field: string): boolean {
+  switch (field) {
+    case 'title': return !String(values.title ?? '').trim();
+    case 'stage_id': return !values.stage_id;
+    case 'module_id': return !values.module_id;
+    case 'detail': return !String(values.detail ?? '').trim();
+    case 'desc': return !String(values.desc ?? '').trim();
+    case 'actual_date': return !String(values.actual_date ?? '').trim();
+    case 'result': return !String(values.result ?? '').trim();
+    case 'plan_start': return Boolean(values.plan_start && values.due_date && values.plan_start > values.due_date);
+    default: return true;
+  }
+}
 
 watch(
   () => [values.owner, values.due_date],
@@ -468,22 +501,28 @@ function applyServerFieldErrors(err: ApiError) {
   const parts: string[] = [];
   for (const f of fields) {
     if (!f.field) continue;
-    if (fieldErrors[f.field]) continue;
-    fieldErrors[f.field] = f.message || err.message;
+    const key = kind.value === 'risk' && f.field === 'due_date' ? 'due' : f.field;
+    if (fieldErrors[key]) continue;
+    fieldErrors[key] = f.message || err.message;
     parts.push(f.message || err.message);
   }
   errorBanner.value = parts.length ? Array.from(new Set(parts)).join('；') : (err.message || '保存失败');
+  serverSaveFailed.value = true;
   saveState.value = 'error';
 }
 
 function validateLocally(): boolean {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
   errorBanner.value = '';
+  serverSaveFailed.value = false;
   if (!String(values.title ?? '').trim()) fieldErrors.title = kind.value === 'risk' ? '请填写风险标题' : '请填写标题';
   if (kind.value === 'task') {
     if (!values.stage_id) fieldErrors.stage_id = '请选择所属阶段';
     if (!String(values.detail ?? '').trim() && (isCreate.value || String(baseValues.detail ?? '').trim())) {
       fieldErrors.detail = '请填写详情';
+    }
+    if (values.plan_start && values.due_date && values.plan_start > values.due_date) {
+      fieldErrors.plan_start = '计划开始日期不能晚于截止日期';
     }
     const needCompletion = values.status === 'done' && (baseValues.status !== 'done' || values.actual_date !== baseValues.actual_date || values.result !== baseValues.result);
     if (needCompletion && (!String(values.actual_date ?? '').trim() || !String(values.result ?? '').trim())) {
@@ -497,9 +536,6 @@ function validateLocally(): boolean {
   if (Object.keys(fieldErrors).length) {
     errorBanner.value = Array.from(new Set(Object.values(fieldErrors))).join('；');
     saveState.value = 'error';
-    void nextTick(() => {
-      document.querySelector('.record-form [role="alert"]')?.scrollIntoView({ block: 'nearest' });
-    });
     return false;
   }
   const preResult = precheckRef.value?.result;
@@ -516,22 +552,33 @@ function validateLocally(): boolean {
   return true;
 }
 
-async function handleSave() {
-  if (saving.value || progressCardSaving.value) return;
+async function focusFirstInvalid() {
   await nextTick();
-  if (!validateLocally()) return;
+  revealAndFocusField(findFirstInvalidControl(formRootRef.value), formRootRef.value);
+}
+
+async function handleSave(): Promise<boolean> {
+  if (saving.value || progressCardSaving.value) return false;
+  await nextTick();
+  if (!validateLocally()) {
+    await focusFirstInvalid();
+    return false;
+  }
 
   if (progressBody.value.trim() && !progressDate.value) {
     progressError.value = '进展日期不能为空';
-    return;
+    await nextTick();
+    revealAndFocusField(formRootRef.value?.querySelector<HTMLElement>('[data-testid="progress-body"]') ?? null, formRootRef.value);
+    return false;
   }
   if (editingProgressId.value) {
     const ok = await confirmEditProgress();
-    if (!ok) return;
+    if (!ok) return false;
   }
   if (progressBody.value.trim()) addProgress();
 
   saveState.value = 'saving';
+  serverSaveFailed.value = false;
   errorBanner.value = '';
   try {
     if (isCreate.value) {
@@ -543,14 +590,14 @@ async function handleSave() {
       draftStore.clearDraft(kind.value, `new-${kind.value}`);
       saveState.value = 'saved';
       emit('created', res.data);
-      return;
+      return true;
     }
 
     const changes = buildChangesFromDirty();
     if (!Object.keys(changes).length && !pendingProgress.value.length) {
       saveState.value = 'idle';
       saveNotice.value = '未做修改';
-      return;
+      return true;
     }
     const extras = {
       progress_add: pendingProgress.value.length ? pendingProgress.value : undefined,
@@ -559,8 +606,11 @@ async function handleSave() {
     };
     const res = await updateRecord(kind.value, recordId.value, changes, extras);
     finishSaveSuccess(res.data.item, res.revision ?? getWorkspaceRevision());
+    return true;
   } catch (err) {
     handleSaveError(err);
+    if (Object.keys(fieldErrors).length) await focusFirstInvalid();
+    return false;
   }
 }
 
@@ -575,6 +625,7 @@ async function finishSaveSuccess(item: RecordDetail, wsRev: number) {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k];
   errorBanner.value = '';
   saveState.value = 'saved';
+  serverSaveFailed.value = false;
   saveNotice.value = '已保存';
   if (savedTimer) clearTimeout(savedTimer);
   savedTimer = setTimeout(() => {
@@ -668,19 +719,24 @@ onBeforeUnmount(() => {
 defineExpose({
   save: handleSave,
   isDirty,
+  discardDraft,
+  focusFirstInvalid,
   isSaving: () => saving.value,
   getFeedback: () => ({ state: saveState.value, notice: saveNotice.value, dirty: isDirty.value }),
 });
 </script>
 
 <template>
-  <form class="record-form" data-testid="record-form" @submit.prevent="handleSave()">
+  <form ref="formRootRef" class="record-form" data-testid="record-form" novalidate @submit.prevent="handleSave()">
     <div v-if="restoredDraft" class="draft-banner" data-testid="draft-restored-banner">
       <span class="tabular">已恢复本地草稿（基于 rev {{ baseRevision }}）</span>
       <UiButton size="sm" variant="ghost" @click="discardDraft">放弃草稿</UiButton>
     </div>
 
-    <div v-if="errorBanner" class="form-error-banner" role="alert" data-testid="form-error-banner">{{ errorBanner }}</div>
+    <div v-if="errorBanner" class="form-error-banner" role="alert" data-testid="form-error-banner">
+      <span>{{ errorBanner }}</span>
+      <button v-if="serverSaveFailed" type="button" class="form-retry-link" data-testid="form-retry-btn" :disabled="saving" @click="handleSave()">重试</button>
+    </div>
 
     <div v-if="depPending.length" class="dep-confirm-bar" data-testid="form-dep-confirm">
       <div class="dep-confirm-list">未完成前置依赖：<span v-for="d in depPending" :key="d" class="tabular dep-chip">{{ d }}</span></div>
@@ -700,7 +756,7 @@ defineExpose({
       <template v-if="kind === 'task' || kind === 'agenda'">
         <div v-if="kind === 'agenda'" class="field-block">
           <label class="field-label" for="agenda-type-select">事项类型</label>
-          <select id="agenda-type-select" v-model="values.agenda_type" class="form-select" data-testid="form-agenda-type">
+          <select id="agenda-type-select" v-model="values.agenda_type" class="form-select" :class="{ 'has-error': fieldErrors.agenda_type }" :aria-invalid="fieldAriaInvalid('agenda_type')" :aria-describedby="fieldDescribedBy('agenda_type')" data-testid="form-agenda-type">
             <option v-for="(label, key) in AGENDA_TYPE_LABELS" :key="key" :value="key">{{ label }}</option>
           </select>
         </div>
@@ -708,9 +764,10 @@ defineExpose({
 
       <div class="field-block">
         <label class="field-label" for="record-status-select">状态</label>
-        <select id="record-status-select" v-model="values.status" class="form-select" data-testid="form-status">
+        <select id="record-status-select" v-model="values.status" class="form-select" :class="{ 'has-error': fieldErrors.status }" :aria-invalid="fieldAriaInvalid('status')" :aria-describedby="fieldDescribedBy('status')" data-testid="form-status">
           <option v-for="s in statusesForKind(kind)" :key="s" :value="s">{{ STATUS_LABELS[s] }}</option>
         </select>
+        <p v-if="fieldErrors.status" :id="fieldErrorId('status')" class="ui-field-error" role="alert">{{ fieldErrors.status }}</p>
       </div>
 
       <UiInput v-model="values.owner" label="负责人" :error="fieldErrors.owner" data-testid="form-owner" placeholder="姓名" />
@@ -718,19 +775,19 @@ defineExpose({
       <template v-if="kind === 'task' || kind === 'risk' || kind === 'agenda'">
         <div class="field-block">
           <label class="field-label" for="record-module-select">模块</label>
-          <select id="record-module-select" v-model="values.module_id" class="form-select" data-testid="form-module">
+          <select id="record-module-select" v-model="values.module_id" class="form-select" :class="{ 'has-error': fieldErrors.module_id }" :aria-invalid="fieldAriaInvalid('module_id')" :aria-describedby="fieldDescribedBy('module_id')" data-testid="form-module">
             <option :value="null">未指定</option>
             <option v-for="m in moduleOptions" :key="m.id" :value="m.id">{{ m.name }}</option>
           </select>
-          <p v-if="fieldErrors.module_id" class="ui-field-error" role="alert">{{ fieldErrors.module_id }}</p>
+          <p v-if="fieldErrors.module_id" :id="fieldErrorId('module_id')" class="ui-field-error" role="alert">{{ fieldErrors.module_id }}</p>
         </div>
         <div class="field-block">
           <label class="field-label" for="record-stage-select">阶段</label>
-          <select id="record-stage-select" v-model="values.stage_id" class="form-select" data-testid="form-stage" :class="{ 'has-error': fieldErrors.stage_id }">
+          <select id="record-stage-select" v-model="values.stage_id" class="form-select" :class="{ 'has-error': fieldErrors.stage_id }" :aria-invalid="fieldAriaInvalid('stage_id')" :aria-describedby="fieldDescribedBy('stage_id')" data-testid="form-stage">
             <option :value="null">请选择</option>
             <option v-for="s in stageOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
-          <p v-if="fieldErrors.stage_id" class="ui-field-error" role="alert">{{ fieldErrors.stage_id }}</p>
+          <p v-if="fieldErrors.stage_id" :id="fieldErrorId('stage_id')" class="ui-field-error" role="alert">{{ fieldErrors.stage_id }}</p>
         </div>
       </template>
 
@@ -740,16 +797,16 @@ defineExpose({
         <UiInput v-model="values.actual_date" type="date" label="完成日期" :error="fieldErrors.actual_date" data-testid="form-actual-date" />
         <div class="field-block span-2 rte-field" data-testid="form-result">
           <span class="field-label">结果</span>
-          <RichTextEditor v-model="values.result" format="markdown" label="结果" />
-          <p v-if="fieldErrors.result" class="ui-field-error" role="alert">{{ fieldErrors.result }}</p>
+          <RichTextEditor v-model="values.result" format="markdown" label="结果" :id="fieldControlId('result')" :error="fieldErrors.result || ''" :error-id="fieldErrorId('result')" />
+          <p v-if="fieldErrors.result" :id="fieldErrorId('result')" class="ui-field-error" role="alert">{{ fieldErrors.result }}</p>
         </div>
         <div class="switch-row span-2">
           <UiSwitch v-model="values.need_info" label="信息待补" data-testid="form-need-info" />
         </div>
         <div class="span-2 rte-field field-block" data-testid="form-detail">
           <span class="field-label">详情</span>
-          <RichTextEditor v-model="values.detail" format="markdown" label="详情" />
-          <p v-if="fieldErrors.detail" class="ui-field-error" role="alert">{{ fieldErrors.detail }}</p>
+          <RichTextEditor v-model="values.detail" format="markdown" label="详情" :id="fieldControlId('detail')" :error="fieldErrors.detail || ''" :error-id="fieldErrorId('detail')" />
+          <p v-if="fieldErrors.detail" :id="fieldErrorId('detail')" class="ui-field-error" role="alert">{{ fieldErrors.detail }}</p>
         </div>
       </template>
 
@@ -757,21 +814,21 @@ defineExpose({
         <UiInput v-model="values.due" type="date" label="风险日期" :error="fieldErrors.due" data-testid="form-risk-due" />
         <div class="field-block">
           <label class="field-label" for="risk-task-select">归属工作项</label>
-          <select id="risk-task-select" v-model="values.task_id" class="form-select" data-testid="form-risk-task">
+          <select id="risk-task-select" v-model="values.task_id" class="form-select" :class="{ 'has-error': fieldErrors.task_id }" :aria-invalid="fieldAriaInvalid('task_id')" :aria-describedby="fieldDescribedBy('task_id')" data-testid="form-risk-task">
             <option :value="null">无</option>
             <option v-for="t in riskTaskOptions" :key="t.id" :value="t.id">#{{ t.id }} {{ t.title }}</option>
           </select>
-          <p v-if="fieldErrors.task_id" class="ui-field-error" role="alert">{{ fieldErrors.task_id }}</p>
+          <p v-if="fieldErrors.task_id" :id="fieldErrorId('task_id')" class="ui-field-error" role="alert">{{ fieldErrors.task_id }}</p>
         </div>
         <div class="field-block span-2" data-testid="form-risk-desc">
           <span class="field-label">风险描述</span>
-          <RichTextEditor v-model="values.desc" format="markdown" label="风险描述" />
-          <p v-if="fieldErrors.desc" class="ui-field-error" role="alert">{{ fieldErrors.desc }}</p>
+          <RichTextEditor v-model="values.desc" format="markdown" label="风险描述" :id="fieldControlId('desc')" :error="fieldErrors.desc || ''" :error-id="fieldErrorId('desc')" />
+          <p v-if="fieldErrors.desc" :id="fieldErrorId('desc')" class="ui-field-error" role="alert">{{ fieldErrors.desc }}</p>
         </div>
         <div class="field-block span-2" data-testid="form-risk-action">
           <span class="field-label">应对措施</span>
-          <RichTextEditor v-model="values.action" format="markdown" label="应对措施" />
-          <p v-if="fieldErrors.action" class="ui-field-error" role="alert">{{ fieldErrors.action }}</p>
+          <RichTextEditor v-model="values.action" format="markdown" label="应对措施" :id="fieldControlId('action')" :error="fieldErrors.action || ''" :error-id="fieldErrorId('action')" />
+          <p v-if="fieldErrors.action" :id="fieldErrorId('action')" class="ui-field-error" role="alert">{{ fieldErrors.action }}</p>
         </div>
       </template>
 
@@ -779,14 +836,14 @@ defineExpose({
         <UiInput v-model="values.due_date" type="date" label="截止日期" :error="fieldErrors.due_date" data-testid="form-agenda-due" />
         <div class="field-block span-2" data-testid="form-agenda-detail">
           <span class="field-label">详情</span>
-          <RichTextEditor v-model="values.detail" format="markdown" label="事项详情" />
-          <p v-if="fieldErrors.detail" class="ui-field-error" role="alert">{{ fieldErrors.detail }}</p>
+          <RichTextEditor v-model="values.detail" format="markdown" label="事项详情" :id="fieldControlId('detail')" :error="fieldErrors.detail || ''" :error-id="fieldErrorId('detail')" />
+          <p v-if="fieldErrors.detail" :id="fieldErrorId('detail')" class="ui-field-error" role="alert">{{ fieldErrors.detail }}</p>
         </div>
         <UiInput v-model="values.done_date" type="date" label="完成日期" :error="fieldErrors.done_date" data-testid="form-agenda-done-date" />
         <div class="field-block span-2" data-testid="form-agenda-conclusion">
           <span class="field-label">结论</span>
-          <RichTextEditor v-model="values.conclusion" format="markdown" label="结论" />
-          <p v-if="fieldErrors.conclusion" class="ui-field-error" role="alert">{{ fieldErrors.conclusion }}</p>
+          <RichTextEditor v-model="values.conclusion" format="markdown" label="结论" :id="fieldControlId('conclusion')" :error="fieldErrors.conclusion || ''" :error-id="fieldErrorId('conclusion')" />
+          <p v-if="fieldErrors.conclusion" :id="fieldErrorId('conclusion')" class="ui-field-error" role="alert">{{ fieldErrors.conclusion }}</p>
         </div>
 
         <div class="field-block span-2">
@@ -797,7 +854,7 @@ defineExpose({
               <span>{{ t.title }}</span>
             </label>
           </div>
-          <p v-if="fieldErrors.task_ids" class="ui-field-error" role="alert">{{ fieldErrors.task_ids }}</p>
+          <p v-if="fieldErrors.task_ids" :id="fieldErrorId('task_ids')" class="ui-field-error" role="alert">{{ fieldErrors.task_ids }}</p>
         </div>
 
         <div class="field-block span-2">
@@ -812,11 +869,11 @@ defineExpose({
 
         <div class="field-block span-2">
           <label class="field-label" for="agenda-completion-task">补录工作项</label>
-          <select id="agenda-completion-task" v-model="values.completion_task_id" class="form-select" data-testid="form-completion-task">
+          <select id="agenda-completion-task" v-model="values.completion_task_id" class="form-select" :class="{ 'has-error': fieldErrors.completion_task_id }" :aria-invalid="fieldAriaInvalid('completion_task_id')" :aria-describedby="fieldDescribedBy('completion_task_id')" data-testid="form-completion-task">
             <option :value="null">无</option>
             <option v-for="t in completionTaskOptions" :key="t.id" :value="t.id">#{{ t.id }} {{ t.title }}</option>
           </select>
-          <p v-if="fieldErrors.completion_task_id" class="ui-field-error" role="alert">{{ fieldErrors.completion_task_id }}</p>
+          <p v-if="fieldErrors.completion_task_id" :id="fieldErrorId('completion_task_id')" class="ui-field-error" role="alert">{{ fieldErrors.completion_task_id }}</p>
         </div>
       </template>
     </div>
@@ -863,7 +920,7 @@ defineExpose({
         <input v-model="progressBody" type="text" class="text-input" placeholder="新增进展内容" aria-label="新增进展内容" data-testid="progress-body" @keyup.enter.prevent="addProgress" />
         <UiButton size="sm" variant="secondary" data-testid="progress-add" @click="addProgress">添加进展</UiButton>
       </div>
-      <p v-if="progressError" class="ui-field-error" role="alert">{{ progressError }}</p>
+      <p v-if="progressError" :id="fieldErrorId('progress')" class="ui-field-error" role="alert">{{ progressError }}</p>
     </section>
 
     <PrecheckPanel
@@ -935,7 +992,11 @@ defineExpose({
   border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text);
   font-size: var(--fs-md); width: 100%;
 }
+.form-error-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.form-retry-link { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); }
+.form-retry-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .form-select.has-error { border-color: var(--danger); }
+.record-form [aria-invalid="true"] { scroll-margin-top: 76px; scroll-margin-bottom: 96px; }
 .switch-row { display: flex; align-items: center; padding-top: var(--space-1); }
 .progress-edit-section { display: flex; flex-direction: column; gap: var(--space-3); }
 .section-heading { margin: 0; font-size: var(--fs-md); color: var(--ink); font-weight: 600; }
