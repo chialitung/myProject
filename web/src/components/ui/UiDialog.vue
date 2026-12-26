@@ -12,6 +12,7 @@ const props = withDefaults(
     size?: UiDialogSize;
     variant?: 'default' | 'alert';
     closeOnOverlay?: boolean;
+    confirmCapability?: 'delete-confirm' | 'conflict-merge';
     state?: SevenState;
     error?: string | boolean;
     loading?: boolean;
@@ -41,6 +42,7 @@ const { admitted, onAfterLeave } = useOverlayFocus(() => props.open, panelRef, r
   kind: 'dialog',
   get variant() { return props.variant; },
   get closeOnOverlay() { return props.closeOnOverlay; },
+  get confirmCapability() { return props.confirmCapability; },
   onClose: () => emit('close'),
 });
 </script>

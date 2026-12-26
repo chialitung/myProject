@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { UiButton, UiDialog } from '../../components/ui';
+import { Teleport, computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch, type PropType } from 'vue';
+import { UiButton, UiCloseButton, UiDialog } from '../../components/ui';
 import { aiFieldReview } from '../../api/ai';
 import { ApiError } from '../../api/client';
 import {
@@ -22,6 +22,7 @@ const props = defineProps<{
   label: string;
   text: string;
   context?: Record<string, string>;
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -55,10 +56,116 @@ function close() {
   emit('update:open', false);
 }
 
-function onUpdateOpen(value: boolean) {
-  if (!value) close();
-  else emit('update:open', value);
+const overlayPanelEl = ref<HTMLElement | null>(null);
+
+function findHostPanel(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  const panels = Array.from(document.querySelectorAll<HTMLElement>(
+    '.ui-dialog-panel, .ui-drawer-panel, .record-drawer, .board-create-drawer, #workspace',
+  )).filter((el) => {
+    if (el.classList.contains('ai-inline-overlay-panel')) return false;
+    if (el.hasAttribute('hidden') || el.hasAttribute('inert') || el.closest('[inert]')) return false;
+    if (el.closest('.ui-dialog-leave-active') || el.classList.contains('drawer-panel-leave-active')) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+  return panels.at(-1) ?? null;
 }
+
+const ReviewShell = defineComponent({
+  props: {
+    open: { type: Boolean, required: true },
+    inline: { type: Boolean, default: false },
+    overlayPanel: { type: Object as PropType<HTMLElement | null>, default: null },
+  },
+  emits: ['close'],
+  setup(shellProps, { slots, emit: shellEmit }) {
+    const sectionRef = ref<HTMLElement | null>(null);
+    let attachedSection: HTMLElement | null = null;
+    let inertedSiblings: HTMLElement[] = [];
+    let positionHost: HTMLElement | null = null;
+    let previousFocus: HTMLElement | null = null;
+
+    const onEscapeEvent = () => shellEmit('close');
+
+    function cleanupInline() {
+      if (attachedSection) {
+        attachedSection.removeEventListener('tm2-inline-escape', onEscapeEvent);
+        attachedSection = null;
+      }
+      for (const el of inertedSiblings) el.removeAttribute('inert');
+      inertedSiblings = [];
+      if (positionHost) {
+        positionHost.style.position = '';
+        positionHost = null;
+      }
+      const restoreTarget = previousFocus;
+      previousFocus = null;
+      if (restoreTarget && restoreTarget.isConnected && !restoreTarget.closest('[inert]')) {
+        restoreTarget.focus();
+      }
+    }
+
+    watch(
+      () => (shellProps.open && (shellProps.inline || shellProps.overlayPanel)) ? shellProps.overlayPanel ?? 'embedded' : null,
+      (mode) => {
+        cleanupInline();
+        if (!mode) return;
+        previousFocus = (document.activeElement as HTMLElement | null) ?? null;
+        void nextTick(() => {
+          const section = sectionRef.value;
+          if (!section) return;
+          section.addEventListener('tm2-inline-escape', onEscapeEvent);
+          attachedSection = section;
+          const host = shellProps.overlayPanel;
+          if (host) {
+            if (window.getComputedStyle(host).position === 'static') {
+              host.style.position = 'relative';
+              positionHost = host;
+            }
+            for (const child of Array.from(host.children)) {
+              if (child === section || child.contains(section)) continue;
+              if (!child.hasAttribute('inert')) {
+                child.setAttribute('inert', '');
+                inertedSiblings.push(child as HTMLElement);
+              }
+            }
+          }
+          section.focus();
+        });
+      },
+      { immediate: true },
+    );
+
+    onBeforeUnmount(cleanupInline);
+
+    return () => {
+      if (!shellProps.inline && !shellProps.overlayPanel) {
+        return h(UiDialog, {
+          open: shellProps.open,
+          title: 'AI 优化与审查',
+          size: 'xl',
+          'onUpdate:open': (v: boolean) => { if (!v) shellEmit('close'); },
+        }, { default: slots.default, footer: slots.footer });
+      }
+      const section = h('section', {
+        ref: sectionRef,
+        class: shellProps.overlayPanel ? 'ai-inline-overlay-panel' : 'ai-inline-embedded',
+        ...(shellProps.overlayPanel ? { 'data-inline-ai-overlay': 'true', role: 'dialog' } : { role: 'region' }),
+        'aria-label': 'AI 优化与审查',
+        tabindex: -1,
+      }, [
+        h('div', { class: 'ui-dialog-header ai-inline-header' }, [
+          h('h2', { class: 'ui-dialog-title' }, 'AI 优化与审查'),
+          h(UiCloseButton, { label: '关闭 AI 审查', onClick: () => shellEmit('close') }),
+        ]),
+        h('div', { class: shellProps.overlayPanel ? 'ai-inline-scroll' : 'ai-inline-body-embedded' }, slots.default?.()),
+        h('div', { class: 'ui-dialog-footer' }, slots.footer?.()),
+      ]);
+      return shellProps.overlayPanel ? h(Teleport, { to: shellProps.overlayPanel }, [section]) : section;
+    };
+  },
+});
 
 async function runAnalysis() {
   const mySeq = ++seq;
@@ -110,13 +217,18 @@ function applyResult() {
 }
 
 watch(() => props.open, (open) => {
-  if (open) startFlow();
-  else seq += 1;
+  if (open) {
+    overlayPanelEl.value = props.inline ? null : findHostPanel();
+    startFlow();
+  } else {
+    seq += 1;
+    overlayPanelEl.value = null;
+  }
 }, { immediate: true });
 </script>
 
 <template>
-  <UiDialog :open="open" title="AI 优化与审查" size="xl" @update:open="onUpdateOpen">
+  <ReviewShell :open="open" :inline="Boolean(inline)" :overlay-panel="overlayPanelEl" @close="close">
     <div class="ai-field-review" data-testid="field-ai-dialog">
       <div v-if="view === 'loading'" class="ai-review-status" role="status" aria-busy="true">正在分析原文，请稍候…</div>
 
@@ -208,8 +320,18 @@ watch(() => props.open, (open) => {
         <UiButton size="sm" variant="primary" data-testid="field-ai-cancel" @click="close">返回编辑</UiButton>
       </div>
     </template>
-  </UiDialog>
+  </ReviewShell>
 </template>
+
+<style>
+.ai-inline-embedded { display: flex; flex-direction: column; gap: 12px; outline: none; }
+.ai-inline-body-embedded { display: flex; flex-direction: column; }
+.ai-inline-overlay-panel { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--surface); color: var(--text); outline: none; border-radius: inherit; overflow: hidden; }
+.ai-inline-header { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.ai-inline-header .ui-dialog-title { flex: 1; }
+.ai-inline-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-5) var(--space-6); }
+.ai-inline-overlay-panel .ui-dialog-footer { flex: none; }
+</style>
 
 <style scoped>
 .ai-field-review { display: flex; flex-direction: column; gap: 12px; color: var(--text, var(--theme-body-text)); }

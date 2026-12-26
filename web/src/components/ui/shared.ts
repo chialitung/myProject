@@ -158,6 +158,7 @@ export function hasOpenDrawerOrModal(doc: Document = document): boolean {
 
 const NON_MODAL_POPUP_SELECTOR = '.ui-floating-panel, .ui-popover-panel, .ui-select-menu, .ui-menu-list, [role="menu"]';
 const DRAWER_BASE_SELECTOR = '.ui-drawer-panel, .record-drawer, .board-create-drawer, .req-v1-drawer, #workspace';
+const UNDERLYING_QUERY = `dialog[open], [aria-modal="true"], ${DRAWER_BASE_SELECTOR}`;
 const handledEvents = new WeakSet<Event>();
 
 interface ManagedModalEntry {
@@ -165,6 +166,7 @@ interface ManagedModalEntry {
   kind: 'dialog' | 'drawer';
   variant: string;
   closeOnOverlay: boolean;
+  confirmCapability?: string;
   open: boolean;
   admitted: boolean;
   panelRef: Ref<HTMLElement | null>;
@@ -182,7 +184,7 @@ export const managedModalCount = computed(() => {
 });
 
 interface UnderlyingLayer {
-  kind: 'dialog' | 'drawer' | 'native-dialog';
+  kind: 'dialog' | 'drawer' | 'record-drawer' | 'native-dialog';
   variant: string;
   el: HTMLElement | null;
 }
@@ -196,44 +198,90 @@ function collectUnderlyingModals(panelRef: Ref<HTMLElement | null>, selfToken: s
     if (panel) seenElements.add(panel);
     layers.push({ kind: entry.kind, variant: entry.variant, el: panel });
   }
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('dialog[open], [aria-modal="true"]'))) {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(UNDERLYING_QUERY))) {
     if (seenElements.has(el)) continue;
     if (panelRef.value && (el === panelRef.value || panelRef.value.contains(el))) continue;
     if (el.closest('.palette-overlay') || el.classList.contains('palette-panel')) continue;
     if (el.closest('.ui-dialog-leave-active') || el.classList.contains('drawer-panel-leave-active')) continue;
     if (el.hasAttribute('inert') || el.closest('[inert]')) continue;
     if (isHiddenByAttrOrStyle(el)) continue;
-    const isDrawer = el.tagName !== 'DIALOG' && Boolean(el.matches(DRAWER_BASE_SELECTOR));
-    layers.push({
-      kind: el.tagName === 'DIALOG' ? 'native-dialog' : isDrawer ? 'drawer' : 'dialog',
-      variant: 'default',
-      el,
-    });
+    if (layers.some((layer) => layer.el && layer.el !== el && layer.el.contains(el))) continue;
+    seenElements.add(el);
+    let kind: UnderlyingLayer['kind'] = 'dialog';
+    if (el.tagName === 'DIALOG') kind = 'native-dialog';
+    else if (el.classList.contains('record-drawer')) kind = 'record-drawer';
+    else if (el.matches(DRAWER_BASE_SELECTOR)) kind = 'drawer';
+    layers.push({ kind, variant: 'default', el });
   }
   return layers;
 }
 
 export function canStackManagedModal(
-  candidate: { kind: 'dialog' | 'drawer'; variant?: string },
+  candidate: { kind: 'dialog' | 'drawer'; variant?: string; confirmCapability?: string },
   underlying: UnderlyingLayer[],
 ): boolean {
   if (underlying.length === 0) return true;
   if (underlying.length >= 2) return false;
   const base = underlying[0];
   if (base.kind === 'native-dialog') return false;
-  if (candidate.variant === 'alert') return true;
-  if (candidate.kind === 'dialog' && base.kind === 'drawer') return true;
+  if (candidate.kind === 'dialog' && candidate.variant === 'alert') return true;
+  if (
+    candidate.kind === 'dialog' &&
+    (candidate.confirmCapability === 'delete-confirm' || candidate.confirmCapability === 'conflict-merge') &&
+    base.kind === 'record-drawer'
+  ) {
+    return true;
+  }
   return false;
 }
 
 interface OverlayInstanceControl {
   panelRef: Ref<HTMLElement | null>;
   isActive: () => boolean;
+  isAdmitted: () => boolean;
   handleKeydown: (event: KeyboardEvent) => void;
 }
 
 const overlayInstances = new Map<symbol, OverlayInstanceControl>();
 let globalKeydownAttached = false;
+
+function topActiveToken(onlyAdmitted: boolean): symbol | null {
+  for (let i = overlayStack.length - 1; i >= 0; i -= 1) {
+    const token = overlayStack[i];
+    const control = overlayInstances.get(token);
+    if (!control || !control.isActive()) continue;
+    if (onlyAdmitted && !control.isAdmitted()) continue;
+    return token;
+  }
+  return null;
+}
+
+function getActiveInlineOverlay(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-inline-ai-overlay]'))) {
+    if (!isHiddenByAttrOrStyle(el) && !el.hasAttribute('inert')) return el;
+  }
+  return null;
+}
+
+function trapTabWithin(container: HTMLElement, event: KeyboardEvent): void {
+  const focusables = getFocusable(container);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    container.focus();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = document.activeElement as HTMLElement | null;
+  if (event.shiftKey && (current === first || !container.contains(current))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (current === last || !container.contains(current))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 function isNonModalPopupOpenOutside(panel: HTMLElement | null, target: EventTarget | null): boolean {
   const targetEl = target instanceof HTMLElement ? target : null;
@@ -263,19 +311,36 @@ function hasVisibleNativeDialogOutside(panel: HTMLElement | null): boolean {
 function onGlobalKeydownCapture(event: KeyboardEvent) {
   if (event.key !== 'Escape' && event.key !== 'Tab') return;
   if (handledEvents.has(event)) return;
+  const inlineOverlay = getActiveInlineOverlay();
+  if (hasVisibleNativeDialogOutside(inlineOverlay)) return;
+  if (inlineOverlay) {
+    if (event.key === 'Escape' && event.repeat) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    handledEvents.add(event);
+    event.stopImmediatePropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      inlineOverlay.dispatchEvent(new CustomEvent('tm2-inline-escape'));
+    } else {
+      trapTabWithin(inlineOverlay, event);
+    }
+    return;
+  }
   if (event.key === 'Escape' && event.repeat && overlayStack.length > 0) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
   }
-  const topToken = overlayStack[overlayStack.length - 1];
-  if (!topToken) return;
-  const control = overlayInstances.get(topToken);
-  if (!control || !control.isActive()) return;
+  const token = topActiveToken(event.key === 'Tab');
+  if (!token) return;
+  const control = overlayInstances.get(token);
+  if (!control) return;
   const panel = control.panelRef.value;
-  if (hasVisibleNativeDialogOutside(panel) || isNonModalPopupOpenOutside(panel, event.target)) return;
+  if (isNonModalPopupOpenOutside(panel, event.target)) return;
   handledEvents.add(event);
-  event.preventDefault();
   event.stopImmediatePropagation();
   control.handleKeydown(event);
 }
@@ -289,12 +354,7 @@ function ensureGlobalKeydown() {
 ensureGlobalKeydown();
 
 function syncManagedInert() {
-  const topAdmittedToken = [...overlayStack].reverse().find((token) => {
-    for (const entry of managedModalEntries) {
-      if (entry.token === token && entry.open && entry.admitted) return true;
-    }
-    return false;
-  });
+  const topAdmittedToken = topActiveToken(true);
   for (const entry of managedModalEntries) {
     const panel = entry.panelRef.value;
     if (!panel) continue;
@@ -310,6 +370,7 @@ export interface UseOverlayFocusOptions {
   kind: 'dialog' | 'drawer';
   variant?: string;
   closeOnOverlay?: boolean;
+  confirmCapability?: string;
   onClose?: () => void;
 }
 
@@ -350,37 +411,26 @@ export function useOverlayFocus(
 
   function handleKeydown(event: KeyboardEvent) {
     if (!active) return;
-    if (overlayStack[overlayStack.length - 1] !== token) return;
     if (event.key === 'Escape') {
+      if (overlayStack[overlayStack.length - 1] !== token) return;
       event.preventDefault();
-      event.stopPropagation();
       onRequestClose('escape');
       return;
     }
     if (event.key !== 'Tab') return;
+    if (!admitted.value || topActiveToken(true) !== token) return;
     const panel = panelRef.value;
-    if (!admitted.value || !panel) return;
-    const focusables = getFocusable(panel);
-    if (focusables.length === 0) {
-      event.preventDefault();
-      panel.focus();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const current = document.activeElement as HTMLElement | null;
-    if (event.shiftKey && (current === first || !panel.contains(current))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (current === last || !panel.contains(current))) {
-      event.preventDefault();
-      first.focus();
-    }
+    if (panel) trapTabWithin(panel, event);
   }
 
   function onKeydown(event: KeyboardEvent) {
     if (!active || handledEvents.has(event)) return;
-    if (overlayStack[overlayStack.length - 1] !== token) return;
+    if (getActiveInlineOverlay()) return;
+    if (event.key === 'Tab') {
+      if (!admitted.value || topActiveToken(true) !== token) return;
+    } else if (overlayStack[overlayStack.length - 1] !== token) {
+      return;
+    }
     if (hasVisibleNativeDialogOutside(panelRef.value) || isNonModalPopupOpenOutside(panelRef.value, event.target)) return;
     handledEvents.add(event);
     handleKeydown(event);
@@ -392,6 +442,7 @@ export function useOverlayFocus(
     entry.admitted = admitted.value;
     entry.variant = options.variant ?? 'default';
     entry.closeOnOverlay = options.closeOnOverlay ?? true;
+    entry.confirmCapability = options.confirmCapability;
     managedModalVersion.value += 1;
   }
 
@@ -401,7 +452,11 @@ export function useOverlayFocus(
     closeSent = false;
     previousActive = (document.activeElement as HTMLElement | null) ?? null;
     admitted.value = canStackManagedModal(
-      { kind: options.kind, variant: options.variant ?? 'default' },
+      {
+        kind: options.kind,
+        variant: options.variant ?? 'default',
+        confirmCapability: options.confirmCapability,
+      },
       collectUnderlyingModals(panelRef, token),
     );
     cycleAdmitted = admitted.value;
@@ -410,13 +465,19 @@ export function useOverlayFocus(
       kind: options.kind,
       variant: options.variant ?? 'default',
       closeOnOverlay: options.closeOnOverlay ?? true,
+      confirmCapability: options.confirmCapability,
       open: true,
       admitted: admitted.value,
       panelRef,
     };
     managedModalEntries.push(entry);
     overlayStack.push(token);
-    overlayInstances.set(token, { panelRef, isActive: () => active, handleKeydown });
+    overlayInstances.set(token, {
+      panelRef,
+      isActive: () => active,
+      isAdmitted: () => admitted.value,
+      handleKeydown,
+    });
     ensureGlobalKeydown();
     if (admitted.value) lockBodyScroll();
     locked = admitted.value;
@@ -462,7 +523,7 @@ export function useOverlayFocus(
 
   watch(
     open,
-    (value, wasOpen) => {
+    (value) => {
       if (value && !active) {
         activate();
       } else if (!value && active) {
