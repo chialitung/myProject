@@ -537,7 +537,7 @@
       "passed": 6,
       "total": 6,
       "evidence": "UI验收/G01-G11/summary/evidence/shell-audit/audit.json、UI验收/G01-G11/summary/evidence/r-supplement.json、UI验收/G01-G11/summary/logs/b06_g06_shell.log、UI验收/G01-G11/summary/logs/b01_g01_req.log",
-      "note": "四页骨架/图标/testid/对齐全过；正文首块与玻璃壳间距按 UI标准 对齐条款与已登记项目例外判定：看板/需求/周报 16px（实测 16px），配置页桌面 >839px 为 22px（实测 22px）；R-B6 状态/模块分组选项、完成确认零写入与 500 回滚补充实测通过"
+      "note": "四页骨架/图标/testid/对齐全过；正文首块与玻璃壳间距按 UI标准 对齐条款与已登记项目例外判定：看板/需求/周报 16px（实测 16px），配置页桌面 >860px 为 22px（实测 22px）；R-B6 状态/模块分组选项、完成确认零写入与 500 回滚补充实测通过"
     },
     "R-C": {
       "result": "通过",
