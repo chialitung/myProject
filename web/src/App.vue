@@ -5,11 +5,12 @@ import { apiClient } from './api/client';
 import AppShell from './components/layout/AppShell.vue';
 import CommandPalette from './components/layout/CommandPalette.vue';
 import { UiButton, UiToast } from './components/ui';
+import { hasOpenModal } from './components/ui/shared';
 import { useEnvironment } from './composables/useEnvironment';
 import { useHotkeys } from './composables/useHotkeys';
-import { useReducedMotion } from './composables/useMotion';
+import { applyReducedMotionDom, MANUAL_MOTION_KEY, manualReducedMotion, readManualReducedMotion, useReducedMotion } from './composables/useMotion';
 import { regions, useMaterials } from './stores/materials';
-import { useSessionStore } from './stores/session';
+import { resolveTheme, useSessionStore } from './stores/session';
 import { useWorkspaceStore } from './stores/workspace';
 
 const session = useSessionStore();
@@ -26,8 +27,27 @@ watchEffect(() => {
     if (key === 'fields') style.setProperty('--field-filter', blur ? 'blur(var(--mat-fields-blur))' : 'none');
   }
 });
-onMounted(() => window.addEventListener('storage', materials.sync));
-onUnmounted(() => window.removeEventListener('storage', materials.sync));
+const darkMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(prefers-color-scheme: dark)')
+  : null;
+const systemDark = ref(darkMedia?.matches ?? false);
+function onDarkChange(event: MediaQueryListEvent) {
+  systemDark.value = event.matches;
+}
+function onStorage(event: StorageEvent) {
+  materials.sync(event);
+  if (event.key === MANUAL_MOTION_KEY || event.key === null) {
+    manualReducedMotion.value = readManualReducedMotion();
+  }
+}
+onMounted(() => {
+  window.addEventListener('storage', onStorage);
+  darkMedia?.addEventListener?.('change', onDarkChange);
+});
+onUnmounted(() => {
+  window.removeEventListener('storage', onStorage);
+  darkMedia?.removeEventListener?.('change', onDarkChange);
+});
 const { isTest, loadEnvironment } = useEnvironment();
 const route = useRoute();
 const isBare = computed(() => Boolean(route.meta.bare));
@@ -35,6 +55,15 @@ const isBare = computed(() => Boolean(route.meta.bare));
 const paletteOpen = ref(false);
 const bootstrapError = ref('');
 const retrying = ref(false);
+
+function applyStoredDensity() {
+  if (typeof document === 'undefined') return;
+  let density = 'comfortable';
+  try { density = localStorage.getItem('tm2.density') || 'comfortable'; } catch { /* ignore */ }
+  document.documentElement.dataset.density = density;
+  document.documentElement.style.setProperty('--ui-density-scale', density === 'compact' ? '0.92' : '1');
+}
+applyStoredDensity();
 
 watch(
   () => route.path,
@@ -45,15 +74,23 @@ watch(
 );
 
 watch(
-  () => session.theme,
-  (theme) => {
-    if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme;
+  [() => session.theme, systemDark],
+  ([theme]) => {
+    if (typeof document !== 'undefined') document.documentElement.dataset.theme = resolveTheme(theme);
   },
   { immediate: true },
 );
 
-const reducedMotion = useReducedMotion();
-watch(reducedMotion, (value) => session.setReducedMotion(value), { immediate: true });
+const systemReducedMotion = useReducedMotion();
+watch(
+  [manualReducedMotion, systemReducedMotion],
+  ([manual, system]) => {
+    const effective = Boolean(manual || system);
+    session.setReducedMotion(effective);
+    applyReducedMotionDom(effective);
+  },
+  { immediate: true },
+);
 
 async function loadInitialData() {
   retrying.value = true;
@@ -88,9 +125,18 @@ async function loadInitialData() {
   retrying.value = false;
 }
 
+function openPalette() {
+  if (typeof document !== 'undefined' && hasOpenModal(document)) return;
+  paletteOpen.value = true;
+}
+
 useHotkeys({
   onOpenPalette: () => {
-    paletteOpen.value = !paletteOpen.value;
+    if (paletteOpen.value) {
+      paletteOpen.value = false;
+      return;
+    }
+    openPalette();
   },
   onSave: () => {
     window.dispatchEvent(new CustomEvent('tm2:save'));
@@ -104,34 +150,47 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="isTest" class="global-test-banner" data-testid="global-test-banner" role="status">
-    测试环境 · 当前连接测试数据库（与生产库隔离）
+  <div class="app-root" :class="{ 'is-bare': isBare, 'has-test-banner': isTest }">
+    <div v-if="isTest" class="global-test-banner" data-testid="global-test-banner" role="status">
+      测试环境 · 当前连接测试数据库（与生产库隔离）
+    </div>
+    <template v-if="isBare">
+      <div v-if="bootstrapError" class="bootstrap-banner" role="alert" data-testid="bootstrap-error">
+        <span class="bootstrap-error-text">{{ bootstrapError }}</span>
+        <UiButton size="sm" variant="secondary" :loading="retrying" @click="loadInitialData">重试</UiButton>
+        <button type="button" class="ui-close-btn" aria-label="关闭错误条" @click="bootstrapError = ''">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <RouterView />
+    </template>
+    <AppShell v-else @open-palette="openPalette">
+      <div v-if="bootstrapError" class="bootstrap-banner" role="alert" data-testid="bootstrap-error">
+        <span class="bootstrap-error-text">{{ bootstrapError }}</span>
+        <UiButton size="sm" variant="secondary" :loading="retrying" @click="loadInitialData">重试</UiButton>
+        <button type="button" class="ui-close-btn" aria-label="关闭错误条" @click="bootstrapError = ''">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <RouterView />
+    </AppShell>
   </div>
-  <template v-if="isBare">
-    <div v-if="bootstrapError" class="bootstrap-banner" role="alert" data-testid="bootstrap-error">
-      <span class="bootstrap-error-text">{{ bootstrapError }}</span>
-      <UiButton size="sm" variant="secondary" :loading="retrying" @click="loadInitialData">重试</UiButton>
-      <button type="button" class="ui-close-btn" aria-label="关闭错误条" @click="bootstrapError = ''">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-      </button>
-    </div>
-    <RouterView />
-  </template>
-  <AppShell v-else @open-palette="paletteOpen = true">
-    <div v-if="bootstrapError" class="bootstrap-banner" role="alert" data-testid="bootstrap-error">
-      <span class="bootstrap-error-text">{{ bootstrapError }}</span>
-      <UiButton size="sm" variant="secondary" :loading="retrying" @click="loadInitialData">重试</UiButton>
-      <button type="button" class="ui-close-btn" aria-label="关闭错误条" @click="bootstrapError = ''">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-      </button>
-    </div>
-    <RouterView />
-  </AppShell>
   <CommandPalette v-model:open="paletteOpen" />
   <UiToast />
 </template>
 
 <style scoped>
+.app-root { display: contents; }
+.app-root.has-test-banner:not(.is-bare) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.app-root.has-test-banner:not(.is-bare) :deep(.app-shell) {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
 .bootstrap-banner {
   display: flex;
   align-items: center;
@@ -146,7 +205,7 @@ onMounted(() => {
 }
 .bootstrap-error-text { flex: 1; font-size: var(--fs-sm); }
 .global-test-banner {
-  position: relative; z-index: 1500; padding: 6px 12px; text-align: center;
+  position: relative; z-index: 1500; flex-shrink: 0; padding: 6px 12px; text-align: center;
   background-color: var(--warn-soft, #FDF3E3); color: var(--warn, #8A4B06);
   border-bottom: 1px solid var(--warn, #D97706); font-size: var(--fs-xs); font-weight: 600;
 }

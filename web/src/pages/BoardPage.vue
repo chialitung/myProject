@@ -47,9 +47,9 @@ function onEditorOpenRecord(kind: RecordKind, id: number) {
 
 <template>
   <div class="board-standalone" data-testid="board-standalone">
-    <div class="board-standalone-body">
+    <main class="board-standalone-body">
       <KanbanView ref="kanbanRef" @create="openCreate" />
-    </div>
+    </main>
     <DrawerStack />
     <BoardCreateDrawer
       v-model:open="createOpen"

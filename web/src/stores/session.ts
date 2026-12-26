@@ -10,6 +10,14 @@ function normalizeTheme(theme: ThemeName): ThemeName {
   return theme;
 }
 
+export function resolveTheme(theme: ThemeName): ThemeName {
+  const brand = normalizeTheme(theme);
+  const dark = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : false;
+  return dark ? `${brand}-dark` as ThemeName : brand;
+}
+
 function readInitialTheme(): ThemeName {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeName | null;
@@ -46,7 +54,7 @@ export const useSessionStore = defineStore('session', {
       } catch {
         // storage unavailable
       }
-      if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme;
+      if (typeof document !== 'undefined') document.documentElement.dataset.theme = resolveTheme(theme);
     },
     setReducedMotion(value: boolean) {
       this.reducedMotion = value;

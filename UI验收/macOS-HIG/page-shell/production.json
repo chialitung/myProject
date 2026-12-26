@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-25",
+  "mode": "read-only production browser verification",
+  "browser": "Kimi Code Desktop built-in browser",
+  "routes": [
+    { "path": "/board", "heading": "工作看板", "loaded": true, "back_link": true },
+    { "path": "/requirements", "heading": "需求管理", "loaded": true, "back_link": true },
+    { "path": "/reports", "heading": "周报中心", "loaded": true, "back_link": true },
+    { "path": "/settings", "heading": "配置中心", "loaded": true, "back_link": true }
+  ],
+  "overlay_checks": [
+    { "example": "抽屉 M（560px）", "open": true, "escape_close": true },
+    { "example": "弹窗 M（560px）", "open": true, "escape_close": true }
+  ],
+  "production_screenshots_saved": false,
+  "production_db_writes": false,
+  "revision_before": 46,
+  "revision_after": 46
+}

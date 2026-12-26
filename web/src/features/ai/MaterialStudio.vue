@@ -16,6 +16,7 @@ import {
 } from '../../api/ai';
 import type {
   AiJobData,
+  ReviewLayer,
   AiSettings,
   MaterialApplyResponse,
   MaterialCandidate,
@@ -87,6 +88,15 @@ const moduleId = ref<string>('');
 const selectedKinds = ref<string[]>(['requirement', 'task', 'risk', 'agenda']);
 const allowExternal = ref(false);
 const maxCostYuan = ref<string>('');
+const pipelineVersion = ref<'v11' | 'layered'>('v11');
+const layered = computed(() => job.value?.result?.pipeline_version === 'layered');
+const analysis = computed(() => job.value?.result?.analysis);
+const factMap = computed(() => new Map(analysis.value?.facts.map(f => [f.id, f])));
+const analysisEvidence = ref<MaterialEvidence | null>(null);
+const layer = ref<ReviewLayer>('primary');
+const layers = [
+  { id: 'primary', label: '主清单' }, { id: 'reference', label: '备查' }, { id: 'isolated', label: '隔离' },
+] as const;
 const extractionMode = ref<'balanced' | 'high_recall'>('balanced');
 const documentType = ref('');
 const doInferRisk = ref(false);
@@ -163,6 +173,28 @@ const allCandidates = computed<MaterialCandidate[]>(() => {
   return Array.from(map.values()).filter((c) => !mergedAwayIds.value.includes(c.candidate_id));
 });
 
+function layerOf(c: MaterialCandidate): ReviewLayer {
+  if (c.layer === 'isolated') return 'isolated';
+  if (drafts.value[c.candidate_id]?.extra.promoted === true) return 'primary';
+  if (previewById.value[c.candidate_id]?.match?.operation === 'duplicate') return 'reference';
+  return c.layer ?? 'primary';
+}
+const layerCandidates = computed(() => allCandidates.value.filter(c => !layered.value || layerOf(c) === layer.value));
+function switchLayer(id: ReviewLayer) {
+  layer.value = id;
+  checkedIds.value = [];
+  clearReviewFilter();
+}
+function locateFact(id: string) {
+  analysisEvidence.value = factMap.value.get(id)?.evidence ?? null;
+  activeEvidenceIdx.value = 0;
+  viewMode.value = 'highlight';
+  highlightScrollTick.value += 1;
+}
+function readyToApply(id: string) {
+  const item = previewById.value[id];
+  return Boolean(item?.can_apply && item.preview_token);
+}
 const groupCounts = computed(() => ({
   accepted: allCandidates.value.filter((c) => c.status === 'accepted').length,
   needs_review: allCandidates.value.filter((c) => c.status === 'needs_review').length,
@@ -177,13 +209,13 @@ const decisionCounts = computed(() => {
   let pending = 0;
   let accepted = 0;
   let rejected = 0;
-  for (const c of allCandidates.value) {
+  for (const c of layerCandidates.value) {
     const d = decisions.value[c.candidate_id] ?? 'pending';
     if (d === 'accepted') accepted += 1;
     else if (d === 'rejected') rejected += 1;
     else pending += 1;
   }
-  const visibleIds = new Set(allCandidates.value.map((c) => c.candidate_id));
+  const visibleIds = new Set(layerCandidates.value.map((c) => c.candidate_id));
   return {
     pending,
     accepted,
@@ -204,10 +236,10 @@ function evidencesForCandidate(cand: MaterialCandidate): MaterialEvidence[] {
   return mergedEvidences.value[cand.candidate_id] ?? candidateEvidenceList(cand);
 }
 
-const activeEvidences = computed(() => (activeCandidate.value ? evidencesForCandidate(activeCandidate.value) : []));
+const activeEvidences = computed(() => analysisEvidence.value ? [analysisEvidence.value] : (activeCandidate.value ? evidencesForCandidate(activeCandidate.value) : []));
 
 const highlightRanges = computed(() => {
-  if (!activeCandidate.value) return [];
+  if (!activeEvidences.value.length) return [];
   return activeEvidences.value
     .map((ev, idx) => {
       const r = resolveEvidenceRange(sourceText.value, ev.quote, ev.start, ev.end);
@@ -225,7 +257,11 @@ const costEstimate = computed(() => {
   const tokens = Math.ceil(text.value.trim().length / 1.5);
   const price = Number(aiSettings.value?.input_price_yuan_per_million ?? 2);
   const yuan = (tokens * price) / 1_000_000;
-  return { tokens, yuan: yuan.toFixed(4) };
+  const output = Number(aiSettings.value?.output_price_yuan_per_million ?? 8);
+  const chunks = Math.ceil(text.value.trim().length / 1200);
+  const estimate = (calls: number, generated: number) =>
+    (chunks * calls * (1800 * price + generated * output) / 1_000_000).toFixed(2);
+  return { tokens, yuan: yuan.toFixed(4), low: estimate(2, 900), high: estimate(5, 3800) };
 });
 
 const receiptRows = computed(() => (applyResult.value ? buildApplyReceiptRows(applyResult.value) : []));
@@ -262,7 +298,7 @@ const showSkipSummary = computed(() => {
 });
 
 const visibleCandidates = computed(() => filterReviewCandidates({
-  candidates: allCandidates.value,
+  candidates: layerCandidates.value,
   decisions: decisions.value,
   decisionFilter: activeTab.value,
   kindFilter: kindFilter.value,
@@ -435,7 +471,12 @@ async function loadReviewPreview(targetJobId = jobId.value) {
   previewLoading.value = true;
   previewError.value = '';
   try {
-    const res = await previewMaterialReview({ job_id: targetJobId });
+    const res = await previewMaterialReview({
+      job_id: targetJobId,
+      ...(layered.value ? { selected: allCandidates.value.map(c => ({
+        candidate_id: c.candidate_id, overrides: overridesFor(c),
+      })) } : {}),
+    });
     if (stopped || jobId.value !== targetJobId) return;
     const items = Array.isArray(res.data?.items) ? res.data.items : [];
     mergePreviewItems(items, targetJobId, seq, startRevisions);
@@ -466,7 +507,9 @@ async function requestSinglePreview(cid: string) {
     const applied = mergePreviewItems(items, targetJobId, seq, startRevisions);
     if (applied > 0) mergePreviewRelations(Array.isArray(res.data?.relations) ? res.data.relations : []);
   } catch {
-    // keep last known preview when a debounced single refresh fails
+    if (layered.value && jobId.value === targetJobId) {
+      previewError.value = '预览未更新，请重新加载后再接受。';
+    }
   }
 }
 
@@ -513,6 +556,12 @@ function resetReviewState() {
 }
 
 function initializeCandidates(j: AiJobData) {
+  layer.value = 'primary';
+  analysisEvidence.value = null;
+  if (j.result?.pipeline_version === 'layered') {
+    pipelineVersion.value = 'layered';
+    viewMode.value = 'highlight';
+  }
   if (initializedJobId.value === j.job_id) return;
   hydrating = true;
   initializedJobId.value = j.job_id;
@@ -561,7 +610,7 @@ async function pollJob() {
   if (!jobId.value || stopped) return;
   polling.value = true;
   try {
-    const res = await getAiJob(jobId.value);
+    const res = await getAiJob(jobId.value, pipelineVersion.value === 'layered');
     if (stopped) return;
     job.value = res.data;
     if (res.data.status === 'succeeded' || res.data.status === 'done') {
@@ -600,7 +649,8 @@ async function startJob(forceOverride?: boolean) {
       module_id: moduleId.value ? Number(moduleId.value) : null,
       kinds: selectedKinds.value.length < 4 ? [...selectedKinds.value] : null,
       allow_external: allowExternal.value || Boolean(aiSettings.value && !aiSettings.value.is_external),
-      extraction_mode: extractionMode.value,
+      ...(pipelineVersion.value === 'layered' ? { pipeline_version: 'layered' as const } : {}),
+      extraction_mode: pipelineVersion.value === 'layered' ? 'balanced' : extractionMode.value,
       document_type: documentType.value || null,
       force_extract: Boolean(forceOverride),
       do_infer_risk: doInferRisk.value,
@@ -758,13 +808,26 @@ function pruneSelectedRelations() {
 }
 
 function setDecision(cid: string, value: ReviewDecision) {
+  if (layered.value && value === 'accepted' && !readyToApply(cid)) {
+    const c = allCandidates.value.find(item => item.candidate_id === cid);
+    if (c) openDetail(c);
+    return;
+  }
   const next = { ...decisions.value, [cid]: value };
   decisions.value = next;
   pruneSelectedRelations();
 }
 
 function setBatchDecisions(cids: string[], value: ReviewDecision) {
-  const ids = cids.filter((id) => !appliedSet.value.has(id));
+  const ids = cids.filter((id) => {
+    if (appliedSet.value.has(id)) return false;
+    if (!layered.value) return true;
+    const c = visibleCandidates.value.find(candidate => candidate.candidate_id === id);
+    if (!c || layerOf(c) !== 'primary') return false;
+    const p = previewById.value[id];
+    return value !== 'accepted' || (c.layer === 'primary' && c.status === 'accepted'
+      && c.origin !== 'inferred' && p?.operation === 'create' && !p.duplicates.length && readyToApply(id));
+  });
   decisions.value = withBatchDecision(decisions.value, ids, value);
   pruneSelectedRelations();
 }
@@ -850,6 +913,12 @@ function updateDraft(cid: string, patch: Partial<MaterialDraft>) {
   const current = drafts.value[cid];
   if (!current) return;
   drafts.value = { ...drafts.value, [cid]: { ...current, ...patch, extra: { ...(current.extra ?? {}), ...(patch.extra ?? {}) } } };
+  if (layered.value) {
+    const previous = previewById.value[cid];
+    if (previous) previewById.value[cid] = { ...previous, preview_token: undefined, can_apply: false };
+    setDecision(cid, 'pending');
+    if (patch.extra?.promoted !== undefined) switchLayer(patch.extra.promoted ? 'primary' : 'reference');
+  }
   bumpDraftRevision(cid);
   scheduleSinglePreview(cid);
 }
@@ -867,6 +936,7 @@ function reasonText(cand: MaterialCandidate): string[] {
 }
 
 function locateEvidence(cand: MaterialCandidate, idx = 0) {
+  analysisEvidence.value = null;
   activeCandidateId.value = cand.candidate_id;
   const total = evidencesForCandidate(cand).length;
   activeEvidenceIdx.value = total ? Math.min(Math.max(idx, 0), total - 1) : 0;
@@ -962,7 +1032,12 @@ function onMergeConflictPick(cand: MaterialCandidate, field: string, value: stri
 
 function overridesFor(cand: MaterialCandidate): Record<string, unknown> {
   const d = drafts.value[cand.candidate_id] ?? createMaterialDraft(cand);
-  return overridesForDraft(cand, d);
+  const next = overridesForDraft(cand, d);
+  if (!layered.value) return next;
+  const base = overridesForDraft(cand, createMaterialDraft(cand));
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) =>
+    JSON.stringify(value) !== JSON.stringify(base[key])));
+
 }
 
 async function onApply() {
@@ -971,10 +1046,15 @@ async function onApply() {
   studioError.value = '';
   try {
     const targetIds = pendingApplyIds.value;
+    if (layered.value && !targetIds.every(readyToApply)) {
+      await loadReviewPreview();
+      throw new Error('已刷新预览，请核对变更后再次提交');
+    }
     const selected = targetIds
       .map((cid) => allCandidates.value.find((c) => c.candidate_id === cid))
       .filter((c): c is MaterialCandidate => Boolean(c))
-      .map((cand) => ({ candidate_id: cand.candidate_id, overrides: overridesFor(cand) }));
+      .map((cand) => ({ candidate_id: cand.candidate_id, overrides: overridesFor(cand),
+        ...(layered.value ? { preview_token: previewById.value[cand.candidate_id]?.preview_token } : {}) }));
     const relations = selectedRelationObjects(
       jobRelations.value, selectedRelationIndices.value, allCandidates.value, selectedIds.value,
     );
@@ -1004,6 +1084,10 @@ async function onApply() {
     );
     saveReviewNow();
   } catch (err) {
+    if (layered.value) {
+      for (const cid of pendingApplyIds.value) setDecision(cid, 'pending');
+      await loadReviewPreview();
+    }
     studioError.value = err instanceof Error ? `${err.message}（草稿已保留，可重试）` : '写入失败，草稿已保留，可重试';
   } finally {
     applying.value = false;
@@ -1126,7 +1210,13 @@ defineExpose({
         </label>
       </div>
       <div class="toolbar-v5-row">
-        <label class="field-label">抽取模式
+        <label class="field-label">分析方式
+          <select v-model="pipelineVersion" class="form-select v5-select" data-testid="pipeline-version" :disabled="isJobActive">
+            <option value="v11">经典分析</option>
+            <option value="layered">分层分析（试用）</option>
+          </select>
+        </label>
+        <label v-if="pipelineVersion === 'v11'" class="field-label">抽取模式
           <select v-model="extractionMode" class="form-select v5-select" data-testid="material-extraction-mode">
             <option value="balanced">均衡模式</option>
             <option value="high_recall">高召回</option>
@@ -1145,7 +1235,10 @@ defineExpose({
           <span>允许将输入材料发送至 DeepSeek 进行整理（会产生 token 费用）</span>
         </label>
         <div class="toolbar-run-group">
-          <span class="cost-estimate tabular">约 {{ text.trim().length }} 字 · 预估 {{ costEstimate.tokens }} tokens · 约 ¥{{ costEstimate.yuan }}</span>
+          <span v-if="pipelineVersion === 'layered'" class="cost-estimate tabular">
+            V4.1 Flash · 全流程暂估 ¥{{ costEstimate.low }}–{{ costEstimate.high }} · 样本不足，按配置费率测算
+          </span>
+          <span v-else class="cost-estimate tabular">约 {{ text.trim().length }} 字 · 预估 {{ costEstimate.tokens }} tokens · 约 ¥{{ costEstimate.yuan }}</span>
           <UiButton variant="primary" size="sm" :loading="starting" :disabled="!text.trim() || isJobActive" data-testid="material-start" @click="startJob()">开始整理</UiButton>
         </div>
       </div>
@@ -1203,6 +1296,27 @@ defineExpose({
       <UiButton size="sm" variant="secondary" data-testid="dismiss-save-error" @click="saveErrorMessage = ''">知道了</UiButton>
     </div>
 
+    <details v-if="analysis && !showSkipSummary" class="surface-card analysis-block" open data-testid="material-analysis">
+      <summary>全文分析 · {{ analysis.topics.length }} 个主题 · {{ analysis.facts.length }} 条事实</summary>
+      <p v-if="analysis.incomplete" class="error-text" role="alert">
+        部分内容未核实，{{ job?.result?.failed_chunks?.length ?? 0 }} 处处理异常，{{ analysis.quarantine.length }} 条引文待核对。请对照原文。
+      </p>
+      <div class="analysis-topics">
+        <details v-for="(topic, i) in analysis.topics" :key="i">
+          <summary>{{ topic.title }}
+            <UiBadge v-if="topic.state !== 'current'" variant="warn">{{ topic.state === 'conflict' ? '待核实' : '已撤销' }}</UiBadge>
+          </summary>
+          <p>{{ topic.conclusion }}</p>
+          <p>{{ topic.reason }}</p>
+          <button v-for="id in topic.fact_ids" :key="id" type="button" class="fact-jump" @click="locateFact(id)">
+            {{ factMap.get(id)?.state === 'superseded' ? '原说法' : '查看原文' }} · {{ factMap.get(id)?.evidence.quote }}
+          </button>
+        </details>
+      </div>
+      <details v-if="analysis.quarantine.length"><summary>无法定位的引文</summary>
+        <p v-for="(entry,i) in analysis.quarantine" :key="i">{{ entry.chunk < 0 ? '补漏' : '第 ' + (entry.chunk + 1) + ' 段' }} · {{ entry.reason }}</p>
+      </details>
+    </details>
     <div class="studio-split">
       <section class="source-panel surface-card" aria-label="原文材料">
         <div class="panel-head">
@@ -1249,6 +1363,12 @@ defineExpose({
       </section>
 
       <section class="candidate-panel surface-card review-controls" aria-label="候选审阅列表">
+        <div v-if="layered" class="layer-tabs" role="group" aria-label="线索分层">
+          <UiButton v-for="tab in layers" :key="tab.id" size="sm" :variant="layer === tab.id ? 'primary' : 'ghost'"
+            :aria-pressed="layer === tab.id" :data-testid="'layer-' + tab.id" @click="switchLayer(tab.id)">
+            {{ tab.label }} ({{ allCandidates.filter(c => layerOf(c) === tab.id).length }})
+          </UiButton>
+        </div>
         <div class="review-progress-wrap" data-testid="review-progress">
           <div class="review-progress-stats">
             <div class="review-stat" data-stat="pending"><span>待处理</span><strong class="tabular" data-testid="count-pending">{{ decisionCounts.pending }}</strong></div>
@@ -1264,7 +1384,7 @@ defineExpose({
             <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'pending' }" :aria-selected="activeTab === 'pending'" data-testid="tab-pending" @click="activeTab = 'pending'">待处理 ({{ decisionCounts.pending }})</button>
             <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'accepted' }" :aria-selected="activeTab === 'accepted'" data-testid="tab-accepted" @click="activeTab = 'accepted'">已接受 ({{ decisionCounts.accepted }})</button>
             <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'rejected' }" :aria-selected="activeTab === 'rejected'" data-testid="tab-rejected" @click="activeTab = 'rejected'">已拒绝 ({{ decisionCounts.rejected }})</button>
-            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'all' }" :aria-selected="activeTab === 'all'" data-testid="tab-all" @click="activeTab = 'all'">全部 ({{ allCandidates.length }})</button>
+            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'all' }" :aria-selected="activeTab === 'all'" data-testid="tab-all" @click="activeTab = 'all'">全部 ({{ layerCandidates.length }})</button>
           </div>
           <div class="review-secondary-filters">
             <select v-model="kindFilter" class="form-select review-kind-select" aria-label="类型筛选" data-testid="review-kind-filter">
@@ -1274,7 +1394,7 @@ defineExpose({
           </div>
         </div>
 
-        <div class="batch-select-bar">
+        <div v-if="!layered || layer === 'primary'" class="batch-select-bar">
           <label class="check-inline batch-check-label">
             <input
               type="checkbox"
@@ -1542,6 +1662,13 @@ defineExpose({
 .evidence-mark-secondary { background: var(--warn-soft); color: var(--text); text-decoration: underline; text-decoration-color: var(--warn); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .evidence-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 
+.analysis-block { padding: var(--space-4); overflow-wrap: anywhere; }
+.analysis-block summary { font-weight: 600; cursor: pointer; padding-block: var(--space-2); }
+.analysis-topics { max-height: 260px; overflow-y: auto; }
+.analysis-topics details { border-top: 1px solid var(--line); }
+.analysis-topics p { white-space: pre-line; }
+.fact-jump { display: block; text-align: left; color: var(--accent); background: transparent; border: 0; cursor: pointer; padding: var(--space-2); }
+.layer-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3); }
 .review-progress-wrap { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
 .review-progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); overflow: hidden; }
 .review-stat { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: var(--space-2) var(--space-3); font-size: var(--fs-xs); color: var(--secondary); border-right: 1px solid var(--line); }

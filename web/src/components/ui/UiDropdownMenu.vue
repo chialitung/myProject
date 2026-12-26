@@ -132,7 +132,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerdo
     v-bind="interactionHandlers"
   >
     <slot name="trigger" :open="isOpen" :open-menu="openMenu">
-      <UiButton ref="triggerButton" variant="secondary" :disabled="isDisabled" :loading="isLoading" aria-haspopup="menu" @click="isOpen ? closeMenu() : openMenu()" @keydown="onTriggerKeydown">
+      <UiButton ref="triggerButton" variant="secondary" :disabled="isDisabled" :loading="isLoading" aria-haspopup="menu" :aria-expanded="isOpen" :aria-controls="menuId" @click="isOpen ? closeMenu() : openMenu()" @keydown="onTriggerKeydown">
         {{ label }}
       </UiButton>
     </slot>

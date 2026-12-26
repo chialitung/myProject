@@ -132,7 +132,18 @@ export interface MaterialSourceData {
   evidences: MaterialSourceEvidence[];
 }
 
+export type ReviewLayer = 'primary' | 'reference' | 'isolated';
+export interface MaterialAnalysis {
+  topics: Array<{ title: string; state: string; conclusion: string; fact_ids: string[]; reason: string }>;
+  facts: Array<{ id: string; state: string; role: string; topic: string; evidence: MaterialEvidence }>;
+  incomplete: boolean;
+  quarantine: Array<{ reason: string; chunk: number }>;
+}
 export interface MaterialCandidate {
+  layer?: ReviewLayer;
+  layer_reason?: string;
+  progress_only?: boolean;
+  review?: string;
   candidate_id: string;
   status: 'accepted' | 'needs_review' | 'rejected' | string;
   default_selected?: boolean;
@@ -207,6 +218,8 @@ export interface AiJobData {
   error: { message?: string; code?: string } | null;
   result: {
     text?: string;
+    pipeline_version?: string;
+    analysis?: MaterialAnalysis;
     candidates?: MaterialCandidate[];
     rejected_candidates?: MaterialCandidate[];
     relations?: MaterialRelation[];
@@ -353,6 +366,7 @@ export function getAiUsage() {
 }
 
 export interface MaterialJobV5Params {
+  pipeline_version?: 'layered' | 'v11';
   extraction_mode?: 'balanced' | 'high_recall' | string;
   document_type?: string | null;
   force_extract?: boolean;
@@ -387,8 +401,8 @@ export function runMaterialSync(
   }>('/ai/material/run-sync', body, ifMatch ? revOpt(ifMatch) : undefined));
 }
 
-export function getAiJob(jobId: string) {
-  return tracked(apiClient.get<AiJobData>(`/ai/jobs/${encodeURIComponent(jobId)}`));
+export function getAiJob(jobId: string, compact = false) {
+  return tracked(apiClient.get<AiJobData>(`/ai/jobs/${encodeURIComponent(jobId)}${compact ? '?compact=true' : ''}`));
 }
 
 export function cancelAiJob(jobId: string) {
@@ -440,6 +454,13 @@ export interface MaterialReviewIssue {
 }
 
 export interface MaterialReviewItem {
+  match?: {
+    options: Array<{ id: number | string; title: string; module_id?: number; status: string }>;
+    operation: string; reason: string; target_id: number | string | null;
+    total: number; truncated: boolean; suggested_fields: string[];
+  };
+  available_fields?: string[];
+  preview_token?: string;
   candidate_id: string;
   kind: string;
   operation: string;

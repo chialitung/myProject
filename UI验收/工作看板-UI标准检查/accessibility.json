@@ -1,0 +1,14 @@
+{
+  "reduced": {
+    "motion": true,
+    "transparency": true,
+    "motionClass": true,
+    "cardTransition": "0.001s",
+    "theme": "jade-dark"
+  },
+  "forcedColors": {
+    "active": true,
+    "scrollWidth": 1440,
+    "width": 1440
+  }
+}

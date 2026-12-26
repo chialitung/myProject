@@ -1,0 +1,354 @@
+{
+  "pages": [
+    {
+      "name": "board-light-1440x900",
+      "metrics": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "theme": "jade",
+        "back": {
+          "x": 20,
+          "y": 15,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(18, 111, 98)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1420,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-light-1440x900",
+      "violations": []
+    },
+    {
+      "name": "board-create-drawer-1440x900",
+      "violations": [
+        {
+          "id": "aria-allowed-attr",
+          "impact": "critical",
+          "help": "Elements must only use supported ARIA attributes",
+          "nodes": [
+            {
+              "target": [
+                "#tk-detail"
+              ],
+              "summary": "Fix all of the following:\n  ARIA attribute is not allowed: aria-expanded=\"false\""
+            }
+          ]
+        },
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "nodes": [
+            {
+              "target": [
+                ".record-identity > h3"
+              ],
+              "summary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "nodes": [
+            {
+              "target": [
+                ".record-base > .v1-md-field.md-field[data-md-field=\"\"] > .rich-tools[aria-label=\"工作项描述格式\"][role=\"group\"] > button[data-md=\"ordered\"][title=\"编号列表\"][aria-label=\"编号列表\"]"
+              ],
+              "summary": "Fix any of the following:\n  Text inside the element is not included in the accessible name"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "board-light-1280x800",
+      "metrics": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "scrollWidth": 1280,
+        "scrollHeight": 800,
+        "theme": "jade",
+        "back": {
+          "x": 20,
+          "y": 15,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(18, 111, 98)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1260,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-light-1280x800",
+      "violations": []
+    },
+    {
+      "name": "board-light-1024x768",
+      "metrics": {
+        "viewport": [
+          1024,
+          768
+        ],
+        "scrollWidth": 1024,
+        "scrollHeight": 768,
+        "theme": "jade",
+        "back": {
+          "x": 20,
+          "y": 12,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(18, 111, 98)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1004,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-light-1024x768",
+      "violations": []
+    },
+    {
+      "name": "board-light-800x600",
+      "metrics": {
+        "viewport": [
+          800,
+          600
+        ],
+        "scrollWidth": 800,
+        "scrollHeight": 600,
+        "theme": "jade",
+        "back": {
+          "x": 20,
+          "y": 12,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(18, 111, 98)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 780,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-light-800x600",
+      "violations": []
+    },
+    {
+      "name": "board-create-drawer-800x600",
+      "violations": [
+        {
+          "id": "aria-allowed-attr",
+          "impact": "critical",
+          "help": "Elements must only use supported ARIA attributes",
+          "nodes": [
+            {
+              "target": [
+                "#tk-detail"
+              ],
+              "summary": "Fix all of the following:\n  ARIA attribute is not allowed: aria-expanded=\"false\""
+            }
+          ]
+        },
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "nodes": [
+            {
+              "target": [
+                ".record-identity > h3"
+              ],
+              "summary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "board-dark-1440x900",
+      "metrics": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "theme": "jade-dark",
+        "back": {
+          "x": 20,
+          "y": 15,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(115, 216, 191)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1420,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-dark-1440x900",
+      "violations": []
+    },
+    {
+      "name": "board-dark-1280x800",
+      "metrics": {
+        "viewport": [
+          1280,
+          800
+        ],
+        "scrollWidth": 1280,
+        "scrollHeight": 800,
+        "theme": "jade-dark",
+        "back": {
+          "x": 20,
+          "y": 15,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(115, 216, 191)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1260,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-dark-1280x800",
+      "violations": []
+    },
+    {
+      "name": "board-dark-1024x768",
+      "metrics": {
+        "viewport": [
+          1024,
+          768
+        ],
+        "scrollWidth": 1024,
+        "scrollHeight": 768,
+        "theme": "jade-dark",
+        "back": {
+          "x": 20,
+          "y": 12,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(115, 216, 191)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 1004,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-dark-1024x768",
+      "violations": []
+    },
+    {
+      "name": "board-dark-800x600",
+      "metrics": {
+        "viewport": [
+          800,
+          600
+        ],
+        "scrollWidth": 800,
+        "scrollHeight": 600,
+        "theme": "jade-dark",
+        "back": {
+          "x": 20,
+          "y": 12,
+          "width": 84.84375,
+          "height": 32,
+          "svg": 0,
+          "fontSize": "13px",
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(115, 216, 191)"
+        },
+        "titleRight": 196.84375,
+        "topbarRight": 780,
+        "backAfterTitle": false,
+        "backAtTrailing": false
+      }
+    },
+    {
+      "name": "board-dark-800x600",
+      "violations": []
+    }
+  ],
+  "interactions": {
+    "menuFocusReturned-1440": true,
+    "closeMetrics-1440": {
+      "width": 36,
+      "height": 36,
+      "rightGap": 0,
+      "aria": "关闭",
+      "svg": 0,
+      "background": "rgba(0, 0, 0, 0)"
+    },
+    "drawerClosed-1440": true,
+    "drawerFocusReturned-1440": true,
+    "menuFocusReturned-800": true,
+    "closeMetrics-800": {
+      "width": 36,
+      "height": 36,
+      "rightGap": 0,
+      "aria": "关闭",
+      "svg": 0,
+      "background": "rgba(0, 0, 0, 0)"
+    },
+    "drawerClosed-800": true,
+    "drawerFocusReturned-800": true,
+    "enterOpensRecord": 1,
+    "recordFocusReturned": false,
+    "cardSemantics": {
+      "tag": "ARTICLE",
+      "role": null,
+      "draggable": true,
+      "buttons": 0
+    },
+    "unsavedConfirmation": true,
+    "draftRetained": "未保存示例",
+    "discardClosesWithoutSave": true
+  }
+}

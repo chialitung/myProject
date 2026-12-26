@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { ThemeName } from '../../api/types';
+import { applyReducedMotionDom, readManualReducedMotion, setManualReducedMotion, useReducedMotion } from '../../composables/useMotion';
 import { useSessionStore } from '../../stores/session';
 
 import MaterialSettings from './MaterialSettings.vue';
 import HomeBackground from './HomeBackground.vue';
 
 const session = useSessionStore();
+const systemReducedMotion = useReducedMotion();
 
 const themes: Array<{ key: ThemeName; label: string }> = [
   { key: 'jade', label: '青绿' },
@@ -14,12 +16,9 @@ const themes: Array<{ key: ThemeName; label: string }> = [
 ];
 
 const DENSITY_KEY = 'tm2.density';
-const MOTION_KEY = 'tm2.reducedMotion.manual';
 
 const density = ref<string>(localStorage.getItem(DENSITY_KEY) || 'comfortable');
-const reducedMotion = ref<boolean>(
-  localStorage.getItem(MOTION_KEY) !== null ? localStorage.getItem(MOTION_KEY) === '1' : session.reducedMotion,
-);
+const reducedMotion = ref<boolean>(readManualReducedMotion());
 
 function applyDensity() {
   document.documentElement.dataset.density = density.value;
@@ -28,10 +27,10 @@ function applyDensity() {
 }
 
 function applyMotion() {
-  session.setReducedMotion(reducedMotion.value);
-  document.documentElement.dataset.reducedMotion = reducedMotion.value ? '1' : '0';
-  document.documentElement.classList.toggle('reduce-motion', reducedMotion.value);
-  try { localStorage.setItem(MOTION_KEY, reducedMotion.value ? '1' : '0'); } catch { /* ignore */ }
+  setManualReducedMotion(reducedMotion.value);
+  const effective = reducedMotion.value || systemReducedMotion.value;
+  session.setReducedMotion(effective);
+  applyReducedMotionDom(effective);
 }
 
 applyDensity();

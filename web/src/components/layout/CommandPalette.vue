@@ -5,7 +5,7 @@ import { apiClient } from '../../api/client';
 import { commandPaletteOpen } from '../../composables/useHotkeys';
 import { useSessionStore } from '../../stores/session';
 import { UiEmptyState, UiSkeleton } from '../ui';
-import { getFocusable } from '../ui/shared';
+import { getFocusable, lockBodyScroll, unlockBodyScroll } from '../ui/shared';
 import {
   buildPaletteItems,
   moveSelection,
@@ -34,6 +34,7 @@ let abortController: AbortController | null = null;
 let requestSeq = 0;
 let previousFocus: HTMLElement | null = null;
 let suppressRestoreFocus = false;
+let paletteLocked = false;
 
 const items = computed(() => buildPaletteItems(query.value, searchData.value));
 
@@ -92,7 +93,7 @@ function restorePreviousFocus() {
   void nextTick(() => {
     const target = previousFocus;
     previousFocus = null;
-    if (target && target.isConnected && !target.closest('[inert]')) {
+    if (target && target !== document.body && target !== document.documentElement && target.isConnected && !target.closest('[inert]')) {
       target.focus();
       return;
     }
@@ -107,6 +108,10 @@ watch(
     if (value) {
       previousFocus = (document.activeElement as HTMLElement | null) ?? null;
       suppressRestoreFocus = false;
+      if (!paletteLocked) {
+        lockBodyScroll();
+        paletteLocked = true;
+      }
       commandPaletteOpen.value = true;
       query.value = '';
       searchData.value = null;
@@ -116,6 +121,10 @@ watch(
       void nextTick(() => inputRef.value?.focus());
     } else {
       commandPaletteOpen.value = false;
+      if (paletteLocked) {
+        unlockBodyScroll();
+        paletteLocked = false;
+      }
       const shouldRestore = wasOpen && !suppressRestoreFocus;
       suppressRestoreFocus = false;
       if (shouldRestore) restorePreviousFocus();
@@ -127,6 +136,10 @@ watch(
 
 onBeforeUnmount(() => {
   clearTimers();
+  if (paletteLocked) {
+    unlockBodyScroll();
+    paletteLocked = false;
+  }
   commandPaletteOpen.value = false;
 });
 

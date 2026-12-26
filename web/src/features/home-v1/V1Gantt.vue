@@ -432,7 +432,7 @@ const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
         id="gantt-toggle"
         ref="toggleBtnRef"
         type="button"
-        aria-label="项目排期工具和图例"
+        aria-label="图例与工具"
         aria-controls="gantt-actions"
         :aria-expanded="actionsOpen"
         :title="zoom === 1 ? '项目排期工具和图例' : `项目排期工具和图例 · 当前缩放 ${Math.round(zoom * 100)}%`"

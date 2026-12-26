@@ -238,7 +238,7 @@ onMounted(() => { void load(); });
       </article>
     </div>
 
-    <UiDialog v-model:open="deleteOpen" title="确认删除模板" width="400px">
+    <UiDialog v-model:open="deleteOpen" title="确认删除模板" variant="alert">
       <p class="dialog-text">确认删除自定义模板「{{ deleteTarget?.name }}」？</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" :disabled="deleting" @click="deleteOpen = false">取消</UiButton>

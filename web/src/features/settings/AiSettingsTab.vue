@@ -272,7 +272,7 @@ onMounted(() => { void load(); });
       </div>
     </section>
 
-    <UiDialog v-model:open="clearKeyOpen" title="确认清除 API 密钥" width="420px">
+    <UiDialog v-model:open="clearKeyOpen" title="确认清除 API 密钥" variant="alert">
       <p class="dialog-fact">将清除已保存的 API 密钥，清除后外部模型调用需重新填写密钥。</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" @click="clearKeyOpen = false">取消</UiButton>

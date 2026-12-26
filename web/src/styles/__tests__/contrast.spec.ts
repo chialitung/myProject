@@ -118,6 +118,9 @@ describe('design token WCAG contrast and material rules', () => {
     expect(motionCss).toContain('prefers-reduced-motion: reduce');
     expect(motionCss).toContain('animation-duration: 1ms !important');
     expect(motionCss).toContain('transition-duration: 1ms !important');
+    expect(motionCss).toContain('html.reduce-motion *');
+    expect(motionCss).toContain('html.reduce-motion .drawer-panel--stacked-under');
+    expect(baseCss).toContain('html.reduce-motion *');
     expect(baseCss).toContain('2px solid var(--focus-ring)');
   });
 

@@ -156,7 +156,7 @@ async function removeSelected() {
     <button v-if="selectedId" type="button" class="sv-btn sv-del-btn" aria-label="删除所选视图" title="删除所选视图" @click="removeSelected">×</button>
   </div>
 
-  <UiDialog :open="saveOpen" title="保存当前视图" width="400px" @update:open="(v) => { saveOpen = v; }">
+  <UiDialog :open="saveOpen" title="保存当前视图" size="sm" @update:open="(v) => { saveOpen = v; }">
     <UiInput v-model="saveName" label="视图名称" data-testid="save-view-name-input" @enter="submitSave" />
     <p v-if="errorText" class="ui-field-error" role="alert">{{ errorText }}</p>
     <template #footer>

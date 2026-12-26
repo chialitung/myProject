@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useHomeBoardStore } from '../../stores/homeBoard';
 import { trackWorkspaceRevision } from '../../api/modules';
 import V1RecordEditor from '../home-v1/V1RecordEditor.vue';
+import { UiCloseButton } from '../../components/ui';
 import type { RecordKind } from '../../api/types';
 
 interface EditorHandle {
@@ -33,6 +34,10 @@ function bindEditorRef(el: unknown) {
 }
 
 const entry = ref<{ uid: string; kind: RecordKind; label: string } | null>(null);
+const saveBusy = ref(false);
+const createTitle = computed(() => (entry.value ? `新建${entry.value.label}` : '新建记录'));
+const saveButtonId = computed(() => `${entry.value?.kind === 'risk' ? 'rk' : entry.value?.kind === 'agenda' ? 'ag' : 'tk'}-save`);
+const saveLabel = computed(() => `创建${entry.value?.label ?? '记录'}`);
 const isOpen = computed(() => Boolean(entry.value));
 const leaveTitle = ref('');
 const conflictBusy = ref(false);
@@ -113,6 +118,16 @@ function onLeaveDiscard() {
 async function saveEntry(): Promise<boolean> {
   if (!editorRef) return false;
   return editorRef.save();
+}
+
+async function onFooterSave() {
+  if (saveBusy.value) return;
+  saveBusy.value = true;
+  try {
+    await saveEntry();
+  } finally {
+    saveBusy.value = false;
+  }
 }
 
 async function onLeaveSave() {
@@ -228,28 +243,42 @@ onBeforeUnmount(() => {
       aria-labelledby="ws-title"
       :hidden="!isOpen"
       :class="{ open: isOpen }"
-      style="--ws-w: 560px"
+      class="board-create-drawer"
       data-testid="v1-workspace"
     >
-      <div class="ws-panel" style="--ws-w: 560px">
-        <div id="ws-source" aria-label="来源列表"></div>
-        <div id="ws-current">
-          <div v-if="entry" :key="entry.uid" class="ws-page">
-            <V1RecordEditor
-              :ref="bindEditorRef"
-              :kind="entry.kind"
-              :record-id="null"
-              :preset="{}"
-              :active="true"
-              @request-close="requestClose"
-              @saved="onEditorSaved"
-              @open-record="onEditorOpenRecord"
-              @toast="showToast"
-              @need-conflict="onNeedConflict"
-            />
-          </div>
+      <header class="ui-drawer-header board-create-header">
+        <UiCloseButton label="关闭" class="board-create-close" @click="requestClose" />
+        <h2 id="ws-title" class="ui-drawer-title">{{ createTitle }}</h2>
+      </header>
+      <div class="ui-drawer-body board-create-body">
+        <div v-if="entry" :key="entry.uid" class="ws-page">
+          <V1RecordEditor
+            :ref="bindEditorRef"
+            :kind="entry.kind"
+            :record-id="null"
+            :preset="{}"
+            :active="true"
+            :external-chrome="true"
+            @request-close="requestClose"
+            @saved="onEditorSaved"
+            @open-record="onEditorOpenRecord"
+            @toast="showToast"
+            @need-conflict="onNeedConflict"
+          />
         </div>
       </div>
+      <footer class="ui-drawer-footer board-create-footer">
+        <button type="button" class="btn ghost" data-form-back @click="requestClose">取消</button>
+        <button
+          type="button"
+          class="btn primary"
+          :id="saveButtonId"
+          data-ws-save
+          data-testid="form-save-btn"
+          :disabled="saveBusy"
+          @click="onFooterSave"
+        >{{ saveBusy ? '保存中…' : saveLabel }}</button>
+      </footer>
     </div>
 
     <dialog ref="leaveDlgRef" class="board-dialog" id="leave-dialog" aria-labelledby="leave-dialog-title" @cancel.prevent="leaveDlgRef?.close()">
@@ -275,3 +304,81 @@ onBeforeUnmount(() => {
     <div class="toast" id="board-v1-toast" :class="{ show: toastVisible, err: toastErr }" role="status" aria-live="polite">{{ toastText }}</div>
   </Teleport>
 </template>
+
+<style scoped>
+#workspace.board-create-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  z-index: var(--theme-z-drawer);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 560px;
+  max-width: 100vw;
+  height: 100dvh;
+  background: var(--theme-glass-strong);
+  border-radius: 0;
+  box-shadow: var(--theme-shadow-drawer);
+  overflow: hidden;
+  pointer-events: auto;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+#workspace.board-create-drawer.open {
+  animation: board-create-drawer-in 200ms var(--ease-enter);
+}
+
+.board-create-header {
+  flex: none;
+}
+
+.board-create-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#workspace.board-create-drawer .board-create-body .ws-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+#workspace.board-create-drawer .board-create-body :deep(.drawer-inner) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+#workspace.board-create-drawer .board-create-body :deep(.dr-scroll) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+}
+
+.board-create-footer {
+  flex: none;
+}
+
+@keyframes board-create-drawer-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #workspace.board-create-drawer.open { animation: none; }
+}
+
+html.reduce-motion #workspace.board-create-drawer.open {
+  animation: none;
+}
+</style>

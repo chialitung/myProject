@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { isEditableElement, shouldIgnoreSingleKey, useHotkeys } from '../useHotkeys';
+import { hasOpenModal } from '../../components/ui/shared';
 
 function keyEvent(key: string, target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
@@ -54,5 +55,44 @@ describe('useHotkeys', () => {
     wrapper.unmount();
     window.dispatchEvent(keyEvent('k', document.body, { ctrlKey: true }));
     expect(onOpenPalette).toHaveBeenCalledTimes(1);
+  });
+
+  it('Mod+K 有模态时不打开、面板已开时关闭，Mod+S 不被全局屏蔽', () => {
+    const paletteOpen = ref(false);
+    const onSave = vi.fn();
+    const Comp = defineComponent({
+      setup() {
+        useHotkeys({
+          onOpenPalette: () => {
+            if (paletteOpen.value) {
+              paletteOpen.value = false;
+              return;
+            }
+            if (!hasOpenModal()) paletteOpen.value = true;
+          },
+          onSave,
+        });
+        return () => null;
+      },
+    });
+    const wrapper = mount(Comp);
+    const modal = document.createElement('div');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+
+    window.dispatchEvent(keyEvent('k', document.body, { ctrlKey: true }));
+    expect(paletteOpen.value).toBe(false);
+    window.dispatchEvent(keyEvent('s', document.body, { metaKey: true }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    modal.remove();
+    window.dispatchEvent(keyEvent('k', document.body, { metaKey: true }));
+    expect(paletteOpen.value).toBe(true);
+    document.body.appendChild(modal);
+    window.dispatchEvent(keyEvent('k', document.body, { ctrlKey: true }));
+    expect(paletteOpen.value).toBe(false);
+
+    wrapper.unmount();
+    modal.remove();
   });
 });

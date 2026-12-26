@@ -42,7 +42,7 @@ function formatVal(v: unknown): string {
 </script>
 
 <template>
-  <UiDialog :open="open" title="保存冲突：数据已被他人修改" width="760px" :close-on-overlay="false" @update:open="(v) => emit('update:open', v)">
+  <UiDialog :open="open" title="保存冲突：数据已被他人修改" size="lg" :close-on-overlay="false" @update:open="(v) => emit('update:open', v)">
     <div class="conflict-wrap" data-testid="conflict-dialog">
       <table class="conflict-table">
         <thead>

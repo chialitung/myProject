@@ -100,7 +100,7 @@ describe('CompletionDialog', () => {
     await flushPromises();
 
     const panel = document.querySelector<HTMLElement>('.ui-dialog-panel')!;
-    expect(panel.style.width).toContain('740px');
+    expect(panel.classList.contains('ui-dialog-panel--lg')).toBe(true);
     expect(document.querySelector('[data-testid="completion-body"]')?.getAttribute('data-kind')).toBe('risk');
     expect(document.querySelector('[data-testid="completion-note"]')?.getAttribute('data-ai')).toBe('note');
     const radios = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="radio"]'));

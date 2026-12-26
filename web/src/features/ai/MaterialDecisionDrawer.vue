@@ -80,6 +80,20 @@ function patch(field: keyof MaterialDraft, value: string) {
   else emit('patch-draft', { [field]: value });
 }
 
+const selectedFields = computed<string[]>(() => {
+  const fields = props.draft?.extra.selected_fields;
+  return Array.isArray(fields) ? fields.filter((key): key is string => typeof key === 'string') : [];
+});
+function changeExtra(extra: Record<string, unknown>) {
+  emit('patch-draft', { extra: { ...props.draft?.extra, ...extra } });
+}
+function toggleField(key: string, enabled: boolean) {
+  const fields = new Set(selectedFields.value);
+  if (enabled) fields.add(key);
+  else fields.delete(key);
+  changeExtra({ selected_fields: Array.from(fields) });
+}
+
 function statusOptions(kind: string | null | undefined) {
   if (kind === 'requirement') {
     return [
@@ -120,7 +134,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
   <UiDrawer
     :open="open"
     :title="`${OPERATION_LABELS[opKey]} · ${drawerTitle}`"
-    width="760px"
+    size="lg"
     @update:open="emit('update:open', $event)"
   >
     <div v-if="candidate && draft" v-scope-drawer-panel class="mdr-body" data-testid="material-decision-drawer-body">
@@ -138,7 +152,48 @@ function relationCountText(rel: MaterialReviewRelation): string {
       <section class="mdr-section" aria-labelledby="mdr-target-heading">
         <h3 id="mdr-target-heading" class="mdr-heading">目标与归类</h3>
         <fieldset class="mdr-form-fieldset" :disabled="applied" data-testid="drawer-target-fieldset">
-        <div class="mdr-edit-grid">
+        <div v-if="candidate.layer" class="mdr-edit-grid" data-testid="local-match">
+          <div class="mdr-field mdr-wide">
+            <p>{{ candidate.layer_reason }}</p>
+            <p v-if="preview?.match">{{ preview.match.reason }}</p>
+            <UiButton v-if="candidate.layer === 'reference' && preview?.match?.operation !== 'duplicate'"
+              size="sm" variant="secondary" data-testid="toggle-promote"
+              @click="changeExtra({ promoted: !draft.extra.promoted })">
+              {{ draft.extra.promoted ? '移回备查' : '移入主清单' }}
+            </UiButton>
+          </div>
+          <template v-if="candidate.layer !== 'isolated' && preview?.match?.operation !== 'duplicate'">
+            <label class="mdr-field">写入操作
+              <select class="form-select" data-testid="layered-operation" :value="draft.extra.operation ?? preview?.operation"
+                @change="changeExtra({ operation: ($event.target as HTMLSelectElement).value, selected_fields: [] })">
+                <option disabled value="choose">请选择操作</option>
+                <option v-if="!candidate.progress_only" value="create">新建</option>
+                <option value="update">更新选中字段</option>
+                <option value="link">仅关联原文</option>
+              </select>
+            </label>
+            <label v-if="(draft.extra.operation ?? preview?.operation) !== 'create'" class="mdr-field">目标编号
+              <input class="form-input" list="material-local-targets" data-testid="layered-target"
+                :value="draft.extra.target_id ?? preview?.match?.target_id ?? ''" placeholder="输入编号或选择相近记录"
+                @input="changeExtra({ target_id: ($event.target as HTMLInputElement).value, selected_fields: [] })" />
+              <datalist id="material-local-targets">
+                <option v-for="target in preview?.match?.options" :key="target.id" :value="target.id">
+                  {{ target.title }} · {{ modules.find(m => m.id === target.module_id)?.name }}
+                </option>
+              </datalist>
+              <span v-if="preview?.match?.truncated">仅列出前 16 项，可直接输入目标编号</span>
+            </label>
+            <div v-if="preview?.operation === 'update'" class="mdr-field mdr-wide">
+              <span>仅更新勾选字段。需求正文将追加到原描述。</span>
+              <label v-for="key in preview.available_fields" :key="key">
+                <input type="checkbox" :checked="selectedFields.includes(key)" :data-confirm-field="key"
+                  @change="toggleField(key, ($event.target as HTMLInputElement).checked)" />
+                {{ mergeFieldLabel(key) }} {{ preview.match?.suggested_fields.includes(key) ? '（建议）' : '' }}
+              </label>
+            </div>
+          </template>
+        </div>
+        <div v-if="!candidate.layer || !['link', 'duplicate'].includes(preview?.operation ?? '')" class="mdr-edit-grid">
           <label class="mdr-field mdr-wide">标题
             <input :value="draft.title" type="text" class="form-input" data-field="title" aria-label="候选标题" @input="patch('title', ($event.target as HTMLInputElement).value)" />
           </label>
@@ -172,7 +227,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
             <label class="mdr-field">提出日期
               <input :value="draft.proposed_at" type="date" class="form-input" data-field="proposed_at" @input="patch('proposed_at', ($event.target as HTMLInputElement).value)" />
             </label>
-            <div class="mdr-field mdr-wide">
+            <div v-if="!candidate.layer" class="mdr-field mdr-wide">
               <span class="mdr-label">{{ opKey === 'update' ? '更新目标需求' : '目标需求' }}</span>
               <RequirementPicker
                 :model-value="draft.target_requirement_id"
@@ -355,7 +410,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
       <div class="mdr-footer">
         <UiButton v-if="decision !== 'pending'" variant="ghost" :disabled="applied" data-testid="drawer-pending" @click="decide('pending')">退回待处理</UiButton>
         <UiButton variant="secondary" :disabled="applied || decision === 'rejected'" data-testid="drawer-reject" @click="decide('rejected')">拒绝</UiButton>
-        <UiButton variant="primary" :disabled="applied || decision === 'accepted'" data-testid="drawer-accept" @click="decide('accepted')">
+        <UiButton variant="primary" :disabled="applied || decision === 'accepted' || (!!candidate?.layer && !preview?.preview_token)" data-testid="drawer-accept" @click="decide('accepted')">
           {{ decision === 'rejected' ? '重新接受' : '接受' }}
         </UiButton>
       </div>
@@ -402,7 +457,7 @@ function relationCountText(rel: MaterialReviewRelation): string {
 .mdr-quote { margin: 0; padding: 0; border: 0; color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mdr-reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .mdr-reason-item { font-size: var(--fs-xs); color: var(--text); background: var(--warn-soft); border-radius: var(--radius-xs); padding: 2px var(--space-2); }
-.mdr-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.mdr-footer { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 @media (max-width: 640px) {
   .mdr-body { gap: var(--space-3); }
@@ -412,14 +467,11 @@ function relationCountText(rel: MaterialReviewRelation): string {
   .mdr-rel-ends { min-width: 0; flex-basis: 100%; }
   .form-input, .form-select { min-height: 44px; }
   .mdr-body :deep(.ui-btn), .mdr-footer :deep(.ui-btn) { min-height: 44px; }
-  .mdr-footer { width: 100%; justify-content: space-between; }
+  .mdr-footer { width: 100%; justify-content: flex-end; flex-wrap: nowrap; }
 }
 </style>
 
 <style scoped>
 .mdr-scoped-panel :deep(.ui-drawer-header .ui-drawer-title) { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .mdr-scoped-panel :deep(.ui-drawer-header .ui-close-btn) { flex: none; }
-@media (max-width: 640px) {
-  .mdr-scoped-panel :deep(.ui-drawer-header .ui-close-btn) { width: 44px; height: 44px; }
-}
 </style>

@@ -6,6 +6,7 @@ import { fetchRecordDetail, trackWorkspaceRevision, updateRecord as patchRecord 
 import { useHomeBoardStore, recordKey, type RelationEdge } from '../../stores/homeBoard';
 import type { HomeRisk, HomeTask } from './types';
 import V1MdField from './V1MdField.vue';
+import { UiCloseButton } from '../../components/ui';
 import FieldAiReviewDialog from '../ai/FieldAiReviewDialog.vue';
 import MaterialSourcePanel from '../ai/MaterialSourcePanel.vue';
 import { useFieldAiReview } from '../ai/useFieldAiReview';
@@ -49,10 +50,12 @@ const props = withDefaults(defineProps<{
   recordId?: number | null;
   preset?: Record<string, unknown>;
   active?: boolean;
+  externalChrome?: boolean;
 }>(), {
   recordId: null,
   preset: () => ({}),
   active: true,
+  externalChrome: false,
 });
 
 const emit = defineEmits<{
@@ -930,9 +933,9 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
 <template>
   <div class="drawer-inner">
     <div ref="rootRef" class="dr-scroll record-editor" :data-new-title="!id ? '新' + label : undefined">
-      <div class="dr-head">
+      <div v-if="!externalChrome" class="dr-head">
         <div class="record-identity">
-          <h3>{{ id ? '' : '新增' }}{{ label }}</h3>
+          <p class="record-kind-label">{{ id ? '' : '新增' }}{{ label }}</p>
           <h2 :id="active ? 'ws-title' : undefined" :title="titleText">{{ titleText }}</h2>
           <div v-if="task" class="task-alerts" data-task-alerts>
             <span v-for="labelText in alertLabels" :key="labelText" class="task-alert" :class="{ pending: labelText === '待补信息' }">{{ labelText }}</span>
@@ -945,7 +948,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
               <button type="button" class="btn tiny danger" :id="fid(prefix + '-del')" :data-delete-record="kind + ':' + id" @click="emit('delete-record', kind, id, titleText)">删除{{ label }}</button>
             </div>
           </details>
-          <button type="button" class="dr-x" aria-label="关闭" @click="emit('request-close')">×</button>
+          <UiCloseButton label="关闭" @click="emit('request-close')" />
         </div>
       </div>
       <div class="ai-live" data-ai-live role="status" aria-live="polite"></div>
@@ -1220,7 +1223,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
       <div v-if="id" class="small muted" data-record-created>{{ createdText ? `创建于 ${createdText}` : '创建日期未知' }}</div>
     </div>
 
-    <footer v-show="showFooter" class="dr-footer controls">
+    <footer v-if="!externalChrome" v-show="showFooter" class="dr-footer controls">
       <span class="small muted" data-ws-dirty-text style="margin-right:auto">{{ dirtyText }}</span>
       <button class="btn ghost" type="button" data-form-back @click="emit('request-close')">关闭</button>
       <button type="button" class="btn primary" :id="fid(prefix + '-save')" data-ws-save :data-testid="dtid('form-save-btn')" :disabled="saving" @click="save">{{ saving ? '保存中…' : (id ? '保存' : '创建') + label }}</button>

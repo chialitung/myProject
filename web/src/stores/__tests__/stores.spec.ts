@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useSessionStore } from '../session';
+import { resolveTheme, useSessionStore } from '../session';
 import { useWorkspaceStore } from '../workspace';
 import { useViewStore } from '../view';
 import { DRAFT_STORAGE_PREFIX, useDraftStore } from '../draft';
@@ -30,6 +30,45 @@ describe('Pinia stores', () => {
     store.setTheme('cranberry-dark');
     expect(store.theme).toBe('cranberry');
     expect(localStorage.getItem('tm2.theme')).toBe('cranberry');
+  });
+
+  it('resolveTheme 与 setTheme 跟随系统深浅色但只持久化品牌色', () => {
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }));
+    try {
+      expect(resolveTheme('jade')).toBe('jade-dark');
+      expect(resolveTheme('cranberry-dark')).toBe('cranberry-dark');
+      const store = useSessionStore();
+      store.setTheme('cranberry');
+      expect(store.theme).toBe('cranberry');
+      expect(localStorage.getItem('tm2.theme')).toBe('cranberry');
+      expect(document.documentElement.dataset.theme).toBe('cranberry-dark');
+
+      spy.mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent: () => false,
+      }));
+      expect(resolveTheme('jade')).toBe('jade');
+      store.setTheme('jade');
+      expect(document.documentElement.dataset.theme).toBe('jade');
+    } finally {
+      spy.mockRestore();
+      document.documentElement.dataset.theme = 'jade';
+    }
   });
 
   it('workspace applyBootstrap stores light dictionaries and monotonic lastKnownRevision', () => {

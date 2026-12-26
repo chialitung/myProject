@@ -22,7 +22,7 @@ import type { MaterialDraft, MergeConflictField } from './materialLogic';
 
 export type ReviewDecision = 'pending' | 'accepted' | 'rejected';
 export type DecisionFilter = ReviewDecision | 'all';
-export type OperationGroupKey = 'create' | 'update' | 'link';
+export type OperationGroupKey = 'create' | 'update' | 'link' | 'choose' | 'duplicate';
 
 export const REVIEW_DECISION_LABELS: Record<ReviewDecision, string> = {
   pending: '待处理',
@@ -34,6 +34,8 @@ export const OPERATION_LABELS: Record<OperationGroupKey, string> = {
   create: '新建',
   update: '编辑',
   link: '关联',
+  choose: '待选目标',
+  duplicate: '已关联',
 };
 
 export const REVIEW_KIND_OPTIONS = [
@@ -249,6 +251,7 @@ export function highTrustReviewCandidates(
 
 export function operationGroupKey(cand: MaterialCandidate, preview?: MaterialReviewItem | null): OperationGroupKey {
   const raw = preview?.operation || candidateOperation(cand);
+  if (raw === 'choose' || raw === 'duplicate') return raw;
   if (raw === 'update') return 'update';
   if (raw === 'link') return 'link';
   return 'create';
@@ -258,8 +261,8 @@ export function groupReviewCandidatesByOperation(
   candidates: MaterialCandidate[],
   previewMap: Record<string, MaterialReviewItem>,
 ): Array<{ key: OperationGroupKey; label: string; items: MaterialCandidate[] }> {
-  const keys: OperationGroupKey[] = ['create', 'update', 'link'];
-  const buckets: Record<OperationGroupKey, MaterialCandidate[]> = { create: [], update: [], link: [] };
+  const keys: OperationGroupKey[] = ['create', 'update', 'link', 'choose', 'duplicate'];
+  const buckets: Record<OperationGroupKey, MaterialCandidate[]> = { create: [], update: [], link: [], choose: [], duplicate: [] };
   for (const c of candidates) buckets[operationGroupKey(c, previewMap[c.candidate_id])].push(c);
   return keys
     .map((k) => ({ key: k, label: OPERATION_LABELS[k], items: buckets[k] }))

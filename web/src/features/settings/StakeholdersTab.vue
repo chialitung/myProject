@@ -270,7 +270,7 @@ onMounted(() => { void load(); });
       </ul>
     </div>
 
-    <UiDialog v-model:open="deleteOpen" title="确认删除干系人" width="380px">
+    <UiDialog v-model:open="deleteOpen" title="确认删除干系人" variant="alert">
       <p class="dialog-fact">删除干系人「{{ deleteTarget?.name }}」？</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" @click="deleteOpen = false">取消</UiButton>

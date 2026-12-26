@@ -1,0 +1,160 @@
+{
+  "phase": "after",
+  "pages": [
+    {
+      "name": "home-light-1440x900",
+      "metrics": {
+        "theme": "jade",
+        "width": 1440,
+        "scrollWidth": 1425,
+        "height": 900,
+        "scrollHeight": 1145
+      },
+      "violations": []
+    },
+    {
+      "name": "board-light-1440x900",
+      "metrics": {
+        "theme": "jade",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "height": 900,
+        "scrollHeight": 900
+      },
+      "violations": []
+    },
+    {
+      "name": "workspace-light-1440x900",
+      "metrics": {
+        "theme": "jade",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "height": 900,
+        "scrollHeight": 900
+      },
+      "violations": []
+    },
+    {
+      "name": "home-light-1280x800",
+      "metrics": {
+        "theme": "jade",
+        "width": 1280,
+        "scrollWidth": 1265,
+        "height": 800,
+        "scrollHeight": 1030
+      },
+      "violations": []
+    },
+    {
+      "name": "board-light-1280x800",
+      "metrics": {
+        "theme": "jade",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "height": 800,
+        "scrollHeight": 800
+      },
+      "violations": []
+    },
+    {
+      "name": "workspace-light-1280x800",
+      "metrics": {
+        "theme": "jade",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "height": 800,
+        "scrollHeight": 800
+      },
+      "violations": []
+    },
+    {
+      "name": "home-dark-1440x900",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1440,
+        "scrollWidth": 1425,
+        "height": 900,
+        "scrollHeight": 1145
+      },
+      "violations": []
+    },
+    {
+      "name": "board-dark-1440x900",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "height": 900,
+        "scrollHeight": 900
+      },
+      "violations": []
+    },
+    {
+      "name": "workspace-dark-1440x900",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "height": 900,
+        "scrollHeight": 900
+      },
+      "violations": []
+    },
+    {
+      "name": "home-dark-1280x800",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1280,
+        "scrollWidth": 1265,
+        "height": 800,
+        "scrollHeight": 1030
+      },
+      "violations": []
+    },
+    {
+      "name": "board-dark-1280x800",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "height": 800,
+        "scrollHeight": 800
+      },
+      "violations": []
+    },
+    {
+      "name": "workspace-dark-1280x800",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "height": 800,
+        "scrollHeight": 800
+      },
+      "violations": []
+    }
+  ],
+  "interactions": {
+    "view_navigation_semantics": {
+      "links": 3,
+      "current": 1,
+      "tablists": 0
+    },
+    "save_event_during_modal": 1,
+    "palette_over_modal": 0,
+    "manual_reduced_motion": {
+      "rootClass": "reduce-motion",
+      "duration": "0.001s"
+    },
+    "resize_800": {
+      "scrollWidth": 800,
+      "width": 800,
+      "sidebar": "app-shell is-collapsed"
+    },
+    "closed_mobile_nav": {
+      "transform": "matrix(1, 0, 0, 1, -232, 0)",
+      "focusedInside": false,
+      "previously": "BODY"
+    }
+  }
+}

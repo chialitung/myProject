@@ -12,7 +12,7 @@ import {
   onRecordsChanged,
 } from '../../features/records/recordCache';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiBadge, UiButton, UiSkeleton, UiTag } from '../ui';
+import { UiBadge, UiButton, UiCloseButton, UiSkeleton, UiTag } from '../ui';
 import { parseEndpoint } from '../layout/drawerStackUtils';
 import DeletePreviewDialog from './DeletePreviewDialog.vue';
 import RecordForm from './RecordForm.vue';
@@ -33,6 +33,12 @@ const emit = defineEmits<{
 const workspace = useWorkspaceStore();
 const toast = useToast();
 const panelRef = ref<HTMLElement | null>(null);
+const formRef = ref<{
+  save: () => Promise<unknown>;
+  getFeedback?: () => { state: string; notice: string; dirty: boolean };
+} | null>(null);
+const formSaving = ref(false);
+const formFeedback = computed(() => formRef.value?.getFeedback?.() ?? { state: 'idle', notice: '', dirty: false });
 const editing = ref(false);
 const formDirty = ref(false);
 const deleteOpen = ref(false);
@@ -173,6 +179,16 @@ function toggleEdit() {
   if (editing.value) emit('edit', item.value);
 }
 
+async function saveRecord() {
+  if (!formRef.value || formSaving.value) return;
+  formSaving.value = true;
+  try {
+    await formRef.value.save();
+  } finally {
+    formSaving.value = false;
+  }
+}
+
 function requestClose() {
   if (formDirty.value) toast.info('未保存草稿已保留在本地');
   emit('close');
@@ -204,28 +220,22 @@ defineExpose({ focusPanel, panelRef });
     :aria-label="title"
     :aria-busy="state.loading || undefined"
     tabindex="-1"
-    class="record-drawer glass-surface drawer-panel-enter-active"
+    class="record-drawer glass-surface ui-drawer-panel ui-drawer-panel--md drawer-panel-enter-active"
     :class="{ 'drawer-panel--stacked-under': stackedUnder }"
     :style="{ zIndex: 1101 + depth }"
     :inert="stackedUnder || undefined"
     :data-endpoint="endpoint"
     :data-depth="depth"
   >
-    <header class="drawer-header">
+    <header class="ui-drawer-header drawer-header">
+      <UiCloseButton label="关闭抽屉" class="record-close-btn" @click.stop="requestClose" />
       <div class="drawer-title-wrap">
         <UiBadge variant="info">{{ kindLabel }}</UiBadge>
-        <h2 class="drawer-title">{{ title }}</h2>
-      </div>
-      <div class="drawer-actions">
-        <UiButton size="sm" variant="secondary" :disabled="state.loading || !item" data-testid="drawer-edit-btn" @click="toggleEdit">{{ editing ? '预览详情' : '编辑' }}</UiButton>
-        <UiButton v-if="item" size="sm" variant="ghost" data-testid="drawer-delete-btn" aria-label="删除记录" @click="deleteOpen = true">删除</UiButton>
-        <button type="button" class="ui-close-btn" aria-label="关闭抽屉" @click.stop="requestClose">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-        </button>
+        <h2 class="drawer-title ui-drawer-title">{{ title }}</h2>
       </div>
     </header>
 
-    <div class="drawer-body" :class="{ 'is-editing': editing }">
+    <div class="drawer-body ui-drawer-body" :class="{ 'is-editing': editing }">
       <UiSkeleton v-if="state.loading && !item" :lines="7" />
       <div v-else-if="state.error && !item" class="drawer-error">
         <p role="alert" class="ui-field-error">{{ state.error }}</p>
@@ -235,9 +245,11 @@ defineExpose({ focusPanel, panelRef });
       <RecordForm
         v-else-if="item && editing"
         :key="`${item.kind}:${item.id}:${editing}`"
+        ref="formRef"
         :item="item"
         :base-workspace-revision="state.wsRevision"
         :stacked-under="stackedUnder"
+        :external-footer="true"
         @saved="onFormSaved"
         @cancel="editing = false"
         @open-ref="(r) => emit('openRef', r)"
@@ -358,6 +370,22 @@ defineExpose({ focusPanel, panelRef });
       </template>
     </div>
 
+    <footer class="ui-drawer-footer record-drawer-footer">
+      <div class="record-footer-start">
+        <UiButton v-if="item" size="sm" variant="danger" data-testid="drawer-delete-btn" aria-label="删除记录" @click="deleteOpen = true">删除</UiButton>
+        <span v-if="editing" class="save-feedback" aria-live="polite">
+          <span v-if="formFeedback.state === 'saved'" class="save-ok" data-testid="form-saved-flag">✓ {{ formFeedback.notice }}</span>
+          <span v-else-if="formFeedback.dirty" class="save-dirty">未保存</span>
+          <span v-else-if="formFeedback.notice" class="save-muted">{{ formFeedback.notice }}</span>
+        </span>
+      </div>
+      <template v-if="editing">
+        <UiButton size="sm" variant="secondary" :disabled="formSaving" @click="editing = false">取消</UiButton>
+        <UiButton size="sm" variant="primary" :loading="formSaving" data-testid="form-save-btn" @click="saveRecord">保存</UiButton>
+      </template>
+      <UiButton v-else size="sm" variant="primary" :disabled="state.loading || !item" data-testid="drawer-edit-btn" @click="toggleEdit">编辑</UiButton>
+    </footer>
+
     <DeletePreviewDialog
       :open="deleteOpen"
       :target="item ? { kind: item.kind, id: item.id, name: item.title } : null"
@@ -373,8 +401,9 @@ defineExpose({ focusPanel, panelRef });
   top: 0;
   right: 0;
   bottom: 0;
-  width: 600px;
+  width: 560px;
   max-width: 100vw;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   border-radius: 0;
@@ -387,14 +416,15 @@ defineExpose({ focusPanel, panelRef });
 }
 .record-drawer:focus-visible { outline: none; box-shadow: var(--shadow-pop), inset 2px 0 0 var(--focus-ring); }
 .drawer-panel--stacked-under { pointer-events: auto; }
-.drawer-header {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
-  padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); flex-shrink: 0;
-}
-.drawer-title-wrap { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.drawer-title { margin: 0; font-size: var(--fs-lg); color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drawer-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
-.drawer-body { background: var(--surface); flex: 1; overflow-y: auto; padding: var(--space-5) var(--space-6); position: relative; }
+.drawer-header { flex-shrink: 0; }
+.drawer-title-wrap { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-3); min-width: 0; }
+.drawer-title { margin: 0; font-size: var(--fs-lg); line-height: 24px; color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-footer-start { display: flex; align-items: center; gap: var(--space-4); min-width: 0; margin-right: auto; }
+.save-feedback { font-size: var(--fs-xs); color: var(--secondary); white-space: nowrap; }
+.save-ok { color: var(--ok); font-weight: 600; }
+.save-dirty { color: var(--warn); }
+.save-muted { color: var(--muted); }
+.drawer-body { background: var(--surface); min-height: 0; position: relative; }
 .drawer-status-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); flex-wrap: wrap; }
 .drawer-ref { font-size: var(--fs-xs); color: var(--muted); }
 .drawer-rev { font-size: var(--fs-xs); color: var(--secondary); margin-left: auto; }
@@ -413,8 +443,4 @@ defineExpose({ focusPanel, panelRef });
 .empty-inline { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .source-summary { font-size: var(--fs-md); color: var(--ink); font-weight: 600; cursor: pointer; }
 .source-summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
-@media (max-width: 767px) {
-  .record-drawer { width: 100vw !important; left: 0; }
-  .drawer-header { padding: var(--space-3) var(--space-4); }
-}
 </style>

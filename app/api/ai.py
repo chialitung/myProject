@@ -293,6 +293,11 @@ def _material_mode_options(payload: dict[str, Any]) -> dict[str, Any]:
         rel_policy = normalize_relevance_policy(payload.get("relevance_policy") or "advisory")
     except ValueError as exc:
         raise field_error("relevance_policy", str(exc)) from exc
+    version = payload.get("pipeline_version", "v11")
+    if version not in ("v11", "layered"):
+        raise field_error("pipeline_version", "未知的材料分析版本")
+    if version == "layered" and payload.get("module_id") is not None and type(payload["module_id"]) is not int:
+        raise field_error("module_id", "请选择有效模块")
     raw_compact_recall = payload.get("do_compact_recall")
     if raw_compact_recall is not None and type(raw_compact_recall) is not bool:
         raise field_error("do_compact_recall", "do_compact_recall 须为布尔值")
@@ -312,6 +317,7 @@ def _material_mode_options(payload: dict[str, Any]) -> dict[str, Any]:
     if type(raw_atomic_max_parents) is not int or raw_atomic_max_parents < 1:
         raise field_error("atomic_max_parents", "atomic_max_parents 须为正整数")
     return {
+        "pipeline_version": version,
         "extraction_mode": mode,
         "relevance_policy": rel_policy,
         "document_type": doc_type,
@@ -369,7 +375,12 @@ def create_material_job(
 
 
 @router.get("/api/v2/ai/jobs/{job_id}")
-def get_ai_job(job_id: str, ctx: AppContext = Depends(get_context)):
+def get_ai_job(job_id: str, ctx: AppContext = Depends(get_context), compact: bool = False):
+    if compact:
+        with engine.connection(ctx.db_path, readonly=True) as conn:
+            row = conn.execute("SELECT id AS job_id,kind,status,progress,progress_message FROM job_queue WHERE id=?", (job_id,)).fetchone()
+            if row and row["status"] in ("queued", "running"):
+                return _json(dict(row), int(engine.current_revision(conn)))
     data = _load_job(ctx.db_path, job_id)
     return _json(data, _current_rev(ctx.db_path))
 
@@ -467,6 +478,10 @@ def apply_material(
         raise field_error("job_id", "缺少 job_id")
     job_data = _load_job(ctx.db_path, job_id)
     job_result = job_data.get("result") if isinstance(job_data.get("result"), dict) else {}
+    version = job_result.get("pipeline_version", "v11")
+    if version not in ("v11", "layered"):
+        raise field_error("pipeline_version", "未知任务版本，不能写入")
+    layered = version == "layered"
     all_cands = list(job_data.get("candidates") or []) + list(job_result.get("rejected_candidates") or [])
     by_cid = {c["candidate_id"]: c for c in all_cands if isinstance(c, dict) and c.get("candidate_id")}
 
@@ -494,7 +509,7 @@ def apply_material(
 
     prepared: list[tuple[dict, str, dict, dict]] = []
     pre_failed: list[dict] = []
-    for entry in raw_selected:
+    for entry in ([] if layered else raw_selected):
         if isinstance(entry, str):
             cid, overrides = entry, None
         elif isinstance(entry, dict):
@@ -574,6 +589,29 @@ def apply_material(
             body, cached_rev = cached
             return JSONResponse(content=body, headers={"ETag": f'"rev-{cached_rev}"'})
         verify_if_match(if_match, int(engine.current_revision(uow.conn)))
+
+        if layered:
+            current = uow.conn.execute("SELECT kind,status,result_json FROM job_queue WHERE id=?", (job_id,)).fetchone()
+            if (not current or current[0] != "ai.material" or current[1] != "succeeded"
+                    or json.loads(current[2] or "{}") != job_result):
+                raise AppError("stale_preview", "任务状态已改变，请重新预览", 409)
+            default_module_id = job_result.get("module_id")
+            acknowledgements = None
+            if payload.get("proposed_at") or not all(isinstance(e, dict) and
+                    isinstance(e.get("preview_token"), str) for e in raw_selected):
+                raise field_error("preview_token", "分层分析须先确认最新预览")
+            preview = build_review_preview(uow.conn, ctx.db_path, job_data, payload, prepared=prepared)
+            seen, targets = set(), set()
+            for entry, item in zip(raw_selected, preview["items"], strict=True):
+                cid, target = item["candidate_id"], item["target"]
+                if not item["can_apply"] or entry["preview_token"] != item.get("preview_token"):
+                    raise AppError("stale_preview", "目标或变更内容已变化，请重新预览并确认", 409)
+                key = (item["kind"], str(target["id"])) if target else None
+                if cid in seen or (key and key in targets) or find_application_mapping(uow.conn, job_id, cid):
+                    raise field_error("selected", "同一事项或目标不可重复提交")
+                seen.add(cid)
+                if key:
+                    targets.add(key)
 
         source_text = job_result.get("text") if isinstance(job_result.get("text"), str) else ""
         prompt_version = str(job_result.get("prompt_version") or material_extract.PROMPT_VERSION)
@@ -978,9 +1016,30 @@ def material_run_sync(
         raise field_error("text", "材料正文 text 不能为空")
     allow_external = bool(payload.get("allow_external", False))
     gateway.preflight(allow_external=allow_external, purpose="material_extract")
-    res = run_material_pipeline(
-        ctx, text=text, gateway=gateway, allow_external=allow_external,
-        max_tokens=int(payload.get("max_tokens") or 4096),
-        **_material_mode_options(payload),
-    )
+    options = _material_mode_options(payload)
+    sync_id = None
+    if options["pipeline_version"] == "layered":
+        import uuid
+        sync_id = uuid.uuid4().hex
+        now = datetime.now(UTC).isoformat()
+        with engine.connection(ctx.db_path) as conn:
+            conn.execute("INSERT INTO job_queue (id,kind,payload_json,status,run_at,created_at,updated_at) "
+                         "VALUES (?, 'ai.material', ?, 'running', ?, ?, ?)",
+                         (sync_id, json.dumps(payload, ensure_ascii=False), now, now, now))
+            conn.commit()
+    status = "failed"
+    try:
+        res = run_material_pipeline(
+            ctx, text=text, job_id=sync_id, gateway=gateway, allow_external=allow_external,
+            kinds=payload.get("kinds"), module_id=payload.get("module_id"),
+            chunk_chars=int(payload.get("chunk_chars") or 1200),
+            max_tokens=int(payload.get("max_tokens") or 4096), **options,
+        )
+        status = res["status"]
+    finally:
+        if sync_id:
+            with engine.connection(ctx.db_path) as conn:
+                conn.execute("UPDATE job_queue SET status=?,updated_at=? WHERE id=? AND status='running'",
+                             (status, datetime.now(UTC).isoformat(), sync_id))
+                conn.commit()
     return _json(res, _current_rev(ctx.db_path))

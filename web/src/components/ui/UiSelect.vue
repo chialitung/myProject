@@ -125,6 +125,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerdo
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="listboxId"
+      :aria-activedescendant="open && highlighted >= 0 ? `${listboxId}-${highlighted}` : undefined"
       :aria-invalid="isError || undefined"
       :aria-busy="isLoading || undefined"
       :aria-describedby="errorText ? errorId : undefined"

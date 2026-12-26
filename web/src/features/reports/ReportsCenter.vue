@@ -14,7 +14,7 @@ import {
 } from '../../api/reports';
 import type { ReportRunDetail, ReportRunSummary } from '../../api/reports';
 import { getSmtpSettings } from '../../api/settings';
-import { UiButton, UiDialog, useToast } from '../../components/ui';
+import { UiButton, UiDialog, UiPageHeader, useToast } from '../../components/ui';
 import '../../styles/v1/reports.css';
 
 function localToday(): string {
@@ -325,11 +325,16 @@ onMounted(() => {
 
 <template>
   <div class="rep-v1-page" data-view="reports">
-    <main class="rep-shell">
-      <div class="rep-titlebar">
-        <h1>周报中心</h1>
-        <RouterLink to="/" class="rep-back-link">返回项目看板</RouterLink>
-      </div>
+    <header class="ui-page-header-shell rep-header-shell">
+      <UiPageHeader title="周报中心" main-class="rep-titlebar">
+        <template #icon>
+          <span class="ui-page-header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 19.5h16" /><path d="M7 16v-5" /><path d="M12 16V6.5" /><path d="M17 16v-8" /></svg>
+          </span>
+        </template>
+      </UiPageHeader>
+    </header>
+    <main class="rep-shell rep-main">
 
       <section class="surface-card rep-card gen-card" aria-labelledby="gen-title">
         <h2 id="gen-title">生成周报</h2>
@@ -441,7 +446,7 @@ onMounted(() => {
     <UiDialog
       :open="genDialogOpen"
       title="生成周报"
-      width="440px"
+      size="sm"
       :close-on-overlay="false"
       @update:open="onGenerateDialogOpenChange"
     >
@@ -476,7 +481,7 @@ onMounted(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="sendDialogOpen" title="发送周报邮件" width="480px" :close-on-overlay="!sendBusy">
+    <UiDialog v-model:open="sendDialogOpen" title="发送周报邮件" size="sm" :close-on-overlay="!sendBusy">
       <div class="rep-dialog-body send-dialog-body">
         <label class="rep-field-label" for="send-recipients-input">
           收件人（须在 SMTP 授权名单内）
@@ -503,7 +508,7 @@ onMounted(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="deleteDialogOpen" title="删除周报" width="440px" :close-on-overlay="!deleteBusy">
+    <UiDialog v-model:open="deleteDialogOpen" title="删除周报" size="sm" :close-on-overlay="!deleteBusy">
       <div class="rep-dialog-body delete-dialog-body">
         <p>确定删除以下周报吗？</p>
         <p class="delete-date">汇报日期：{{ deleteTarget?.report_date }}</p>

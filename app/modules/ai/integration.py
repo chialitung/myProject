@@ -69,6 +69,7 @@ def register_ai_jobs(ctx: Any) -> None:
                 module_id=payload.get("module_id"),
                 max_tokens=int(max_tokens or 4096),
                 chunk_chars=int(payload.get("chunk_chars") or 1200),
+                pipeline_version=payload.get("pipeline_version", "v11"),
                 extraction_mode=str(payload.get("extraction_mode") or "balanced"),
                 relevance_policy=str(payload.get("relevance_policy") or "advisory"),
                 document_type=payload.get("document_type"),

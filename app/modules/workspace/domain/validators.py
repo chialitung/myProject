@@ -173,6 +173,8 @@ def validate_stakeholder(data: Mapping[str, Any], *, prev: dict | None = None) -
             r[f] = ""
         if not isinstance(r[f], str):
             raise field_error(f, "须为文字")
+    if r["note"] == "[]":
+        r["note"] = ""
     _bool_field(r, "enabled", 1)
     return r
 

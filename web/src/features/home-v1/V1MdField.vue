@@ -116,9 +116,9 @@ function syncMentionAria() {
   const editor = editorInstance.value;
   if (!editor) return;
   const dom = editor.view.dom;
-  dom.setAttribute('aria-controls', mentionListId.value);
-  dom.setAttribute('aria-autocomplete', 'list');
-  dom.setAttribute('aria-expanded', mentionOpen.value ? 'true' : 'false');
+  dom.removeAttribute('aria-expanded');
+  dom.removeAttribute('aria-controls');
+  dom.removeAttribute('aria-autocomplete');
   if (mentionOpen.value && mentionIndex.value >= 0 && mentionItems.value[mentionIndex.value]) {
     dom.setAttribute('aria-activedescendant', `${mentionListId.value}-${mentionIndex.value}`);
   } else {
@@ -555,7 +555,7 @@ function formatRich(action: 'mention' | 'bold' | 'bullet' | 'ordered') {
     </div>
     <label v-else :for="id" @click.prevent="focusEditor">{{ label }}<template v-if="required"> <b class="req">*</b></template></label>
     <div ref="editorHostRef" class="v1-md-editor-host"></div>
-    <div v-if="mentionOpen" :id="mentionListId" ref="mentionListRef" class="contact-options mention-options" role="listbox" aria-label="提及项目联系人">
+    <div v-if="mentionOpen" :id="mentionListId" ref="mentionListRef" class="contact-options mention-options" :role="mentionItems.length ? 'listbox' : 'status'" aria-label="提及项目联系人">
       <template v-if="mentionItems.length">
         <div v-for="(p, i) in mentionItems" :key="`${p.id ?? p.name}-${i}`" :id="`${mentionListId}-${i}`" role="option" :aria-selected="i === mentionIndex" @mousedown.prevent @click="chooseMention(p)">
           <strong>{{ p.name }}</strong><small>{{ p.role || '' }}</small>
@@ -566,8 +566,8 @@ function formatRich(action: 'mention' | 'bold' | 'bullet' | 'ordered') {
     <div v-if="toolbar" class="rich-tools" role="group" :aria-label="label + '格式'">
       <button type="button" title="提及联系人" aria-label="提及联系人" data-mention-add :disabled="!editorInstance" @mousedown.prevent @click="formatRich('mention')">@</button>
       <button type="button" data-md="bold" title="加粗（Ctrl / ⌘ + B）" aria-label="加粗" :aria-pressed="isBold" :disabled="!editorInstance" @mousedown.prevent @click="formatRich('bold')">B</button>
-      <button type="button" data-md="bullet" title="项目符号列表" aria-label="项目符号列表" :aria-pressed="isBullet" :disabled="!editorInstance" @mousedown.prevent @click="formatRich('bullet')">• 列表</button>
-      <button type="button" data-md="ordered" title="编号列表" aria-label="编号列表" :aria-pressed="isOrdered" :disabled="!editorInstance" @mousedown.prevent @click="formatRich('ordered')">1. 列表</button>
+      <button type="button" data-md="bullet" title="项目符号列表" aria-label="• 列表，项目符号列表" :aria-pressed="isBullet" :disabled="!editorInstance" @mousedown.prevent @click="formatRich('bullet')">• 列表</button>
+      <button type="button" data-md="ordered" title="编号列表" aria-label="1. 列表，编号列表" :aria-pressed="isOrdered" :disabled="!editorInstance" @mousedown.prevent @click="formatRich('ordered')">1. 列表</button>
     </div>
     <div v-if="mdLoadError" class="field-err" role="alert">{{ mdLoadError }}</div>
     <div v-if="error" :id="errorId" class="field-err" role="alert" :data-record-error="errorKey || id">{{ error }}</div>

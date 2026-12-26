@@ -654,6 +654,15 @@ async function renameModule(m: { id: number; name: string }) {
   moduleRenameDrafts.value[m.id] = '';
 }
 
+function canRenameModule(m: { id: number; name: string }) {
+  const draft = (moduleRenameDrafts.value[m.id] ?? '').trim();
+  return Boolean(draft) && draft !== m.name;
+}
+
+function clearModuleRename(id: number) {
+  moduleRenameDrafts.value[id] = '';
+}
+
 async function toggleArchiveModule(m: { id: number; archived?: boolean | number }) {
   await onModuleOp(() => updateModule(m.id, { archived: !m.archived }, store.revision), m.archived ? '模块已重新激活' : '模块已归档');
 }
@@ -802,6 +811,7 @@ void mdText;
 <template>
   <img v-if="wallpaper" :src="wallpaper" class="home-wallpaper" :class="{ horizon: background.mode === 'earth' }" alt="" :style="{ filter: 'blur(' + background.blur + 'px) saturate(.72)' }" />
   <main ref="mainRef" class="v1-main" :class="{ 'with-wallpaper': wallpaper }">
+    <h1 class="sr-only">项目进展总览</h1>
     <header class="page-meta">
       <section class="stats" id="stats" aria-label="项目概览">
         <button
@@ -1166,9 +1176,18 @@ void mdText;
           @dragstart="startDrag($event, index)" @dragover.prevent="dropIndex = index" @dragend="resetDrag" @drop.prevent="dropModule(index)">
           <button type="button" class="grip" :aria-label="'拖动排序 ' + m.name" title="拖动排序，或按上下方向键" :disabled="moduleBusy"
             @keydown.up.prevent="moveModuleOrder(index, index - 1)" @keydown.down.prevent="moveModuleOrder(index, index + 1)">⠿</button>
-          <input type="text" @dragstart.stop.prevent :value="moduleRenameDrafts[m.id] ?? ''" :placeholder="m.name" :aria-label="'重命名 ' + m.name" style="flex:1;min-width:140px" @input="moduleRenameDrafts[m.id] = ($event.target as HTMLInputElement).value" />
+          <div class="module-rename-field">
+            <input type="text" class="module-rename-input" :class="{ 'has-rename-actions': canRenameModule(m) }" @dragstart.stop.prevent :value="moduleRenameDrafts[m.id] ?? ''" :placeholder="m.name" :aria-label="'重命名 ' + m.name" @input="moduleRenameDrafts[m.id] = ($event.target as HTMLInputElement).value" />
+            <div v-if="canRenameModule(m)" class="module-rename-actions">
+              <button type="button" class="module-rename-btn save" :disabled="moduleBusy" :aria-label="'保存名称 ' + m.name" title="保存名称" @click="renameModule(m)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              </button>
+              <button type="button" class="module-rename-btn clear" :disabled="moduleBusy" :aria-label="'清除重命名 ' + m.name" title="清除" @click="clearModuleRename(m.id)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+          </div>
           <span class="mini-note">{{ m.stages.length ? `${m.completedCount}/${m.stages.length} 已完成` : '暂无阶段' }}</span>
-          <button type="button" class="btn tiny" :disabled="moduleBusy" :aria-label="'保存名称 ' + m.name" @click="renameModule(m)">重命名</button>
           <button type="button" class="btn tiny" :disabled="moduleBusy" :aria-label="'关键功能 ' + m.name" @click="editFeatures(m)">功能</button>
           <button type="button" class="btn tiny" :disabled="moduleBusy" @click="toggleArchiveModule(m)">归档</button>
           <button type="button" class="btn tiny danger" :disabled="moduleBusy" :aria-label="'删除模块 ' + m.name" @click="moduleDlgRef?.close(); promptDeleteModule(m.id, m.name)">删除</button>
@@ -1179,7 +1198,7 @@ void mdText;
         <div v-for="m in archivedModulesList" :key="m.id" class="fl-item" :data-module-row="m.id">
           <span class="mini-title">{{ m.name }}</span>
           <span class="mini-note">{{ m.stages.length }} 个阶段</span>
-          <button type="button" class="btn tiny" :disabled="moduleBusy" @click="toggleArchiveModule(m)">重新激活</button>
+          <button type="button" class="btn tiny" :disabled="moduleBusy" @click="toggleArchiveModule(m)">激活</button>
         </div>
       </div>
     </dialog>

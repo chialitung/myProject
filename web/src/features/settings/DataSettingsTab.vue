@@ -315,7 +315,7 @@ onMounted(() => { void loadAll(); });
       <p v-if="applyResultText" class="ok-text" data-testid="import-apply-result">{{ applyResultText }}</p>
     </section>
 
-    <UiDialog v-model:open="replaceConfirmOpen" title="确认覆盖导入" width="420px">
+    <UiDialog v-model:open="replaceConfirmOpen" title="确认覆盖导入" size="sm">
       <p class="irreversible-fact">覆盖当前数据前需确认。覆盖模式会替换现有业务数据。</p>
       <label class="replace-check">
         <input v-model="confirmReplaceCheck" type="checkbox" />

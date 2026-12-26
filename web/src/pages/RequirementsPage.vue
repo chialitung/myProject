@@ -9,7 +9,7 @@ import { fetchFutureModules } from '../api/futureModules';
 import type { FutureModule } from '../api/futureModules';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useHomeBoardStore } from '../stores/homeBoard';
-import { UiButton, UiDialog } from '../components/ui';
+import { UiButton, UiCloseButton, UiDialog, UiPageHeader, UiSyncStatus } from '../components/ui';
 import ModuleSelect from '../components/requirements/ModuleSelect.vue';
 import ReqTable from '../components/requirements/ReqTable.vue';
 import V1MdField from '../features/home-v1/V1MdField.vue';
@@ -820,28 +820,34 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="req-v1-page" data-view="requirements">
+    <header class="ui-page-header-shell req-header-shell">
+      <UiPageHeader title="需求管理" main-class="heading">
+        <template #icon>
+          <span class="ui-page-header-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /><path d="M10 12h5M10 15.5h5" /></svg>
+          </span>
+        </template>
+      </UiPageHeader>
+    </header>
     <main>
-      <header>
-        <RouterLink to="/" class="back">‹ 返回项目看板</RouterLink>
-        <span id="sync" role="status">{{ syncText }}</span>
-      </header>
-      <div class="heading">
-        <h1>需求管理</h1>
-        <span id="count">{{ sortedItems.length }} 条</span>
-        <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
-        <RouterLink class="btn req-ai-link" to="/ai/material">AI资料录入</RouterLink>
-      </div>
+      <UiSyncStatus id="sync" :text="syncText" :busy="loading || saving" />
       <section class="panel">
-        <nav aria-label="按状态筛选" id="tabs">
-          <button
-            v-for="t in statusTabs"
-            :key="t.key"
-            type="button"
-            :data-tab="t.key"
-            :aria-pressed="filterStatus === t.key"
-            @click="filterStatus = t.key"
-          >{{ t.label }}<span>{{ statusCount(t.key) }}</span></button>
-        </nav>
+        <div class="req-tabs-bar">
+          <nav aria-label="按状态筛选" id="tabs">
+            <button
+              v-for="t in statusTabs"
+              :key="t.key"
+              type="button"
+              :data-tab="t.key"
+              :aria-pressed="filterStatus === t.key"
+              @click="filterStatus = t.key"
+            >{{ t.label }}<span>{{ statusCount(t.key) }}</span></button>
+          </nav>
+          <div class="req-header-actions">
+            <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
+            <RouterLink class="btn req-ai-link" to="/ai/material">AI资料录入</RouterLink>
+          </div>
+        </div>
         <div class="filters" id="filters">
           <input id="search" v-model="searchQuery" type="search" placeholder="搜索需求标题或描述" aria-label="搜索需求" data-testid="req-search">
           <select id="module" v-model="filterModule" aria-label="筛选模块" data-testid="req-filter-module">
@@ -904,13 +910,14 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <div v-if="drawerOpen" id="drawer" class="req-v1-drawer" role="dialog" aria-modal="false" aria-labelledby="dt" data-testid="req-drawer">
-      <form id="edit" novalidate @submit.prevent="onSave">
-        <header>
-          <h2 id="dt">{{ isCreate ? '新增需求' : (form.title || '需求详情') }}</h2>
-          <button type="button" class="link close" aria-label="关闭详情" data-testid="req-drawer-close" @click="closeDrawer">×</button>
+    <Transition name="drawer-panel">
+      <aside v-if="drawerOpen" id="drawer" class="req-v1-drawer ui-drawer-panel ui-drawer-panel--lg" role="dialog" aria-modal="false" aria-labelledby="dt" data-testid="req-drawer">
+        <header class="ui-drawer-header req-drawer-header">
+          <UiCloseButton label="关闭详情" data-testid="req-drawer-close" class="req-drawer-close-btn" @click="closeDrawer" />
+          <h2 id="dt" class="ui-drawer-title">{{ isCreate ? '新增需求' : (form.title || '需求详情') }}</h2>
         </header>
-        <div class="scroll">
+        <form id="edit" novalidate class="req-edit-form" @submit.prevent="onSave">
+        <div class="scroll ui-drawer-body">
           <p v-if="noticeMsg" class="req-notice" role="status" data-testid="req-saved-notice">{{ noticeMsg }}</p>
           <div class="md-field req-title-field">
             <div class="md-field-head">
@@ -1051,30 +1058,31 @@ onBeforeUnmount(() => {
               <button type="button" class="btn primary" data-testid="req-link-apply" :disabled="!reqSelectedIds.length" @click="applyPickedLinks">确认关联</button>
             </div>
           </div>
+          <details
+            v-if="!isCreate && form.id"
+            :key="`req-source-${form.id}`"
+            class="req-source-details"
+            data-testid="req-source-details"
+            @toggle="sourceBlockOpen = ($event.target as HTMLDetailsElement).open"
+          >
+            <summary>材料来源</summary>
+            <MaterialSourcePanel v-if="sourceBlockOpen" target-kind="requirement" :target-id="form.id" />
+          </details>
         </div>
-        <details
-          v-if="!isCreate && form.id"
-          :key="`req-source-${form.id}`"
-          class="req-source-details"
-          data-testid="req-source-details"
-          @toggle="sourceBlockOpen = ($event.target as HTMLDetailsElement).open"
-        >
-          <summary>材料来源</summary>
-          <MaterialSourcePanel v-if="sourceBlockOpen" target-kind="requirement" :target-id="form.id" />
-        </details>
         <div v-if="bannerError" id="editError" class="error" data-testid="req-error" role="alert">
           {{ bannerError }}
           <button v-if="lastWas412" type="button" class="link" data-testid="req-reload-btn" @click="onReloadAfterConflict">刷新重载</button>
         </div>
-        <footer>
-          <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>
+        <footer class="ui-drawer-footer req-drawer-footer">
+          <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn ui-footer-start" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>
           <button type="button" class="btn" @click="closeDrawer">取消</button>
           <button class="btn primary" type="submit" id="save" data-testid="req-save-btn" :disabled="saving">{{ saving ? '保存中…' : '保存需求' }}</button>
         </footer>
-      </form>
-    </div>
+        </form>
+      </aside>
+    </Transition>
 
-    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" width="420px">
+    <UiDialog v-model:open="progressDeleteOpen" title="删除进展" variant="alert">
       <p class="env-confirm-text">确认删除这条进展？删除后不可直接恢复。</p>
       <p v-if="progressDeleteError" class="req-progress-error" role="alert" data-testid="req-progress-delete-error">{{ progressDeleteError }}</p>
       <template #footer>
@@ -1083,7 +1091,7 @@ onBeforeUnmount(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="deleteOpen" title="删除需求" width="420px">
+    <UiDialog v-model:open="deleteOpen" title="删除需求" variant="alert">
       <p class="env-confirm-text">确认删除需求「{{ form.title }}」？删除后不可直接恢复。</p>
       <template #footer>
         <UiButton size="sm" variant="secondary" @click="deleteOpen = false">取消</UiButton>
@@ -1091,7 +1099,7 @@ onBeforeUnmount(() => {
       </template>
     </UiDialog>
 
-    <UiDialog v-model:open="reqNewOpen" title="新建需求并关联" width="640px">
+    <UiDialog v-model:open="reqNewOpen" title="新建需求并关联" size="md">
       <div class="req-link-child-dialog">
         <label>需求标题<input v-model="childForm.title" placeholder="输入功能名称" data-testid="req-new-link-title"></label>
         <div class="req-child-pair">
@@ -1132,9 +1140,7 @@ onBeforeUnmount(() => {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 1200; display: flex; flex-direction: column; margin: 0;
 }
 .req-v1-page .req-v1-drawer form { flex: 1; min-height: 0; }
-.req-v1-page .heading #add { margin-left: 12px; }
-.req-v1-page .heading .req-ai-link { margin-left: auto; }
-.req-v1-page .heading .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.req-v1-page .req-header-actions .btn { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .req-v1-page .req-saved-notice {
   margin: 10px 0 4px; padding: 7px 10px; border-radius: 6px;
   background: var(--ok-soft); color: var(--ok); font-size: 13px;

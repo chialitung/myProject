@@ -1,0 +1,172 @@
+{
+  "pages": [
+    {
+      "name": "board-light-1440x900",
+      "metrics": {
+        "theme": "jade",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": false
+      }
+    },
+    {
+      "name": "board-light-1440x900",
+      "violations": []
+    },
+    {
+      "name": "board-light-1280x800",
+      "metrics": {
+        "theme": "jade",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": false
+      }
+    },
+    {
+      "name": "board-light-1280x800",
+      "violations": []
+    },
+    {
+      "name": "board-light-1024x768",
+      "metrics": {
+        "theme": "jade",
+        "width": 1024,
+        "scrollWidth": 1024,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": true
+      }
+    },
+    {
+      "name": "board-light-1024x768",
+      "violations": []
+    },
+    {
+      "name": "board-light-800x600",
+      "metrics": {
+        "theme": "jade",
+        "width": 800,
+        "scrollWidth": 800,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": true
+      }
+    },
+    {
+      "name": "board-light-800x600",
+      "violations": []
+    },
+    {
+      "name": "board-dark-1440x900",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1440,
+        "scrollWidth": 1440,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": false
+      }
+    },
+    {
+      "name": "board-dark-1440x900",
+      "violations": []
+    },
+    {
+      "name": "board-dark-1280x800",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": false
+      }
+    },
+    {
+      "name": "board-dark-1280x800",
+      "violations": []
+    },
+    {
+      "name": "board-dark-1024x768",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 1024,
+        "scrollWidth": 1024,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": true
+      }
+    },
+    {
+      "name": "board-dark-1024x768",
+      "violations": []
+    },
+    {
+      "name": "board-dark-800x600",
+      "metrics": {
+        "theme": "jade-dark",
+        "width": 800,
+        "scrollWidth": 800,
+        "backAfterTitle": true,
+        "backAtTrailing": true,
+        "backHeight": 32,
+        "backSvg": 1,
+        "filterButton": true
+      }
+    },
+    {
+      "name": "board-dark-800x600",
+      "violations": []
+    },
+    {
+      "name": "board-create-drawer-1440x900",
+      "violations": []
+    }
+  ],
+  "interactions": {
+    "filterFocusReturned-light-1024": true,
+    "filterFocusReturned-light-800": true,
+    "filterFocusReturned-dark-1024": true,
+    "filterFocusReturned-dark-800": true,
+    "moveOptions": [
+      "",
+      "doing",
+      "done"
+    ],
+    "keyboardMoveCompleted": true,
+    "recordFocusReturned": true,
+    "editor": {
+      "closeWidth": 28,
+      "closeHeight": 28,
+      "svgWidth": 16,
+      "svgHeight": 16,
+      "identity": [
+        "P",
+        "H2"
+      ],
+      "expanded": null,
+      "orderedLabel": "1. 列表，编号列表"
+    },
+    "unsavedConfirmation": true,
+    "draftRetained": "未保存示例",
+    "discardCloses": true
+  }
+}

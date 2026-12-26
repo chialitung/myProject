@@ -116,7 +116,7 @@ watch(() => props.open, (open) => {
 </script>
 
 <template>
-  <UiDialog :open="open" title="AI 优化与审查" width="880px" @update:open="onUpdateOpen">
+  <UiDialog :open="open" title="AI 优化与审查" size="xl" @update:open="onUpdateOpen">
     <div class="ai-field-review" data-testid="field-ai-dialog">
       <div v-if="view === 'loading'" class="ai-review-status" role="status" aria-busy="true">正在分析原文，请稍候…</div>
 

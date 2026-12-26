@@ -1,0 +1,22 @@
+{
+  "home": {
+    "reducedMotion": true,
+    "reducedTransparency": true,
+    "theme": "jade-dark",
+    "motionClass": true,
+    "backdrop": "none"
+  },
+  "workspace": {
+    "reducedMotion": true,
+    "reducedTransparency": true,
+    "theme": "jade-dark",
+    "motionClass": true,
+    "backdrop": "none"
+  },
+  "forcedColors": {
+    "active": true,
+    "sidebarBackdrop": "none",
+    "width": 1440,
+    "scrollWidth": 1440
+  }
+}

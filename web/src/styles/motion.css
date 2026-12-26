@@ -20,7 +20,7 @@
 }
 
 .drawer-overlay-enter-active {
-  transition: opacity 160ms var(--ease-standard);
+  transition: opacity 200ms var(--ease-enter);
 }
 
 .drawer-overlay-leave-active {
@@ -33,20 +33,43 @@
 }
 
 .drawer-panel-enter-active {
-  transition: transform var(--motion-base) var(--ease-enter), opacity var(--motion-base) var(--ease-enter);
+  transition: transform 200ms var(--ease-enter), opacity 200ms var(--ease-enter);
 }
 
 .drawer-panel-leave-active {
   transition: transform 160ms var(--ease-exit), opacity 160ms var(--ease-exit);
 }
 
-.drawer-panel-enter-from {
+.drawer-panel-enter-from,
+.drawer-panel-leave-to {
   transform: translateX(16px);
   opacity: 0;
 }
 
-.drawer-panel-leave-to {
-  transform: translateX(12px);
+.ui-dialog-enter-active {
+  transition: opacity 200ms var(--ease-enter);
+}
+
+.ui-dialog-leave-active {
+  transition: opacity 160ms var(--ease-exit);
+}
+
+.ui-dialog-enter-active .ui-dialog-panel {
+  transition: transform 200ms var(--ease-enter), opacity 200ms var(--ease-enter);
+}
+
+.ui-dialog-leave-active .ui-dialog-panel {
+  transition: transform 160ms var(--ease-exit), opacity 160ms var(--ease-exit);
+}
+
+.ui-dialog-enter-from,
+.ui-dialog-leave-to {
+  opacity: 0;
+}
+
+.ui-dialog-enter-from .ui-dialog-panel,
+.ui-dialog-leave-to .ui-dialog-panel {
+  transform: translateY(4px);
   opacity: 0;
 }
 
@@ -82,6 +105,8 @@
   .drawer-panel-enter-from,
   .drawer-panel-leave-to,
   .drawer-panel--stacked-under,
+  .ui-dialog-enter-from .ui-dialog-panel,
+  .ui-dialog-leave-to .ui-dialog-panel,
   .flip-move {
     transform: none !important;
   }
@@ -90,4 +115,29 @@
     animation: none !important;
     opacity: 1 !important;
   }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.reduce-motion .drawer-panel-enter-from,
+html.reduce-motion .drawer-panel-leave-to,
+html.reduce-motion .drawer-panel--stacked-under,
+html.reduce-motion .ui-dialog-enter-from .ui-dialog-panel,
+html.reduce-motion .ui-dialog-leave-to .ui-dialog-panel,
+html.reduce-motion .flip-move {
+  transform: none !important;
+}
+
+html.reduce-motion .skeleton-breathe {
+  animation: none !important;
+  opacity: 1 !important;
 }

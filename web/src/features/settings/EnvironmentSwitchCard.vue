@@ -70,7 +70,7 @@ async function doSwitch() {
       </UiButton>
     </div>
 
-    <UiDialog v-model:open="confirmOpen" title="切换数据库环境" width="460px">
+    <UiDialog v-model:open="confirmOpen" title="切换数据库环境" variant="alert">
       <p class="env-confirm-text">
         将切换到{{ targetLabel }}，整个本机网页服务都会使用对应数据库，重启后仍保持该选择，切换后自动刷新页面。
       </p>

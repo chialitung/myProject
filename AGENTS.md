@@ -34,4 +34,7 @@
 
 ## 界面标准
 
-- 新增或调整 2.0 页面和组件时，先读根目录 [UI标准.md](UI标准.md)，复用共用主题变量和组件，按文末清单验收。修改通用设计参数时同步更新规范。
+- 新增或调整 2.0 页面和组件时，必须先阅读并执行根目录 [UI标准.md](UI标准.md)。复用共用主题变量和组件，按其中的「规范优先级与 macOS 桌面原则」及「开发与验收」完成检查和证据留存。
+- 规范优先级为 [Apple macOS Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) → `UI标准.md` → ui-ux-pro-max 本地辅助规则。冲突时以 Apple HIG 为准，无法确认的条款必须标注。
+- 目标是 macOS 桌面 Web 体验。不得改成 iOS 移动端布局、套用 44 pt 触控规范或转换为 SwiftUI；保留现有品牌识别、功能、路由、数据和业务流程。
+- 修改通用设计参数、组件行为或验收要求时，必须同步更新 `UI标准.md`。当前实现和对照证据见 [macOS 桌面 UI 验收报告](UI验收/macOS-HIG/验收报告.md)。
