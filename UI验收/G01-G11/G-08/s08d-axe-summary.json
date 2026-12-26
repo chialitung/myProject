@@ -1,0 +1,44 @@
+[
+  {
+    "scenario": "record-detail",
+    "screenshot": "s08d-board-card-record-detail-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  },
+  {
+    "scenario": "record-edit-error",
+    "screenshot": "s08d-board-card-record-edit-error-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  },
+  {
+    "scenario": "board-create-default",
+    "screenshot": "s08d-kanban-new-board-create-default-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  },
+  {
+    "scenario": "board-create-error",
+    "screenshot": "s08d-kanban-new-board-create-error-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  },
+  {
+    "scenario": "requirements-detail",
+    "screenshot": "s08d-req-row-requirements-detail-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  },
+  {
+    "scenario": "requirements-edit-error",
+    "screenshot": "s08d-req-edit-error-axe-1440x900-jade.png",
+    "document_critical_serious": 0,
+    "header_critical_serious": 0,
+    "panel_critical_serious": 0
+  }
+]

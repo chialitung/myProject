@@ -1,0 +1,35 @@
+{
+  "round": "R2",
+  "reviewed_branch_tip_before_fix": "a1809fb (rebased onto newmp 2d0f5de with G-10/M7)",
+  "base_vitest_known_failure": {
+    "file": "web/src/components/ui/__tests__/components.spec.ts",
+    "case": "UiPageHeader glass header shell tokens regex",
+    "reproduced_on_clean_newmp_2d0f5de": true,
+    "note": "本组未改 ui.css 或 components.spec.ts；已通过 out-of-scope tower.finding 上报（bug, medium）。其余全量 Vitest 379/380 通过（47/48 文件）。"
+  },
+  "local_branch": {
+    "typecheck_exit": 0,
+    "vitest_related_new_and_changed": "RecordFormG04.spec.ts 8/8, RequirementsPage.spec.ts 17/17 通过",
+    "core_e2e_41_passed_files": [
+      "test_g01_sync_feedback.py",
+      "test_g04_forms.py(10)",
+      "test_g08_drawers.py",
+      "test_requirements_ui.py",
+      "test_requirements_drawer_upgrade.py",
+      "test_record_progress_actions.py"
+    ],
+    "m6_views_and_shell": 29,
+    "boundaries_and_diff_check_exit": 0
+  },
+  "temp_integration_m5_m6_r2": {
+    "composition": "a1809fb merge feat/overlay-remediation-g03-g11@b43881b (clean) + R2 git diff HEAD on web/tests",
+    "typecheck_exit": 0,
+    "targeted_vitest": {
+      "files": 9,
+      "passed": 74,
+      "failed": 0
+    },
+    "integration_e2e_passed": 36,
+    "temp_worktree_removed": true
+  }
+}

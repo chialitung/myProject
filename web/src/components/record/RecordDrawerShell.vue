@@ -12,7 +12,7 @@ import {
   onRecordsChanged,
 } from '../../features/records/recordCache';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiBadge, UiButton, UiCloseButton, UiSkeleton, UiTag } from '../ui';
+import { UiBadge, UiButton, UiCloseButton, UiDialog, UiSkeleton, UiTag } from '../ui';
 import { parseEndpoint } from '../layout/drawerStackUtils';
 import DeletePreviewDialog from './DeletePreviewDialog.vue';
 import RecordForm from './RecordForm.vue';
@@ -25,7 +25,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  close: [];
+  'request-close': [];
   edit: [item: RecordDetail | null];
   openRef: [ref: string];
 }>();
@@ -34,7 +34,7 @@ const workspace = useWorkspaceStore();
 const toast = useToast();
 const panelRef = ref<HTMLElement | null>(null);
 const formRef = ref<{
-  save: () => Promise<unknown>;
+  save: () => Promise<boolean>;
   getFeedback?: () => { state: string; notice: string; dirty: boolean };
 } | null>(null);
 const formSaving = ref(false);
@@ -42,6 +42,9 @@ const formFeedback = computed(() => formRef.value?.getFeedback?.() ?? { state: '
 const editing = ref(false);
 const formDirty = ref(false);
 const deleteOpen = ref(false);
+const dirtyConfirmOpen = ref(false);
+const dirtySaving = ref(false);
+const closeRequested = ref(false);
 const justSaved = ref(false);
 const sourceBlockOpen = ref(false);
 let savedBadgeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -96,6 +99,8 @@ function loadDetail(force = false) {
 watch(
   () => props.endpoint,
   (next, prev) => {
+    closeRequested.value = false;
+    dirtyConfirmOpen.value = false;
     if (prev && formDirty.value) toast.info('未保存草稿已保留在本地');
     editing.value = false;
     formDirty.value = false;
@@ -111,7 +116,7 @@ watch(
 
 const stopSubscribe = onRecordsChanged((event) => {
   if (event.deletedKeys?.includes(props.endpoint)) {
-    if (!editing.value) emit('close');
+    if (!editing.value) emit('request-close');
     return;
   }
   for (const row of event.upserts ?? []) {
@@ -179,19 +184,46 @@ function toggleEdit() {
   if (editing.value) emit('edit', item.value);
 }
 
-async function saveRecord() {
-  if (!formRef.value || formSaving.value) return;
+async function saveRecord(): Promise<boolean> {
+  if (!formRef.value || formSaving.value) return false;
   formSaving.value = true;
   try {
-    await formRef.value.save();
+    return Boolean(await formRef.value.save());
   } finally {
     formSaving.value = false;
   }
 }
 
 function requestClose() {
-  if (formDirty.value) toast.info('未保存草稿已保留在本地');
-  emit('close');
+  if (closeRequested.value || formSaving.value || dirtyConfirmOpen.value) return;
+  if (formDirty.value) {
+    dirtyConfirmOpen.value = true;
+    return;
+  }
+  confirmCloseNow();
+}
+
+function confirmCloseNow() {
+  if (closeRequested.value) return;
+  closeRequested.value = true;
+  dirtyConfirmOpen.value = false;
+  emit('request-close');
+}
+
+function onDirtyDiscard() {
+  toast.info('未保存草稿已保留在本地');
+  confirmCloseNow();
+}
+
+async function onDirtySave() {
+  if (dirtySaving.value) return;
+  dirtySaving.value = true;
+  try {
+    await saveRecord();
+    dirtyConfirmOpen.value = false;
+  } finally {
+    dirtySaving.value = false;
+  }
 }
 
 function onFormSaved(updated: RecordDetail, wsRev: number) {
@@ -202,18 +234,18 @@ function onFormSaved(updated: RecordDetail, wsRev: number) {
   justSaved.value = true;
   if (savedBadgeTimer) clearTimeout(savedBadgeTimer);
   savedBadgeTimer = setTimeout(() => { justSaved.value = false; }, 3000);
-  emit('close');
+  confirmCloseNow();
 }
 
 function focusPanel() {
   panelRef.value?.focus();
 }
 
-defineExpose({ focusPanel, panelRef });
+defineExpose({ focusPanel, panelRef, requestClose });
 </script>
 
 <template>
-  <aside
+  <div
     ref="panelRef"
     role="dialog"
     :aria-modal="!stackedUnder"
@@ -390,9 +422,23 @@ defineExpose({ focusPanel, panelRef });
       :open="deleteOpen"
       :target="item ? { kind: item.kind, id: item.id, name: item.title } : null"
       @update:open="(v) => { deleteOpen = v; }"
-      @deleted="() => { notifyRecordsChanged({ deletedKeys: [endpoint] }); toast.success('已删除'); emit('close'); }"
+      @deleted="() => { notifyRecordsChanged({ deletedKeys: [endpoint] }); toast.success('已删除'); confirmCloseNow(); }"
     />
-  </aside>
+
+    <UiDialog
+      :open="dirtyConfirmOpen"
+      title="保存对当前记录的修改？"
+      variant="alert"
+      @update:open="(v) => { dirtyConfirmOpen = v; }"
+    >
+      <p>当前记录有未保存的修改。你可以继续编辑、放弃修改，或保存后关闭。</p>
+      <template #footer>
+        <UiButton variant="secondary" data-dirty-action="stay" data-testid="record-dirty-stay" :disabled="dirtySaving" @click="dirtyConfirmOpen = false">继续编辑</UiButton>
+        <UiButton variant="secondary" data-dirty-action="discard" data-testid="record-dirty-discard" :disabled="dirtySaving" @click="onDirtyDiscard">放弃修改</UiButton>
+        <UiButton variant="primary" data-dirty-action="save" data-testid="record-dirty-save" :loading="dirtySaving" :disabled="dirtySaving" @click="onDirtySave">{{ dirtySaving ? '保存中…' : '保存并关闭' }}</UiButton>
+      </template>
+    </UiDialog>
+  </div>
 </template>
 
 <style scoped>

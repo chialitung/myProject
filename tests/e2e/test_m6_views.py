@@ -359,10 +359,22 @@ def test_b2_draft_kept_on_close_and_multi_drawer_deeplink(live_page, api, server
     drawer.get_by_test_id("form-title").locator("input").fill("未保存本地草稿标题")
     expect(drawer.locator(".save-dirty")).to_have_text("未保存")
     drawer.locator('button[aria-label="关闭抽屉"]').click()
-    live_page.locator(".record-drawer").wait_for(state="detached")
+    guard = live_page.get_by_role("alertdialog", name="保存对当前记录的修改？")
+    expect(guard).to_be_visible()
+    expect(live_page.locator(f'[data-endpoint="task:{t1["id"]}"]')).to_be_visible()
     stored = live_page.evaluate(f"() => localStorage.getItem('tm2.draft.task:{t1['id']}')")
     assert stored and "未保存本地草稿标题" in stored
-    expect(live_page.locator(".ui-toast, [role='status']").filter(has_text="草稿").first).to_be_visible()
+
+    guard.locator('[data-dirty-action="stay"]').click()
+    expect(guard).to_have_count(0)
+    expect(drawer.get_by_test_id("form-title").locator("input")).to_have_value("未保存本地草稿标题")
+    stored = live_page.evaluate(f"() => localStorage.getItem('tm2.draft.task:{t1['id']}')")
+    assert stored and "未保存本地草稿标题" in stored
+
+    drawer.locator('button[aria-label="关闭抽屉"]').click()
+    expect(guard).to_be_visible()
+    guard.locator('[data-dirty-action="discard"]').click()
+    live_page.locator(f'[data-endpoint="task:{t1["id"]}"]').wait_for(state="detached")
 
     # Reopen and restore draft into form, then Ctrl+S saves via tm2:save
     live_page.goto(f"{base}/board?rec=task:{t1['id']}")
@@ -976,13 +988,18 @@ def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_
     live_page.remove_listener("request", on_req)
 
     custom_from, custom_to = iso(-3), iso(5)
-    live_page.goto(
-        f"{base}/board?date_from={custom_from}&date_to={custom_to}&group=status&module_id={mod['id']}&view=custom"
-    )
+    with live_page.expect_response(
+        lambda r: "/api/v2/records?" in r.url and f"date_from={custom_from}" in r.url and r.status == 200
+    ):
+        live_page.goto(
+            f"{base}/board?date_from={custom_from}&date_to={custom_to}&group=status&module_id={mod['id']}&view=custom"
+        )
     expect(date_from).to_have_value(custom_from)
     expect(date_to).to_have_value(custom_to)
-    expect(live_page.locator(f'[data-card-key="task:{c_start["id"]}"]')).to_have_count(0)
+    live_page.wait_for_function("() => document.querySelector('[data-testid=\"kanban-view\"]')?.dataset.loading === 'false'")
     live_page.locator(f'[data-card-key="task:{c_start["id"]}"]').first.wait_for(timeout=10000)
+    live_page.locator(f'[data-card-key="task:{c_end["id"]}"]').first.wait_for(timeout=10000)
+    expect(live_page.locator(f'[data-card-key="task:{t_after_custom["id"]}"]')).to_have_count(0)
     expect(live_page.locator(f'[data-card-key="task:{t_before["id"]}"]')).to_have_count(0)
 
     date_to.fill(iso(6))

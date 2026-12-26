@@ -4,6 +4,7 @@ import { useHomeBoardStore } from '../../stores/homeBoard';
 import { trackWorkspaceRevision } from '../../api/modules';
 import V1RecordEditor from '../home-v1/V1RecordEditor.vue';
 import { UiCloseButton } from '../../components/ui';
+import { lockBodyScroll as lockSharedScroll, unlockBodyScroll as unlockSharedScroll } from '../../components/ui/shared';
 import type { RecordKind } from '../../api/types';
 
 interface EditorHandle {
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   'update:open': [value: boolean];
   saved: [payload: { kind: RecordKind; id: number; isNew: boolean }];
   'open-record': [kind: RecordKind, id: number];
+  close: [];
 }>();
 
 const store = useHomeBoardStore();
@@ -35,6 +37,8 @@ function bindEditorRef(el: unknown) {
 
 const entry = ref<{ uid: string; kind: RecordKind; label: string } | null>(null);
 const saveBusy = ref(false);
+const leaveSaveBusy = ref(false);
+const leaveError = ref('');
 const createTitle = computed(() => (entry.value ? `新建${entry.value.label}` : '新建记录'));
 const saveButtonId = computed(() => `${entry.value?.kind === 'risk' ? 'rk' : entry.value?.kind === 'agenda' ? 'ag' : 'tk'}-save`);
 const saveLabel = computed(() => `创建${entry.value?.label ?? '记录'}`);
@@ -44,6 +48,7 @@ const conflictBusy = ref(false);
 let conflictHandlers: { reloadMine: () => Promise<boolean>; latestMine: () => Promise<void> } | null = null;
 let openerElement: HTMLElement | null = null;
 let loadSeq = 0;
+let closeNotified = false;
 
 const toastText = ref('');
 const toastErr = ref(false);
@@ -67,37 +72,50 @@ let bodyScrollLockSaved: { overflow: string; paddingRight: string } | null = nul
 function lockBodyScroll() {
   if (bodyScrollLockSaved) return;
   const body = document.body;
-  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
   bodyScrollLockSaved = {
     overflow: body.style.overflow,
     paddingRight: body.style.paddingRight,
   };
+  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+  const currentPadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+  lockSharedScroll();
   if (scrollbarWidth > 0) {
-    const currentPadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
     body.style.paddingRight = `${currentPadding + scrollbarWidth}px`;
   }
-  body.style.overflow = 'hidden';
 }
 
 function unlockBodyScroll() {
   if (!bodyScrollLockSaved) return;
   const saved = bodyScrollLockSaved;
   bodyScrollLockSaved = null;
-  document.body.style.overflow = saved.overflow;
+  unlockSharedScroll();
   document.body.style.paddingRight = saved.paddingRight;
 }
 
+function restoreAfterClose(back: HTMLElement | null) {
+  const target = back && back.isConnected && !back.closest('[inert]')
+    ? back
+    : document.querySelector<HTMLElement>('[data-testid="kanban-new-btn"]') ?? document.querySelector<HTMLElement>('main');
+  if (!target) return;
+  if (!target.matches('a, button, input, select, textarea') && target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1');
+  }
+  target.focus({ preventScroll: true });
+}
+
 function closeImmediate(restoreFocus = true) {
+  if (!entry.value) return;
   entry.value = null;
   editorRef = null;
   emit('update:open', false);
-  if (restoreFocus) {
-    const back = openerElement;
-    openerElement = null;
-    void nextTick(() => {
-      if (back?.isConnected) back.focus({ preventScroll: true });
-    });
-  }
+  const back = restoreFocus ? openerElement : null;
+  openerElement = null;
+  const shouldNotify = !closeNotified;
+  closeNotified = true;
+  void nextTick(() => {
+    if (shouldNotify) emit('close');
+    restoreAfterClose(back);
+  });
 }
 
 function requestClose() {
@@ -107,12 +125,20 @@ function requestClose() {
     return;
   }
   leaveTitle.value = kindLabel(entry.value.kind);
-  leaveDlgRef.value?.showModal();
+  leaveError.value = '';
+  if (!leaveDlgRef.value?.open) leaveDlgRef.value?.showModal();
 }
 
 function onLeaveDiscard() {
   leaveDlgRef.value?.close();
   closeImmediate();
+}
+
+function onLeaveStay() {
+  leaveDlgRef.value?.close();
+  void nextTick(() => {
+    wsRef.value?.querySelector<HTMLElement>('[aria-invalid="true"], #tk-title, #rk-title, #ag-title')?.focus({ preventScroll: true });
+  });
 }
 
 async function saveEntry(): Promise<boolean> {
@@ -131,10 +157,19 @@ async function onFooterSave() {
 }
 
 async function onLeaveSave() {
-  const ok = await saveEntry();
-  if (ok) {
-    leaveDlgRef.value?.close();
-    if (entry.value) closeImmediate();
+  if (leaveSaveBusy.value) return;
+  leaveSaveBusy.value = true;
+  leaveError.value = '';
+  try {
+    const ok = await saveEntry();
+    if (ok) {
+      leaveDlgRef.value?.close();
+      if (entry.value) closeImmediate();
+    } else {
+      leaveError.value = '保存失败，草稿已保留在抽屉中。请修正错误后重试，或选择继续编辑。';
+    }
+  } finally {
+    leaveSaveBusy.value = false;
   }
 }
 
@@ -176,12 +211,47 @@ function onEditorOpenRecord(kind: RecordKind, id: number) {
   emit('open-record', kind, id);
 }
 
+function hasBlockingOverlay(): boolean {
+  if (document.querySelector('dialog[open]') || document.querySelector('.record-drawer')) return true;
+  for (const sel of ['.ui-overlay', '.ui-dialog-panel', '.ui-drawer-root', '.module-select-menu']) {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+      if (!el.closest('#workspace') && el.getClientRects().length > 0) return true;
+    }
+  }
+  return false;
+}
+
+function drawerFocusables(): HTMLElement[] {
+  const root = wsRef.value;
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]',
+  )).filter((el) => el.getClientRects().length > 0 && !el.closest('[inert]'));
+}
+
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.isComposing || (event as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
   if (!entry.value) return;
-  if (document.querySelector('dialog[open]') || document.querySelector('.record-drawer')) return;
-  event.preventDefault();
-  requestClose();
+  if (event.key === 'Escape') {
+    if (event.isComposing || (event as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
+    if (hasBlockingOverlay()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    requestClose();
+    return;
+  }
+  if (event.key !== 'Tab' || event.defaultPrevented || hasBlockingOverlay()) return;
+  const focusables = drawerFocusables();
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  if (event.shiftKey && (active === first || !wsRef.value?.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !wsRef.value?.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function onTm2Save() {
@@ -206,6 +276,8 @@ watch(
     await store.load();
     if (seq !== loadSeq || !props.open) return;
     if (!entry.value) openerElement = document.activeElement as HTMLElement | null;
+    closeNotified = false;
+    leaveError.value = '';
     entry.value = {
       uid: `${Date.now().toString(36)}-${seq}`,
       kind: props.kind,
@@ -218,7 +290,7 @@ watch(
 );
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown);
+  document.addEventListener('keydown', onKeydown);
   window.addEventListener('tm2:save', onTm2Save);
 });
 
@@ -226,7 +298,7 @@ onBeforeUnmount(() => {
   loadSeq += 1;
   document.body.classList.remove('v1-home-body');
   unlockBodyScroll();
-  window.removeEventListener('keydown', onKeydown);
+  document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('tm2:save', onTm2Save);
   if (toastTimer) clearTimeout(toastTimer);
 });
@@ -281,13 +353,14 @@ onBeforeUnmount(() => {
       </footer>
     </div>
 
-    <dialog ref="leaveDlgRef" class="board-dialog" id="leave-dialog" aria-labelledby="leave-dialog-title" @cancel.prevent="leaveDlgRef?.close()">
+    <dialog ref="leaveDlgRef" class="board-dialog" id="leave-dialog" aria-labelledby="leave-dialog-title" @cancel.prevent="onLeaveStay">
       <h2 id="leave-dialog-title">保存对『{{ leaveTitle }}』的修改？</h2>
       <p class="leave-summary">本次未保存：字段修改或关联修改</p>
+      <p v-if="leaveError" class="ui-field-error leave-error" role="alert" data-testid="leave-save-error">{{ leaveError }}</p>
       <div class="leave-actions">
-        <button type="button" class="btn ghost" data-leave-stay @click="leaveDlgRef?.close()">继续编辑</button>
-        <button type="button" class="btn" data-leave-discard data-testid="board-leave-discard" @click="onLeaveDiscard">放弃修改</button>
-        <button type="button" class="btn primary" data-leave-save @click="onLeaveSave">保存并关闭</button>
+        <button type="button" class="btn ghost" data-leave-stay data-dirty-action="stay" :disabled="leaveSaveBusy" @click="onLeaveStay">继续编辑</button>
+        <button type="button" class="btn" data-leave-discard data-dirty-action="discard" data-testid="board-leave-discard" :disabled="leaveSaveBusy" @click="onLeaveDiscard">放弃修改</button>
+        <button type="button" class="btn primary" data-leave-save data-dirty-action="save" :disabled="leaveSaveBusy" @click="onLeaveSave">{{ leaveSaveBusy ? '保存中…' : '保存并关闭' }}</button>
       </div>
     </dialog>
 
@@ -306,13 +379,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+#board-editor-mask { z-index: calc(var(--z-drawer, 1100) - 1); }
+.leave-error { margin: 10px 0 0; }
 #workspace.board-create-drawer {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
   left: auto;
-  z-index: var(--theme-z-drawer);
+  z-index: var(--z-drawer, 1100);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
