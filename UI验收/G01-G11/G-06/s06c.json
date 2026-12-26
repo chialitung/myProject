@@ -1,0 +1,8 @@
+{
+  "settings_back_tag": "A",
+  "settings_go_back_restored": "/settings",
+  "not_found_text": "返回项目进展总览",
+  "not_found_href": "/",
+  "not_found_go_back_restored": "/no-such-page",
+  "pass": true
+}

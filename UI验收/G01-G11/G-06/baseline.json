@@ -1,0 +1,26 @@
+{
+  "head_before_g06": "fd6c010",
+  "stage": "pre-G06-fix (after G-01/G-02 merge)",
+  "vitest": {
+    "command": "cd web && npx vitest run src/components/ui/__tests__/navigation.spec.ts",
+    "failed": 6,
+    "passed": 0,
+    "failure_reasons": [
+      "PAGE_NAMES 未导出，无页面规范名单一来源",
+      "侧栏 `/` 标签为「首页看板」，顶栏与命令面板 `/` 标签为「总览」",
+      "UiBackLink.vue 源码硬编码「返回项目看板」，忽略目标名称",
+      "UiPageHeader 默认 backTo='/' 但文案为「返回项目看板」",
+      "NotFoundPage 为「返回工作台」按钮且使用 router.push"
+    ]
+  },
+  "e2e": {
+    "command": "bash scripts/test.sh tests/e2e/test_g06_navigation.py",
+    "failed": 3,
+    "passed": 0,
+    "details": [
+      "S-06a：四个二级页 .ui-back-link 文本均为「返回项目看板」而非「返回项目进展总览」",
+      "S-06b：UiBackLink.vue 含硬编码「返回项目看板」，侧栏 `/` 为「首页看板」",
+      "S-06c：/settings 返回链接文本为「返回项目看板」，与目标 `/` 规范名不一致"
+    ]
+  }
+}

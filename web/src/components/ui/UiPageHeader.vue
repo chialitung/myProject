@@ -6,12 +6,14 @@ withDefaults(
     title?: string;
     mainClass?: string;
     backTo?: string;
+    backLabel?: string;
     showBack?: boolean;
   }>(),
   {
     title: '',
     mainClass: '',
     backTo: '/',
+    backLabel: undefined,
     showBack: true,
   },
 );
@@ -27,7 +29,7 @@ withDefaults(
       <slot name="context" />
       <slot name="actions" />
       <slot name="back">
-        <UiBackLink v-if="showBack" :to="backTo" />
+        <UiBackLink v-if="showBack" :to="backTo" :label="backLabel" />
       </slot>
     </div>
     <div v-if="$slots.toolbar" class="ui-page-header-toolbar">

@@ -30,9 +30,27 @@ export interface PaletteItem {
   badge?: string;
 }
 
+export const PAGE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  '/': '项目进展总览',
+  '/board': '工作看板',
+  '/requirements': '需求管理',
+  '/reports': '周报中心',
+  '/settings': '配置中心',
+});
+
+export function pageNameFor(to: string): string {
+  const path = (to || '/').split(/[?#]/, 1)[0] || '/';
+  return PAGE_NAMES[path] ?? '';
+}
+
+export function backLabelFor(to: string, targetLabel?: string): string {
+  const name = targetLabel ?? pageNameFor(to);
+  return name ? `返回${name}` : '返回';
+}
+
 export const VIEW_ACTIONS: ReadonlyArray<{ key: string; label: string; path: string }> = [
-  { key: 'view-workbench', label: '总览', path: '/' },
-  { key: 'view-board', label: '工作看板', path: '/board' },
+  { key: 'view-workbench', label: PAGE_NAMES['/'], path: '/' },
+  { key: 'view-board', label: PAGE_NAMES['/board'], path: '/board' },
   { key: 'view-gantt', label: '甘特', path: '/gantt' },
 ];
 
