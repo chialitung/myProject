@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-26T00:36:54-08:00",
+  "scope": [
+    "G-01",
+    "G-02",
+    "S-01",
+    "S-02"
+  ],
+  "not_started": [
+    "G-03～G-11（按用户与 tower 指令转交并行任务）"
+  ],
+  "red_baseline": {
+    "vitest": {
+      "command": "cd web && npx vitest run src/components/ui/__tests__/components.spec.ts -t \"no fake retry\"",
+      "failed": 1,
+      "reason": "无 onRetry 的 danger Toast 仍渲染了 .ui-toast-retry 假重试按钮"
+    },
+    "e2e": {
+      "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py -k \"412_conflict or toast_retry_real\"",
+      "failed": 2,
+      "failed_cases": [
+        "test_s01_412_conflict_retry_never_bypasses（412 后普通重试按钮仍存在且点击会二次保存）",
+        "test_s01_toast_retry_real_request_count_and_no_fake_button（暂无邮件产物提示渲染了假重试按钮）"
+      ]
+    }
+  },
+  "green_results": [
+    {
+      "command": "(cd web && npm run typecheck && npm test)",
+      "exit_code": 0,
+      "result": "38 files, 310 passed"
+    },
+    {
+      "command": "TM2_G02_SAVE=UI验收/G01-G11/G-02 bash scripts/test.sh tests/e2e/test_g02_contrast.py tests/e2e/test_matte_ui.py",
+      "exit_code": 0,
+      "result": "9 passed"
+    },
+    {
+      "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py tests/e2e/test_requirements_ui.py tests/e2e/test_requirements_drawer_upgrade.py",
+      "exit_code": 0,
+      "result": "20 passed"
+    },
+    {
+      "command": "bash scripts/test.sh tests/e2e/test_record_progress_actions.py tests/e2e/test_v1_home_restoration.py",
+      "exit_code": 0,
+      "result": "15 passed"
+    },
+    {
+      "command": "bash scripts/test.sh tests/e2e/test_m6_views.py",
+      "exit_code": 0,
+      "result": "15 passed（并行运行曾出现 1 次页面切换时序失败，单用例复跑及全文件串行复跑均全过）"
+    },
+    {
+      "command": "python3 scripts/check_boundaries.py && git diff --check",
+      "exit_code": 0,
+      "result": "均通过"
+    }
+  ],
+  "s02_metrics": {
+    "s02a_home_min_ratio": 5.07,
+    "s02a_worst_fields_counts": {
+      "count": 8,
+      "inputValueCount": 4,
+      "placeholderCount": 2
+    },
+    "s02d_min_home_text": 5.6,
+    "s02d_sidebar_min_text": 5.6,
+    "s02d_aux_secondary_min": 7.05,
+    "s02d_input_border_min": 3.67,
+    "s02d_dialog_border_during_ic_min": 3.67,
+    "s02b_scroll_pill_min_contrast": 15.29,
+    "s02b_error_scroll": {
+      "underCount": 2,
+      "sampleUnder": {
+        "underTag": "DIV",
+        "underCls": "ui-page-header-main heading"
+      },
+      "contrast": 6.04,
+      "pass": true,
+      "bgAlpha": 1
+    }
+  }
+}

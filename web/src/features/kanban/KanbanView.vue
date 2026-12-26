@@ -545,7 +545,7 @@ async function performOptimisticMove(card: RecordSummary, fromCol: KanbanColumnD
       delete next[key];
       cardErrors.value = next;
     }, 3500);
-    toast.error((err as Error)?.message || '移动失败，已还原');
+    toast.error((err as Error)?.message || '移动失败，已还原', undefined, () => void performOptimisticMove(card, fromCol, targetCol, changes));
   }
 }
 

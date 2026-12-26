@@ -1,0 +1,19 @@
+{
+  "reviewed_commit": "429c8020d4b4f0faf654d4c875de06deb011c3fe71184aa1aad8a6282adbd2df",
+  "verdict": "p1-3items",
+  "red_before_fix": {
+    "vitest": {
+      "command": "cd web && npx vitest run src/components/ui/__tests__/components.spec.ts -t \"no fake retry\"",
+      "failed": 1,
+      "reason": "无 onRetry 的 danger Toast 仍渲染了 .ui-toast-retry 假重试按钮"
+    },
+    "e2e": {
+      "command": "bash scripts/test.sh tests/e2e/test_g01_sync_feedback.py -k \"412_conflict or toast_retry_real\"",
+      "failed": 2,
+      "failed_cases": [
+        "test_s01_412_conflict_retry_never_bypasses（412 后普通重试按钮仍存在且点击会二次保存）",
+        "test_s01_toast_retry_real_request_count_and_no_fake_button（暂无邮件产物提示渲染了假重试按钮）"
+      ]
+    }
+  }
+}

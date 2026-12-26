@@ -275,8 +275,8 @@ function onBarPointerDown(event: PointerEvent, row: GanttRowData) {
   window.addEventListener('pointerup', onUp);
 }
 
-async function confirmPendingChange() {
-  const pc = pendingChange.value;
+async function confirmPendingChange(retryPc?: NonNullable<typeof pendingChange.value>) {
+  const pc = retryPc ?? pendingChange.value;
   if (!pc) return;
   try {
     const res = await updateRecord('task', pc.row.id, {
@@ -296,7 +296,7 @@ async function confirmPendingChange() {
     pendingChange.value = null;
     toast.success('排期已更新', 1800);
   } catch (err) {
-    toast.error((err as Error)?.message || '排期保存失败');
+    toast.error((err as Error)?.message || '排期保存失败', undefined, () => void confirmPendingChange(pc));
     pendingChange.value = null;
   }
 }
@@ -462,7 +462,7 @@ defineExpose({ loadData, setScale });
         从 {{ pendingChange.oldPlanStart.slice(5) }}~{{ pendingChange.oldDueDate.slice(5) }}
         改为 {{ pendingChange.newPlanStart.slice(5) }}~{{ pendingChange.newDueDate.slice(5) }}
       </span>
-      <UiButton size="sm" variant="primary" data-testid="gantt-confirm-btn" @click="confirmPendingChange">确认</UiButton>
+      <UiButton size="sm" variant="primary" data-testid="gantt-confirm-btn" @click="confirmPendingChange()">确认</UiButton>
       <UiButton size="sm" variant="secondary" data-testid="gantt-cancel-btn" @click="cancelPendingChange">取消</UiButton>
     </div>
   </div>

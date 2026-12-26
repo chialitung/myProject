@@ -210,7 +210,7 @@ async function loadMore(): Promise<boolean> {
     hasMore.value = Boolean(res.data.page?.has_more);
     return fresh.length > 0;
   } catch (err) {
-    toast.error((err as Error)?.message || '加载失败');
+    toast.error((err as Error)?.message || '加载失败', undefined, () => void loadMore());
     return false;
   } finally {
     loadingMore.value = false;
@@ -470,7 +470,7 @@ async function batchUpdate(field: string, value: unknown) {
     selectedKeys.value = new Set();
     toast.success(`已更新 ${okCount} 条记录`, 2200);
   } catch (err) {
-    toast.error(`批量修改失败：${(err as Error)?.message || '已回滚'}`);
+    toast.error(`批量修改失败：${(err as Error)?.message || '已回滚'}`, undefined, () => void batchUpdate(field, value));
   } finally {
     batchRunning.value = false;
   }
@@ -504,7 +504,7 @@ async function confirmBatchDelete() {
     batchConfirmOpen.value = false;
     toast.success(`已删除 ${rows.length} 条记录`, 2200);
   } catch (err) {
-    toast.error((err as Error)?.message || '批量删除失败');
+    toast.error((err as Error)?.message || '批量删除失败', undefined, () => void confirmBatchDelete());
   } finally {
     batchRunning.value = false;
   }

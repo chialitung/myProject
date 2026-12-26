@@ -232,7 +232,7 @@ async function loadModuleGraph() {
     initialFitDone = false;
     sendGraphToWorker('init', graphPositionCache.size > 0);
   } catch (err) {
-    toast.error((err as Error)?.message || '关系图加载失败');
+    toast.error((err as Error)?.message || '关系图加载失败', undefined, () => void loadModuleGraph());
   } finally {
     dataLoading.value = false;
   }
@@ -257,7 +257,7 @@ async function loadFocusNeighborhood() {
     initialFitDone = false;
     sendGraphToWorker('init', graphPositionCache.size > 0);
   } catch (err) {
-    toast.error((err as Error)?.message || '邻域查询失败');
+    toast.error((err as Error)?.message || '邻域查询失败', undefined, () => void loadFocusNeighborhood());
   } finally {
     dataLoading.value = false;
   }

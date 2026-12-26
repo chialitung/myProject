@@ -240,6 +240,8 @@ window.__contrastTool = (() => {
     let minText = Infinity;
     let minInfo = null;
     let count = 0;
+    let inputValueCount = 0;
+    let placeholderCount = 0;
     const textThreshold = region.textThreshold || 4.5;
     for (const el of els.slice(0, region.limit || 150)) {
       const cs = getComputedStyle(el);
@@ -247,13 +249,13 @@ window.__contrastTool = (() => {
       if (['INPUT', 'TEXTAREA'].includes(el.tagName)) {
         const valR = measureColorOver(el, cs.color, false);
         count += 1;
+        inputValueCount += 1;
         if (valR.ratio < minText) { minText = valR.ratio; minInfo = { ...valR, selector: region.name, kind: 'input-value', label }; }
-        const ph = parseColor(getComputedStyle(el, '::placeholder').color);
-        if (el.placeholder) {
+        if (el.placeholder && el.placeholder.trim()) {
           const phR = measureColorOver(el, getComputedStyle(el, '::placeholder').color, false);
           count += 1;
+          placeholderCount += 1;
           if (phR.ratio < minText) { minText = phR.ratio; minInfo = { ...phR, selector: region.name, kind: 'placeholder', label: el.placeholder.slice(0, 30) }; }
-          void ph;
         }
       } else {
         const r = measureColorOver(el, cs.color, false);
@@ -261,11 +263,14 @@ window.__contrastTool = (() => {
         if (r.ratio < minText) { minText = r.ratio; minInfo = { ...r, selector: region.name, kind: 'text', label }; }
       }
     }
-    const focusTargets = [];
-    if (region.focusSelector) {
-      focusTargets.push(...document.querySelectorAll(region.focusSelector));
-    }
-    return { count, minText: count ? Number(minText.toFixed(2)) : null, minInfo, pass: count === 0 ? null : minText >= textThreshold, textThreshold };
+    return {
+      name: region.name || '',
+      count, inputValueCount, placeholderCount,
+      minText: count ? Number(minText.toFixed(2)) : null,
+      minInfo,
+      pass: count > 0 && minText >= textThreshold,
+      textThreshold,
+    };
   }
 
   function measureFocus(focusSelector) {

@@ -633,6 +633,21 @@ describe('UiSyncStatus three-state pill', () => {
     wrapper.unmount();
     toast.clear();
   });
+
+  it('danger toast without onRetry never renders a retry button (no fake retry)', async () => {
+    const toast = useToast();
+    toast.clear();
+    toast.error('请先填写标题');
+    const wrapper = mount(UiToast, { attachTo: document.body });
+    await nextTick();
+    const alert = document.body.querySelector<HTMLElement>('.ui-toast[data-kind="danger"]')!;
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.classList.contains('is-error')).toBe(true);
+    expect(alert.querySelector('.ui-close-btn')).not.toBeNull();
+    expect(alert.querySelector('.ui-toast-retry')).toBeNull();
+    wrapper.unmount();
+    toast.clear();
+  });
 });
 
 describe('UiPageHeader shared page header', () => {

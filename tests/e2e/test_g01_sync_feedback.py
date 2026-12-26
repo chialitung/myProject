@@ -193,3 +193,197 @@ def test_s01e_home_toast_err_role_alert_and_no_2_8s_auto_hide(page: Page, server
     expect(toast).to_have_class(re.compile(r".*\berr\b.*"))
     page.wait_for_timeout(3200)
     assert "show" in (toast.get_attribute("class") or "")
+
+
+def test_s01_412_conflict_retry_never_bypasses(page: Page, server) -> None:
+    save_posts: list = []
+    get_lists: list = []
+
+    def handle_save(route):
+        if route.request.method != "POST":
+            route.fallback()
+            return
+        save_posts.append(route.request.post_data)
+        if len(save_posts) == 1:
+            route.fulfill(
+                status=412,
+                content_type="application/json",
+                body=json.dumps({"detail": "版本冲突：他人已修改"}, ensure_ascii=False),
+            )
+        else:
+            body = json.loads(route.request.post_data or "{}")
+            item = body.get("item") or {}
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({"data": {"item": item, "links": []}, "revision": 9}, ensure_ascii=False),
+            )
+
+    page.route("**/api/v2/requirements/save", handle_save)
+    page.on("request", lambda req: get_lists.append(req.url) if re.search(r"/api/v2/requirements(\?.*)?$", req.url) and req.method == "GET" else None)
+
+    page.goto(server["base_url"] + "/requirements")
+    page.wait_for_timeout(400)
+    _fill_valid_requirement(page, "412并发保护验证")
+    page.get_by_test_id("req-save-btn").click()
+
+    expect(page.get_by_test_id("req-error")).to_be_visible()
+    expect(page.get_by_test_id("req-reload-btn")).to_be_visible()
+    expect(page.get_by_test_id("req-drawer")).to_be_visible()
+    assert len(save_posts) == 1
+    assert page.locator(".ui-sync-status-check:visible").count() == 0
+
+    # 普通保存重试按钮在 412 时必须隐藏
+    assert page.get_by_test_id("req-retry-btn").count() == 0
+
+    # 1) 未显式解决冲突前直接再次点击保存主按钮，也不得发出第二次保存
+    page.get_by_test_id("req-save-btn").click()
+    page.wait_for_timeout(500)
+    assert len(save_posts) == 1, f"412 后直接点击保存绕过冲突保护发出了第 {len(save_posts)} 次请求"
+    expect(page.get_by_test_id("req-title")).to_have_value("412并发保护验证")
+
+    # 2) 点击错误胶囊重试入口：必须进入重新加载/冲突解决流程而不是再次保存
+    before_gets = len(get_lists)
+    cap_retry = page.locator(".ui-sync-status-retry")
+    expect(cap_retry).to_be_visible()
+    cap_retry.click()
+    expect(page.get_by_test_id("req-error")).to_be_hidden(timeout=8000)
+    assert len(save_posts) == 1, f"胶囊重试触发了未确认保存，共 {len(save_posts)} 次 POST"
+    assert len(get_lists) > before_gets, "胶囊重试未触发重新加载流程"
+    expect(page.get_by_test_id("req-drawer")).to_be_visible()
+
+
+def test_s01_toast_retry_real_request_count_and_no_fake_button(page: Page, server) -> None:
+    detail_calls: list = []
+    state = {"fail_next": True, "empty": False}
+
+    page.route(
+        re.compile(r".*/api/v2/reports/runs(\?.*)?$"),
+        lambda route: _fulfill_json(route, {"items": [{
+            "id": "run-1", "report_date": "2026-12-25", "status": "finalized",
+            "artifact_count": 1, "title": "测试周报", "created_at": "2026-12-25T10:00:00",
+        }]}),
+    )
+
+    def handle_detail(route):
+        detail_calls.append(route.request.url)
+        if state["fail_next"]:
+            state["fail_next"] = False
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "模拟读取失败"}, ensure_ascii=False))
+            return
+        artifacts = [] if state["empty"] else [{"id": "art-1", "recipient_snapshot": []}]
+        _fulfill_json(route, {"id": "run-1", "report_date": "2026-12-25", "artifacts": artifacts})
+
+    page.route("**/api/v2/reports/runs/run-1", handle_detail)
+    page.goto(server["base_url"] + "/reports")
+    mail_btn = page.locator('button[aria-label="邮件"]').first
+    expect(mail_btn).to_be_visible(timeout=10000)
+    mail_btn.click()
+
+    fail_toast = page.locator('.ui-toast[data-kind="danger"]', has_text="模拟读取失败")
+    expect(fail_toast).to_be_visible()
+    retry = fail_toast.locator(".ui-toast-retry")
+    expect(retry).to_be_visible()
+    before = len(detail_calls)
+    retry.click()
+    expect(page.get_by_role("dialog", name="发送周报邮件")).to_be_visible(timeout=8000)
+    assert len(detail_calls) == before + 1, f"点击 Toast 重试后详情请求数应从 {before} 变为 {before + 1}，实际 {len(detail_calls)}"
+    expect(fail_toast).to_have_count(0)
+
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog", name="发送周报邮件")).to_have_count(0, timeout=5000)
+
+    # 下载失败的异步错误同样可通过 Toast 重试闭环（请求计数 +1）
+    state["fail_next"] = True
+    dl_btn = page.locator('[data-testid="download-run-run-1"]').first
+    dl_btn.click()
+    dl_toast = page.locator('.ui-toast[data-kind="danger"]', has_text="模拟读取失败")
+    expect(dl_toast).to_be_visible()
+    before_dl = len(detail_calls)
+    dl_toast.locator(".ui-toast-retry").click()
+    page.wait_for_timeout(1200)
+    assert len(detail_calls) == before_dl + 1, "下载 Toast 重试未重新发起详情请求"
+
+    # 非重试性提示（无产物/校验提示）不得渲染假重试按钮，但保留 alert 与关闭
+    state["empty"] = True
+    mail_btn.click()
+    notice = page.locator('.ui-toast[data-kind="danger"]', has_text="暂无邮件产物")
+    expect(notice).to_be_visible()
+    assert notice.get_attribute("role") == "alert"
+    expect(notice.locator(".ui-toast-retry")).to_have_count(0)
+    expect(notice.locator(".ui-close-btn")).to_have_count(1)
+
+
+def test_s01_gantt_shift_failure_toast_retry_request_count(browser, server) -> None:
+    import httpx
+    import uuid
+
+    base = server["base_url"]
+    client = httpx.Client(base_url=base, trust_env=False, timeout=20.0)
+    sess = client.get("/api/v2/session").json()["data"]
+    rev = int(sess.get("revision") or 0)
+    client.headers.update({
+        "X-CSRF-Token": sess["csrf_token"], "X-Requested-With": "XMLHttpRequest", "Origin": base,
+    })
+
+    def post(path: str, body: dict) -> dict:
+        nonlocal rev
+        r = client.post(path, json=body, headers={"Idempotency-Key": uuid.uuid4().hex, "If-Match": f'"rev-{rev}"'})
+        payload = r.json()
+        if isinstance(payload.get("revision"), int):
+            rev = payload["revision"]
+        assert r.status_code in (200, 201), f"{path} -> {r.status_code}: {payload}"
+        return payload["data"]
+
+    mod = post("/api/v2/modules", {"name": f"甘特重试模块{uuid.uuid4().hex[:5]}"})
+    stage = post("/api/v2/stages", {
+        "module_id": mod["id"], "stage_key": "dev", "name": "开发实施",
+        "plan_start": "2026-12-01", "plan_end": "2026-12-31",
+    })
+    task = post("/api/v2/records", {
+        "kind": "task",
+        "data": {
+            "module_id": mod["id"], "stage_id": stage["id"], "title": "甘特排期重试任务",
+            "owner": "林工", "detail": "甘特排期重试详情", "plan_start": "2026-12-10", "due_date": "2026-12-20", "status": "doing",
+        },
+    })
+    client.close()
+
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+    page = context.new_page()
+    patch_attempts: list = []
+
+    def handle_patch(route):
+        if route.request.method == "PATCH" and f"/records/task/{task['id']}" in route.request.url:
+            patch_attempts.append(route.request.url)
+            if len(patch_attempts) == 1:
+                route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "模拟排期保存失败"}, ensure_ascii=False))
+            else:
+                route.continue_()
+        else:
+            route.fallback()
+
+    page.route("**/api/v2/records/task/*", handle_patch)
+    page.goto(base + "/gantt")
+    expand_btn = page.get_by_role("button", name="展开").first
+    expect(expand_btn).to_be_visible(timeout=15000)
+    expand_btn.click()
+    bar = page.locator(".gantt-bar--task").first
+    expect(bar).to_be_visible(timeout=15000)
+    bar.evaluate("el => el.click()")
+    shift_btn = page.get_by_test_id("gantt-shift-next")
+    expect(shift_btn).to_be_visible()
+    shift_btn.click()
+    expect(page.get_by_test_id("gantt-confirm-bar")).to_be_visible()
+    page.get_by_test_id("gantt-confirm-btn").click()
+
+    fail_toast = page.locator('.ui-toast[data-kind="danger"]', has_text="模拟排期保存失败")
+    expect(fail_toast).to_be_visible(timeout=8000)
+    assert len(patch_attempts) == 1
+    retry = fail_toast.locator(".ui-toast-retry")
+    expect(retry).to_be_visible()
+    retry.click()
+    expect(fail_toast).to_have_count(0, timeout=8000)
+    expect(page.locator('.ui-toast[data-kind="ok"]', has_text="排期已更新")).to_be_visible(timeout=8000)
+    assert len(patch_attempts) == 2, f"排期 Toast 重试应恰好发出第 2 次 PATCH，实际 {len(patch_attempts)}"
+    context.close()

@@ -183,6 +183,10 @@ const syncStatusKind = computed<'busy' | 'success' | 'error' | undefined>(() => 
 
 function onSyncRetry() {
   if (saving.value || loading.value) return;
+  if (lastWas412.value) {
+    void onReloadAfterConflict();
+    return;
+  }
   if (drawerOpen.value && saveFailed.value) void onSave();
   else void loadAll();
 }
@@ -691,7 +695,7 @@ function upsertItem(item: RequirementItem) {
 }
 
 async function onSave() {
-  if (saving.value) return;
+  if (saving.value || lastWas412.value) return;
   const wasCreate = isCreate.value;
   clearErrors();
   noticeMsg.value = '';
@@ -795,11 +799,17 @@ async function onSave() {
     } else {
       bannerError.value = err instanceof Error ? err.message : '保存失败';
     }
-    if (!bannerError.value.includes('失败')) bannerError.value = '保存失败：' + bannerError.value;
-    saveFailed.value = true;
     noticeMsg.value = '';
     syncState.value = 'error';
-    syncMsg.value = bannerError.value.startsWith('保存失败') ? bannerError.value : '保存失败：' + bannerError.value;
+    if (lastWas412.value) {
+      saveFailed.value = false;
+      if (!bannerError.value.includes('冲突')) bannerError.value = '保存冲突：' + bannerError.value;
+      syncMsg.value = bannerError.value;
+    } else {
+      if (!bannerError.value.includes('失败')) bannerError.value = '保存失败：' + bannerError.value;
+      saveFailed.value = true;
+      syncMsg.value = bannerError.value.startsWith('保存失败') ? bannerError.value : '保存失败：' + bannerError.value;
+    }
   } finally {
     saving.value = false;
   }
@@ -807,10 +817,12 @@ async function onSave() {
 
 async function onReloadAfterConflict() {
   lastWas412.value = false;
+  saveFailed.value = false;
   const prevId = form.id;
   await loadAll();
   const found = items.value.find((it) => it.id === prevId);
   if (found) selectRequirement(found);
+  if (!loadError.value) bannerError.value = '';
 }
 
 async function onConfirmDelete() {
@@ -1114,7 +1126,7 @@ onBeforeUnmount(() => {
         <div v-if="bannerError" id="editError" class="error" data-testid="req-error" role="alert">
           {{ bannerError }}
           <button v-if="lastWas412" type="button" class="link" data-testid="req-reload-btn" @click="onReloadAfterConflict">刷新重载</button>
-          <button v-if="saveFailed" type="button" class="link req-retry-btn" data-testid="req-retry-btn" :disabled="saving" @click="onSave">重试</button>
+          <button v-if="saveFailed && !lastWas412" type="button" class="link req-retry-btn" data-testid="req-retry-btn" :disabled="saving" @click="onSave">重试</button>
         </div>
         <footer class="ui-drawer-footer req-drawer-footer">
           <button v-if="!isCreate && selectedId" type="button" class="btn req-delete-btn ui-footer-start" data-testid="req-delete-btn" @click="deleteOpen = true">删除</button>

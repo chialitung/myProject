@@ -5,6 +5,13 @@
       "bg": "earth",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -14,6 +21,13 @@
         "fg": "#7d878e",
         "bg": "#ffffff",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -22,6 +36,13 @@
       "bg": "berry",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -31,6 +52,13 @@
         "fg": "#7d878e",
         "bg": "#ffffff",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -39,6 +67,13 @@
       "bg": "custom",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -48,6 +83,13 @@
         "fg": "#7d878e",
         "bg": "#ffffff",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -56,6 +98,13 @@
       "bg": "earth",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -65,6 +114,13 @@
         "fg": "#7d878e",
         "bg": "#ffffff",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -73,6 +129,13 @@
       "bg": "berry",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -82,6 +145,13 @@
         "fg": "#7d878e",
         "bg": "#ffffff",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -90,6 +160,13 @@
       "bg": "custom",
       "pass": true,
       "min_home_ic_text": 5.6,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 5.6,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 7.05,
         "ge7": true
@@ -100,6 +177,13 @@
         "bg": "#ffffff",
         "selector": ".ui-input",
         "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.67,
+        "fg": "#7d878e",
+        "bg": "#ffffff",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
+        "width": 1
       }
     },
     {
@@ -107,6 +191,13 @@
       "bg": "earth",
       "pass": true,
       "min_home_ic_text": 7.13,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -116,6 +207,13 @@
         "fg": "#788288",
         "bg": "#252729",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -124,6 +222,13 @@
       "bg": "berry",
       "pass": true,
       "min_home_ic_text": 7.13,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -133,6 +238,13 @@
         "fg": "#788288",
         "bg": "#252729",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -141,6 +253,13 @@
       "bg": "custom",
       "pass": true,
       "min_home_ic_text": 7.13,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -150,6 +269,13 @@
         "fg": "#788288",
         "bg": "#252729",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -158,6 +284,13 @@
       "bg": "earth",
       "pass": true,
       "min_home_ic_text": 7.12,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -167,6 +300,13 @@
         "fg": "#788288",
         "bg": "#252729",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     },
@@ -175,6 +315,13 @@
       "bg": "berry",
       "pass": true,
       "min_home_ic_text": 7.12,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -185,6 +332,13 @@
         "bg": "#252729",
         "selector": ".ui-input",
         "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
+        "width": 1
       }
     },
     {
@@ -192,6 +346,13 @@
       "bg": "custom",
       "pass": true,
       "min_home_ic_text": 7.12,
+      "fields_ic_counts": {
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2
+      },
+      "sidebar_ic_min_text": 7.13,
+      "sidebar_alpha": 1,
       "aux_secondary_ratio": {
         "ratio": 8.87,
         "ge7": true
@@ -201,6 +362,13 @@
         "fg": "#788288",
         "bg": "#252729",
         "selector": ".ui-input",
+        "width": 1
+      },
+      "dialog_border_ic": {
+        "ratio": 3.82,
+        "fg": "#788288",
+        "bg": "#252729",
+        "selector": ".ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input",
         "width": 1
       }
     }

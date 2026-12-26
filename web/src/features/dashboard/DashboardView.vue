@@ -180,7 +180,7 @@ async function saveLayoutToBackend() {
     }
     toast.success('仪表盘布局已保存', 2000);
   } catch (err) {
-    toast.error((err as Error)?.message || '布局保存失败');
+    toast.error((err as Error)?.message || '布局保存失败', undefined, () => void saveLayoutToBackend());
   } finally {
     savingLayout.value = false;
   }

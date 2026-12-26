@@ -1,10 +1,13 @@
 {
-  "min_ratio": 5.57,
+  "min_ratio": 5.07,
   "worst": {
     "label": "theme=jade bg=plain profile=0 opacities={'toolbar': 0, 'stats': 25, 'timeline': 50, 'tasks': 100, 'risks': 0, 'agenda': 25, 'fields': 50, 'sidebar': 100, 'topbar': 0, 'floating': 25, 'menu': 50, 'dialog': 100, 'drawer': 0}",
     "regions": [
       {
+        "name": "toolbar",
         "count": 4,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 15.2,
         "minInfo": {
           "ratio": 15.2,
@@ -18,7 +21,10 @@
         "textThreshold": 4.5
       },
       {
+        "name": "stats",
         "count": 10,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 6.02,
         "minInfo": {
           "ratio": 6.02,
@@ -32,7 +38,10 @@
         "textThreshold": 4.5
       },
       {
+        "name": "timeline",
         "count": 1,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 15.29,
         "minInfo": {
           "ratio": 15.29,
@@ -46,7 +55,10 @@
         "textThreshold": 4.5
       },
       {
+        "name": "tasks",
         "count": 5,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 5.6,
         "minInfo": {
           "ratio": 5.6,
@@ -60,7 +72,10 @@
         "textThreshold": 4.5
       },
       {
+        "name": "risks",
         "count": 5,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 5.57,
         "minInfo": {
           "ratio": 5.57,
@@ -74,7 +89,10 @@
         "textThreshold": 4.5
       },
       {
+        "name": "agenda",
         "count": 5,
+        "inputValueCount": 0,
+        "placeholderCount": 0,
         "minText": 5.57,
         "minInfo": {
           "ratio": 5.57,
@@ -88,254 +106,269 @@
         "textThreshold": 4.5
       },
       {
-        "count": 0,
-        "minText": null,
-        "minInfo": null,
-        "pass": null,
+        "name": "fields",
+        "count": 8,
+        "inputValueCount": 4,
+        "placeholderCount": 2,
+        "minText": 5.07,
+        "minInfo": {
+          "ratio": 5.07,
+          "fg": "#606970",
+          "bg": "#f2f4f5",
+          "selector": "fields",
+          "kind": "text",
+          "label": "请先选择模块"
+        },
+        "pass": true,
         "textThreshold": 4.5
       }
-    ]
+    ],
+    "fields_counts": {
+      "count": 8,
+      "inputValueCount": 4,
+      "placeholderCount": 2
+    }
   },
   "runs": [
     {
       "theme": "jade",
       "bg": "plain",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "plain",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "plain",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "plain",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "plain",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "earth",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "earth",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "earth",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "earth",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "earth",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "berry",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "berry",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "berry",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "berry",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "berry",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "custom",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "custom",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "custom",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "custom",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "jade",
       "bg": "custom",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "plain",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "plain",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "plain",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "plain",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "plain",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "earth",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "earth",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "earth",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "earth",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "earth",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "berry",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "berry",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "berry",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "berry",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "berry",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "custom",
       "profile": 0,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "custom",
       "profile": 1,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "custom",
       "profile": 2,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "custom",
       "profile": 3,
-      "min_ratio": 5.57
+      "min_ratio": 5.07
     },
     {
       "theme": "cranberry",
       "bg": "custom",
       "profile": "default",
-      "min_ratio": 5.59
+      "min_ratio": 5.07
     },
     {
       "theme": "jade-dark",
@@ -347,7 +380,7 @@
       "theme": "jade-dark",
       "bg": "plain",
       "profile": 1,
-      "min_ratio": 7.16
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -365,7 +398,7 @@
       "theme": "jade-dark",
       "bg": "plain",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -377,7 +410,7 @@
       "theme": "jade-dark",
       "bg": "earth",
       "profile": 1,
-      "min_ratio": 7.16
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -395,7 +428,7 @@
       "theme": "jade-dark",
       "bg": "earth",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -407,7 +440,7 @@
       "theme": "jade-dark",
       "bg": "berry",
       "profile": 1,
-      "min_ratio": 7.16
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -425,7 +458,7 @@
       "theme": "jade-dark",
       "bg": "berry",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -437,7 +470,7 @@
       "theme": "jade-dark",
       "bg": "custom",
       "profile": 1,
-      "min_ratio": 7.16
+      "min_ratio": 7.13
     },
     {
       "theme": "jade-dark",
@@ -455,7 +488,7 @@
       "theme": "jade-dark",
       "bg": "custom",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -467,7 +500,7 @@
       "theme": "cranberry-dark",
       "bg": "plain",
       "profile": 1,
-      "min_ratio": 7.15
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -485,7 +518,7 @@
       "theme": "cranberry-dark",
       "bg": "plain",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -497,7 +530,7 @@
       "theme": "cranberry-dark",
       "bg": "earth",
       "profile": 1,
-      "min_ratio": 7.15
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -515,7 +548,7 @@
       "theme": "cranberry-dark",
       "bg": "earth",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -527,7 +560,7 @@
       "theme": "cranberry-dark",
       "bg": "berry",
       "profile": 1,
-      "min_ratio": 7.15
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -545,7 +578,7 @@
       "theme": "cranberry-dark",
       "bg": "berry",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -557,7 +590,7 @@
       "theme": "cranberry-dark",
       "bg": "custom",
       "profile": 1,
-      "min_ratio": 7.15
+      "min_ratio": 7.13
     },
     {
       "theme": "cranberry-dark",
@@ -575,7 +608,7 @@
       "theme": "cranberry-dark",
       "bg": "custom",
       "profile": "default",
-      "min_ratio": 7.14
+      "min_ratio": 7.13
     }
   ]
 }

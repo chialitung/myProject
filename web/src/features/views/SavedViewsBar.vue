@@ -141,7 +141,7 @@ async function removeSelected() {
     await router.replace({ path: route.path, query: next });
     toast.success('已删除视图', 2000);
   } catch (err) {
-    toast.error((err as Error)?.message || '删除失败');
+    toast.error((err as Error)?.message || '删除失败', undefined, () => void removeSelected());
   }
 }
 </script>

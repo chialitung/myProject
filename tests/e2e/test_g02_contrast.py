@@ -89,6 +89,57 @@ def _alpha_of(page: Page, selector: str, pseudo: str | None = None) -> float:
     )
 
 
+def _check_pill_over_scrolled_card(page: Page, label: str) -> dict:
+    res = page.evaluate(
+        """() => {
+            const pill = document.querySelector('.ui-sync-status');
+            if (!pill) return { ok: false, reason: 'pill-missing' };
+            const pcs = getComputedStyle(pill);
+            const pillZ = parseInt(pcs.zIndex, 10) || 0;
+            const cards = Array.from(document.querySelectorAll('.surface-card, .row-card, .dev-section'));
+            const sc = document.querySelector('.app-main');
+            let matched = null;
+            for (let y = 0; y <= 8000; y += 50) {
+                window.scrollTo(0, y);
+                if (sc) sc.scrollTop = y;
+                const pr = pill.getBoundingClientRect();
+                const cx = pr.left + pr.width / 2;
+                const cy = pr.top + pr.height / 2;
+                for (const c of cards) {
+                    const r = c.getBoundingClientRect();
+                    if (r.width === 0 || r.height === 0) continue;
+                    const ix = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
+                    const iy = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
+                    if (ix > 20 && iy > 8) {
+                        const stack = document.elementsFromPoint(cx, cy);
+                        // pointer-events:none pill is skipped by hit-testing: stack[0] is the surface directly beneath it
+                        const topHit = stack[0];
+                        const cardBeneath = topHit && (c === topHit || c.contains(topHit));
+                        const pillAbove = pcs.position === 'fixed' && pillZ >= 1000;
+                        if (cardBeneath && pillAbove) {
+                            matched = {
+                                scrollPos: sc ? sc.scrollTop : window.scrollY,
+                                overlapPx: Math.round(ix * iy),
+                                topHitTag: topHit.tagName,
+                                topHitCls: String(topHit.className).slice(0, 40),
+                                pillZ,
+                            };
+                            break;
+                        }
+                    }
+                }
+                if (matched) break;
+            }
+            if (!matched) return { ok: false, reason: 'no-card-overlap-under-pill' };
+            const r = window.__contrastTool.auditRegion({ name: 'sync-scrolled', selector: '.ui-sync-status', scope: 'within' });
+            const alpha = window.__contrastTool.alphaOf(getComputedStyle(pill).backgroundColor);
+            return { ok: r.count > 0 && r.pass && alpha >= 0.98, ...matched, contrast: r.minText, count: r.count, bgAlpha: alpha, info: r.minInfo };
+        }"""
+    )
+    assert res.get("ok"), f"{label} 胶囊滚动/卡片穿过场景未通过: {res}"
+    return res
+
+
 def _assert_alpha(page: Page, selector: str, expected: float, label: str, pseudo: str | None = None) -> None:
     actual = _alpha_of(page, selector, pseudo)
     assert abs(actual - expected) <= 0.012, f"{label} alpha 期望 {expected:.3f}，实际 {actual} ({selector} {pseudo or ''})"
@@ -101,9 +152,14 @@ def _audit(page: Page, regions: list[dict]) -> dict:
     )
 
 
-def _assert_regions_pass(results: list[dict], context_label: str) -> None:
-    failed = [r for r in results if r["count"] > 0 and not r["pass"]]
-    assert not failed, f"{context_label} 文字对比度未达标: " + json.dumps(failed, ensure_ascii=False)
+def _assert_regions_pass(results: list[dict], context_label: str, require_fields_kinds: bool = False) -> None:
+    failed = [r for r in results if r["count"] <= 0 or not r["pass"] or r["minText"] is None]
+    assert not failed, f"{context_label} 区域为空或文字对比度未达标: " + json.dumps(failed, ensure_ascii=False)
+    if require_fields_kinds:
+        fields_r = next((r for r in results if r["name"] == "fields"), None)
+        assert fields_r and fields_r["inputValueCount"] > 0 and fields_r["placeholderCount"] > 0, (
+            f"{context_label} fields 未同时测到已输入值与 placeholder: {fields_r}"
+        )
 
 
 HOME_REGIONS = [
@@ -117,9 +173,17 @@ HOME_REGIONS = [
         "name": "fields",
         "selector": 'body.v1-home-page input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), body.v1-home-page textarea, body.v1-home-page select',
         "scope": "self",
-        "limit": 25,
+        "limit": 200,
     },
 ]
+
+
+def _open_home_editor_fields(page: Page) -> None:
+    page.locator("#kw-add").click()
+    title = page.locator("#ws-current textarea#tk-title")
+    expect(title).to_be_visible(timeout=10000)
+    title.fill("首页已输入值对比度验证")
+    expect(page.locator("#ws-current input#tk-owner")).to_be_visible()
 
 
 def test_s02a_home_material_extreme_matrix(browser, server) -> None:
@@ -153,23 +217,26 @@ def test_s02a_home_material_extreme_matrix(browser, server) -> None:
                 for key, sel in [("tasks", '[aria-labelledby="kw-title"]'), ("risks", '[aria-labelledby="risk-title"]'), ("agenda", '[aria-labelledby="agenda-title"]')]:
                     _assert_alpha(page, sel, opacities[key] / 100, key)
 
+                # Non-text focus ring >= 3:1 before opening editor drawer
+                page.evaluate("() => { const b = document.querySelector('#gantt-toggle'); if (b) b.focus(); }")
+                page.keyboard.press("Tab")
+                focus_res = page.evaluate("() => window.__contrastTool.measureFocus(':focus')")
+                assert "error" not in focus_res and focus_res["pass"], f"focus ring: {focus_res}"
+
+                # Open real home workspace editor so fields covers typed value and placeholder
+                _open_home_editor_fields(page)
                 results = _audit(page, HOME_REGIONS)
                 label = f"theme={data_theme} bg={bg_mode} profile={profile} opacities={opacities}"
-                _assert_regions_pass(results, label)
-                min_here = min((r["minText"] for r in results if r["minText"] is not None), default=99)
+                _assert_regions_pass(results, label, require_fields_kinds=True)
+                min_here = min(r["minText"] for r in results)
                 if min_here < worst_overall:
                     worst_overall = min_here
-                    worst_meta = {"label": label, "regions": results}
+                    fields_worst = next(r for r in results if r["name"] == "fields")
+                    worst_meta = {"label": label, "regions": results, "fields_counts": {"count": fields_worst["count"], "inputValueCount": fields_worst["inputValueCount"], "placeholderCount": fields_worst["placeholderCount"]}}
                     if SAVE_DIR is not None:
                         SAVE_DIR.mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=str(SAVE_DIR / "worst-home-contrast.png"))
                 summary.append({"theme": data_theme, "bg": bg_mode, "profile": profile, "min_ratio": min_here})
-
-                # Non-text focus ring and control boundary >= 3:1
-                page.evaluate("() => { const b = document.querySelector('#gantt-toggle'); if (b) b.focus(); }")
-                page.keyboard.press("Tab")
-                focus_res = page.evaluate("() => window.__contrastTool.measureFocus(':focus')")
-                assert "error" not in focus_res and focus_res["pass"], f"{label} focus ring: {focus_res}"
 
             # Default materials profile once per background/theme combination
             page.goto(base + "/settings?tab=appearance")
@@ -177,9 +244,10 @@ def test_s02a_home_material_extreme_matrix(browser, server) -> None:
             page.goto(base + "/")
             page.wait_for_selector(".stats")
             page.wait_for_timeout(200)
+            _open_home_editor_fields(page)
             results = _audit(page, HOME_REGIONS)
-            _assert_regions_pass(results, f"default {data_theme}/{bg_mode}")
-            min_here = min(r["minText"] for r in results if r["minText"] is not None)
+            _assert_regions_pass(results, f"default {data_theme}/{bg_mode}", require_fields_kinds=True)
+            min_here = min(r["minText"] for r in results)
             summary.append({"theme": data_theme, "bg": bg_mode, "profile": "default", "min_ratio": min_here})
             if min_here < worst_overall:
                 worst_overall = min_here
@@ -296,7 +364,7 @@ def test_s02b_overlays_and_sync_pill(browser, server) -> None:
         pop = page.locator(".ui-popover-panel").last
         expect(pop).to_be_visible()
         r_pop = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'popover', selector: '.ui-popover-panel', scope: 'within' })")
-        assert r_pop["pass"], f"popover menu op={menu_op}: {r_pop}"
+        assert r_pop["count"] > 0 and r_pop["pass"], f"popover menu op={menu_op}: {r_pop}"
         page.keyboard.press("Escape")
 
         # UiSelect menu
@@ -304,7 +372,7 @@ def test_s02b_overlays_and_sync_pill(browser, server) -> None:
         menu = page.locator(".ui-select-menu:visible").first
         expect(menu).to_be_visible()
         r_sel = page.evaluate("() => { const el = document.querySelector('.ui-select-menu:not([style*=none])') || document.querySelector('.ui-select-menu'); return window.__contrastTool.auditRegion({ name: 'select-menu', selector: '.ui-select-menu', scope: 'within' }); }")
-        assert r_sel["pass"], f"select menu menu op={menu_op}: {r_sel}"
+        assert r_sel["count"] > 0 and r_sel["pass"], f"select menu menu op={menu_op}: {r_sel}"
         page.keyboard.press("Escape")
 
         # UiDropdownMenu (.ui-menu-list)
@@ -312,7 +380,7 @@ def test_s02b_overlays_and_sync_pill(browser, server) -> None:
         dd = page.locator(".ui-menu-list").last
         expect(dd).to_be_visible()
         r_dd = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'dropdown', selector: '.ui-menu-list', scope: 'within' })")
-        assert r_dd["pass"], f"dropdown menu op={menu_op}: {r_dd}"
+        assert r_dd["count"] > 0 and r_dd["pass"], f"dropdown menu op={menu_op}: {r_dd}"
         page.keyboard.press("Escape")
 
         # UiToast via local example action
@@ -323,22 +391,28 @@ def test_s02b_overlays_and_sync_pill(browser, server) -> None:
         toast_alpha = page.evaluate("el => window.__contrastTool.alphaOf(getComputedStyle(el).backgroundColor)", toast.element_handle())
         assert toast_alpha >= 0.98, f"toast alpha={toast_alpha}"
         r_toast = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'toast', selector: '.ui-toast', scope: 'within' })")
-        assert r_toast["pass"], f"toast op={menu_op}: {r_toast}"
+        assert r_toast["count"] > 0 and r_toast["pass"], f"toast op={menu_op}: {r_toast}"
         page.locator(".ui-toast .ui-close-btn").last.click()
 
         # UiSyncStatus busy + success from preview button
+        page.keyboard.press("Escape")
         page.get_by_test_id("preview-sync-status").click()
         pill = page.locator(".ui-sync-status")
         expect(pill.locator(".ui-sync-status-spinner")).to_be_visible(timeout=5000)
         pill_alpha = page.evaluate("() => window.__contrastTool.alphaOf(getComputedStyle(document.querySelector('.ui-sync-status')).backgroundColor)")
         assert pill_alpha >= 0.98, f"sync busy bg alpha={pill_alpha}"
         r_busy = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'sync-busy', selector: '.ui-sync-status', scope: 'within' })")
-        assert r_busy["pass"], f"sync busy: {r_busy}"
+        assert r_busy["count"] > 0 and r_busy["pass"], f"sync busy: {r_busy}"
+        scroll_busy = _check_pill_over_scrolled_card(page, f"busy menu op={menu_op}")
         expect(pill.locator(".ui-sync-status-check")).to_be_visible(timeout=5000)
         r_ok = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'sync-success', selector: '.ui-sync-status', scope: 'within' })")
-        assert r_ok["pass"], f"sync success: {r_ok}"
+        assert r_ok["count"] > 0 and r_ok["pass"], f"sync success: {r_ok}"
+        scroll_ok = _check_pill_over_scrolled_card(page, f"success menu op={menu_op}")
 
-        report.append({"menu_opacity": menu_op, "menu_blur": menu_blur, "pass": True})
+        report.append({
+            "menu_opacity": menu_op, "menu_blur": menu_blur, "pass": True,
+            "busy_scroll": scroll_busy, "success_scroll": scroll_ok,
+        })
         context.close()
 
     # Error sync pill and scrolling over cards on home with custom B/W background
@@ -379,9 +453,28 @@ def test_s02b_overlays_and_sync_pill(browser, server) -> None:
     page.get_by_test_id("req-save-btn").click()
     expect(page.locator('.ui-sync-status[data-status="error"]')).to_be_visible()
     r_err = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'sync-error', selector: '.ui-sync-status', scope: 'within' })")
-    assert r_err["pass"], f"sync error contrast: {r_err}"
+    assert r_err["count"] > 0 and r_err["pass"], f"sync error contrast: {r_err}"
+    # Error capsule persists without timer: scroll page so underlying panel/header passes under capsule
+    page.evaluate("() => window.scrollTo(0, 260)")
+    page.wait_for_timeout(100)
+    err_scroll = page.evaluate(
+        """() => {
+            const pill = document.querySelector('.ui-sync-status');
+            const pr = pill.getBoundingClientRect();
+            const probes = [0.2, 0.5, 0.8].map(fx => ({ x: pr.left + pr.width * fx, y: pr.top + pr.height / 2 }));
+            const hit = probes.map(pt => {
+                const stack = document.elementsFromPoint(pt.x, pt.y);
+                const topHit = stack[0];
+                const isNonPillContent = topHit && !(pill === topHit || pill.contains(topHit)) && topHit !== document.body && topHit !== document.documentElement;
+                return isNonPillContent ? { underTag: topHit.tagName, underCls: String(topHit.className).slice(0, 30) } : null;
+            }).filter(Boolean);
+            const r = window.__contrastTool.auditRegion({ name: 'sync-error-scrolled', selector: '.ui-sync-status', scope: 'within' });
+            return { underCount: hit.length, sampleUnder: hit[0] || null, contrast: r.minText, pass: r.count > 0 && r.pass, bgAlpha: window.__contrastTool.alphaOf(getComputedStyle(pill).backgroundColor) };
+        }"""
+    )
+    assert err_scroll["underCount"] > 0 and err_scroll["pass"], f"error pill scrolled overlap: {err_scroll}"
     context.close()
-    _write_json("s02b_overlays.json", {"runs": report, "error_pill": r_err})
+    _write_json("s02b_overlays.json", {"runs": report, "error_pill": r_err, "error_pill_scrolled": err_scroll})
 
 
 def test_s02c_custom_image_boundaries(browser, server) -> None:
@@ -408,7 +501,7 @@ def test_s02c_custom_image_boundaries(browser, server) -> None:
     expect(mode).to_have_value("earth")
     page.goto(base + "/")
     expect(page.locator(".home-wallpaper")).to_have_attribute("src", before_src)
-    res_text = _audit(page, HOME_REGIONS)
+    res_text = _audit(page, HOME_REGIONS[:2] + HOME_REGIONS[3:6])
     _assert_regions_pass(res_text, "after fake upload background unchanged")
 
     page.goto(base + "/settings?tab=appearance")
@@ -523,7 +616,18 @@ def test_s02d_increase_contrast(browser, server) -> None:
             assert all(t["bf"] == "none" and t["wbf"] in ("none", "") for t in shared_el_info), f"board IC B fail: {shared_el_info}"
 
             page.keyboard.press("Escape")
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.goto(base + "/dev/components")
+            page.wait_for_selector(".sidebar-nav")
+            sidebar_info = page.evaluate(
+                """() => { const el = document.querySelector('.sidebar-nav'); const cs = getComputedStyle(el); return { bg: cs.backgroundColor, bf: cs.backdropFilter, wbf: cs.getPropertyValue('-webkit-backdrop-filter') }; }"""
+            )
+            sidebar_a_alpha = page.evaluate("(bg) => window.__contrastTool.alphaOf(bg)", sidebar_info["bg"])
+            assert sidebar_a_alpha >= 0.98, f"IC sidebar A alpha<0.98: {sidebar_info}"
+            assert sidebar_info["bf"] == "none" and sidebar_info["wbf"] in ("none", ""), f"IC sidebar B fail: {sidebar_info}"
+            r_c_side = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'ic-sidebar', selector: '.sidebar-nav', scope: 'within' })")
+            assert r_c_side["count"] > 0 and r_c_side["pass"], f"IC sidebar C fail: {r_c_side}"
+
             page.get_by_test_id("open-dialog-md").click()
             expect(page.locator(".ui-dialog-panel")).to_be_visible()
             page.get_by_test_id("open-dialog-md")  # keep locator alive
@@ -535,8 +639,10 @@ def test_s02d_increase_contrast(browser, server) -> None:
 
             # C text and D non-text on dialog panel
             r_c_dlg = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'ic-dialog', selector: '.ui-dialog-panel', scope: 'within' })")
-            assert r_c_dlg["pass"], f"IC dialog text contrast: {r_c_dlg}"
-            r_dlg_borders = page.evaluate("() => window.__contrastTool.measureBorder('.ui-dialog-panel input')")
+            assert r_c_dlg["count"] > 0 and r_c_dlg["pass"], f"IC dialog text contrast: {r_c_dlg}"
+            # S-02d D: Dialog border contrast measured WHILE Increase Contrast is still enabled
+            dialog_border_ic = page.evaluate("() => window.__contrastTool.measureBorder('.ui-dialog-panel .ui-btn--secondary, .ui-dialog-panel input')")
+            assert dialog_border_ic["min"] is not None and dialog_border_ic["pass"], f"IC dialog border D fail: {dialog_border_ic}"
             aux_info = page.evaluate("""() => {
                 const cs = getComputedStyle(document.documentElement);
                 const fg = window.__contrastTool.parseColor(cs.getPropertyValue('--secondary'));
@@ -555,7 +661,7 @@ def test_s02d_increase_contrast(browser, server) -> None:
             )
             assert page.evaluate("(bg) => window.__contrastTool.alphaOf(bg)", dr_info["bg"]) >= 0.98 and dr_info["bf"] == "none" and dr_info["wbf"] in ("none", ""), dr_info
             r_c_dr = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'ic-drawer', selector: '.ui-drawer-panel', scope: 'within' })")
-            assert r_c_dr["pass"], f"IC drawer text contrast: {r_c_dr}"
+            assert r_c_dr["count"] > 0 and r_c_dr["pass"], f"IC drawer text contrast: {r_c_dr}"
 
             # E functionality under IC + Reduce Motion: Tab loop, Escape, validation, palette mutex, storage intact
             _set_ic_cdp(page, True, reduced_motion=True)
@@ -570,6 +676,10 @@ def test_s02d_increase_contrast(browser, server) -> None:
             page.keyboard.press("Escape")
             expect(page.locator(".ui-drawer-panel")).to_have_count(0, timeout=5000)
 
+            # D input border and focus ring while IC is still enabled on /dev/components
+            border_ic = page.evaluate("() => window.__contrastTool.measureBorder('.ui-input')")
+            assert border_ic["min"] is not None and border_ic["pass"], f"IC input border D fail: {border_ic}"
+
             # Form validation prompt under IC
             page.goto(base + "/requirements")
             page.get_by_test_id("req-new-btn").click()
@@ -583,14 +693,15 @@ def test_s02d_increase_contrast(browser, server) -> None:
             # Home text & focus/border in IC
             page.goto(base + "/")
             page.wait_for_selector(".stats")
+            _open_home_editor_fields(page)
             home_text = _audit(page, HOME_REGIONS)
-            _assert_regions_pass(home_text, f"IC home {data_theme} {bg_mode}")
+            _assert_regions_pass(home_text, f"IC home {data_theme} {bg_mode}", require_fields_kinds=True)
 
             # Header/sidebar/back-link text on /board and /settings
             page.set_viewport_size({"width": 1440, "height": 900})
             page.goto(base + "/board")
             header_text = page.evaluate("() => window.__contrastTool.auditRegion({ name: 'ic-header', selector: '.ui-page-header-shell', scope: 'within' })")
-            assert header_text["pass"], f"IC header text {data_theme}: {header_text}"
+            assert header_text["count"] > 0 and header_text["pass"], f"IC header text {data_theme}: {header_text}"
             page.keyboard.press("Tab")
             for _ in range(8):
                 cur = page.evaluate("() => document.activeElement && document.activeElement.tagName")
@@ -612,14 +723,15 @@ def test_s02d_increase_contrast(browser, server) -> None:
             assert after["stored"] == saved_materials, f"tm2.materials 被改写: {after['stored']} != {saved_materials}"
             assert after["bg"] == pre_before_ic["bg"] and after["blur"] == pre_before_ic["blur"], (pre_before_ic, after)
 
-            # Non-text control border on shared secondary input (solid surface in IC)
-            page.goto(base + "/dev/components")
-            border_ic = page.evaluate("() => window.__contrastTool.measureBorder('.ui-input')")
-            assert border_ic["min"] is not None and border_ic["pass"], f"IC border fail: {border_ic}"
             report.append({
                 "theme": data_theme, "bg": bg_mode, "pass": True,
-                "min_home_ic_text": min(r["minText"] for r in home_text if r["minText"] is not None),
-                "aux_secondary_ratio": aux_info, "border_contrast": border_ic["min"],
+                "min_home_ic_text": min(r["minText"] for r in home_text),
+                "fields_ic_counts": {k: next(r for r in home_text if r["name"] == "fields")[k] for k in ("count", "inputValueCount", "placeholderCount")},
+                "sidebar_ic_min_text": r_c_side["minText"],
+                "sidebar_alpha": sidebar_a_alpha,
+                "aux_secondary_ratio": aux_info,
+                "border_contrast": border_ic["min"],
+                "dialog_border_ic": dialog_border_ic["min"],
             })
         context.close()
 

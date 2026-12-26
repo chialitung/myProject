@@ -44,7 +44,7 @@ function push(
 ): string {
   const id = makeId();
   const ms = duration ?? DEFAULT_DURATIONS[kind];
-  toastItems.push({ id, kind, message, duration: ms, onRetry, retryLabel: kind === 'danger' ? retryLabel : undefined });
+  toastItems.push({ id, kind, message, duration: ms, onRetry, retryLabel: onRetry ? retryLabel : undefined });
   if (ms > 0) {
     timers.set(id, setTimeout(() => dismiss(id), ms));
   }

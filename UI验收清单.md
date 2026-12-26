@@ -298,7 +298,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### S-01（G-01，P1）状态反馈三态、慢请求持续 busy 与保存失败不报成功
 
-整改验收结果：通过（2026-12-25，Linux Chromium 临时测试库；S-01a～S-01e 全部实际执行通过，证据与命令见 `UI验收/G01-G11/G-01/验收记录.md`；macOS 原生辅助技术朗读见 S-12，未验证）。
+整改验收结果：通过（含 2026-12-26 R1 返修复测，Linux Chromium 临时测试库；S-01a～S-01e 及新增 412 冲突重试保护、真实 Toast 重试请求计数用例全部执行通过，命令与证据见 `UI验收/G01-G11/G-01/验收记录.md` 和 `UI验收/G01-G11/r1-summary.json`）。
 
 前置：在测试库环境使用 Playwright `page.route` 拦截对应后端接口（如需求列表/保存接口），不改变服务端源码。通过状态胶囊（`#sync` 或 `.ui-sync-status`）与页面错误块共同观测。
 
@@ -314,7 +314,7 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### S-02（G-02，P1）全材质极值、背景图与 Increase Contrast 对比度
 
-整改验收结果：通过（2026-12-26，Linux Chromium 临时测试库；S-02a～S-02d 全部实际执行通过，命令、测量数值与 JSON/截图证据见 `UI验收/G01-G11/G-02/验收记录.md`；macOS 原生辅助技术朗读见 S-12，未验证）。
+整改验收结果：通过（2026-12-26 R1 覆盖返修后同轮完整执行，Linux Chromium 临时测试库；S-02a～S-02d 全部必测区域 count>0，fields 真实编辑器已输入值/占位符、IC 侧栏 A/B/C、IC 开启期间 Dialog 边框 D 与胶囊滚动穿过均已实测，命令与数值见 `UI验收/G01-G11/G-02/验收记录.md` 和 `UI验收/G01-G11/r1-summary.json`）。
 
 必须按 2.4 节计算合成后的实际比值。背景图覆盖纯色、「地球晨光」、「莓红渐变」以及一张测试用高对比自定义图片（在测试内用 canvas 生成 2×1 左黑 `#000000` 右白 `#FFFFFF` 或 50% 灰度棋盘 PNG 的 `data:` URL，转 Blob 后体积 <2 MB，通过背景设置界面上传，模拟最不利的极端明暗背景，不读取用户私人图片）。
 

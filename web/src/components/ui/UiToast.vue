@@ -5,11 +5,7 @@ import type { ToastItem } from '../../composables/useToast';
 const { toasts, dismiss, runRetry } = useToast();
 
 function onRetry(toast: ToastItem) {
-  if (toast.onRetry) {
-    runRetry(toast.id);
-  } else if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('tm2:toast-retry', { detail: { id: toast.id } }));
-  }
+  if (toast.onRetry) runRetry(toast.id);
 }
 </script>
 
@@ -27,7 +23,7 @@ function onRetry(toast: ToastItem) {
         <span class="ui-toast-message">{{ toast.message }}</span>
         <div class="ui-toast-actions">
           <button
-            v-if="toast.kind === 'danger'"
+            v-if="toast.kind === 'danger' && toast.onRetry"
             type="button"
             class="ui-toast-retry"
             @click="onRetry(toast)"

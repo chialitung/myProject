@@ -241,7 +241,7 @@ async function openSendDialog(item: ReportRunSummary) {
     sendError.value = '';
     sendDialogOpen.value = true;
   } catch (err) {
-    toast.error(errorMessage(err, '周报信息读取失败'));
+    toast.error(errorMessage(err, '周报信息读取失败'), undefined, () => void openSendDialog(item));
   } finally {
     mailLoadingId.value = null;
   }
