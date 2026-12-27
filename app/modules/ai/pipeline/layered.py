@@ -12,6 +12,7 @@ from app.modules.ai.errors import AiOutputInvalid, AiProviderError, BudgetExceed
 from app.modules.ai.evidence import make_evidence_id
 from app.modules.ai.gateway import LlmRequest
 from app.modules.ai.jsonutil import canonical_json, sha256_hex
+from app.modules.ai.material_claims import annotate, restore_bound
 from app.modules.ai.material_links import validate_material_relations
 from app.modules.ai.prompts import material_layered as prompt
 from app.platform.db import engine
@@ -274,6 +275,13 @@ def restore_qualifiers(title, body):
     return title
 
 
+def neutral_speaker(title):
+    """Diarization indices are not business identifiers. Retain the direction of a request."""
+    title = re.sub(r"讲话人\s*\d+(?=的?团队)", "", title)
+    title = re.sub(r"^讲话人\s*\d+\s*(?:要求|请|让)\s*讲话人\s*\d+\s*", "受托方需", title)
+    return re.sub(r"^讲话人\s*\d+\s*(?=[一-鿿A-Za-z])", "发言人", title)
+
+
 def make_card(row, members, kinds, whitelist, precheck, module_id, inferred=False):
     kind = row.get("kind")
     active = [f for f in members if f["state"] == "current"]
@@ -293,8 +301,8 @@ def make_card(row, members, kinds, whitelist, precheck, module_id, inferred=Fals
     quotes = [f["evidence"]["quote"] for f in active]
     body = "\n".join(dict.fromkeys(quotes))
     # A diarization label is not a named assignee or a business number.
-    title = re.sub(r"讲话人\s*\d+(?=的?团队)", "", title)
-    title = restore_qualifiers(title, body)
+    title = neutral_speaker(title)
+    title = restore_bound(restore_qualifiers(title, body), body)
     invalid = not title.strip() or not grounded_title(title, body)
     fields = row.get("fields") or {}
     clean = {}
@@ -462,6 +470,22 @@ def evidence_gap(card):
         and re.search(r"进度|响应|接入|性能|开发", card.get("title", ""))
     ):
         return "仅有速度感受，需核实具体慢在哪一步。"
+    if (
+        re.search(r"本地租户", card.get("title", ""))
+        and re.search(r"local tenants", body, re.I)
+        and not re.search(r"租赁|租户|lease|rental|tenancy", body, re.I)
+    ):
+        return "转写词的租赁含义缺乏上下文支持，需核对目标人群。"
+    if (
+        card["kind"] == "agenda"
+        and re.fullmatch(r"(?:要不|那|我们|就|下周[一二三四五六日]|再|另|约|个|一下)+", compact)
+        and "约" in compact
+    ):
+        return "约会片段未说明议题或交付，待补上下文。"
+    if card["kind"] == "agenda" and re.search(
+        r"\bor\s+(?:have|do|make|be)\s+(?:a|an|the)$", body.strip(), re.I
+    ):
+        return "问句转写未结束，请与后续对话合看。"
     if re.search(
         r"(?:两人|人员|员工|双方).{0,5}(?:停止|停工|停用)", card.get("title", "")
     ) and not re.search(r"停止|停工|停用", body):
@@ -503,6 +527,162 @@ def evidence_gap(card):
     ):
         return "原文为条件意向，需要确认是否已有承诺。"
     return ""
+
+
+PAIR_SIGNAL = re.compile(r"来不及|以后改|两个.{0,4}岗位|两个人的|暂缓修改|提前.{1,6}提醒")
+
+
+def paired_rule(body):
+    """Extract only the supported direction of a nearby condition and outcome."""
+    if re.search(r"不是|不再|别改|不改了|不要|不能|未必|不一定|是否|改口|撤销|[?？]", body):
+        return None
+    deferred = re.search(
+        r"([a-zA-Z]{2,10})(?:阶段|的时候|这次|现在|本次|[，, ]){0,5}(?:改来不及|来不及改|暂缓修改)"
+        r".{0,24}?(?:以后改|后续改|下次改|稍后改)[，。 ,]*(?:然后|所以|改为)?在?"
+        r"([a-zA-Z]{2,10})(填写|录入|审批|审核|提交)?[^。；]{0,14}?先(?:按[^。；]{0,14})?改",
+        body,
+    )
+    if (
+        deferred
+        and deferred[1].lower() != deferred[2].lower()
+        and not re.search(
+            r"如果|假设|可能|取消|不先|不在|不用|不必|不需要|没法|不打算|暂不|无需|未决定", body
+        )
+    ):
+        first, second, step = deferred.groups()
+        anchor = second.upper() + (step or "")
+        return "task", f"{first.upper()}暂缓修改，{anchor}先修改", "按原文保留两个阶段的先后关系。"
+    if re.search(
+        r"(?:两个|两份)(?:继任|替任|接任)岗位.{0,58}?(?:你|候选人|继任人)(?:就|会|将|应)*出现"
+        r"在两个(?:人|主管)的(?:那个)?(?:继任|纪任|接任)清单",
+        body,
+    ) and not re.search(r"不|没|仅|只|停止|停工|停用|取消|可能|还是", body):
+        return (
+            "requirement",
+            "有两个继任岗位时，候选人出现在两人的继任清单中",
+            "只确认清单归属，两个清单持有人的职务和其他动作待核。",
+        )
+    return None
+
+
+def restore_question(facts, text):
+    """Restore a missing condition only across an immediate question/answer boundary."""
+    for answer in list(facts.values()):
+        ev = answer["evidence"]
+        if "清单" not in ev["quote"] or answer["state"] != "current":
+            continue
+        start = max(0, ev["start"] - 120)
+        context = text[start : ev["start"]]
+        question = re.search(
+            r"(?:^|\n)(?:\[\d+:\d+\]\s*讲话人\d+[:：])?"
+            r"([^\n。！？]{0,32}如果[^\n。！？]{0,18}两个(?:继任|替任|接任)岗位[^\n。！？]{0,10})"
+            r"\s*\[\d+:\d+\]\s*讲话人\d+[:：]\s*$",
+            context,
+        )
+        if not question or not paired_rule(question[1] + ev["quote"]):
+            continue
+        pos = start + question.start(1)
+        if any(
+            f["evidence"]["end"] > pos and f["evidence"]["start"] < ev["start"] for f in facts.values()
+        ):
+            continue
+        fact = read_fact(
+            dict(line=pos, quote=question[1], role="agenda"), {pos: question[1]}, "gap", answer["chunk"]
+        )
+        if fact and fact["role"] == "agenda":
+            facts[fact["id"]] = fact
+
+
+def complete_pairs(cards, topics, facts, text, kinds, whitelist, precheck, module_id):
+    """Repair a reviewed card without promoting rejected, superseded or conflicting material."""
+    restore_question(facts, text)
+    ordered = sort_facts(facts.values())
+    positions = {f["id"]: i for i, f in enumerate(ordered)}
+    for card in cards:
+        ids = card.get("fact_ids", [])
+        partial = (
+            card.get("review") == "unclear"
+            and card["layer"] == "reference"
+            and card.get("demotion") == "unclear"
+            and card.get("before_review") == "primary"
+            and card["kind"] == "requirement"
+            and re.search(
+                r"出现在两个(?:人|主管)的(?:那个)?(?:继任|纪任|接任)清单", card.get("review_proof") or ""
+            )
+        )
+        if (
+            (not partial and (card.get("review") != "track" or card["layer"] != "primary"))
+            or card.get("field_evidence")
+            or card.get("explicit_target")
+            or card.get("is_change")
+            or card.get("progress_only")
+            or card.get("included_cards")
+            or card.get("role_bindings")
+            or len(ids) not in (1, 2)
+            or any(fid not in positions for fid in ids)
+        ):
+            continue
+        end = max(positions[fid] for fid in ids)
+        for count in (1, 2):
+            if end + 1 < count:
+                continue
+            members = ordered[end + 1 - count : end + 1]
+            if not set(ids).issubset({m["id"] for m in members}):
+                continue
+            if any(
+                m["state"] != "current" or m["role"] in ("withdrawal", "risk", "conflict")
+                for m in members
+            ):
+                continue
+            a, b = members[0]["evidence"], members[-1]["evidence"]
+            if any(
+                text[m["evidence"]["start"] : m["evidence"]["end"]] != m["evidence"]["quote"]
+                for m in members
+            ):
+                continue
+            if count == 2:
+                gap = text[a["end"] : b["start"]]
+                if b["start"] < a["end"] or not re.fullmatch(
+                    r"[，。 ,\s]*(?:\[\d+:\d+\]\s*讲话人\d+[:：]\s*)?", gap
+                ):
+                    continue
+            body = "".join(m["evidence"]["quote"] for m in members)
+            pair = paired_rule(body)
+            if not pair or (count == 2 and paired_rule(a["quote"])):
+                continue
+            kind, title, reason = pair
+            if card["kind"] != kind or (
+                kind == "task" and re.search(r"暂缓|暂不改|以后改|延后|来不及|推迟", card["title"])
+            ):
+                continue
+            if (
+                kind == "task"
+                and re.search(r"先按.{0,12}改", card["title"])
+                and title.split("先")[0].split("，")[1].lower() in card["title"].lower()
+            ):
+                title = title.split("，")[0] + "，" + card["title"]
+            row = dict(kind=kind, title=title, reason=reason, layer="primary", uncertain=False)
+            fixed = make_card(row, members, kinds, whitelist, precheck, module_id)
+            if not fixed or fixed["layer"] == "isolated" or fixed["filtered_out"] or evidence_gap(fixed):
+                continue
+            cid = card["candidate_id"]
+            if partial:
+                if card["review_proof"] not in body:
+                    continue
+                card.update(pair_previous_reason=card["layer_reason"], review="protected")
+                card.pop("demotion", None)
+            card.update(pair_previous_title=card["title"])
+            card.update(fixed)
+            card.update(candidate_id=cid, layer="primary", status="needs_review", pair_repaired=True)
+            for topic in topics:
+                if topic.get("candidate_id") == cid:
+                    topic.update(
+                        title=title,
+                        reason=reason,
+                        fact_ids=card["fact_ids"],
+                        conclusion="\n".join(e["quote"] for e in card["evidences"]),
+                    )
+            break
 
 
 def flag_revisions(cards, text):
@@ -1100,8 +1280,24 @@ def delivery_intent(kind, body):
     return kind
 
 
+def conditional_access(title, body):
+    """Require both a qualification and a tentative permission, never universal access."""
+    return bool(
+        re.search(r"层级|级别|职级|level", title, re.I)
+        and re.search(r"可能|拟|考虑|有机会", title)
+        and re.search(r"权限|访问|access", title, re.I)
+        and not re.search(r"所有|全部|一律|不得|不能|不予|必然", title)
+        and re.search(
+            r"\bif\b.{0,55}\blevel\b.{0,40}\b(?:probably|may|might)\b.{0,65}\baccess\b", body, re.I
+        )
+        and not re.search(r"\b(?:not|never|no|without|deny|except)\b", body, re.I)
+    )
+
+
 def independent_rule(title, quotes):
     body = " ".join(quotes)
+    if conditional_access(title, body):
+        return True
     if "速度慢" in title and repeated_concern(body):
         return True
     return any(
@@ -1296,11 +1492,16 @@ def review_portfolio(cards, topics, facts, text, call, errors, kinds, whitelist,
 
     def review_batch(batch, repair=False, isolated=False):
         lookup = {str(i): c for i, c in enumerate(batch, 1)}
-        rows = call(
-            "semantic_review",
+        instruction = (
             prompt.SINGLE_REVIEW
             if isolated
-            else (prompt.SEMANTIC_REPAIR if repair else prompt.SEMANTIC_REVIEW),
+            else (prompt.SEMANTIC_REPAIR if repair else prompt.SEMANTIC_REVIEW)
+        )
+        if any(PAIR_SIGNAL.search(ev["quote"]) for card in batch for ev in card["evidences"]):
+            instruction += prompt.PAIR_REVIEW
+        rows = call(
+            "semantic_review",
+            instruction,
             {
                 "opening": text[:950],
                 "cards": [
@@ -1450,7 +1651,11 @@ def review_portfolio(cards, topics, facts, text, call, errors, kinds, whitelist,
                     and MODAL_TITLE.search(title)
                     and re.search(r"\b(?:maybe|might|could consider)\b|可能|建议", body, re.I)
                     and re.search(r"会议|会谈|评审会", title)
-                    and re.search(r"during.{0,40}(?:meeting|conference)|会议期间|大会期间", body, re.I)
+                    and re.search(
+                        r"during.{0,40}(?:meeting|conference)|会议期间|大会期间|conference.{0,45}maybe.{0,38}meeting",
+                        body,
+                        re.I,
+                    )
                 ):
                     kind = "agenda"
                     reason = "原文给出了拟议会议及时间窗口，是否安排待确认。"
@@ -1609,6 +1814,8 @@ def relation_text(text, body):
     if re.search(r"take ownership.{0,100}both of them.{0,55}execut", body, re.I) and not re.search(
         r"\b(?:not|never)\b", body, re.I
     ):
+        if "proposed by" not in body.lower():
+            text = re.sub(r"共同承担([A-Za-z ]*)制定与执行", r"共同负责并执行\1", text)
         text = text.replace("共同承担执行责任", "共同负责并参与执行").replace(
             "共同承担执行", "共同负责并参与执行"
         )
@@ -1862,6 +2069,70 @@ def resolve_direct_answers(cards):
         )
 
 
+def separate_operations(facts):
+    """Separate adjacent, independently verifiable UI operations before grouping."""
+    boundaries = (
+        (r"中文.{0,5}英文|双语", r"菜单.{0,24}(?:分步|一步一步|逐步)"),
+        (r"翻译.{0,12}(?:完成|自动)|自动.{0,10}翻译", r"卡片.{0,26}(?:确认|填写)"),
+        (r"固定.{0,6}(?:项目|字段).{0,45}引用", r"输入.{0,25}AI.{0,40}(?:摘要|解读)"),
+        (r"左.{0,18}报告.{0,18}右.{0,18}内容", r"(?:用户|前端).{0,22}AI解读"),
+    )
+    added = 0
+    for key, fact in list(facts.items()):
+        if fact["role"] != "requirement" or fact["state"] != "current":
+            continue
+        ev = fact["evidence"]
+        body = ev["quote"]
+        if not 20 <= len(body) <= 240 or re.search(
+            r"如果|否则|只要|除非|不要|不能|而非|暂缓|[?？]", body
+        ):
+            continue
+        for left, right in boundaries:
+            a, b = re.search(left, body, re.I), re.search(right, body, re.I)
+            if not a or not b or a.end() >= b.start():
+                continue
+            cut = re.search(r"[，,]", body[a.end() : b.start()])
+            if not cut:
+                continue
+            offset = a.end() + cut.end()
+            parts = [body[:offset], body[offset:]]
+            items = [
+                read_fact(
+                    dict(line=ev["start"], quote=q, role="requirement", scope=fact.get("scope")),
+                    {ev["start"]: body},
+                    fact["stage"],
+                    fact["chunk"],
+                )
+                for q in parts
+            ]
+            if any(not item or item["role"] != "requirement" or item["id"] in facts for item in items):
+                continue
+            del facts[key]
+            for item in items:
+                facts[item["id"]] = dict(item, split_source=ev["evidence_id"])
+            added += 1
+            break
+    return added
+
+
+def confirmed_role_title(title, quotes):
+    """Resolve a spoken suffix only when the same conditional names the full role."""
+    if not re.search(r"x口\s*(?:最终)?确认", title, re.I):
+        return title
+    for q in quotes:
+        if re.search(r"不让|不要|取消|改由|无需|不用|未定|[?？]", q):
+            continue
+        match = re.search(
+            r"(?:manager|经理|主管)\s*(?:不是|非)\s*(xco)[，, ]{1,3}"
+            r"(?:那|就|是|到|最后|需|要|再|让|由|\s){1,16}x口确认",
+            q,
+            re.I,
+        )
+        if match and re.search(r"(?:非|不是)\s*xco", title, re.I):
+            return re.sub(r"x口(?=\s*(?:最终)?确认)", match[1].upper(), title, flags=re.I)
+    return title
+
+
 def check_assignment_direction(cards, topics):
     """A selectable person or a message recipient need not be the actor."""
     index = {t.get("candidate_id"): t for t in topics}
@@ -1870,6 +2141,13 @@ def check_assignment_direction(cards, topics):
             continue
         quotes = [e["quote"] for e in c["evidences"]]
         body = " ".join(quotes)
+        resolved = confirmed_role_title(c["title"], quotes)
+        if resolved != c["title"]:
+            c["before_role_check"] = c["title"]
+            c["title"] = c["data"]["title"] = resolved
+            c["layer_reason"] = "按同一句前件中的角色缩写核对确认方，原文转写保留供复核。"
+            if c["candidate_id"] in index:
+                index[c["candidate_id"]].update(title=resolved, reason=c["layer_reason"])
         pool = re.search(
             r"(?:已有|现有)的?(继任人选?|候选人选?|接任人选?)[，, ]*让(?:他|她|其)(?:们)?(?:去)?选", body
         )
@@ -2334,7 +2612,13 @@ def run_layered(
         if not lines:
             return
         payload = {"main": lines, "before": before, "after": after}
-        items = call(stage, prompt.GAP if stage == "gap" else prompt.FACTS, payload, chunk)
+        instruction = prompt.GAP if stage == "gap" else prompt.FACTS
+        if any(
+            re.search(r"提醒规则|一键填写|卡片式|上传报告|生成摘要|人工修改|意见输入", line["text"])
+            for line in lines
+        ):
+            instruction += prompt.SEPARATE_OPERATIONS
+        items = call(stage, instruction, payload, chunk)
         if items is None:
             if depth >= 8:
                 errors.append({"stage": stage, "index": chunk, "reason": "length"})
@@ -2413,11 +2697,16 @@ def run_layered(
             }
             for n, f in enumerate(batch, 1)
         ]
+        group_prompt = prompt.GROUP
+        if any(f.get("split_source") for f in batch):
+            group_prompt += prompt.OPERATION_GROUP
+        if any(PAIR_SIGNAL.search(x["quote"]) for x in data):
+            group_prompt += prompt.PAIR_GUIDE
         rows = call(
             "group",
-            prompt.GROUP
+            group_prompt
             if retry
-            else prompt.GROUP + "\n这是遗漏的事实，每个编号必须出现一次，纯背景也请返回 analysis。",
+            else group_prompt + "\n这是遗漏的事实，每个编号必须出现一次，纯背景也请返回 analysis。",
             {"heading": heading, "facts": data, "kinds": kinds, "opening": text[:900]},
         )
         ids = [
@@ -2541,6 +2830,8 @@ def run_layered(
             if full_review and "risk" in kinds and (extra := missed_concern(text, facts)):
                 facts[extra["id"]] = extra
                 stats["gap_added"] += 1
+            if full_review and review:
+                stats["operation_splits"] = separate_operations(facts)
             ordered = sort_facts(facts.values())
             for heading, members in sections(ordered, call, errors):
                 for batch in batches(members, 32):
@@ -2626,6 +2917,7 @@ def run_layered(
                             )
             if portfolio:
                 check_final_roles(cards, topics)
+                complete_pairs(cards, topics, facts, text, kinds, whitelist, precheck, module_id)
             if not portfolio:
                 flag_possible_answers(cards, topics, facts)
             if review and not portfolio:
@@ -2671,6 +2963,13 @@ def run_layered(
                             )
                             if cand and all(c["candidate_id"] != cand["candidate_id"] for c in cards):
                                 cards.append(cand)
+            invalid_spans = annotate(text, cards, chunks)
+            stats["invalid_source_cards"] = len(invalid_spans)
+            if invalid_spans:
+                primary = [c for c in primary if c["candidate_id"] not in invalid_spans]
+                quarantine.extend(
+                    dict(stage="source", reason="invalid_span", id=cid) for cid in sorted(invalid_spans)
+                )
             if links and len(primary) > 1:
                 progress(0.94, "检查事项间关系")
                 raw = []
@@ -2704,6 +3003,7 @@ def run_layered(
                 check_assignment_direction(cards, topics)
     except BudgetExceededError as exc:
         budget = exc.details or {"reason": "budget_exceeded"}
+        stats["invalid_source_cards"] = len(annotate(text, cards, chunks))
     check_cancel()
     covered = {i for topic in topics for i in topic["fact_ids"]}
     for fact in sort_facts(facts.values()):
