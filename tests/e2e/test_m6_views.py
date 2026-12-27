@@ -892,7 +892,8 @@ def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_pag
     live_page.wait_for_timeout(200)
     assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
     board_scrollable = live_page.locator(".kanban-board-scroll").evaluate("el => el.scrollWidth > el.clientWidth")
-    assert board_scrollable
+    assert not board_scrollable
+    assert live_page.locator(".kanban-board-scroll").evaluate("el => getComputedStyle(el).flexDirection") == "column"
     btn.scroll_into_view_if_needed()
     btn.click()
     menu.wait_for(state="visible")
@@ -901,6 +902,152 @@ def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_pag
     live_page.keyboard.press("Escape")
     menu.wait_for(state="hidden")
     assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+
+
+def test_kanban_group_column_width_and_scroll_rules(live_page, api, server) -> None:
+    seed_module = api.create_module("列宽状态卡片模块")
+    seed_stage = api.create_stage(seed_module["id"], "列宽测量阶段")
+    api.create_task(seed_module["id"], seed_stage["id"], "列宽测量卡片")
+    for i in range(4):
+        api.create_module(f"模块列宽测量{i + 1}")
+
+    def metrics():
+        board = live_page.locator(".kanban-board-scroll")
+        card = live_page.locator(".kanban-card").first
+        header = live_page.locator(".kanban-col-header").first
+        fixed = live_page.get_by_test_id("kanban-horizontal-scrollbar")
+        fixed_metrics = fixed.evaluate(
+            """el => {
+              const track = el.querySelector('.kanban-horizontal-scrollbar-track');
+              return {
+                visible: true,
+                position: getComputedStyle(el).position,
+                bottom: el.getBoundingClientRect().bottom,
+                viewport: window.innerHeight,
+                trackHeight: track.getBoundingClientRect().height,
+                thumbHeight: track.querySelector('.kanban-horizontal-scrollbar-thumb').getBoundingClientRect().height,
+                thumbMinHeight: getComputedStyle(track.querySelector('.kanban-horizontal-scrollbar-thumb')).minHeight,
+                thumbBorderWidth: getComputedStyle(track.querySelector('.kanban-horizontal-scrollbar-thumb')).borderTopWidth,
+              };
+            }"""
+        ) if fixed.count() else {"visible": False}
+        return {
+            "cardWidth": card.evaluate("el => el.getBoundingClientRect().width"),
+            **board.evaluate(
+                """el => {
+                  const columns = Array.from(document.querySelectorAll('.kanban-column'));
+                  const heights = columns.map(c => c.getBoundingClientRect().height);
+                  const bottoms = columns.map(c => c.getBoundingClientRect().bottom);
+                  return {
+                    scrollable: el.scrollWidth > el.clientWidth + 1,
+                    direction: getComputedStyle(el).flexDirection,
+                    pageScrollable: document.documentElement.scrollWidth > window.innerWidth,
+                    availableHeight: window.innerHeight - el.getBoundingClientRect().top - 32,
+                    minColumnHeight: Math.min(...heights),
+                    maxColumnHeight: Math.max(...heights),
+                    maxColumnBottom: Math.max(...bottoms),
+                    verticalPageScrollable: document.documentElement.scrollHeight > window.innerHeight + 1,
+                  };
+                }"""
+            ),
+            "headerOffset": header.evaluate(
+                "el => el.getBoundingClientRect().top - el.closest('.kanban-column').getBoundingClientRect().top"
+            ),
+            **fixed_metrics,
+        }
+
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+    live_page.goto(server["base_url"] + "/board?group=status")
+    live_page.locator(".kanban-card").first.wait_for()
+    live_page.locator(".kanban-col-header").first.wait_for()
+    live_page.wait_for_function("() => document.querySelector('.kanban-card')?.getBoundingClientRect().width > 0")
+    status_desktop = metrics()
+    assert not status_desktop["scrollable"] and not status_desktop["pageScrollable"], status_desktop
+    assert not status_desktop["visible"], status_desktop
+
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    live_page.wait_for_timeout(150)
+    status_mobile = metrics()
+    assert status_mobile["direction"] == "column", status_mobile
+    assert not status_mobile["scrollable"] and not status_mobile["pageScrollable"], status_mobile
+
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+    live_page.goto(server["base_url"] + "/board?group=module")
+    live_page.locator(".kanban-card").first.wait_for()
+    live_page.locator(".kanban-col-header").first.wait_for()
+    live_page.wait_for_function("() => document.querySelector('.kanban-card')?.getBoundingClientRect().width > 0")
+    expect(live_page.locator(".kanban-column")).to_have_count(5)
+    module_desktop = metrics()
+    assert abs(module_desktop["cardWidth"] - status_desktop["cardWidth"] * 0.6) <= 2, (status_desktop, module_desktop)
+    assert module_desktop["scrollable"] and not module_desktop["pageScrollable"], module_desktop
+    assert abs(module_desktop["headerOffset"]) <= 1, module_desktop
+    assert module_desktop["visible"] and module_desktop["position"] == "fixed", module_desktop
+    assert abs(module_desktop["bottom"] - module_desktop["viewport"]) <= 1, module_desktop
+    assert module_desktop["trackHeight"] == 8, module_desktop
+    assert module_desktop["thumbHeight"] == 8, module_desktop
+    assert module_desktop["thumbMinHeight"] == "8px", module_desktop
+    assert module_desktop["thumbBorderWidth"] == "0px", module_desktop
+    for value in (module_desktop["minColumnHeight"], module_desktop["maxColumnHeight"]):
+        assert abs(value - module_desktop["availableHeight"]) <= 2, module_desktop
+    assert abs(module_desktop["maxColumnBottom"] - (module_desktop["viewport"] - 32)) <= 2, module_desktop
+    assert not module_desktop["verticalPageScrollable"], module_desktop
+
+    thumb = live_page.get_by_role("scrollbar", name="横向浏览模块")
+    board = live_page.locator(".kanban-board-scroll")
+    thumb_box = thumb.bounding_box()
+    start_x = thumb_box["x"] + thumb_box["width"] / 2
+    center_y = thumb_box["y"] + thumb_box["height"] / 2
+    live_page.mouse.move(start_x, center_y)
+    live_page.mouse.down()
+    live_page.mouse.move(start_x + 80, center_y, steps=6)
+    live_page.mouse.up()
+    live_page.wait_for_timeout(150)
+    sync_state = {
+        "thumb": float(thumb.get_attribute("aria-valuenow") or "0"),
+        "board": board.evaluate("el => el.scrollLeft"),
+    }
+    assert sync_state["thumb"] > 0 and abs(sync_state["thumb"] - sync_state["board"]) <= 1, sync_state
+    board.evaluate("el => { el.scrollLeft = 0; el.dispatchEvent(new Event('scroll')); }")
+    live_page.wait_for_timeout(150)
+    reverse_state = {
+        "thumb": float(thumb.get_attribute("aria-valuenow") or "0"),
+        "board": board.evaluate("el => el.scrollLeft"),
+    }
+    assert abs(reverse_state["thumb"] - reverse_state["board"]) <= 1, reverse_state
+    assert reverse_state["thumb"] < sync_state["thumb"], (sync_state, reverse_state)
+
+    first_column = live_page.locator(".kanban-column").first
+    first_card = first_column.locator(".kanban-card").first
+    column_box = first_column.bounding_box()
+    card_box = first_card.bounding_box()
+    blank_x = column_box["x"] + column_box["width"] / 2
+    blank_y = card_box["y"] + card_box["height"] + 8
+    blank_target = live_page.evaluate(
+        """([x, y]) => {
+          const el = document.elementFromPoint(x, y);
+          return { tag: el?.tagName, classes: el?.className, card: !!el?.closest('.kanban-card'), column: !!el?.closest('.kanban-column') };
+        }""",
+        [blank_x, blank_y],
+    )
+    assert blank_target["column"] and not blank_target["card"], blank_target
+    live_page.mouse.move(blank_x, blank_y)
+    live_page.mouse.down()
+    live_page.mouse.move(blank_x - 80, blank_y, steps=6)
+    live_page.mouse.up()
+    live_page.wait_for_timeout(150)
+    blank_pan_left = board.evaluate("el => el.scrollLeft")
+    assert blank_pan_left > 0, blank_pan_left
+    expect(first_column.locator(".kanban-card").first).to_be_visible()
+
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    live_page.wait_for_timeout(150)
+    module_mobile = metrics()
+    assert abs(module_mobile["cardWidth"] - status_mobile["cardWidth"] * 0.6) <= 2, (status_mobile, module_mobile)
+    assert module_mobile["scrollable"] and not module_mobile["pageScrollable"], module_mobile
+    assert module_mobile["visible"] and module_mobile["position"] == "fixed", module_mobile
+    assert abs(module_mobile["bottom"] - module_mobile["viewport"]) <= 1, module_mobile
+    assert module_mobile["trackHeight"] == 8, module_mobile
+    assert module_mobile["thumbHeight"] == 8, module_mobile
 
 
 def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_page, api, server) -> None:

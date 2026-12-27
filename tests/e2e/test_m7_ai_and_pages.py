@@ -1145,12 +1145,38 @@ def test_f_reports_generate_send_and_delete(m7_page, m7_server) -> None:
 
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        for action_testid in (f"download-run-{run_id}", f"email-run-{run_id}", f"delete-run-{run_id}"):
+        for action_testid in (
+            f"preview-run-{run_id}",
+            f"download-run-{run_id}",
+            f"email-run-{run_id}",
+            f"delete-run-{run_id}",
+        ):
             box = page.get_by_test_id(action_testid).bounding_box()
             assert box and box["height"] >= 44 and box["x"] + box["width"] <= 390, box
+        action_boxes = [btn.bounding_box() for btn in row.locator(".rep-action-btn").all()]
+        assert all(action_boxes)
+        for i, first in enumerate(action_boxes):
+            for second in action_boxes[i + 1 :]:
+                overlap_x = min(first["x"] + first["width"], second["x"] + second["width"]) - max(first["x"], second["x"])
+                overlap_y = min(first["y"] + first["height"], second["y"] + second["height"]) - max(first["y"], second["y"])
+                assert overlap_x <= 0 or overlap_y <= 0, (first, second)
         badge_box = new_badge.bounding_box()
         assert badge_box and badge_box["x"] + badge_box["width"] <= 390, badge_box
         page.set_viewport_size({"width": 1440, "height": 900})
+
+        with page.context.expect_page(timeout=20000) as preview_info:
+            page.get_by_test_id(f"preview-run-{run_id}").click()
+        preview_page = preview_info.value
+        preview_page.wait_for_load_state("load")
+        assert f"/api/v2/reports/runs/{run_id}/html" in preview_page.url
+        expect(preview_page.locator("h1#title1")).to_be_visible()
+        expect(preview_page.locator("#page")).to_have_text("1 / 2")
+        preview_page.locator("footer").hover()
+        preview_page.locator("#next").click()
+        expect(preview_page.locator("#page")).to_have_text("2 / 2")
+        expect(preview_page.locator("#title2")).to_be_visible()
+        preview_page.close()
+        expect(new_badge).to_be_visible()
 
         page.get_by_test_id(f"email-run-{run_id}").click()
         send_panel = page.get_by_role("dialog", name="发送周报邮件")

@@ -65,6 +65,11 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
     return wrapper;
   }
 
+  async function clickEdit(scope: ParentNode = document) {
+    (scope.querySelector('[data-ws-edit]') as HTMLButtonElement).click();
+    await flushPromises();
+  }
+
   beforeEach(() => {
     localStorage.clear();
     board = seedBoard();
@@ -109,6 +114,7 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
     ['agenda', 1, '#ag-title', '事项已改'],
   ] as const)('首页编辑 %s 保存成功后关闭抽屉并清除 rec', async (kind, id, selector, nextTitle) => {
     const w = await mountHome(`/?rec=${kind}:${id}`);
+    await clickEdit();
     const titleInput = document.querySelector<HTMLInputElement>(selector);
     expect(titleInput).toBeTruthy();
     titleInput!.value = nextTitle;
@@ -173,6 +179,7 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
     expect(w.findAllComponents(V1RecordEditor)).toHaveLength(2);
     expect(router.currentRoute.value.query.rec).toBe('task:2');
 
+    await clickEdit(document.querySelector('.ws-page.is-child')!);
     const childTitle = document.querySelector<HTMLInputElement>('.ws-page.is-child #tk-title')!;
     childTitle.value = '子工作项已改';
     childTitle.dispatchEvent(new Event('input', { bubbles: true }));
@@ -184,12 +191,13 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
     expect(document.querySelectorAll('.ws-page')).toHaveLength(1);
     expect(document.querySelector('.ws-page.is-child')).toBeNull();
     expect(document.getElementById('workspace')?.classList.contains('open')).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('#tk-title')?.value).toBe('父工作项');
+    expect(document.querySelector('.ws-page [data-read-field="title"] .read-value')?.textContent).toBe('父工作项');
     expect(router.currentRoute.value.query.rec).toBe('task:1');
   });
 
   it('首页本地校验失败与接口保存失败保留抽屉和输入', async () => {
     const w = await mountHome('/?rec=task:1');
+    await clickEdit();
     const title = document.querySelector<HTMLInputElement>('#tk-title')!;
     title.value = '';
     title.dispatchEvent(new Event('input', { bubbles: true }));
@@ -217,6 +225,7 @@ describe('首页 V1HomePage 保存成功后关闭对应抽屉', () => {
       new ApiError(409, 'unfinished_dependencies', '仍有未完成依赖', { pending: ['task:9'] }),
     );
     await mountHome('/?rec=task:1');
+    await clickEdit();
     const statusDone = document.querySelector<HTMLButtonElement>('[data-seg="tk-status"] [data-val="done"]')!;
     statusDone.click();
     const resultInput = document.querySelector<HTMLInputElement>('#tk-result')!;

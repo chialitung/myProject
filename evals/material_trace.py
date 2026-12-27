@@ -104,6 +104,7 @@ def compare(base, code):
             old,
             base / f"new-{code}" / "documents" / old.name,
             base / f"checked-{code}" / "documents" / old.name,
+            base / f"result-{code}" / "documents" / old.name,
         ]
     )
     labels = load(ROOT / "evals/material_gold" / old.name)["items"]
@@ -113,9 +114,9 @@ def compare(base, code):
     ):
         raise ValueError("材料、参考标注或历史结果不一致")
     unfiltered = dict(
-        docs[-1],
+        docs[-2],
         candidates=[
-            dict(c, layer="primary") if c.get("demotion") else c for c in docs[-1]["candidates"]
+            dict(c, layer="primary") if c.get("demotion") else c for c in docs[-2]["candidates"]
         ],
     )
     return dict(

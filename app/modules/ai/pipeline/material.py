@@ -33,6 +33,7 @@ from app.modules.ai.material_atomic import (
     normalize_atomic_results,
     selective_parent_policy,
 )
+from app.modules.ai.material_history import record_analysis
 from app.modules.ai.material_links import extract_material_links_with_llm
 from app.modules.ai.material_precision import apply_precision_review, normalize_precision_decisions
 from app.modules.ai.material_risk import infer_material_risks
@@ -1401,6 +1402,7 @@ def _precision_review_batches(
     return kept, dropped_items, pure_stats
 
 
+@record_analysis
 def run_material_pipeline(
     ctx: Any,
     *,
@@ -1510,7 +1512,7 @@ def run_material_pipeline(
             triage=triage_info, mode=mode, whitelist=whitelist, precheck=precheck_fn,
             max_tokens=max_tokens, timeout_s=timeout_s, check_cancel=check_cancel,
             gap=do_gap_fill is not False, review=do_precision_review is not False,
-            full_review=extra_options.get("full_review", False),
+            full_review=extra_options.get("full_review", len(chunks) > 1),
             infer=do_infer_risk, links=do_link_extract, on_progress=on_progress,
         )
     if version != "v11":

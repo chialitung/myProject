@@ -1,7 +1,7 @@
 {
   "meta": {
-    "base_url": "http://127.0.0.1:56065",
-    "db_path": "/media/chialitung/数据盘/Project/项目管理/.runtime/e2e-state/4ccf7c9654c141a497e5dbd466b30755/db/board.sqlite3",
+    "base_url": "http://127.0.0.1:33145",
+    "db_path": "/media/chialitung/数据盘/Project/项目管理/.runtime/e2e-state/b12d807714c842489dfbe459b46b6ba2/db/board.sqlite3",
     "db_isolation": "tests/e2e/conftest.py 独立临时库 .runtime/e2e-state/<uuid>/db/board.sqlite3，随机端口子进程",
     "baseline_reference_paths_only": [
       "UI验收/macOS-HIG/before/",
@@ -96,6 +96,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -115,7 +116,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -149,16 +150,18 @@
         "scrollW": 1440,
         "innerW": 1440,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1299.984375,
+          "x": 1351.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1392,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -209,6 +212,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -228,7 +232,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -274,16 +278,18 @@
         "scrollW": 1440,
         "innerW": 1440,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1299.984375,
+          "x": 1351.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1392,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -333,6 +339,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -352,7 +359,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -386,16 +393,18 @@
         "scrollW": 1440,
         "innerW": 1440,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1299.984375,
+          "x": 1351.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1392,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -444,6 +453,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -463,7 +473,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -501,16 +511,18 @@
         "scrollW": 1440,
         "innerW": 1440,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1299.984375,
+          "x": 1351.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1392,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -550,25 +562,37 @@
             24,
             62,
             1416,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/requirements": [
             24,
             62,
             1416,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/reports": [
             24,
             62,
             1416,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/settings": [
             24,
             62,
             1416,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ]
         },
         "expectedPadX": 24
@@ -578,7 +602,8 @@
         "h1_x_same": true,
         "back_right_same": true,
         "icon_x_matches_pad": true,
-        "back_right_matches_pad": true
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
       },
       "passed": true
     },
@@ -609,6 +634,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -628,7 +654,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -662,16 +688,18 @@
         "scrollW": 1280,
         "innerW": 1280,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1139.984375,
+          "x": 1191.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1232,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -722,6 +750,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -741,7 +770,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -787,16 +816,18 @@
         "scrollW": 1280,
         "innerW": 1280,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1139.984375,
+          "x": 1191.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1232,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -846,6 +877,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -865,7 +897,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -899,16 +931,18 @@
         "scrollW": 1280,
         "innerW": 1280,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1139.984375,
+          "x": 1191.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1232,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -957,6 +991,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -976,7 +1011,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1014,16 +1049,18 @@
         "scrollW": 1280,
         "innerW": 1280,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 1139.984375,
+          "x": 1191.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 1232,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1063,25 +1100,37 @@
             24,
             62,
             1256,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/requirements": [
             24,
             62,
             1256,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/reports": [
             24,
             62,
             1256,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/settings": [
             24,
             62,
             1256,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ]
         },
         "expectedPadX": 24
@@ -1091,7 +1140,8 @@
         "h1_x_same": true,
         "back_right_same": true,
         "icon_x_matches_pad": true,
-        "back_right_matches_pad": true
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
       },
       "passed": true
     },
@@ -1122,6 +1172,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1141,7 +1192,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1175,16 +1226,18 @@
         "scrollW": 1024,
         "innerW": 1024,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 883.984375,
+          "x": 935.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 976,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1235,6 +1288,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1254,7 +1308,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1300,16 +1354,18 @@
         "scrollW": 1024,
         "innerW": 1024,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 883.984375,
+          "x": 935.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 976,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1359,6 +1415,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1378,7 +1435,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1412,16 +1469,18 @@
         "scrollW": 1024,
         "innerW": 1024,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 883.984375,
+          "x": 935.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 976,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1470,6 +1529,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1489,7 +1549,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1527,16 +1587,18 @@
         "scrollW": 1024,
         "innerW": 1024,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 883.984375,
+          "x": 935.984375,
           "y": 24
         },
         "h1Top": 26,
         "mainRect": {
           "w": 976,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1576,25 +1638,37 @@
             24,
             62,
             1000,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/requirements": [
             24,
             62,
             1000,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/reports": [
             24,
             62,
             1000,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/settings": [
             24,
             62,
             1000,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ]
         },
         "expectedPadX": 24
@@ -1604,7 +1678,8 @@
         "h1_x_same": true,
         "back_right_same": true,
         "icon_x_matches_pad": true,
-        "back_right_matches_pad": true
+        "back_right_matches_pad": true,
+        "back_natural_flow_no_overlap": true
       },
       "passed": true
     },
@@ -1635,6 +1710,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1654,7 +1730,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1688,16 +1764,18 @@
         "scrollW": 800,
         "innerW": 800,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 667.984375,
+          "x": 719.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 768,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1748,6 +1826,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1767,7 +1846,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1813,16 +1892,18 @@
         "scrollW": 800,
         "innerW": 800,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 667.984375,
+          "x": 719.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 768,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1872,6 +1953,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -1891,7 +1973,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -1925,16 +2007,18 @@
         "scrollW": 800,
         "innerW": 800,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 667.984375,
+          "x": 719.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 768,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -1983,6 +2067,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -2002,7 +2087,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -2040,16 +2125,18 @@
         "scrollW": 800,
         "innerW": 800,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 667.984375,
+          "x": 719.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 768,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -2089,25 +2176,37 @@
             16,
             54,
             784,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/requirements": [
             16,
             54,
             784,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/reports": [
             16,
             54,
             784,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/settings": [
             16,
             54,
             784,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ]
         },
         "expectedPadX": 16
@@ -2118,7 +2217,7 @@
         "back_right_same": true,
         "icon_x_matches_pad": true,
         "back_right_matches_pad": true,
-        "back_on_h1_row_same_relation": true
+        "back_natural_flow_no_overlap": true
       },
       "passed": true
     },
@@ -2149,6 +2248,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -2168,7 +2268,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -2202,16 +2302,18 @@
         "scrollW": 390,
         "innerW": 390,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 257.984375,
+          "x": 309.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 358,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -2262,6 +2364,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -2281,7 +2384,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -2327,16 +2430,18 @@
         "scrollW": 390,
         "innerW": 390,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 257.984375,
+          "x": 309.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 358,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -2386,6 +2491,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -2405,7 +2511,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -2439,16 +2545,18 @@
         "scrollW": 390,
         "innerW": 390,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 257.984375,
+          "x": 309.984375,
           "y": 14
         },
         "h1Top": 16,
         "mainRect": {
           "w": 358,
           "h": 32
-        }
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -2497,6 +2605,7 @@
         "mainColGap": "8px",
         "mainRowGap": "4px",
         "mainAlign": "center",
+        "mainWrap": "wrap",
         "mainFont": "13px",
         "mainLine": "20px",
         "h1Font": "20px",
@@ -2516,7 +2625,7 @@
         "shellTop": "0px",
         "shellBorderB": "1px",
         "shellBg": "rgba(255, 255, 255, 0.64)",
-        "shellBlur": "blur(30px)",
+        "shellBlur": "blur(30px) saturate(1.2)",
         "shellFullBleed": true,
         "iconFirst": true,
         "iconW": 30,
@@ -2554,16 +2663,18 @@
         "scrollW": 390,
         "innerW": 390,
         "backRect": {
-          "w": 116.015625,
+          "w": 64.015625,
           "h": 32,
-          "x": 257.984375,
+          "x": 309.984375,
           "y": 14
         },
-        "h1Top": 15,
+        "h1Top": 16,
         "mainRect": {
           "w": 358,
-          "h": 66
-        }
+          "h": 32
+        },
+        "backPos": "static",
+        "backOverlapMax": 0
       },
       "conditions": {
         "single_h1": true,
@@ -2603,25 +2714,37 @@
             16,
             54,
             374,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/requirements": [
             16,
             54,
             374,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/reports": [
             16,
             54,
             374,
-            -2
+            -2,
+            0,
+            "static",
+            "wrap"
           ],
           "/settings": [
             16,
             54,
             374,
-            -1
+            -2,
+            0,
+            "static",
+            "wrap"
           ]
         },
         "expectedPadX": 16
@@ -2632,7 +2755,7 @@
         "back_right_same": true,
         "icon_x_matches_pad": true,
         "back_right_matches_pad": true,
-        "back_on_h1_row_same_relation": true
+        "back_natural_flow_no_overlap": true
       },
       "passed": true
     },

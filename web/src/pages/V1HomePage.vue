@@ -36,6 +36,7 @@ interface StackEntry {
   stageId?: number;
   moduleId?: number;
   preset?: Record<string, unknown>;
+  mode?: 'read' | 'edit';
   label: string;
   width: number;
 }
@@ -52,7 +53,6 @@ const aiMaterialDlgRef = ref<HTMLDialogElement | null>(null);
 const aiMaterialOpen = ref(false);
 
 function openAiMaterialModal() {
-  closeInsights();
   aiMaterialOpen.value = true;
   void nextTick(() => {
     const dlg = aiMaterialDlgRef.value;
@@ -177,23 +177,11 @@ function createActionMenu(onOpen: () => void, closeDelay = 0) {
 }
 
 const {
-  open: insightsOpen, groupRef: insightsGroupRef, close: closeInsights,
-  onMouseenter: onInsightsEnter, onMouseleave: onInsightsLeave,
-  toggle: toggleInsights, onFocusout: onInsightsFocusout, onKeydown: onInsightsKeydown,
-} = createActionMenu(() => { closeProjectMenu(); closeMessages(); });
-const {
-  open: projectMenuOpen, groupRef: projectMenuGroupRef, close: closeProjectMenu,
-  onMouseenter: onProjectMenuEnter, onMouseleave: onProjectMenuLeave,
-  toggle: toggleProjectMenu, onFocusout: onProjectMenuFocusout, onKeydown: onProjectMenuKeydown,
-} = createActionMenu(() => { closeInsights(); closeMessages(); });
-const {
   open: messagesOpen, groupRef: messagesGroupRef, close: closeMessages,
   onMouseenter: onMessagesEnter, onMouseleave: onMessagesLeave,
   toggle: toggleMessages, onFocusout: onMessagesFocusout, onKeydown: onMessagesKeydown,
 } = createActionMenu(() => {
   msgFilter.value = 'all';
-  closeInsights();
-  closeProjectMenu();
 }, 200);
 
 function dismissMessages() {
@@ -283,13 +271,13 @@ function agendaMetaHtml(x: { id: number; moduleId?: number | null; stageId?: num
   return parts.join(' · ');
 }
 
-function openRecordDrawer(kind: RecordKind, id: number | null, opts: { preset?: Record<string, unknown>; pushChild?: boolean } = {}) {
+function openRecordDrawer(kind: RecordKind, id: number | null, opts: { preset?: Record<string, unknown>; pushChild?: boolean; mode?: 'read' | 'edit' } = {}) {
   if (opts.pushChild && stack.value.length) openerElement = (document.activeElement as HTMLElement | null) || openerElement;
   else if (!stack.value.length) openerElement = (document.activeElement as HTMLElement | null);
   const label = kind === 'task' ? '工作项' : kind === 'risk' ? '风险点' : '事项';
   const entry: StackEntry = {
     uid: makeUid(), kind: 'record', recordKind: kind, recordId: id ?? null,
-    preset: opts.preset, label, width: 560,
+    preset: opts.preset, mode: opts.mode, label, width: 560,
   };
   stack.value = opts.pushChild && stack.value.length ? [...stack.value, entry] : [entry];
   if (id) {
@@ -379,18 +367,50 @@ async function onLeaveSave() {
   }
 }
 
+let lastInputWasPointer = false;
+let quietFocusEl: HTMLElement | null = null;
+
+function clearQuietFocus() {
+  if (!quietFocusEl) return;
+  quietFocusEl.classList.remove('pointer-focus-return');
+  quietFocusEl.removeEventListener('blur', clearQuietFocus);
+  quietFocusEl = null;
+}
+
+function onGlobalPointerDown() {
+  lastInputWasPointer = true;
+  clearQuietFocus();
+}
+
+function onGlobalKeyDownModality() {
+  lastInputWasPointer = false;
+  clearQuietFocus();
+}
+
 watch(isDrawerOpen, (open) => {
   if (mainRef.value) mainRef.value.inert = open;
   if (typeof document !== 'undefined') document.body.style.overflow = open ? 'hidden' : '';
   if (open) {
     void nextTick(() => {
       if (!isDrawerOpen.value || !wsRef.value) return;
-      const target = wsRef.value.querySelector<HTMLElement>('.dr-x, button, input, select, textarea, a[href]');
+      const pages = wsRef.value.querySelectorAll<HTMLElement>('.ws-page:not([style*="display: none"])');
+      const topPage = pages[pages.length - 1] || wsRef.value;
+      const target = topPage.querySelector<HTMLElement>('[data-ws-edit]')
+        ?? topPage.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, button, a[href]');
       target?.focus({ preventScroll: true });
     });
-  } else if (openerElement?.isConnected) {
-    openerElement.focus({ preventScroll: true });
+  } else {
+    const returnTo = openerElement;
     openerElement = null;
+    if (returnTo?.isConnected) {
+      returnTo.focus({ preventScroll: true });
+      if (lastInputWasPointer) {
+        clearQuietFocus();
+        quietFocusEl = returnTo;
+        returnTo.classList.add('pointer-focus-return');
+        returnTo.addEventListener('blur', clearQuietFocus, { once: true });
+      }
+    }
   }
 });
 
@@ -779,8 +799,6 @@ function onReconnectRefresh() {
 function onDocClick(event: MouseEvent) {
   const target = event.target as Node | null;
   if (!target) return;
-  if (insightsGroupRef.value && !insightsGroupRef.value.contains(target)) closeInsights();
-  if (projectMenuGroupRef.value && !projectMenuGroupRef.value.contains(target)) closeProjectMenu();
   if (messagesGroupRef.value && !messagesGroupRef.value.contains(target)) closeMessages();
 }
 
@@ -808,6 +826,8 @@ onMounted(async () => {
   window.addEventListener('tm2:save', onTm2Save);
   window.addEventListener('tm2:reconnect', onReconnectRefresh);
   document.addEventListener('click', onDocClick);
+  window.addEventListener('pointerdown', onGlobalPointerDown, true);
+  window.addEventListener('keydown', onGlobalKeyDownModality, true);
   store.startRealtime();
   await store.load();
   if (route.query.rec) applyRouteRec();
@@ -821,6 +841,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('tm2:save', onTm2Save);
   window.removeEventListener('tm2:reconnect', onReconnectRefresh);
   document.removeEventListener('click', onDocClick);
+  window.removeEventListener('pointerdown', onGlobalPointerDown, true);
+  window.removeEventListener('keydown', onGlobalKeyDownModality, true);
+  clearQuietFocus();
   if (toastTimer) clearTimeout(toastTimer);
   store.stopRealtime();
 });
@@ -910,40 +933,22 @@ void mdText;
               </div>
             </div>
           </div>
-          <div
-            class="action-group"
-            ref="projectMenuGroupRef"
-            @mouseenter="onProjectMenuEnter"
-            @mouseleave="onProjectMenuLeave"
-            @focusout="onProjectMenuFocusout"
-            @keydown="onProjectMenuKeydown"
-          >
-            <button id="menu-project-mgmt" class="action-toggle" type="button" :aria-expanded="projectMenuOpen" aria-controls="project-mgmt-panel" @click="toggleProjectMenu">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 9h16M9 9v11" /></svg>
-              项目管理
-            </button>
-            <div id="project-mgmt-panel" class="action-panel" role="group" aria-labelledby="menu-project-mgmt" :hidden="!projectMenuOpen">
-              <RouterLink id="board-page-link" to="/board" @click="closeProjectMenu">工作看板</RouterLink>
-              <RouterLink id="requirements-link" to="/requirements" @click="closeProjectMenu">需求管理</RouterLink>
-            </div>
-          </div>
-          <div
-            class="action-group"
-            ref="insightsGroupRef"
-            @mouseenter="onInsightsEnter"
-            @mouseleave="onInsightsLeave"
-            @focusout="onInsightsFocusout"
-            @keydown="onInsightsKeydown"
-          >
-            <button id="menu-insights" class="action-toggle" type="button" :aria-expanded="insightsOpen" aria-controls="insights-panel" @click="toggleInsights">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M9 15v-5m5 5V5m5 10V8" /></svg>
-              项目分析
-            </button>
-            <div id="insights-panel" class="action-panel" role="group" aria-labelledby="menu-insights" :hidden="!insightsOpen">
-              <button id="ai-material" type="button" @click="openAiMaterialModal">AI资料录入</button>
-              <a href="/reports" target="_blank" rel="noopener" id="report-center" title="在新标签页打开周报中心">周报中心 <span aria-hidden="true">↗</span></a>
-            </div>
-          </div>
+          <RouterLink id="board-page-link" class="action-toggle action-direct" to="/board">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 9h16M9 9v11" /></svg>
+            工作看板
+          </RouterLink>
+          <RouterLink id="requirements-link" class="action-toggle action-direct" to="/requirements">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
+            需求管理
+          </RouterLink>
+          <button id="ai-material" class="action-toggle action-direct" type="button" @click="openAiMaterialModal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+            资料导入
+          </button>
+          <a href="/reports" target="_blank" rel="noopener" id="report-center" class="action-toggle action-direct" title="在新标签页打开周报中心">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+            周报中心
+          </a>
           <RouterLink id="settings-link" class="action-toggle action-direct" to="/settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="10" cy="18" r="2" /></svg>
             配置
@@ -982,7 +987,7 @@ void mdText;
             :key="x.id"
             class="mini-row"
             :data-task="x.id"
-            title="点击编辑这条工作项"
+            title="点击查看这条工作项"
             @click="onMiniRowClick($event, 'task', x.id)"
           >
             <span class="tag task mini-tag" :class="x.status">{{ TASK_TEXT[x.status] || '待开始' }}</span>
@@ -1024,7 +1029,7 @@ void mdText;
             :key="r.id"
             class="mini-row"
             :data-risk="r.id"
-            title="点击编辑这个风险点"
+            title="点击查看这个风险点"
             @click="onMiniRowClick($event, 'risk', r.id)"
           >
             <span class="tag risk mini-tag" :class="r.status">{{ RISK_STATUS[r.status] || '待解决' }}</span>
@@ -1066,7 +1071,7 @@ void mdText;
             :key="x.id"
             class="mini-row"
             :data-agenda="x.id"
-            title="点击编辑这条事项"
+            title="点击查看这条事项"
             @click="onMiniRowClick($event, 'agenda', x.id)"
           >
             <span class="tag mini-tag" :class="x.type">{{ AGENDA_TYPE[x.type] || '事项' }}</span>
@@ -1122,6 +1127,7 @@ void mdText;
               :kind="entry.recordKind || 'task'"
               :record-id="entry.recordId || null"
               :preset="entry.preset || {}"
+              :initial-mode="entry.mode"
               :active="idx === stack.length - 1"
               @request-close="requestBack"
               @saved="onRecordSaved"

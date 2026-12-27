@@ -1,4 +1,4 @@
-"""首页「AI资料录入」在首页内弹窗打开而不跳转独立路由的真实浏览器 E2E。"""
+"""首页「资料导入」在首页内弹窗打开而不跳转独立路由的真实浏览器 E2E（弹窗标题仍为「AI资料录入」）。"""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ def test_home_ai_material_opens_in_modal_and_keeps_route(browser, server) -> Non
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         page.goto(base + "/")
-        page.locator("#menu-insights").click()
         expect(page.locator("#ai-material")).to_be_visible()
         page.locator("#ai-material").click()
 
@@ -41,7 +40,6 @@ def test_home_ai_material_opens_in_modal_and_keeps_route(browser, server) -> Non
         expect(page.locator('[data-testid="material-studio"]')).to_have_count(0)
 
         # 再次打开内容重新挂载，Esc 关闭
-        page.locator("#menu-insights").click()
         page.locator("#ai-material").click()
         expect(dlg.get_by_test_id("material-text")).to_be_visible(timeout=15000)
         page.keyboard.press("Escape")

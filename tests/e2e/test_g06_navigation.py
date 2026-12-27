@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SAVE_DIR = Path(os.environ["TM2_G06_SAVE"]) if os.environ.get("TM2_G06_SAVE") else None
 
 HOME_NAME = "项目进展总览"
-HOME_BACK_LABEL = "返回项目进展总览"
+HOME_BACK_LABEL = "返回"
 SECONDARY_PAGES = [
     ("/board", "工作看板"),
     ("/requirements", "需求管理"),

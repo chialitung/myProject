@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import Page, expect
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -312,6 +313,7 @@ def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
     kw_row.locator(".mini-title").click()
     expect(page.locator("#workspace")).to_be_visible()
     assert "show" in (page.locator("#drawer-mask").get_attribute("class") or "")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value(seed["t_kw"]["title"])
 
     new_title = seed["t_kw"]["title"] + "-已改"
@@ -324,6 +326,7 @@ def test_v1_metric_dialog_drawer_edit_progress_and_esc(api, real_page) -> None:
     expect(page.locator("#workspace")).to_be_hidden()
 
     kw_row.locator(".mini-title").click()
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value(new_title)
     before_prog = len(api.detail("task", seed["t_kw"]["id"])["progress"])
     page.locator('[data-rel-add="progress"]').click()
@@ -397,7 +400,7 @@ def test_v1_messages_popover_hover_filter_and_record_drawer(api, real_page) -> N
     late_row.click()
     expect(popover).to_have_count(0)
     expect(page.locator("#workspace")).to_be_visible()
-    expect(page.locator("#tk-title")).to_have_value(seed["t_late"]["title"])
+    expect(page.locator('#workspace [data-read-field="title"] .read-value')).to_have_text(seed["t_late"]["title"])
     page.keyboard.press("Escape")
     expect(page.locator("#workspace")).to_be_hidden()
     expect(trigger).to_be_focused()
@@ -430,6 +433,7 @@ def test_v1_sse_preserves_risk_view_and_unsaved_draft(api, real_page) -> None:
     kw_row = page.locator(f'#keywork-list .mini-row[data-task="{seed["t_late"]["id"]}"]')
     kw_row.locator(".mini-title").click()
     expect(page.locator("#workspace")).to_be_visible()
+    ensure_v1_edit_mode(page)
     draft_title = f"SSE未保存草稿-{uuid.uuid4().hex[:4]}"
     page.locator("#tk-title").fill(draft_title)
 
@@ -471,6 +475,7 @@ def test_v1_create_conflict_retry_and_name_delete(api, real_page) -> None:
     expect(page.locator("#workspace")).to_be_hidden()
 
     page.goto(f"{api.base}/?rec=task:{tid}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value(title)
 
     # 412 conflict -> dialog -> keep mine reload latest and retry
@@ -551,6 +556,7 @@ def test_v1_add_stage_module_manager_and_leave_guard(api, real_page) -> None:
 
     # Dirty Esc -> leave dialog -> discard
     page.locator(f'#keywork-list .mini-row[data-task="{seed["t_kw"]["id"]}"] .mini-title').click()
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_be_visible()
     orig_title = page.locator("#tk-title").input_value()
     page.locator("#tk-title").fill(orig_title + "-放弃测试")
@@ -571,6 +577,7 @@ def test_v1_unfinished_dependencies_409_and_record_delete(api, real_page) -> Non
 
     page.goto(f"{api.base}/?rec=task:{main['id']}")
     expect(page.locator("#workspace")).to_be_visible()
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value("主完成工作项")
     page.locator('.seg-btn[data-val="done"]').first.click()
     page.locator("#tk-result").fill("主项已完成结果")
@@ -586,12 +593,22 @@ def test_v1_unfinished_dependencies_409_and_record_delete(api, real_page) -> Non
     expect(dep_dlg).not_to_be_visible()
     expect(page.locator("#workspace")).to_be_hidden()
 
-    # Record delete from 更多 menu with simple confirmation
+    # Record delete from drawer footer with two-step confirmation
     page.goto(f"{api.base}/?rec=task:{main['id']}")
-    page.locator("#workspace .more-menu summary").first.wait_for()
-    page.locator("#workspace .more-menu summary").first.click()
-    page.locator(f'[data-delete-record="task:{main["id"]}"]').click()
+    footer_del = page.locator("#workspace .dr-footer [data-ws-delete]")
+    footer_del.wait_for()
+    expect(page.locator("#workspace .dr-head .more-menu")).to_have_count(0)
+    assert footer_del.evaluate("el => el.closest('.dr-footer') !== null")
+
+    footer_del.click()
     ddlg = page.get_by_test_id("v1-delete-dialog")
+    expect(ddlg).to_be_visible()
+    ddlg.locator("[data-delete-cancel]").click()
+    expect(ddlg).not_to_be_visible()
+    expect(page.locator("#workspace")).to_be_visible()
+    assert api.client.get(f"{api.base}/api/v2/records/task/{main['id']}").status_code == 200
+
+    footer_del.click()
     expect(ddlg).to_be_visible()
     page.get_by_test_id("v1-delete-confirm").click()
     expect(ddlg).not_to_be_visible(timeout=8000)
@@ -607,33 +624,45 @@ def test_v1_menus_hover_sync_and_table_removed(api, real_page) -> None:
     page.locator("section.gantt-wrap").wait_for()
 
     expect(page.locator("#table-view-link, .board-state, #project-date, #sync-status")).to_have_count(0)
-    expect(page.locator("#requirements-link")).to_be_hidden()
-    expect(page.locator("#board-page-link")).to_be_hidden()
+    for removed_selector in ("#menu-project-mgmt", "#menu-insights", "#project-mgmt-panel", "#insights-panel"):
+        expect(page.locator(removed_selector)).to_have_count(0)
 
-    page.locator("#menu-project-mgmt").hover()
-    expect(page.locator("#project-mgmt-panel")).to_be_visible()
-    expect(page.locator("#menu-project-mgmt")).to_have_attribute("aria-expanded", "true")
-    page.locator(".stats").hover()
-    expect(page.locator("#project-mgmt-panel")).to_be_hidden()
-
-    page.locator("#menu-insights").hover()
-    expect(page.locator("#insights-panel")).to_be_visible()
-    expect(page.locator("#insights-panel")).not_to_contain_text("表格")
+    actions = page.locator("nav.board-actions")
+    expect(actions.locator(":scope > .action-direct")).to_have_count(5)
+    for selector in ("#board-page-link", "#requirements-link", "#ai-material", "#report-center"):
+        loc = actions.locator(f":scope > {selector}")
+        expect(loc).to_have_count(1)
+        expect(loc).to_be_visible()
+    expect(page.locator("#ai-material")).to_have_text("资料导入")
+    expect(page.locator("#report-center")).to_have_attribute("target", "_blank")
+    expect(page.locator("#report-center")).to_have_attribute("href", "/reports")
     expect(page.locator("#ai-material, #report-center")).to_have_count(2)
     expect(page.locator("#project-relations, #copilot-open, .appearance-switch")).to_have_count(0)
-    page.locator(".stats").hover()
-    expect(page.locator("#insights-panel")).to_be_hidden()
 
-    page.locator("#menu-project-mgmt").focus()
-    page.keyboard.press("Enter")
-    expect(page.locator("#project-mgmt-panel")).to_be_visible()
-    page.mouse.move(0, 400)
-    expect(page.locator("#project-mgmt-panel")).to_be_visible()
-    page.keyboard.press("Escape")
-    expect(page.locator("#project-mgmt-panel")).to_be_hidden()
-    expect(page.locator("#menu-project-mgmt")).to_be_focused()
+    for width in (1440, 1280, 1024, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        boxes = page.evaluate(
+            """() => Array.from(document.querySelectorAll('nav.board-actions .action-toggle')).map((el) => {
+                const r = el.getBoundingClientRect();
+                return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+            })"""
+        )
+        assert len(boxes) == 6
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        rows: list[float] = []
+        for box in boxes:
+            assert box["x"] >= -1 and box["right"] <= width + 1, f"out of viewport at {width}: {box}"
+            assert box["width"] > 0 and box["height"] >= 24
+            if not rows or abs(box["y"] - rows[-1]) > 4:
+                rows.append(box["y"])
+        assert len(rows) <= 2, f"too many toolbar rows at {width}: {rows}"
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                overlap_x = min(a["right"], b["right"]) - max(a["x"], b["x"])
+                overlap_y = min(a["bottom"], b["bottom"]) - max(a["y"], b["y"])
+                assert overlap_x <= 0 or overlap_y <= 0, f"overlapping controls at {width}: {a} {b}"
 
-    page.locator("#menu-project-mgmt").click()
+    page.set_viewport_size({"width": 1440, "height": 900})
     page.locator("#board-page-link").click()
     page.wait_for_url("**/board")
     page.locator("h1", has_text="工作看板").first.wait_for()
@@ -648,7 +677,6 @@ def test_v1_menus_hover_sync_and_table_removed(api, real_page) -> None:
     page.locator(".record-drawer").first.wait_for()
 
     page.goto(f"{base}/")
-    page.locator("#menu-project-mgmt").hover()
     page.locator("#requirements-link").click()
     page.wait_for_url("**/requirements")
     expect(page.locator("h1", has_text="需求管理")).to_be_visible()

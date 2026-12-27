@@ -10,6 +10,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import Browser, Page, expect
 
 
@@ -418,6 +419,7 @@ def test_s10e_409_conflict_preserves_local_input_and_choices(clean_page, server)
 
     page.route(re.compile(rf".*/api/v2/records/task/{seed['task_id']}$"), handle_patch)
     page.goto(f"{seed['base']}/?rec=task:{seed['task_id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value("冲突原始标题")
 
     mine_title = "我的本地未保存冲突标题"
@@ -465,13 +467,15 @@ def test_s10e_409_conflict_preserves_local_input_and_choices(clean_page, server)
     assert attempts["n"] == 5, f"四次冲突各 1 次 + 保留重试 1 次，共 5 次 PATCH，实际 {attempts['n']}"
 
 
-def test_s10f_gantt_keyboard_help_navigation_activation_and_escape(clean_page, server) -> None:
+def test_s10f_gantt_navigation_activation_and_escape(clean_page, server) -> None:
     page, _ = clean_page
     page_errors: list[str] = []
     page.on("pageerror", lambda e: page_errors.append(str(e)))
     _HomeMock().install(page)
     page.goto(server["base_url"] + "/")
     expect(page.locator(".g-row.mod .bar").first).to_be_visible()
+    expect(page.locator("#gantt-table-toggle")).to_have_count(0)
+    expect(page.locator("table.gantt-schedule-table")).to_have_count(0)
 
     sc = page.locator("#gantt-scroll")
     assert sc.get_attribute("tabindex") == "0"
@@ -485,11 +489,8 @@ def test_s10f_gantt_keyboard_help_navigation_activation_and_escape(clean_page, s
     expect(toggle).to_have_attribute("aria-expanded", "true")
     actions = page.locator("#gantt-actions")
     expect(actions).to_be_visible()
-    help_box = page.get_by_test_id("gantt-keyboard-help")
-    expect(help_box).to_be_visible()
-    help_text = help_box.inner_text()
-    for word in ("方向键", "平移", "放大", "缩小", "Enter", "Esc"):
-        assert word in help_text, f"键盘提示缺少 {word}: {help_text}"
+    expect(page.get_by_test_id("gantt-keyboard-help")).to_have_count(0)
+    assert "键盘操作" not in actions.inner_text()
 
     page.wait_for_timeout(300)
     sc.focus()
@@ -551,42 +552,6 @@ def test_s10f_gantt_keyboard_help_navigation_activation_and_escape(clean_page, s
     expect(actions).to_be_hidden()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     assert page_errors == [], f"页面异常: {page_errors}"
-
-
-def test_s10g_equivalent_native_table_matches_gantt_data(clean_page, server) -> None:
-    page, _ = clean_page
-    _HomeMock().install(page)
-    page.goto(server["base_url"] + "/")
-    expect(page.locator(".g-row.mod .bar").first).to_be_visible()
-
-    toggle = page.locator("#gantt-table-toggle")
-    expect(toggle).to_be_visible()
-    toggle.click()
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-
-    table = page.locator(".gantt-wrap table").first
-    expect(table).to_be_visible()
-    caption = table.locator("caption")
-    assert caption.count() == 1 and caption.inner_text().strip()
-
-    headers = table.locator('th[scope="col"]').all_inner_texts()
-    for col in ("模块名称", "阶段名称", "状态", "计划开始日期", "计划完成日期"):
-        assert col in headers, f"表格缺少列头 {col}: {headers}"
-
-    checks = [
-        (1002, ["核心研发模块", "开发实施阶段", "进行中", _iso(-9), _iso(15)]),
-        (1003, ["交付保障模块", "系统测试阶段", "未开始", _iso(29), _iso(48)]),
-    ]
-    for sid, expected in checks:
-        row = table.locator(f'tr[data-table-stage="{sid}"]')
-        expect(row).to_be_visible()
-        cells = row.locator("td").all_inner_texts()
-        assert [c.strip() for c in cells[:5]] == expected
-        bar_aria = page.locator(f'.g-row.mod .bar[data-stage="{sid}"]').get_attribute("aria-label") or ""
-        for val in expected:
-            assert val in bar_aria, f"甘特条 aria-label 与表格不一致: {val} 不在 {bar_aria}"
-
-    assert table.locator("tbody tr").count() == page.locator(".g-row.mod .bar").count()
 
 
 def _wide_board() -> dict:
@@ -832,6 +797,7 @@ def test_g10_r1_write_if_match_uses_core_snapshot_both_orders(clean_page, server
 
     # 记录写入 If-Match 必须为核心快照 rev41，而非排期快照 rev57
     page.locator('#keywork-list .mini-row[data-task="501"] .mini-title').click()
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_be_visible()
     page.locator("#tk-title").fill("快照IfMatch验证标题")
     page.locator("#workspace [data-ws-save]").first.click()
@@ -886,6 +852,7 @@ def test_g10_r1_stale_core_form_blocked_by_real_concurrent_server_rev(clean_page
     )
     # /stages 走真实后端，响应 revision 为最新 server_rev（高于核心快照 rev_snap）
     page.goto(f"{base}/?rec=task:{tid}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value("冲突原始标题")
 
     page.locator("#tk-title").fill("本地旧核心快照表单标题")

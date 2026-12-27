@@ -303,7 +303,7 @@ def test_risk_list_filters_and_back_state_preserved(list_env, list_page) -> None
     page.locator(f'[data-list-key="{rk1}"]').click()
     expect(page.locator("[data-ws-back]")).to_be_visible()
     expect(page.locator("[data-ws-back]")).to_contain_text("返回全部风险")
-    expect(page.locator("#tk-detail, #rk-desc").first).to_be_visible(timeout=10000)
+    expect(page.locator('#workspace .record-base[data-mode="read"] [data-read-field="desc"]').last).to_be_visible(timeout=10000)
     page.locator("[data-ws-back]").click()
 
     expect(page.locator("#workspace h2#ws-title")).to_have_text("全部风险")

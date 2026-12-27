@@ -313,6 +313,141 @@ let compactMedia: MediaQueryList | null = null;
 const viewRootRef = ref<HTMLElement | null>(null);
 const headerShellRef = ref<HTMLElement | null>(null);
 let headerSizeObserver: ResizeObserver | null = null;
+const boardScrollRef = ref<HTMLElement | null>(null);
+const moduleScrollbarRef = ref<HTMLElement | null>(null);
+const moduleScrollContentWidth = ref(0);
+const moduleScrollClientWidth = ref(0);
+const moduleScrollLeft = ref(0);
+const moduleScrollVisible = ref(false);
+const moduleScrollMax = computed(() => Math.max(0, moduleScrollContentWidth.value - moduleScrollClientWidth.value));
+const moduleThumbWidth = computed(() => {
+  if (!moduleScrollContentWidth.value) return 100;
+  return Math.min(100, Math.max(8, moduleScrollClientWidth.value / moduleScrollContentWidth.value * 100));
+});
+const moduleThumbLeft = computed(() => {
+  if (!moduleScrollContentWidth.value) return 0;
+  return Math.min(100 - moduleThumbWidth.value, moduleScrollLeft.value / moduleScrollContentWidth.value * 100);
+});
+let moduleDrag: { pointerId: number; startX: number; startLeft: number } | null = null;
+let boardSizeObserver: ResizeObserver | null = null;
+
+function syncModuleScrollbar() {
+  const board = boardScrollRef.value;
+  if (!board || groupBy.value !== 'module') {
+    moduleScrollVisible.value = false;
+    moduleScrollContentWidth.value = 0;
+    moduleScrollClientWidth.value = 0;
+    moduleScrollLeft.value = 0;
+    return;
+  }
+  moduleScrollContentWidth.value = board.scrollWidth;
+  moduleScrollClientWidth.value = board.clientWidth;
+  moduleScrollLeft.value = board.scrollLeft;
+  moduleScrollVisible.value = board.scrollWidth > board.clientWidth + 1;
+  viewRootRef.value?.style.setProperty(
+    '--kanban-module-min-height',
+    `${Math.max(0, Math.floor(window.innerHeight - board.getBoundingClientRect().top - 32))}px`,
+  );
+}
+
+function setModuleScrollLeft(value: number) {
+  const board = boardScrollRef.value;
+  if (!board) return;
+  board.scrollLeft = Math.max(0, Math.min(moduleScrollMax.value, value));
+  moduleScrollLeft.value = board.scrollLeft;
+}
+
+function onBoardHorizontalScroll() {
+  if (boardScrollRef.value) moduleScrollLeft.value = boardScrollRef.value.scrollLeft;
+}
+
+function onModuleTrackPointerDown(event: PointerEvent) {
+  const track = moduleScrollbarRef.value;
+  if (!track) return;
+  const rect = track.getBoundingClientRect();
+  const thumbWidth = rect.width * moduleThumbWidth.value / 100;
+  setModuleScrollLeft((event.clientX - rect.left - thumbWidth / 2) / rect.width * moduleScrollContentWidth.value);
+}
+
+function onModuleThumbPointerDown(event: PointerEvent) {
+  const board = boardScrollRef.value;
+  const thumb = event.currentTarget as HTMLElement;
+  if (!board) return;
+  event.preventDefault();
+  moduleDrag = { pointerId: event.pointerId, startX: event.clientX, startLeft: board.scrollLeft };
+  thumb.setPointerCapture(event.pointerId);
+}
+
+function onModuleThumbPointerMove(event: PointerEvent) {
+  const track = moduleScrollbarRef.value;
+  if (!moduleDrag || moduleDrag.pointerId !== event.pointerId || !track) return;
+  const rect = track.getBoundingClientRect();
+  const delta = (event.clientX - moduleDrag.startX) / rect.width * moduleScrollContentWidth.value;
+  setModuleScrollLeft(moduleDrag.startLeft + delta);
+}
+
+function onModuleThumbPointerUp(event: PointerEvent) {
+  if (!moduleDrag || moduleDrag.pointerId !== event.pointerId) return;
+  const thumb = event.currentTarget as HTMLElement;
+  if (thumb.hasPointerCapture(event.pointerId)) thumb.releasePointerCapture(event.pointerId);
+  moduleDrag = null;
+}
+
+function onModuleThumbKeydown(event: KeyboardEvent) {
+  const delta = event.key === 'ArrowLeft' ? -40 : event.key === 'ArrowRight' ? 40 : 0;
+  if (delta) {
+    event.preventDefault();
+    setModuleScrollLeft(moduleScrollLeft.value + delta);
+  } else if (event.key === 'Home' || event.key === 'End') {
+    event.preventDefault();
+    setModuleScrollLeft(event.key === 'Home' ? 0 : moduleScrollMax.value);
+  }
+}
+
+let modulePan: { pointerId: number; startX: number; startY: number; startLeft: number; active: boolean; element: HTMLElement } | null = null;
+
+function onModuleAreaPointerDown(event: PointerEvent) {
+  const board = boardScrollRef.value;
+  const target = event.target as HTMLElement;
+  if (groupBy.value !== 'module' || event.button !== 0 || !board || moduleDrag) return;
+  if (target.closest('.kanban-card, button, input, select, textarea, a, [role="button"], [role="scrollbar"]')) return;
+  modulePan = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startLeft: board.scrollLeft,
+    active: false,
+    element: event.currentTarget as HTMLElement,
+  };
+}
+
+function onModuleAreaPointerMove(event: PointerEvent) {
+  if (!modulePan || modulePan.pointerId !== event.pointerId) return;
+  const dx = event.clientX - modulePan.startX;
+  const dy = event.clientY - modulePan.startY;
+  if (!modulePan.active) {
+    if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) {
+      modulePan = null;
+      return;
+    }
+    if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy)) return;
+    modulePan.active = true;
+    modulePan.element.setPointerCapture(event.pointerId);
+  }
+  event.preventDefault();
+  setModuleScrollLeft(modulePan.startLeft - dx);
+}
+
+function onModuleAreaPointerUp(event: PointerEvent) {
+  if (!modulePan || modulePan.pointerId !== event.pointerId) return;
+  if (modulePan.active) event.preventDefault();
+  if (modulePan.element.hasPointerCapture(event.pointerId)) modulePan.element.releasePointerCapture(event.pointerId);
+  modulePan = null;
+}
+
+watch([groupBy, () => columns.value.length], () => {
+  void nextTick(syncModuleScrollbar);
+});
 
 function syncHeaderOffset() {
   const header = headerShellRef.value;
@@ -487,20 +622,6 @@ function findCardByKey(key: string): RecordSummary | undefined {
   return undefined;
 }
 
-function moveTargetColumns(col: KanbanColumnData): KanbanColumnData[] {
-  return columns.value.filter((c) => c.key !== col.key);
-}
-
-function onMoveCardSelect(event: Event, card: RecordSummary, fromCol: KanbanColumnData) {
-  const select = event.target as HTMLSelectElement;
-  const targetKey = select.value;
-  select.value = '';
-  if (!targetKey || targetKey === fromCol.key) return;
-  const targetCol = columns.value.find((c) => c.key === targetKey);
-  if (!targetCol) return;
-  void moveCardTo(card, fromCol, targetCol);
-}
-
 const { completionState, requestCompletion, submitCompletion } = useCompletionDialog();
 
 async function moveCardTo(card: RecordSummary, fromCol: KanbanColumnData, targetCol: KanbanColumnData) {
@@ -616,7 +737,13 @@ onMounted(() => {
     headerSizeObserver = new ResizeObserver(() => syncHeaderOffset());
     headerSizeObserver.observe(headerShellRef.value);
   }
+  if (typeof ResizeObserver !== 'undefined' && boardScrollRef.value) {
+    boardSizeObserver = new ResizeObserver(() => syncModuleScrollbar());
+    boardSizeObserver.observe(boardScrollRef.value);
+  }
+  syncModuleScrollbar();
   window.addEventListener('resize', syncHeaderOffset);
+  window.addEventListener('resize', syncModuleScrollbar);
   document.addEventListener('click', onCreateDocClick);
   const rawGroup = queryText(route.query.group);
   if (rawGroup && rawGroup !== groupBy.value) {
@@ -646,13 +773,16 @@ onBeforeUnmount(() => {
   stopRecordSync();
   headerSizeObserver?.disconnect();
   headerSizeObserver = null;
+  boardSizeObserver?.disconnect();
+  boardSizeObserver = null;
   window.removeEventListener('resize', syncHeaderOffset);
+  window.removeEventListener('resize', syncModuleScrollbar);
   observer?.disconnect();
 });
 </script>
 
 <template>
-  <div ref="viewRootRef" class="kanban-view" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
+  <div ref="viewRootRef" class="kanban-view" :class="{ 'is-module-group': groupBy === 'module' }" data-testid="kanban-view" data-view-root="board" :data-loading="initialLoading ? 'true' : 'false'">
     <header ref="headerShellRef" class="ui-page-header-shell">
       <UiPageHeader main-class="kanban-topbar kanban-title-row">
         <template #icon>
@@ -794,7 +924,7 @@ onBeforeUnmount(() => {
     <p v-if="dateRangeError" class="kanban-date-error" data-testid="kanban-date-error" role="alert">{{ dateRangeError }}</p>
     <p v-if="columnError" class="kanban-error" role="alert">{{ columnError }}</p>
 
-    <div class="kanban-board-scroll" data-testid="kanban-board-scroll">
+    <div id="kanban-board-scroll" ref="boardScrollRef" class="kanban-board-scroll" :class="`is-${groupBy}`" data-testid="kanban-board-scroll" @scroll="onBoardHorizontalScroll">
       <section
         v-for="col in columns"
         :key="col.key"
@@ -802,6 +932,10 @@ onBeforeUnmount(() => {
         :class="{ 'is-drag-over': dragOverKey === col.key }"
         :data-column-key="col.key"
         :data-testid="`kanban-col-${col.key}`"
+        @pointerdown="onModuleAreaPointerDown"
+        @pointermove="onModuleAreaPointerMove"
+        @pointerup="onModuleAreaPointerUp"
+        @pointercancel="onModuleAreaPointerUp"
       >
         <header
           class="kanban-col-header"
@@ -846,13 +980,19 @@ onBeforeUnmount(() => {
                 <UiBadge v-if="groupBy !== 'status'" :variant="statusBadgeVariant(card.status)">{{ cardStatusLabel(card) }}</UiBadge>
                 <UiTag v-if="card.need_info">待补</UiTag>
               </div>
+              <p class="card-context">
+                <span class="card-module">{{ card.module_name || '未分配模块' }}</span>
+                <template v-if="card.stage_name">
+                  <span class="card-context-separator" aria-hidden="true">/</span>
+                  <span class="card-stage">{{ card.stage_name }}</span>
+                </template>
+              </p>
               <p class="card-title">{{ card.title }}</p>
             </button>
             <p v-if="cardErrors[`${card.kind}:${card.id}`]" class="card-inline-error" role="alert">{{ cardErrors[`${card.kind}:${card.id}`] }}</p>
             <div class="card-bottom">
               <div class="card-meta tabular">
                 <span v-if="card.owner" class="card-owner">{{ card.owner }}</span>
-                <span v-if="card.stage_name" class="card-stage">{{ card.stage_name }}</span>
                 <span v-if="card.due_date" class="card-due" :class="{ 'is-overdue': isOverdue(card) }">
                   <span v-if="isOverdue(card)" class="overdue-icon" aria-label="逾期">!</span>{{ card.due_date.slice(5) }}
                 </span>
@@ -874,19 +1014,6 @@ onBeforeUnmount(() => {
                   <circle cx="12" cy="12" r="8.5" /><path d="M8 12.2l2.7 2.7 5.5-5.8" />
                 </svg>
               </span>
-            </div>
-            <div class="card-actions">
-              <select
-                class="card-move-select"
-                data-testid="card-move-select"
-                :value="''"
-                :aria-label="`移动到：${card.title}`"
-                @change="onMoveCardSelect($event, card, col)"
-                @click.stop
-              >
-                <option value="" disabled>移动到…</option>
-                <option v-for="target in moveTargetColumns(col)" :key="target.key" :value="target.key">{{ target.label }}</option>
-              </select>
             </div>
           </article>
           <div v-if="col.loading && !col.loaded" class="col-skeleton"><UiSkeleton :lines="4" /></div>
@@ -916,6 +1043,28 @@ onBeforeUnmount(() => {
       <div v-if="!columns.length && !initialLoading" class="kanban-empty surface-card">暂无匹配列</div>
     </div>
 
+    <div v-if="groupBy === 'module'" v-show="moduleScrollVisible" class="kanban-horizontal-scrollbar" data-testid="kanban-horizontal-scrollbar">
+      <div ref="moduleScrollbarRef" class="kanban-horizontal-scrollbar-track" @pointerdown.self="onModuleTrackPointerDown">
+        <div
+          class="kanban-horizontal-scrollbar-thumb"
+          role="scrollbar"
+          aria-label="横向浏览模块"
+          aria-orientation="horizontal"
+          aria-controls="kanban-board-scroll"
+          :aria-valuemin="0"
+          :aria-valuemax="moduleScrollMax"
+          :aria-valuenow="moduleScrollLeft"
+          tabindex="0"
+          :style="{ width: `${moduleThumbWidth}%`, left: `${moduleThumbLeft}%` }"
+          @pointerdown="onModuleThumbPointerDown"
+          @pointermove="onModuleThumbPointerMove"
+          @pointerup="onModuleThumbPointerUp"
+          @pointercancel="onModuleThumbPointerUp"
+          @keydown="onModuleThumbKeydown"
+        ></div>
+      </div>
+    </div>
+
     <CompletionDialog
       :open="completionState.open"
       :item="completionState.item"
@@ -938,6 +1087,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .kanban-view { display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box; padding: 0 0 var(--space-6); gap: 16px; }
+.kanban-view.is-module-group { padding-bottom: 0; }
 .kanban-view > :not(.ui-page-header-shell) { margin-inline: var(--space-7); }
 .view-title { margin: 0; font-size: 20px; line-height: 28px; color: var(--ink); font-weight: 600; }
 .group-switch { display: flex; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
@@ -966,6 +1116,18 @@ onBeforeUnmount(() => {
 .kanban-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
 .kanban-board-scroll { display: flex; align-items: stretch; gap: var(--space-5); min-width: 0; max-width: 100%; overflow: visible; padding-bottom: var(--space-4); }
 .kanban-column { flex: 1 1 0; min-width: 0; background: var(--neutral-soft); border-radius: 14px; display: flex; flex-direction: column; height: auto; max-height: none; overflow: visible; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
+.kanban-board-scroll.is-status { overflow: visible; }
+.kanban-board-scroll.is-module { overflow-x: auto; overflow-y: visible; padding-bottom: 32px; scrollbar-width: none; }
+.kanban-board-scroll.is-module::-webkit-scrollbar { display: none; }
+.kanban-horizontal-scrollbar { position: fixed; z-index: var(--z-sticky); left: var(--space-7); right: var(--space-7); bottom: 0; height: 16px; margin-inline: 0; padding: 4px 0; box-sizing: border-box; border-top: 1px solid var(--line-strong); background: var(--surface); }
+.kanban-horizontal-scrollbar-track { position: relative; width: 100%; height: 8px; overflow: hidden; background: var(--neutral-soft); }
+.kanban-horizontal-scrollbar-thumb { position: absolute; top: 0; bottom: 0; min-height: 8px; border: 0; border-radius: var(--radius-pill); background: var(--secondary); cursor: grab; touch-action: none; user-select: none; }
+.kanban-horizontal-scrollbar-thumb:hover { background: var(--primary); }
+.kanban-horizontal-scrollbar-thumb:active { cursor: grabbing; }
+.kanban-horizontal-scrollbar-thumb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.kanban-board-scroll.is-module .kanban-column { flex: 0 0 calc(20% + 5.6px); width: calc(20% + 5.6px); max-width: none; min-height: var(--kanban-module-min-height, 240px); cursor: grab; touch-action: pan-y; }
+.kanban-board-scroll.is-module .kanban-column:active { cursor: grabbing; }
+.kanban-board-scroll.is-module .kanban-col-header { position: relative; top: auto; }
 .kanban-column.is-drag-over { background-color: color-mix(in srgb, var(--accent-soft) 65%, var(--neutral-soft)); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .kanban-col-header { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: var(--surface); }
 @media (min-width: 801px) {
@@ -993,7 +1155,11 @@ onBeforeUnmount(() => {
 .kind-task .kind-badge { color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--surface)); }
 .kind-risk .kind-badge { color: var(--danger); background: color-mix(in srgb, var(--danger) 11%, var(--surface)); }
 .kind-agenda .kind-badge { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
-.card-title { margin: var(--space-4) 0 0; font-size: var(--fs-md); font-weight: 500; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
+.card-context { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; color: var(--secondary); font-size: var(--fs-xs); line-height: 1.5; }
+.card-module { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.card-stage { overflow-wrap: anywhere; }
+.card-context-separator { color: var(--secondary); }
+.card-title { margin: var(--space-2) 0 0; font-size: var(--fs-md); font-weight: 500; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
 .kanban-card:hover .card-title { color: var(--primary); }
 .card-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); min-height: 28px; }
 .card-meta { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--fs-xs); color: var(--secondary); }
@@ -1007,10 +1173,6 @@ onBeforeUnmount(() => {
 .card-inline-error { margin: var(--space-3) 0 0; font-size: var(--fs-xs); color: var(--danger); }
 .card-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .card-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.card-actions { display: flex; align-items: center; margin-top: var(--space-3); }
-.card-move-select { max-width: 132px; height: 26px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; text-overflow: ellipsis; transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
-.card-move-select:hover { background-color: var(--accent-soft); color: var(--primary); }
-.card-move-select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .col-skeleton { padding: var(--space-3); }
 .col-empty { margin: var(--space-3); min-height: 96px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--secondary); font-size: var(--fs-xs); }
 .kanban-col-footer { margin-top: auto; padding: var(--space-2) var(--space-5); border-top: 1px solid var(--line); border-radius: 0 0 13px 13px; background: var(--surface); display: flex; justify-content: center; gap: var(--space-2); min-height: 38px; }
@@ -1025,7 +1187,11 @@ onBeforeUnmount(() => {
   .kanban-filters { column-gap: var(--space-4); row-gap: var(--space-2); }
   .board-search { flex: 1 1 140px; min-width: 0; width: auto; }
   .create-menu-pop { left: 0; right: auto; }
-  .kanban-board-scroll { flex-direction: row; gap: var(--space-4); overflow-x: auto; overflow-y: visible; }
-  .kanban-column { flex: 0 0 84vw; width: 84vw; max-width: none; }
+  .kanban-horizontal-scrollbar { left: var(--space-4); right: var(--space-4); }
+  .kanban-board-scroll { gap: var(--space-4); }
+  .kanban-board-scroll.is-status { flex-direction: column; overflow: visible; }
+  .kanban-board-scroll.is-status .kanban-column { flex: 1 1 auto; width: auto; max-width: none; }
+  .kanban-board-scroll.is-module { flex-direction: row; }
+  .kanban-board-scroll.is-module .kanban-column { flex-basis: calc(60% + 12px); width: calc(60% + 12px); }
 }
 </style>

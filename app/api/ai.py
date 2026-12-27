@@ -23,6 +23,7 @@ from app.modules.ai.adjudicator import counts_by_status, load_whitelist
 from app.modules.ai.command_bus import create_record
 from app.modules.ai.field_review import run_field_review
 from app.modules.ai.gateway import AiGateway, get_ai_gateway
+from app.modules.ai.material_history import record_applied
 from app.modules.ai.material_links import validate_material_relations
 from app.modules.ai.material_review import (
     build_review_preview,
@@ -875,6 +876,7 @@ def apply_material(
         if idempotency_key:
             uow.save_idempotency(idempotency_key, req_hash, envelope)
 
+    record_applied(ctx.db_path, job_id)
     body = {"data": data_obj, "revision": int(uow.revision)}
     return JSONResponse(content=body, headers={"ETag": f'"rev-{uow.revision}"'})
 

@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import expect
 
 TODAY = date.today()
@@ -371,7 +372,7 @@ def test_new_task_drawer_links_existing_and_new_risk_drafts(draft_seed, picker_p
     assert not api.has_link(t_src, f"task:{draft_seed['target_b']['id']}", "related")
 
     page.goto(f"{api.base}/?rec=task:{new_tid}")
-    expect(page.locator("#tk-title")).to_have_value(task_title)
+    expect(page.locator('#workspace [data-read-field="title"] .read-value')).to_have_text(task_title)
     expect(rel_section.locator("[data-rel-row]")).to_have_count(2)
 
 
@@ -384,6 +385,7 @@ def test_existing_unlink_draft_and_risk_agenda_picker_enabled(draft_seed, picker
 
     page.goto(f"{api.base}/?rec=task:{draft_seed['src']['id']}")
     page.locator("[data-add-related]").wait_for()
+    ensure_v1_edit_mode(page)
     rel_section = page.locator("[data-record-relations]")
     expect(rel_section.locator("[data-rel-row]")).to_have_count(2)
 

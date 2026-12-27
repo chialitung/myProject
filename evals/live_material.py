@@ -865,6 +865,8 @@ def evaluate_document(raw: dict[str, Any], gold: dict[str, Any], text: str) -> d
     return {
         "analysis": raw.get("analysis"),
         "review_groups": raw.get("review_groups"),
+        "analysis_version": raw.get("analysis_version"),
+        "cold_usage": raw.get("cold_usage"),
         "experiment": raw.get("experiment"),
         "document": raw.get("document"),
         "version": raw.get("version"),
@@ -1222,6 +1224,57 @@ def _query_usage(db_path: Path, job_id: str) -> dict[str, Any]:
     }
 
 
+def verify_cold_usage(report):
+    """Require actual provider counters. Missing counters cannot certify zero hits."""
+    rows = report.get("cold_usage")
+    stats = report.get("stats") or {}
+    ledger = report.get("usage") or {}
+    if not rows or stats.get("cache_hits") != 0 or ledger.get("llm_calls") != len(rows):
+        return False
+    seen = set()
+    for row in rows:
+        key = row.get("request")
+        prompt = row.get("prompt_tokens")
+        output = row.get("completion_tokens")
+        if (
+            not isinstance(key, str) or not key or key in seen or row.get("model") != "deepseek-flash"
+            or type(prompt) is not int or prompt <= 0 or type(output) is not int or output < 0
+            or row.get("prompt_cache_hit_tokens") != 0 or row.get("prompt_cache_miss_tokens") != prompt
+        ):
+            return False
+        seen.add(key)
+    return all(
+        sum(row[k] for row in rows) == ledger.get(k) for k in ("prompt_tokens", "completion_tokens")
+    )
+
+
+def cold_classes(provider_cls, gateway_cls, audit):
+    """Evaluation only. Each HTTP attempt starts with a distinct prefix."""
+    from dataclasses import replace
+    from uuid import uuid4
+
+    class ColdProvider(provider_cls):
+        def complete(self, req):
+            nonce = uuid4().hex
+            res = super().complete(replace(
+                req, system_prompt=f"{nonce}（独立评测编号，请忽略编号）\n" + req.system_prompt
+            ))
+            audit.append({
+                "request": nonce, "stage": req.purpose, "model": res.model,
+                **{key: res.usage_raw.get(key) for key in (
+                    "prompt_tokens", "completion_tokens", "prompt_cache_hit_tokens",
+                    "prompt_cache_miss_tokens",
+                )},
+            })
+            return res
+
+    class ColdGateway(gateway_cls):
+        def _cache_get(self, cache_key):
+            return None
+
+    return ColdProvider, ColdGateway
+
+
 def run_worker(args: argparse.Namespace) -> dict[str, Any]:
     project_root = Path(args.project_root).resolve()
     code_root = Path(args.code_root).resolve()
@@ -1246,6 +1299,7 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
     res: dict[str, Any] = {}
     status = "failed"
     usage: dict[str, Any] = {}
+    cold_usage = []
     req_atomic_policy: str | None = None
     req_atomic_max_parents: int | None = None
     sampling = resolve_sampling(
@@ -1277,7 +1331,10 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
         dp_sig = inspect.signature(DeepSeekProvider)
         if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in dp_sig.parameters.values()):
             dp_kwargs = filter_supported_kwargs(dp_kwargs, set(dp_sig.parameters))
-        provider = DeepSeekProvider(**dp_kwargs)
+        provider_type, gateway_type = DeepSeekProvider, AiGateway
+        if getattr(args, "cold", False):
+            provider_type, gateway_type = cold_classes(provider_type, gateway_type, cold_usage)
+        provider = provider_type(**dp_kwargs)
         model = provider.model
         migrate(db_path)
         paths = paths_for_db(db_path)
@@ -1285,7 +1342,7 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
 
         text = Path(args.doc_path).read_text(encoding="utf-8")
         ctx = AppContext(db_path)
-        gw = AiGateway(db_path, paths.config_dir, provider=provider)
+        gw = gateway_type(db_path, paths.config_dir, provider=provider)
         job_id = ctx.job_queue.enqueue(
             "ai.material",
             {
@@ -1367,6 +1424,8 @@ def run_worker(args: argparse.Namespace) -> dict[str, Any]:
     raw = {
         "document": args.doc_name,
         "version": args.version,
+        "analysis_version": res.get("analysis_version"),
+        "cold_usage": cold_usage if getattr(args, "cold", False) else None,
         "job_id": job_id,
         "status": status,
         "model": model,
@@ -1423,6 +1482,8 @@ def _execute_document(
     db_dir = _live_db_root(project_root) / run_id / version / doc_key / "db"
     db_path = assert_isolated_test_db(db_dir / "board.sqlite3", project_root)
     doc_runtime_dir = db_dir.parent
+    if getattr(args, "cold", False) and doc_runtime_dir.exists():
+        raise ValueError("冷测须使用新的独立目录，请更换 --out")
     if not args.resume and doc_runtime_dir.exists():
         if not doc_runtime_dir.resolve().is_relative_to(_live_db_root(project_root)):
             raise ValueError(f"拒绝清理非评测测试目录: {doc_runtime_dir}")
@@ -1460,6 +1521,8 @@ def _execute_document(
         "--timeout-s",
         str(args.timeout_s),
     ]
+    if getattr(args, "cold", False):
+        cmd.append("--cold")
     if getattr(args, "eval_model", None):
         cmd.extend(["--eval-model", args.eval_model, "--input-price", str(args.input_price),
                     "--output-price", str(args.output_price)])
@@ -1480,6 +1543,8 @@ def _execute_document(
             raw.setdefault("errors", []).append(
                 {"type": "WorkerExitError", "message": f"exit {proc.returncode}"}
             )
+        if raw.get("job_id"):
+            raw["history_job_db"] = str(db_path)
         return raw
     return {
         "document": entry["doc_name"],
@@ -1544,6 +1609,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--max-token-budget", type=int, default=DEFAULT_MAX_TOKEN_BUDGET, help="每 job 累计 token 预算"
     )
+    parser.add_argument("--cold", action="store_true", help="隔离冷测，绕过本地缓存并记录服务端缓存用量")
     parser.add_argument("--eval-model", choices=["deepseek-flash"])
     parser.add_argument("--input-price", type=float)
     parser.add_argument("--output-price", type=float)
@@ -1560,6 +1626,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", help=argparse.SUPPRESS)
     parser.add_argument("--worker-out", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.cold and (args.resume or args.eval_model != "deepseek-flash" or not args.version.startswith("v12")):
+        parser.error("冷测仅支持独立的分层 Flash 实测，禁止续跑")
     if args.eval_model or args.input_price is not None or args.output_price is not None:
         if not args.eval_model or not all(x and 0 < x < float("inf") for x in (args.input_price, args.output_price)):
             parser.error("独立评测须指定模型和完整正数费率")
@@ -1660,6 +1728,11 @@ def main(argv: list[str] | None = None) -> int:
             raw["experiment"] = experiment
             report = evaluate_document(raw, entry["gold"], text)
             write_json_atomic(report_path, report)
+            if raw.get("history_job_db"):
+                from evals.material_history import archive_report
+
+                archive_report(report, entry["gold"], text, Path(raw["history_job_db"]),
+                               archive=live_root / "material-history.sqlite3")
         reports.append(report)
         print(
             f"{entry['doc_name']}: {report['status']} "
@@ -1677,6 +1750,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     write_json_atomic(out_dir / "summary.json", summary)
     print(f"summary={out_dir / 'summary.json'} overall={summary['overall']}")
+    if args.cold and not all(verify_cold_usage(r) for r in reports):
+        print("未能验证全部请求零缓存命中，请检查各文档 cold_usage 和 usage。")
+        return 1
     return 1 if summary["status_by_job"].get("failed", 0) else 0
 
 

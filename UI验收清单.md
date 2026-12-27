@@ -1,6 +1,6 @@
 # 项目进展看板 2.0 UI 验收清单
 
-本文件是 [UI标准.md](UI标准.md) 的配套验收手册，从旧版「可执行验收清单 A–G」迁出并重构。设计原则与目标规范以 `UI标准.md` 为准；本文件只规定如何测、用什么命令与选择器、怎样记录证据。
+本文件是 [UI标准.md](UI标准.md)（含 `docs/ui/` 主题分片，分片映射见 `UI标准.md`「分片目录」）的配套验收手册，从旧版「可执行验收清单 A–G」迁出并重构。设计原则与目标规范以 `UI标准.md` 及 `docs/ui/` 对应分片为准；本文件只规定如何测、用什么命令与选择器、怎样记录证据。查阅时先读第 3 节「改动范围矩阵」，再按需局部读取命中的 `R-*`、`S-*` 条目。
 
 **结果真实性声明**：仅显式填写了「结果」状态词并附证据路径的条目代表已实际执行（初始文档修订时全部条目均为未执行）；未附执行记录与证据的条目仍为未执行，不得把历史报告中的通过结论复制为本次结果，也不得把整改目标写成当前已通过。最新整改证据批次保存在 `UI验收/G01-G11/`。
 
@@ -11,7 +11,7 @@
 | 层级 | 含义 | 当前代码预期 | 结果记录要求 |
 |---|---|---|---|
 | 当前回归验收（第 4 节，编号 `R-*`） | 保护当前已实现且不属于已知差距的行为（吸收旧 A–G 有效项并纠正口径） | 应全部通过；任一失败视为本次改动引入的回归缺陷 | 执行后填 `通过` 或 `失败`；未运行填 `未执行`；失败阻断提交并附证据 |
-| P1/P2 整改专项（第 5 节，编号 `S-01`～`S-11`） | 对应 `UI标准.md` G-01～G-11 的整改规范 | G-01～G-11 整改代码已合并，按本次实测判定 | 实际执行且断言全过填 `通过`；运行未通过填 `失败` 并在差异列注明关联 G 编号与差异；未运行填 `未执行`；不得预填 `通过` |
+| P1/P2 整改专项（第 5 节，编号 `S-01`～`S-11`） | 对应 `docs/ui/gaps-process.md` 中 G-01～G-11 的整改规范 | G-01～G-11 整改代码已合并，按本次实测判定 | 实际执行且断言全过填 `通过`；运行未通过填 `失败` 并在差异列注明关联 G 编号与差异；未运行填 `未执行`；不得预填 `通过` |
 
 结果栏允许的值只有五种状态词：`通过`、`失败`、`未执行`、`未验证`、`不适用`。结果栏只填该状态词本身，所有括号补充、原因和差异说明写入「原因/差异说明」列或单项证据模板的对应字段，不写进状态值，也不留空白。
 
@@ -29,7 +29,7 @@
 - 使用浏览器手动验收时，先在「配置中心」确认当前为测试环境（页面存在测试环境标识/横幅），核对环境切换确认流程；未经用户明确授权不得切回生产环境做写入测试，不得写生产库。
 - 生产环境若必须只读核对，禁止保存包含生产业务数据的截图；证据截图只用测试库示例数据。
 - 测试执行前记录 `git rev-parse HEAD` 与 `git status --short`，区分被测代码版本与未提交改动。
-- 代码或静态资源改动后，验收最后一步按根目录 `AGENTS.md` 重启运行中的服务（仅在获授权的环境中执行）：确认新进程启动时间晚于本次改动、`GET /readyz` 返回 200、受影响页面加载的是新构建资源。`tests/e2e/conftest.py` 自行拉起的新进程天然加载当前源码，但不能替代对常驻服务的重启核对。纯文档改动不需要重启服务。
+- 代码或静态资源改动后，验收最后一步按 [docs/dev/环境与数据库规范.md](docs/dev/环境与数据库规范.md) 重启运行中的服务（仅在获授权的环境中执行）：确认新进程启动时间晚于本次改动、`GET /readyz` 返回 200、受影响页面加载的是新构建资源。`tests/e2e/conftest.py` 自行拉起的新进程天然加载当前源码，但不能替代对常驻服务的重启核对。纯文档改动不需要重启服务。
 - 不在验收过程中把临时脚本、JSON 结果或截图散落在仓库根目录。需要留存为证据的文件放入 `UI验收/<批次名>/`（仅当任务要求留存证据时提交），临时文件放 `.runtime/tmp/` 或系统临时目录并在用完后清理。
 
 ### 1.3 验收平台边界
@@ -45,12 +45,17 @@ Web DOM、ARIA、键盘事件、`getComputedStyle`、axe-core、合成对比度�
 | `[data-testid="board-search"]`（类名 `.board-search`） | 工作看板 `/board` 搜索输入框 | 不要写成 `[data-testid="kanban-search"]`（代码中不存在该 testid） |
 | `[data-testid="kanban-new-btn"]` | 工作看板 `/board`「新建」按钮 | 不要与 `.group-btn`（分组方式切换）混淆 |
 | `.kanban-card[data-card-key]` 内 `.card-open`（或 `[data-card-key]` 下 `.card-open`） | 看板卡片上用于打开记录详情的原生按钮；卡片外层 `article` 承载拖拽 | 不要在可拖拽 `article` 上直接模拟键盘 Enter 代替按钮 |
-| `[data-testid="card-move-select"]`（`.card-move-select`） | 看板卡片 `.card-actions` 内的「移动到」原生 `<select>`（在 `.card-open` 按钮外），首项为禁用的 `option[value=""]` | 不要把当前列 `key` 当作合法目标选项；移动测试不要误点 `form-save-btn` |
+| `.kanban-card .card-context` | 卡片标题前的归属信息；`.card-module` 在前，可选 `.card-stage` 在后 | 不得只在列名、`title` 或详情抽屉中提供模块与阶段 |
+| `.kanban-card[data-card-key]` 与 `.kanban-drop-zone` | 卡片拖拽源与目标列放置区；卡片必须带 `draggable="true"` | 卡片不提供「移动到」下拉控件；移动测试使用真实拖拽，不恢复 `.card-move-select` |
+| `[data-testid="kanban-horizontal-scrollbar"] .kanban-horizontal-scrollbar-track` | 模块模式底部固定横向滚动条；与 `.kanban-board-scroll` 双向同步 | 状态模式不得出现；不要只测看板内部已隐藏的原生滚动条 |
 | `[data-testid="req-new-btn"]`（或 `#add`） | 需求页「＋ 新增需求」按钮，位于 `.req-tabs-bar .req-header-actions` | 不在 `UiPageHeader` 主行里找它 |
 | `[data-testid="req-drawer-close"]` | 需求抽屉左上角 `UiCloseButton`（`label="关闭详情"`），**关闭按钮** | 关闭需求抽屉只能用它或 Escape/未保存确认，不用保存按钮 |
 | `[data-testid="req-save-btn"]`（`id="save"`） | 需求抽屉底栏「保存需求」按钮，`type="submit"`，**保存按钮** | **不是关闭按钮**；旧清单把它列在关闭按钮 `data-testid` 中是错误的 |
-| `[data-testid="form-save-btn"]` | 记录编辑表单底栏「保存」按钮，**保存按钮** | **不是关闭按钮**；点它会提交保存而不是退出抽屉 |
-| `.ui-drawer-panel .ui-close-btn` / `.ui-dialog-panel .ui-close-btn` | 共享 `UiDrawer` / `UiDialog` 的关闭按钮 | Alert（`variant="alert"`）没有 `.ui-close-btn`，不要用它关 Alert |
+| `[data-testid="form-save-btn"]`（首页同时带 `[data-ws-save]`） | 记录编辑表单底栏「保存」按钮，**保存按钮** | **不是关闭按钮**；点它会提交保存而不是退出抽屉；首页 `V1RecordEditor` 阅读态不渲染该按钮 |
+| 首页 `[data-ws-edit]`（`data-testid="drawer-edit-btn"`，`#workspace` 内） | 首页 `V1RecordEditor` 阅读态底栏「编辑」按钮，**进入编辑按钮** | 不是关闭按钮；看板 `RecordDrawerShell` 的「编辑」按钮只有 `data-testid="drawer-edit-btn"`，没有 `data-ws-edit` |
+| 首页 `[data-form-cancel]`（`data-testid="form-cancel-btn"`，`#workspace` 内） | 首页 `V1RecordEditor` 编辑态底栏「取消」按钮，放弃草稿返回阅读态 | 只放弃未保存草稿并回阅读态，不关闭抽屉 |
+| 首页 `.dr-footer [data-ws-delete]`（`data-testid="drawer-delete-btn"`） | 首页抽屉底栏最左「删除」按钮（文案固定为「删除」），**触发删除二次确认** | 点它只弹 `[data-testid="v1-delete-dialog"]`，不能直接删除；取消按钮为 `[data-delete-cancel]`，最终确认按钮为 `v1-delete-confirm`（`[data-delete-confirm]`） |
+| `.ui-drawer-panel .ui-close-btn` / `.ui-dialog-panel .ui-close-btn` | 共享 `UiDrawer` / `UiDialog` 的关闭按钮 | Alert（`variant="alert"`）没有 `.ui-close-btn`，不要用它关 Alert；首页 `#workspace` 内 `V1RecordEditor` 的 `.dr-head` 也无 X 关闭按钮（已登记项目例外），应用 `#workspace .dr-footer [data-form-back]`（阅读态）或 Escape 关闭 |
 | `#editError`（`data-testid="req-error"`） | 需求表单整体错误横幅（`role="alert"`） | 它只是汇总横幅；不能代替字段级 `aria-describedby` |
 | `report-date`（`[data-testid="report-date"]`） | 周报生成表单的汇报日期控件 | 不要用已废弃的项目名节点判断页头 |
 | `#environment-switch`、`settings-env-switch`、`env-btn-production`、`env-btn-test` | 配置中心环境分段组与生产/测试选项按钮 | 切换环境会影响本机网页服务，测试取消确认时用取消按钮退出，不确认写入生产切换 |
@@ -172,24 +177,25 @@ def run_axe_scope(page, scope_name, selector=None):
    ```
 
    若元素背景为 `background-image: linear-gradient(...)` 或 `color-mix(...)`，先取 `getComputedStyle(el)` 的最终计算值或用 1×1 canvas 绘制该 CSS 颜色让浏览器完成解析（把颜色赋给 `ctx.fillStyle` 再读回，可规范化 `color-mix()` / 现代颜色函数），不要手写字符串解析猜 alpha。
-2. **相对亮度与比值（WCAG 定义）**：对合成后的不透明 sRGB 通道 `c`（0–1）做线性化 `c_lin = c/12.92`（当 `c ≤ 0.04045`）否则 `((c+0.055)/1.055)^2.4`，计算 `L = 0.2126·R_lin + 0.7152·G_lin + 0.0722·B_lin`，比值 `(L_light + 0.05) / (L_dark + 0.05)`（要求 ≥4.5 或 ≥3）。
+2. **相对亮度与比值（项目统一算法）**：对合成后的不透明 sRGB 通道 `c`（0–1）做线性化 `c_lin = c/12.92`（当 `c ≤ 0.04045`）否则 `((c+0.055)/1.055)^2.4`，计算 `L = 0.2126·R_lin + 0.7152·G_lin + 0.0722·B_lin`，比值 `(L_light + 0.05) / (L_dark + 0.05)`（要求 ≥4.5 或 ≥3）。
 3. **背景图明暗采样（无额外依赖做法）**：把当前首页背景图 URL（或测试用合成 `data:` PNG）画入页面内创建的 `<canvas>`，按 CSS `background-size: cover`、`background-position` 和模糊/遮罩近似计算每个文字元素 `getBoundingClientRect()` 覆盖区域的实际像素颜色，叠加该文字祖先链所有半透明背景层与 scrim，逐像素或分块求最小对比度比值。禁止只取画布四个角或取全图平均亮度。
 4. **报告数值格式**：每个测量点记录 `选择器 + 文字片段 + 主题 + 材质 opacity/blur + 背景来源 + 合成前景 #RRGGBB + 合成背景 #RRGGBB + 比值（保留两位小数）`。结论按**全矩阵最小比值**判定（普通文字最小比值 ≥4.5，非文字/焦点环最小比值 ≥3.0），不得只报平均比值或挑最好看的一张截图。
 
 ## 3. 改动范围矩阵
 
-按本次改动触及的文件与能力选择必做项。纯文档改动（仅改 `UI标准.md`、`UI验收清单.md`、`AGENTS.md`）只执行 Markdown 链接检查与 `git diff --check`，不勾选 UI 基线通过。
+按本次改动触及的文件与能力选择必做项。纯文档改动（仅改 `UI标准.md`、`docs/` 下的规范文档、`UI验收清单.md`、`AGENTS.md` 等 Markdown 规范文件）只执行 Markdown 链接检查（含文件存在性与章节锚点）与 `git diff --check`，不勾选 UI 基线通过。
 
 | 改动范围（触发文件示例） | 必做当前回归基线 | 触及目标规范或整改该差距时追加的专项 | 建议自动化测试文件 / 检查 | 必须人工或浏览器实测的关键点 |
 |---|---|---|---|---|
-| 页面骨架与页头（`App.vue`、`UiPageHeader.vue`、`ui.css` Header 段、`KanbanView.vue`、`ReportsCenter.vue`、`SettingsPage.vue`） | R-A、R-B（含 R-B6「移动到」）、R-C、R-F（F5）、R-G（G4）、R-H（H1） | G-06（S-06）、G-07（S-07）、G-09（S-09）、G-11（S-11） | `test_shell.py`、`test_ui_page_shell_audit.py` | 四页 icon/H1/back 对齐、窄屏换行无重叠、测试横幅存在与否两种状态、卡片「移动到」选项与拖拽校验一致 |
+| 页面骨架与页头（`App.vue`、`UiPageHeader.vue`、`ui.css` Header 段、`KanbanView.vue`、`ReportsCenter.vue`、`SettingsPage.vue`） | R-A、R-B（含 R-B6「拖拽移动」与 R-B7「卡片归属」）、R-C、R-F（F5）、R-G（G4）、R-H（H1） | G-06（S-06）、G-07（S-07）、G-09（S-09）、G-11（S-11） | `test_shell.py`、`test_ui_page_shell_audit.py`、`KanbanView.spec.ts` | 四页 icon/H1/back 对齐、窄屏换行无重叠、测试横幅存在与否两种状态、卡片模块与阶段可见、无「移动到」控件且拖拽校验生效 |
 | 材质、颜色与背景（`themes.css`、`materials.css`、`materials.ts`、`AppearanceTab.vue`、首页背景设置） | R-A、R-G（G1–G3）、R-B（玻璃壳回退） | **G-02（S-02 全量必做）**、G-09（S-09） | `contrast.spec.ts`（Vitest）、`test_matte_ui.py` | 4 主题 × 背景图 × 不透明度极值肉眼可读性 + 合成比值；减少透明/Increase Contrast 回退 |
 | 浮层与图层栈（`UiDrawer.vue`、`UiDialog.vue`、`UiPopover.vue`、`UiDropdownMenu.vue`、`UiSelect.vue`、`shared.ts`、`DrawerStack.vue`、三个自绘业务抽屉） | R-A、R-D、R-E、R-F（F1–F4）、R-G（G4 panel/header/document） | G-03（S-03）、G-05（S-05）、G-08（S-08）、G-11（S-11）；含 Popover/下拉菜单时必加 G-05 遮挡测量 | `test_m6_views.py`、`test_requirements_drawer_upgrade.py`、`test_ui_page_shell_audit.py` | **真实业务入口抽屉**（不只 `/dev/components`）的 Escape、遮罩、脏确认与焦点返回 |
-| 表单与编辑（`UiInput.vue`、`UiTextarea.vue`、`UiSelect.vue`、`RecordForm.vue`、`RecordDrawerShell.vue`、`RequirementsPage.vue`、`V1RecordEditor.vue`） | R-A、R-D（D5）、R-E、R-G（G4）、**R-I（I1–I2）** | G-04（S-04）、G-01（S-01）、G-03（S-03）、G-08（S-08） | `test_requirements_ui.py`、`test_requirements_drawer_upgrade.py`、`test_m6_views.py` | 首错焦点落在真实字段、错误文本能被读屏关联、保存 500 后输入保留与重试 |
+| 表单与编辑（`UiInput.vue`、`UiTextarea.vue`、`UiSelect.vue`、`RecordForm.vue`、`RecordDrawerShell.vue`、`RequirementsPage.vue`、`V1RecordEditor.vue`） | R-A、R-D（D5）、R-E、R-G（G4）、**R-I（I1–I2、I5）** | G-04（S-04）、G-01（S-01）、G-03（S-03）、G-08（S-08） | `test_requirements_ui.py`、`test_requirements_drawer_upgrade.py`、`test_m6_views.py`、`v1RecordReadMode.spec.ts`、`test_v1_record_read_mode.py` | 首错焦点落在真实字段、错误文本能被读屏关联、保存 500 后输入保留与重试；首页已有记录默认阅读态、点字段进编辑并正确聚焦、取消还原草稿、底栏按钮顺序符合 R-E2 |
 | 键盘、路由与导航（`AppShell.vue`、`TopContextBar.vue`、`CommandPalette.vue`、`shared.ts`、`UiPopover.vue`、快捷键 composables） | R-F（全部）、R-B（DOM 顺序）、R-G（G2、G4）、R-H | G-05（S-05）、G-11（S-11）、G-06（S-06） | `test_shell.py`、相关 Vitest（`components.spec.ts`、`useHotkeys.spec.ts`） | 纯键盘完成「打开抽屉 → 填表报错 → 关闭确认 → 焦点回原按钮」全链路 |
 | 响应式、布局与底栏（`ui.css` 媒体查询、页面 scoped 样式、`.kanban-filters`、`.req-tabs-bar`） | R-C、R-B（B3）、R-E | G-07（S-07）、G-09（S-09） | `test_ui_page_shell_audit.py` | 5 视口 + 200% 放大下主操作不被挤出、互不重叠、Tab 焦点不被吸顶壳盖住 |
 | 状态反馈与异步请求（`UiSyncStatus.vue`、`UiToast.vue`、`useToast.ts`、各页 `loading/saving/error` 逻辑） | R-A、R-B（B4 胶囊不挤压布局）、R-G（G2、G4）、**R-I（I3–I4）** | **G-01（S-01 必做）**、G-10（S-10） | `components.spec.ts` 及业务页单测 | 用路由拦截模拟 8 秒慢请求、首次 500 后 200 成功，肉眼与断言核对图标与文案 |
-| 首页指标与甘特图表（`V1HomePage.vue`、`V1Gantt.vue`、首页指标/阶段逻辑） | R-A、R-C、R-G（G4）、R-H（全部） | G-10（S-10）、G-02（S-02 甘特与指标区域）、G-01（S-01） | `test_v1_home_restoration.py`、首页 Vitest | 指标明细对话框键盘进出、甘特缩放中心日期锚定、图例与表格替代数据一致性 |
+| 首页指标与甘特图表（`V1HomePage.vue`、`V1Gantt.vue`、首页指标/阶段逻辑） | R-A、R-C、R-G（G4）、R-H（全部） | G-10（S-10）、G-02（S-02 甘特与指标区域）、G-01（S-01） | `test_v1_home_restoration.py`、首页 Vitest | 指标明细对话框键盘进出、甘特缩放中心日期锚定、图例工具面板无键盘提示文案与排期表入口 |
+| 首页工具栏（`V1HomePage.vue` `.board-actions`、`styles/v1/board.css` 工具栏规则） | R-A、R-C、R-G（G4）、R-H（含 R-H5） | G-02（S-02 菜单材质） | `test_v1_home_restoration.py`、`test_home_ai_modal.py`、`test_matte_ui.py` | 六个直达入口直接可见且顺序正确、最多两行、无重叠无横向溢出；资料导入首页弹窗与周报中心新标签页行为 |
 | 设计令牌与主题文件（`tokens.css`、`themes.css`、`motion.css`、`v1/theme.css`） | R-A、R-G（G1–G3）、R-F（F1、F5） | G-09（S-09）、G-02（S-02）、G-07（S-07 若改尺寸令牌） | `web/src/styles/__tests__/` 下全部 Vitest | 四主题下全页面抽查无未定义变量导致的透明/黑块 |
 
 每次提交前最低底线：执行 R-A 中与改动相关的自动化命令、`git diff --check`、边界检查；凡触及共享 `components/ui/` 组件，至少加做对应 `R-D`～`R-G` 与 `/dev/components` 冒烟；涉及业务抽屉必须追加 S-08 的真实入口用例。
@@ -210,6 +216,8 @@ def run_axe_scope(page, scope_name, selector=None):
 ### R-B 四页骨架与 DOM 顺序（迁自旧 B，修正选择器与文案口径）
 
 > 本次 M10 合并后实测结果：通过（6/6 子项；页壳矩阵、壳外工具行与胶囊测试及补充实测全过（四页对齐误差 0 px、看板/需求/周报正文间距 16px（实测 16px），配置页按 UI标准 已登记项目例外桌面 22px（实测 22px）；R-B6 另经真实后端播种补充验证模块分组选项、完成确认零写入与 500 回滚）。）
+> 本次卡片归属改动复测：通过（R-B7；`KanbanView.spec.ts` 8 项通过；测试库浏览器实测状态/模块两种分组与 1440×900、390×844 两种视口，模块和阶段均可见，无模块回退文案通过自动化断言，未见文字重叠或操作遮挡）。
+> 本次拖拽交互改动复测：通过（R-B6；卡片不再提供「移动到」控件；`test_board_drag_move_and_responsive_toolbar_and_editor_axe` 与 `test_r1_completion_dialog_inline_ai_e2e_with_mock_model` 端到端测试通过；模块阶段取消零写入与 500 回滚由 `KanbanView.spec.ts` 覆盖）。
 
 视口：`1440×900` 与 `390×844`，主题浅色 `jade`（深色与材质放 R-G 和 S-02）。
 
@@ -221,29 +229,25 @@ def run_axe_scope(page, scope_name, selector=None):
   - 需求：`#add[data-testid="req-new-btn"]`、`.req-ai-link` 均位于 `.req-tabs-bar .req-header-actions` 内且可见；`#count` 数量为 0。
   - 周报：`#report-date[data-testid="report-date"]` 存在且可见。
   - 配置：`.ui-page-header-icon.settings-brand-mark` 存在，`#environment-switch`（同时带 `data-testid="settings-env-switch"`）存在且内含 `[data-testid="env-btn-production"]`、`[data-testid="env-btn-test"]`；`#settings-project` 数量为 0。点击环境切换按钮会打开确认 Dialog（`variant="alert"` 或 `size="sm"`），点击取消/关闭后环境未改变。
-- [x] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块顶缘与玻璃壳底缘间距按 `UI标准.md`「对齐与节奏」条款与「已登记项目定制与结构例外」统一判定：看板（`.kanban-filters`）、需求（`.panel`）、周报（`.gen-card`）三页为 `16px`（误差 ≤1.5 px，实测 16 px）；配置页属于标准已登记项目定制例外，桌面（>860 px）保留 `.settings-layout` 既有 `padding-top: 22px` 即判符合（实测视觉首块间距 22 px，证据 `UI验收/G01-G11/summary/evidence/r-supplement.json` 的 `first_block_gap_extra`），≤860 px 按既有 10 px 上内边距媒体查询记录实测值。
+- [x] **R-B4 全宽对齐与起止节奏**：玻璃壳与壳内 `.ui-page-header` 左右贴视口（`rect.left` 为 0，`rect.right` 等于 `window.innerWidth` 或含纵向滚动条宽度的视口宽，误差 ≤1 px），不带 `rep-shell`、`settings-width` 等限宽类。四页 `icon.left`、H1 `left`（若 icon 紧贴 H1 按插槽实际 x 记录四页一致性）与 `back.right` 彼此差值 ≤1 px（桌面左右内边距 24 px，窄屏 16 px）。390 px 下 `back` 与 H1 同行或按目标换行规则无重叠（当前基线：`back.top - h1.top` 绝对值 ≤4 px 且不遮挡 H1 文本）。正文首个内容块顶缘与玻璃壳底缘间距按 `docs/ui/layout.md`「对齐与节奏」条款与 `docs/ui/a11y-exceptions.md`「已登记项目定制与结构例外」统一判定：看板（`.kanban-filters`）、需求（`.panel`）、周报（`.gen-card`）三页为 `16px`（误差 ≤1.5 px，实测 16 px）；配置页属于标准已登记项目定制例外，桌面（>860 px）保留 `.settings-layout` 既有 `padding-top: 22px` 即判符合（实测视觉首块间距 22 px，证据 `UI验收/G01-G11/summary/evidence/r-supplement.json` 的 `first_block_gap_extra`），≤860 px 按既有 10 px 上内边距媒体查询记录实测值。
 - [x] **R-B5 壳外工具行与胶囊位置**：看板 `.kanban-filters` 是 `.kanban-view` 的直接子节点且在 `.ui-page-header-shell` 外；需求玻璃壳在 `<main>` 元素外，需求 `<main>` 计算 `padding-top` 为 `16px`。触发一次 `UiSyncStatus`（如需求页刷新加载）时，`.ui-sync-status` 的 `offsetParent` 为 `body`（Teleport），`getBoundingClientRect()` 水平中心与 `window.innerWidth / 2` 差值 ≤1 px，出现前后 `.ui-page-header` 高度差为 0，文档 `scrollHeight` 不因胶囊增加。
-- [x] **R-B6 看板卡片「移动到」合法目标与拖拽校验复用**：在 `/board`（`1440×900`，测试库/隔离 mock 数据）分别在按状态分组（点击 `.group-btn[data-group="status"]`）与按模块分组（点击 `.group-btn[data-group="module"]`，等列加载完成后）执行以下检查。用 `page.on("request")` 监听记录所有非 GET 的 `/api/` 写请求（只读监听不篡改响应），并用一次 `page.route` 注入受控 500（仅用于第 4 步回滚测试）：
-  1. **结构与选项合法性**：取第一张可见卡片 `card = page.locator('.kanban-card[data-card-key]').first` 与 `sel = card.locator('[data-testid="card-move-select"]')`：断言 `sel` 数量为 1，`tagName` 为 `SELECT`，不在 `.card-open` 按钮内（`sel.evaluate("el => el.closest('.card-open') === null")` 返回 `True`，不在 Playwright Locator 上直接调 `closest`），`aria-label` 以 `移动到：` 开头。列身份统一使用列容器 `.kanban-column[data-column-key]` 的 `data-column-key`（注意 `data-drop-key` 在 `.kanban-col-header` 上，不是卡片祖先，不用它定位卡片所在列）：
-     - 当前列键：`cur = card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey")`，断言 `isinstance(cur, str) and cur != ''`；
-     - 所有可见列键：`all_keys = sorted(set(page.locator('.kanban-column[data-column-key]:visible').evaluate_all("els => els.map(el => el.dataset.columnKey)")))`；
-     - 目标选项值：`opt_values = sel.locator('option:not([disabled])').evaluate_all("opts => opts.map(o => o.value)")`。
-     断言 `sorted(opt_values) == sorted(k for k in all_keys if k != cur)` 且 `cur not in opt_values`（只列当前列以外的可见目标列，一个不少），且首个 option 为 `value=""` 并带 `disabled`。切换 `groupBy` 后按同一 `data-column-key` 口径再次检查目标集合与当前分组可见列集合一致。
-  2. **选择后复位与走同一业务入口**：选择第一个非当前列的合法 `targetKey`（`select_option(targetKey)`）：下一帧读取 `select.input_value()` 必须为 `''`（选择后复位）。随后观察执行分支（两种结果之一且只属其一，记录实际分支）：
-     - 直接发起移动：监听到针对该记录的非 GET 更新请求（请求由 `moveCardTo` 发起），此时看板没有为「选择下拉」额外弹出拦截询问（除第 3 步确认流程外）；
-     - 进入业务确认分支：弹出可见的阶段选择对话框（`[data-testid="stage-pick-confirm"]` 所在可见 Dialog）或完成确认对话框（`role="dialog"` 完成确认表单），此时**在点击确认按钮之前写请求计数为 0**。
-     分支核查补充：源码或调用链确认 `<select>` 的 `change`（`onMoveCardSelect`）与拖拽 `drop`（`onDrop`）最终都调用同一个 `moveCardTo` 并经 `buildKanbanMovePlan` 计算变更，不存在「移动到」单独绕过校验的写接口分支。
-  3. **确认分支不静默绕过（按状态移入完成列）**：在按状态分组（`groupBy = status`）下，对一张未完成卡片选择 `done`（已完成）列对应的 option value：断言打开完成确认对话框而非直接静默把卡片写入完成，按 Escape 或取消按钮关闭该对话框后，未发出完成写请求（或取消不执行结果写入），且该卡片仍在原列。
-  4. **写失败回滚（直接写分支）**：若所选合法移动属于直接写分支（或另选一个不进入确认框的普通状态列），临时用 `page.route` 将该次非 GET 记录更新请求 fulfill 为 HTTP 500（JSON 错误信息），执行 `select_option` 后断言：卡片回滚留在/恢复原列（用同一列键判定：`card.evaluate("el => el.closest('.kanban-column')?.dataset.columnKey") == cur`，即仍位于原 `data-column-key` 对应的列内），并出现可见的卡片内错误提示 `.card-inline-error[role="alert"]` 或错误通知；测试结束 `page.unroute` 清理本次拦截。若该数据下所选分支进入第 2 步的阶段选择确认而未触发直接写，取消弹窗后另选一个可直接写的合法列完成本步；实在无直接写列可用时记录原因并在报告注明该子项为「未执行」，不计入通过。
+- [x] **R-B6 看板卡片拖拽移动与业务校验**：在 `/board`（`1440×900`，测试库/隔离 mock 数据）分别在按状态与按模块分组下检查拖拽。用 `page.on("request")` 监听非 GET 的 `/api/` 写请求，并用 `page.route` 注入受控 500 检查回滚：
+  1. **结构与拖拽入口**：可见卡片 `.kanban-card[data-card-key]` 为 `article[draggable="true"]`，卡片内不存在 `.card-move-select`、`[data-testid="card-move-select"]` 或「移动到」文案。列身份使用 `.kanban-column[data-column-key]`，目标放置区为 `.kanban-drop-zone`。
+  2. **真实拖拽与业务入口**：把卡片拖到当前分组的其他合法列，断言卡片进入目标 `data-column-key` 对应列，并发出由 `moveCardTo` 发起的记录更新。源码确认 `drop` 经 `onDrop` 统一进入 `moveCardTo` 和 `buildKanbanMovePlan`，不可移动落点不写请求。
+  3. **确认分支不静默绕过**：按状态分组拖入完成列时，先出现完成确认；按模块分组需要补选阶段时，先出现 `[data-testid="stage-pick-confirm"]` 所在对话框。确认前写请求计数为 0；取消后卡片仍在原列。
+  4. **写失败回滚**：对直接写分支注入 HTTP 500，拖拽后断言卡片回到原 `data-column-key` 对应列，并出现 `.card-inline-error[role="alert"]` 或错误通知；测试结束清理路由拦截。
+- [x] **R-B7 看板卡片归属可识别**：在 `/board` 的按状态与按模块两种分组下，逐张抽查可见卡片：标题前存在可见 `.card-context`，其中 `.card-module` 显示非空所属模块且位于可选 `.card-stage` 之前；模块缺失时显示「未分配模块」。模块与阶段为可见文本，不依赖列名、颜色、`title`、悬停或详情抽屉；1440×900 与 390×844 下文本不重叠、不遮挡标题和操作。自动化至少断言两种分组下的模块名、阶段名与 DOM 顺序。
 
 ### R-C 响应式与 Header 尺寸（迁自旧 C，去除魔法数实现绑定）
 
 > 本次 M10 合并后实测结果：通过（4/4 子项；五视口尺寸、需求标签栏、横向溢出/折叠顺序与列头吸顶补充测量全过（正文限宽达标，桌面列头顶缘实测高于页壳底缘，800 px 非吸顶）。）
+> 本次分组列宽与底部滚动条改动复测：通过（R-C5；`test_kanban_group_column_width_and_scroll_rules` 通过；桌面模块卡片达到状态卡片的 60%，窄屏宽度误差 1.59 px；模块滚动条固定于视口底部并调整为 8 px 高度，双向滚动同步通过，模块空白区横向拖拽平移通过，短内容模块列按首屏可用高度等高且无垂直滚动，状态模式无横向滚动且不显示底部滚动条，窄屏状态列为纵向排列）。
 
 - [x] **R-C1 五视口尺寸**：在 `1440×900`、`1280×800`、`1024×768`、`800×600`、`390×844` 下逐页测量：>800 px 时 `.ui-page-header` 计算 `padding` 为 `24px 24px 16px`；≤800 px 为 `14px 16px 12px`。从玻璃壳顶（有 `.global-test-banner` 时从横幅底缘）到 `.ui-page-header-main` 顶缘距离为 24 px（≤800 px 为 14 px，误差 ≤1 px）。主行 `min-height` 计算值 `32px`、`column-gap` `8px`、`row-gap` `4px`；H1 `font-size: 20px`、`line-height: 28px`、`font-weight` 为 `600` 或 `700`（计算样式记录实际值，`600` 预期）、`margin: 0`。行内按钮与 `.ui-back-link` 高 32 px（未换行撑高时）、水平内边距 8 px；看板 `.group-switch` 与配置 `#environment-switch` 外框高 32 px。
 - [x] **R-C2 需求标签栏**：桌面 `nav#tabs` 与 `.req-header-actions` 在 `.req-tabs-bar` 内同行且操作组右对齐（`actions.right - bar.right` 在 padding 内，且 `actions.top` 与 `nav.top` 差 ≤4 px）；≤800 px 操作组换行整行右对齐，`nav` 计算 `overflow-x` 为 `auto` 或 `scroll`，返回链接仍在主行且可见，`req-new-btn` 与 AI 录入链接不被遮挡（`elementFromPoint` 命中按钮或其子元素）。
-- [x] **R-C3 横向溢出与折叠顺序**：所有 5 个视口下四页满足 `document.documentElement.scrollWidth <= window.innerWidth`（如考虑 1 px 亚像素四舍五入记录差值并确认 ≤1 px 且无可见横向滚动条）。看板列横向滚动限制在 `.kanban-board-scroll` 内，滚动容器计算 `min-width` 为 `0px`，看板列容器 `scrollWidth` 可大于 `clientWidth` 但页面 `documentElement` 不横滚。`1024×768` 与 `800×600` 下看板日期与隐藏归档收在「筛选」Popover 中（页面直接可见区域内无展开的内联日期输入），`board-search`、`kanban-new-btn`、`.ui-back-link` 直接可见；宽桌面（1440 px）内联日期与归档控件直接可见。正文最大宽度未失控：需求 `main` 内容宽 ≤1650 px、周报 `.rep-shell` 宽 ≤1040 px、配置 `.settings-width` 宽 ≤1280 px。
+- [x] **R-C3 横向溢出与折叠顺序**：所有 5 个视口下四页满足 `document.documentElement.scrollWidth <= window.innerWidth`（如考虑 1 px 亚像素四舍五入记录差值并确认 ≤1 px 且无可见横向滚动条）。状态模式的 `.kanban-board-scroll.is-status` 不得横向滚动，≤767 px 时计算 `flex-direction: column`；模块模式的 `.kanban-board-scroll.is-module` 可在容器内横向滚动，滚动容器计算 `min-width` 为 `0px`，页面 `documentElement` 不横滚。`1024×768` 与 `800×600` 下看板日期与隐藏归档收在「筛选」Popover 中（页面直接可见区域内无展开的内联日期输入），`board-search`、`kanban-new-btn`、`.ui-back-link` 直接可见；宽桌面（1440 px）内联日期与归档控件直接可见。正文最大宽度未失控：需求 `main` 内容宽 ≤1650 px、周报 `.rep-shell` 宽 ≤1040 px、配置 `.settings-width` 宽 ≤1280 px。
 - [x] **R-C4 看板列头不遮挡**：桌面视口滚动 `.kanban-board-scroll` 后，列头吸附位置在玻璃页头底缘下方或与玻璃壳底衔接，不与页头文字重叠（列头 `rect.top >= headerBottom - 1` 或按页头内部实际吸附设计测量无遮挡）；≤800 px 下列头计算 `position` 不为 `sticky` 吸附于视口顶部（无固定 `top:0` 盖在 Header 下方重叠）。吸附测量基于 `getBoundingClientRect()` 实测值，不以固定 73 px 常量为判据。
+- [x] **R-C5 看板分组列宽与滚动条**：在 `1440×900` 与 `390×844` 下分别测量状态和模块模式的首张 `.kanban-card` 宽度，模块宽度减去状态宽度的 60% 后绝对误差 ≤2 px。状态容器 `scrollWidth <= clientWidth + 1`；模块在足够列数下 `scrollWidth > clientWidth + 1`，两种模式页面本身均无横向溢出。模块 `.kanban-horizontal-scrollbar` 计算 `position: fixed`，底缘与视口底缘误差 ≤1 px，真实 DOM `.kanban-horizontal-scrollbar-thumb` 的 `role="scrollbar"`，实测高度与 `min-height` 均为 8 px 且四边边框为 0；从模块列非卡片空白区横向拖拽超过 6 px 后看板同步平移，纵向手势不触发平移，卡片与交互控件不触发空白区平移；实际鼠标拖拽 DOM 滑块后，滑块 `aria-valuenow` 与看板 `scrollLeft` 同步；反向设置看板 `scrollLeft` 后，滑块位置同步。状态模式不显示底部滚动条。列头与列顶偏移绝对值 ≤1 px；自然高度小于可用高度时，所有模块列 `min-height` 与实测高度均等于 `innerHeight - boardTop - 32px`（误差 ≤2 px），列底与底部滚动条外壳间距为 16 px，且 `document.documentElement.scrollHeight <= innerHeight + 1`；内容超高时允许自然高度。≤767 px 状态容器为纵向单列，模块仍按 60% 列宽横向滚动。
 
 ### R-D 浮层尺寸、DOM 顺序与关闭行为（迁自旧 D，修正 testid 误称）
 
@@ -294,6 +298,7 @@ def run_axe_scope(page, scope_name, selector=None):
 - [x] **R-H2 甘特工具与图例基础**：首页 `#gantt-toggle` 按钮存在，可访问名称（用 `get_by_role('button', name=...)` 匹配）包含可见文字「图例与工具」（label-in-name 检查）；点击后 `#gantt-actions` 可见且带 `aria-labelledby` 指向非空标题，图例容器 `[aria-label]` 存在；`#gantt-scroll` 存在、`tabindex="0"` 且可聚焦，聚焦后按 ArrowRight / ArrowLeft 或 PageDown 时 `scrollLeft` 或可视位置发生合理变化（若内容未超宽则记录 `scrollWidth === clientWidth` 原因）。
 - [x] **R-H3 甘特时间缩放控件**：`#zoom-out`、`#zoom-reset`、`#zoom-in` 均为可聚焦按钮并有 `aria-label`（分别含「缩小」「重置」「放大」含义），`#zoom-reset` 初始文字含 `100%`。点击 `#zoom-in` 后百分比增大（如 `100%` → `125%`），点击 `#zoom-out` 回到原值，点击 `#zoom-reset` 恢复 `100%`；连续点击到边界时按钮按限幅禁用（`disabled` 属性存在，比例在 60%–300% 范围内）。
 - [x] **R-H4 首页指标与明细对话框**：`#stats` 存在且包含多个 `.stat` 指标项，容器共享背景样式（`#stats` 或统一父层有背景/分隔线，而非依赖五个独立重阴影窗口——记录计算背景与 box-shadow 快照）。点击第一个可用指标按钮打开 `#metric-details`（原生 `<dialog open>`），有非空 `aria-labelledby` 指向标题；按 Escape 后对话框关闭。进度指标在 `planned` 为空时文字显示「—」（可用 mock 空计划数据或单测覆盖该分支）。指标区域文字在默认背景下对比度 ≥4.5∶1。
+- [x] **R-H5 首页工具栏直达入口**：`#menu-project-mgmt`、`#menu-insights`、`#project-mgmt-panel`、`#insights-panel` 在 DOM 中数量为 0。`nav.board-actions` 直接子项（除 `.action-group` 内 `#board-messages` 外均为 `.action-direct`）依次为 `#board-messages`（工作项提醒）、`#board-page-link`（工作看板，`to=/board`）、`#requirements-link`（需求管理，`to=/requirements`）、`#ai-material`（可见文本为「资料导入」，点击在首页打开 `[data-testid="ai-material-dialog"]`，弹窗标题仍为「AI资料录入」）、`#report-center`（`href="/reports"`、`target="_blank"`）、`#settings-link`（配置），无需 hover 即可见可点击。在 `1440`、`1280`、`1024`、`390` 视口下，六个 `.board-actions .action-toggle` 排列不超过两行、`bounding_box` 两两不重叠、`height >= 24` 且不超出视口左右边界，`document.documentElement.scrollWidth <= innerWidth + 1`。自动化由 `test_v1_home_restoration.py`、`test_home_ai_modal.py`、`test_matte_ui.py` 覆盖。
 
 ### R-I 表单与状态反馈当前回归（保护共享控件现有正确行为）
 
@@ -301,12 +306,14 @@ def run_axe_scope(page, scope_name, selector=None):
 
 - [x] **R-I1 共享输入控件的标签与错误属性关联**：对 `UiInput`、`UiTextarea`、`UiSelect` 在传入 `label` 与字符串 `error`（如记录表单中的 `form-owner`、`form-due-date` 或组件单测挂载）时断言：可见 `<label>` 的 `for` 等于控件 `id`；控件 `aria-invalid` 为 `'true'`；`aria-describedby` 非空且指向的 `id` 元素存在并含相同错误文本（`.ui-field-error`）。清除 `error` 后 `aria-invalid` 移除（或为 falsy 不存在属性），`aria-describedby` 不再指向已删除的错误节点。此条只验共享控件，`RecordForm` 原生 `<select>` 与汇总横幅的缺口在 S-04 判定，不在此冒称通过。
 - [x] **R-I2 保存中按钮防重复提交**：在 `/requirements` 点击 `req-new-btn` 打开抽屉并填入合法必填内容，通过 `page.route` 拦截需求保存接口延迟 1500 ms 后返回 200 成功响应。点击 `req-save-btn`（保存提交按钮）后立刻测量：按钮 `disabled === true` 且文本去除首尾空白后为「保存中…」；在 1 秒时再次用脚本 `.click()` 或指针点击该按钮，拦截的保存请求总数仍为 1（未发出第二次保存请求）。返回成功后按钮禁用解除（若抽屉按成功流程已关闭，记录抽屉关闭事实并确认未重复发请求）。
+- [x] **R-I5 首页记录抽屉阅读/编辑双态**：在独立测试库打开首页已有工作项、风险点、事项（点击首页条目或 `/?rec=<kind>:<id>`）：`section.record-base` 为 `data-mode="read"`，内部无 `.ProseMirror`、`.rich-tools`、`[data-ai-field]`、`b.req`、`input`、`select`，正文富文本与状态徽章可见；模块/阶段容器 `.record-category` 与点击「编辑」后编辑态的 `x`/`y`/`width` 偏差 ≤2 px。点击 `[data-read-field="detail"]` 进入编辑态并聚焦 `#tk-detail`（`.ProseMirror`），点击链接不进入编辑；点 `[data-ws-edit]` 进编辑改值后点 `[data-form-cancel]`（`form-cancel-btn`），草稿还原为原值、回到 `data-mode="read"`、`isDirty` 为 false 且焦点回到 `[data-ws-edit]`。底栏按钮顺序在已有记录阅读态为「删除 → 关闭 → 编辑」、编辑态为「删除 → 取消 → 保存」，删除在最左、保存按钮为最右 `[data-testid="form-save-btn"]`；点删除弹出 `v1-delete-dialog`，取消后记录仍在，点 `v1-delete-confirm` 才真正删除。新建按钮（`#kw-add` 等）与看板新建抽屉默认 `data-mode="edit"`。自动化：`v1RecordReadMode.spec.ts` 与 `test_v1_record_read_mode.py` 全过。
+  - 本次实测结果：通过（`scripts/build_web.py build` 含 `vue-tsc` 与 52 文件 409 条 Vitest 全过并发布 `app/static/dist`；独立临时库实测 `test_v1_record_read_mode.py` 5 条及 `test_v1_home_restoration.py`、`test_markdown_fields.py` 共 19 条、`test_g03_close_contract.py`、`test_g04_forms.py`、`test_g08_drawers.py` 共 18 条 E2E 全过，实测 `.record-category` 两态位置差 0.2 px；本机 18765 浅/深色阅读→编辑→取消→关闭实测全程 0 写请求）。
 - [x] **R-I3 `UiSyncStatus` 当前结构与可访问属性**：在 `/dev/components` 点击 `preview-sync-status` 触发预览（或在组件测试挂载 `UiSyncStatus`）：当 `text` 非空且 `busy=true` 时胶囊可见，显示 `.ui-sync-status-spinner` 旋转图标（`aria-hidden="true"`）而不显示成功勾；根节点为 `.ui-sync-status`，`role="status"`、`aria-live="polite"`、`aria-atomic="true"`；Teleport 到 `body`，`position: fixed`，水平中心对齐视口中心，`pointer-events` 计算为 `none`，不进 Tab 顺序；z-index 计算值小于测试环境横幅 z-index（1500），存在 `.global-test-banner` 时 `top` 为 `40px`、无横幅时为 `10px`；把 `text` 改为空字符串后胶囊消失（或开始退场）。本条**不**把「busy 5 秒后自动消失」写成正确基线（该行为列入 G-01 / S-01b 整改）。
 - [x] **R-I4 `UiToast` 角色与手动关闭**：在测试页调用 `useToast().push` / `success` / `error`（或用单测挂载 `UiToast`）：`danger` 通知根节点 `role="alert"` 且带 `is-error` 类，非 `danger` 类型 `role="status"`；每条通知都有 `aria-label="关闭通知"` 的关闭按钮，点击后对应通知立即从 DOM 移除、其余通知不受影响。错误通知的自动消失时长问题在 S-01e 整改，本条只验角色与手动关闭。
 
 ## 5. P1/P2 整改专项
 
-> 本节全部对应 `UI标准.md`「已知实现差距与整改优先级」G-01～G-11 的整改目标规范。G-01～G-11 整改代码已合并；每项结果按本次合并后实际执行结果填写。没有执行的必须写「未执行」，不得预填「通过」，也不得在汇报中省略失败项。
+> 本节全部对应 `docs/ui/gaps-process.md`「已知实现差距与整改优先级」G-01～G-11 的整改目标规范。G-01～G-11 整改代码已合并；每项结果按本次合并后实际执行结果填写。没有执行的必须写「未执行」，不得预填「通过」，也不得在汇报中省略失败项。
 
 ### S-01（G-01，P1）状态反馈三态、慢请求持续 busy 与保存失败不报成功
 
@@ -389,9 +396,9 @@ def run_axe_scope(page, scope_name, selector=None):
 
 整改验收结果：通过（2026-12-26 M10 合并后 Linux Chromium 临时测试库实测：UI验收/G01-G11/summary/evidence/g06/、UI验收/G01-G11/summary/logs/b06_g06_shell.log；S 子项 3/3 全部实际执行通过，退出码 0）
 
-- [x] **S-06a 名称映射一致**：`/board`、`/requirements`、`/reports`、`/settings` 的 H1 分别为「工作看板」「需求管理」「周报中心」「配置中心」，各自 `.ui-back-link` 可见文本去除首尾空白后严格等于「返回项目进展总览」，`new URL(link.href).pathname === '/'`。首页 `/` 中 `.ui-back-link` 数量为 0。
-- [x] **S-06b 组件不再硬编码歧义文案**：读取 `UiBackLink.vue` 源码或在 `/dev/components` 渲染传入不同目标属性的 `UiBackLink`：文案随目标名称配置生成（格式「返回{目标名称}」），不存在写死单一「返回项目看板」字符串且无视 `to` 的情况。首页导航/品牌名称来源统一（侧栏 `/` 项、顶栏 `/` 项与首页规范名映射表一致，不再同时出现「首页看板」「总览」「项目看板」指代同一首页却与返回文案互不对应的混乱）。
-- [x] **S-06c 返回行为是真实导航**：从 `/settings` 点击 `.ui-back-link`：浏览器路径变为 `/`，首页正常渲染，浏览器 `go_back()` 能回到 `/settings`（验证它是 `<a>` 链接历史行为而不是 JS 关图层）。404 页（访问不存在路由如 `/no-such-page`）返回入口文案与其目标页面规范名一致（如「返回项目进展总览」对应 `/`）。
+- [x] **S-06a 名称映射一致**：`/board`、`/requirements`、`/reports`、`/settings` 的 H1 分别为「工作看板」「需求管理」「周报中心」「配置中心」，各自 `.ui-back-link` 可见文本去除首尾空白后严格等于「返回」，文字前保留返回图标，`new URL(link.href).pathname === '/'`。首页 `/` 中 `.ui-back-link` 数量为 0。
+- [x] **S-06b 组件不再硬编码歧义文案**：读取 `UiBackLink.vue` 源码或在 `/dev/components` 渲染传入不同目标属性的 `UiBackLink`：文案随目标名称配置生成（默认目标 `/` 为「返回」，其他目标格式「返回{目标名称}」），不存在写死单一「返回项目看板」字符串且无视 `to` 的情况。首页导航/品牌名称来源统一（侧栏 `/` 项、顶栏 `/` 项与首页规范名映射表一致，不再同时出现「首页看板」「总览」「项目看板」指代同一首页却与返回文案互不对应的混乱）。
+- [x] **S-06c 返回行为是真实导航**：从 `/settings` 点击 `.ui-back-link`：浏览器路径变为 `/`，首页正常渲染，浏览器 `go_back()` 能回到 `/settings`（验证它是 `<a>` 链接历史行为而不是 JS 关图层）。404 页（访问不存在路由如 `/no-such-page`）返回入口文案为「返回」并对应 `/`。
 
 ### S-07（G-07，P2）200% 文字放大、横向重叠与焦点不被吸顶遮挡
 
@@ -420,7 +427,7 @@ def run_axe_scope(page, scope_name, selector=None):
   - 非二维区域页面 `document.documentElement.scrollWidth <= window.innerWidth + 1`（看板列 `.kanban-board-scroll`、甘特 `#gantt-scroll`、标签 `nav` 等指定二维容器内部横向滚动不计入页面溢出）；
   - 固定底栏按钮（取消、主操作）两两不重叠、文字可读且右缘不超出面板右缘。恢复还原 `window.__fontZoomBackup` 后布局还原。
 - [x] **S-07b 去 122 px 魔法数辅助核查**：静态搜索 `web/src/components/ui/ui.css`，确认 ≤800 px 下 `.ui-page-header-main` 不再依赖固定 `padding-right: 122px` 配合绝对定位返回链接作为防重叠手段（行为判据以 S-07a 无重叠为准，代码检查确认实现已改为自适应布局）。在 `1440 px` 宽放大文字后换行的 Header 下检查 `.ui-back-link` 仍为可点击 `<a>` 且不遮挡其他切换控件。
-- [x] **S-07c 200% / 400% 页面缩放回流**：模拟 1280 px 物理宽在 200% 缩放下的 CSS 视口 `640×720` 与 400% 缩放下的 `320×720`（WCAG 1.4.10）：四个独立页除允许局部横向滚动的二维区域（时间轴、看板列、表格、标签 nav）外，`document.documentElement.scrollWidth <= 320 + 1`（320 视口下）或 `<= 640 + 1`（640 视口下），所有主操作仍可通过键盘到达。
+- [x] **S-07c 200% / 400% 页面缩放回流**：模拟 1280 px 物理宽在 200% 缩放下的 CSS 视口 `640×720` 与 400% 缩放下的 `320×720`：四个独立页除允许局部横向滚动的二维区域（时间轴、看板列、表格、标签 nav）外，`document.documentElement.scrollWidth <= 320 + 1`（320 视口下）或 `<= 640 + 1`（640 视口下），所有主操作仍可通过键盘到达。
 - [x] **S-07d 焦点不被吸顶页头或底栏遮挡**：在四个二级独立页（未打开模态、页面分别滚动到中部与底部）使用 `page.keyboard.press('Tab')` 连续推进至少 60 个焦点步：跳过 `activeElement` 属于 `.ui-page-header-shell` 自身或 `.global-test-banner` 内部的元素，对其余每个可见非 body 焦点元素取 `rect = activeElement.getBoundingClientRect()`，断言 `rect.top >= headerBottom - 1`（`headerBottom` 为吸顶壳实测底缘，`.global-test-banner` 存在时与横幅底缘取较大者）且 `rect.bottom <= window.innerHeight + 1`。再单独在打开的抽屉/Dialog 内连续 Tab 30 步：跳过抽屉标题栏自身与固定底栏内元素，断言面板内每个被聚焦字段满足 `rect.top >= drawerHeaderBottom - 1` 且 `rect.bottom <= footerTop + 1`。每个采样点同时在焦点矩形内上边缘 `(rect.left + rect.width/2, rect.top + min(3, rect.height/2))` 调用 `document.elementFromPoint`，断言返回元素在 `activeElement` 内（或被 `activeElement` 包含，如 label 内 input 返回 label 时需改为在 input 可见文本/边框内侧无遮挡采样点核验，确保焦点控件未被其他浮层或吸顶玻璃壳盖住）。测试在测试环境横幅开启与关闭两种状态下各跑一次。
 
 ### S-08（G-08，P1）真实业务抽屉全契约验收（必须真实入口）
@@ -452,15 +459,14 @@ def run_axe_scope(page, scope_name, selector=None):
 
 ### S-10（G-10，P2）页面状态矩阵与首页图表辅助能力
 
-整改验收结果：通过（2026-12-26 M10 合并后 Linux Chromium 临时测试库实测：UI验收/G01-G11/summary/logs/b09_g10_states.log、UI验收/G01-G11/G-10/验收记录.md；S 子项 8/8 全部实际执行通过，退出码 0）
+整改验收结果：通过（2026-12-26 删除排期表与键盘提示文案后 Linux Chromium 复测；S-10g 已随排期表功能删除移除，现行 S 子项 7 项）
 
 - [x] **S-10a 加载与空状态区分**：mock 接口延迟 1.5 秒返回空数组：加载期间看到骨架屏或 `aria-busy="true"` 容器且旧假数据不闪现；返回后进入「尚无数据」空态，有明确创建主按钮（如需求 `req-new-btn` 或空态内等价入口）并可键盘触发。再在有数据页面设置一个匹配不到任何记录的搜索词（如需求页 `#search` / `[data-testid="req-search"]` 输入 `zzz-不存在`）：显示「筛选无匹配」语义空态文案与「清除筛选」按钮（或清空搜索框即可恢复），点击后列表恢复。
 - [x] **S-10b 部分失败分区隔离与重试**：在首页或工作区 mock 甘特/排期相关接口返回 500，其余指标、工作/风险列表接口返回正常 200 数据：断言成功分区完整渲染数据；甘特失败分区原位显示错误说明与「重试」按钮（`role="alert"` 或错误文字可读），甘特数据条**不显示为伪造的空计划或全 0 指标**，其他分区指标数值与全 200 基线完全一致（例如风险数不被错误清零）。点击该失败分区的「重试」按钮后第二次请求返回 200：只重新发起失败分区的请求（用 route 计数断言其他分区接口未被重新请求），成功后错误提示消失、甘特条正常渲染。
 - [x] **S-10c 离线状态与恢复**：页面已加载数据后执行 `context.set_offline(True)` 并触发刷新/重新加载操作：出现可见的持续离线提示（`role="status"` 或 `role="alert"` 文本说明离线状态），等待 8 秒后提示仍存在（不是 5 秒即逝的 toast），已加载的关键信息或明确离线占位仍清晰；尝试触发服务器写操作时不会提示「已保存成功」，未提交草稿仍在。执行 `context.set_offline(False)` 后点击「重新连接/刷新/重试」入口，数据恢复刷新且离线提示消失。
 - [x] **S-10d 无权限（401/403）**：mock 核心数据接口分别返回 403 与 401：页面显示可读的无权限/登录失效说明（非白屏、非无限旋转 spinner），不出现自动连续重发（统计 5 秒内该接口自动请求次数 ≤2 次，不含手动点击重试）；存在可键盘访问的安全去向链接（返回首页或登录入口）且聚焦可见。
 - [x] **S-10e 过期与保存冲突（409 / rev 冲突）**：在编辑抽屉中修改标题，拦截保存接口返回 HTTP 409 或业务版本冲突响应：冲突处理界面（如 `ConflictDialog`）出现，用户当前输入的标题**不被重置**、不被服务端旧值静默覆盖；关闭冲突界面后仍可选择保留本地修改或查看新版本（按冲突框提供按钮逐项验证）；普通冲突不被当作保存成功显示「已保存」。
-- [x] **S-10f 甘特键盘提示与可聚焦条目**：打开首页 `#gantt-actions`（点击 `#gantt-toggle`）：面板内存在**可见**的键盘操作提示文字（如「方向键」「平移」「缩放」等说明，仅 `title` 属性不算通过），`#gantt-toggle` 的 `aria-expanded` 同步切换。聚焦 `#gantt-scroll` 后用键盘方向键或缩放键执行平移/缩放，`scrollLeft` 或缩放百分比发生对应变化（具体按键以实现的提示文案为准，测提示里写的键必须真实生效）。每个可见阶段条（或里程碑）通过 Tab 可聚焦（原生 button 或 `tabindex="0"` + 键盘事件），其可访问名称（`aria-label` 或 `aria-labelledby`）包含阶段/模块名和日期信息，聚焦后按 `Enter` 打开对应详情（或等价详情动作），`Escape` 能关闭当前打开的提示框/特性面板且焦点不被固定左栏遮住。
-- [x] **S-10g 等价数据表格替代**：在甘特图附近找到明确的「表格 / 排期表」视图切换或「查看排期表格」入口并操作：页面（或打开的对话框内）出现原生 `<table>`，含非空 `<caption>` 或 `aria-label`，列头使用 `<th scope="col">` 且覆盖模块名称、阶段名称、状态、计划开始日期、计划完成日期；用测试数据中 2 个已知模块/阶段的名称与起止日期断言：这些值既能在甘特条 `aria-label`/数据中对应找到，也能在表格单元格文本中找到，二者数值一致。
+- [x] **S-10f 甘特键盘操作与可聚焦条目**：打开首页 `#gantt-actions`（点击 `#gantt-toggle`）：`#gantt-toggle` 的 `aria-expanded` 同步切换，面板内不存在键盘操作说明文案（`[data-testid="gantt-keyboard-help"]` 数量为 0），且不存在 `#gantt-table-toggle` 排期表入口。聚焦 `#gantt-scroll` 后用键盘方向键或缩放键执行平移/缩放，`scrollLeft` 或缩放百分比发生对应变化。每个可见阶段条（或里程碑）通过 Tab 可聚焦（原生 button 或 `tabindex="0"` + 键盘事件），其可访问名称（`aria-label` 或 `aria-labelledby`）包含阶段/模块名和日期信息，聚焦后按 `Enter` 打开对应详情（或等价详情动作），`Escape` 能关闭当前打开的提示框/特性面板且焦点不被固定左栏遮住。
 - [x] **S-10h 缩放中心日期锚定**：将 `#gantt-scroll` 横向滚到中间位置，记录缩放前视口中心对应的日期（由中心点处 `.axis-m` 刻度元素的 `left`/`width` 插值计算，精度到月内天数）。点击 `#zoom-in` 放大一次：用同样方法计算缩放后视口中心日期，两次中心日期差值的绝对天数 ≤ 缩放前月宽对应天数的 5%（或 ±2 天内，取更严格合理值）；点击 `#zoom-reset` 恢复 `100%` 且中心日期偏差仍 ≤±2 天。同时核对正文字号与左栏宽度在缩放前后不变。
 
 ### S-11（G-11，P1）模态叠放白名单强制与层级一致性

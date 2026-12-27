@@ -38,7 +38,7 @@ function rawStageRows() {
   }));
 }
 
-describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
+describe('V1Gantt G-10 键盘、缩放与分区状态', () => {
   let pinia: Pinia;
   let wrapper: VueWrapper | null = null;
 
@@ -65,20 +65,21 @@ describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
     document.body.innerHTML = '';
   });
 
-  it('显示可见键盘提示，方向键平移、加减号缩放、Esc 关闭面板并归还焦点', async () => {
+  it('不显示键盘提示文案与排期表入口，方向键平移、加减号缩放、Esc 关闭面板并归还焦点', async () => {
     const { wrapper: w, sc } = await mountGantt();
     const toggle = w.find<HTMLButtonElement>('#gantt-toggle');
     expect(toggle.attributes('aria-label')).toBe('图例与工具');
     expect(toggle.text()).toContain('图例与工具');
     expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(w.find('#gantt-table-toggle').exists()).toBe(false);
+    expect(w.find('table.gantt-schedule-table').exists()).toBe(false);
 
     await toggle.trigger('click');
     expect(toggle.attributes('aria-expanded')).toBe('true');
     const panel = w.find('#gantt-actions');
     expect(panel.isVisible()).toBe(true);
-    const help = w.get('[data-testid="gantt-keyboard-help"]');
-    expect(help.isVisible()).toBe(true);
-    for (const word of ['方向键', '平移', '放大', '缩小', 'Enter', 'Esc']) expect(help.text()).toContain(word);
+    expect(panel.find('[data-testid="gantt-keyboard-help"]').exists()).toBe(false);
+    expect(panel.text()).not.toContain('键盘操作');
 
     sc.scrollLeft = 400;
     await w.find('#gantt-scroll').trigger('keydown', { key: 'ArrowRight' });
@@ -132,6 +133,30 @@ describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
     expect(w.find('#zoom-reset').text()).toBe('300%');
   });
 
+  it('进行中阶段显示 doing 绿线标识，且逾期与临期优先级高于进行中', async () => {
+    const { wrapper: w, store } = await mountGantt();
+    store.ganttStages = [
+      ...stageList(),
+      { id: 13, moduleId: 1, seq: 3, stageKey: 'uat', name: '用户验收', status: 'in_progress', planStart: '2026-12-01', planEnd: '2026-12-12', isEstimated: 0, progress: 20 },
+      { id: 14, moduleId: 1, seq: 4, stageKey: 'deploy', name: '部署上线', status: 'in_progress', planStart: '2026-11-01', planEnd: '2026-12-09', isEstimated: 0, progress: 80 },
+    ];
+    store.expanded.add(1);
+    await flushPromises();
+
+    const clsOf = (id: number) => w.get(`.g-row.stg .bar[data-stage="${id}"]`).classes();
+    expect(clsOf(11)).toContain('doing');
+    expect(clsOf(11)).not.toContain('overdue');
+    expect(clsOf(11)).not.toContain('soon');
+    expect(clsOf(13)).toContain('soon');
+    expect(clsOf(13)).not.toContain('doing');
+    expect(clsOf(14)).toContain('overdue');
+    expect(clsOf(14)).not.toContain('doing');
+
+    await w.get('#gantt-toggle').trigger('click');
+    const legendText = w.get('.gantt-legend').text();
+    expect(legendText).toContain('进行中');
+  });
+
   it('阶段条为原生可聚焦 button，aria-label 含模块、阶段、起止日期与状态，点击打开详情', async () => {
     const { wrapper: w, store } = await mountGantt();
     store.expanded.add(1);
@@ -149,44 +174,6 @@ describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
     const toggle = w.find('button.g-label[data-toggle="1"]');
     expect(toggle.attributes('aria-expanded')).toBe('true');
     expect(toggle.attributes('aria-controls')).toBe('children-1');
-  });
-
-  it('原生 table 替代入口、列头与单元格与甘特条数据一致', async () => {
-    const { wrapper: w } = await mountGantt();
-    const toggle = w.find<HTMLButtonElement>('#gantt-table-toggle');
-    expect(toggle.text()).toContain('排期表');
-    expect(toggle.attributes('aria-expanded')).toBe('false');
-
-    await toggle.trigger('click');
-    expect(toggle.attributes('aria-expanded')).toBe('true');
-    const table = w.find('table.gantt-schedule-table');
-    expect(table.exists()).toBe(true);
-    expect(table.find('caption').text().length).toBeGreaterThan(4);
-
-    const headers = table.findAll('th[scope="col"]').map((th) => th.text());
-    for (const col of ['模块名称', '阶段名称', '状态', '计划开始日期', '计划完成日期']) expect(headers).toContain(col);
-
-    const moduleBar = w.find('.g-row.mod .bar[data-stage="11"]');
-    const barAria = moduleBar.attributes('aria-label') || '';
-    const row = table.find('tr[data-table-stage="11"]');
-    expect(row.exists()).toBe(true);
-    const cells = row.findAll('td').map((td) => td.text());
-    expect(cells.slice(0, 5)).toEqual(['研发模块甲', '开发实施', '进行中', '2026-12-01', '2026-12-20']);
-    for (const v of cells.slice(0, 5)) expect(barAria).toContain(v);
-
-    const row2 = table.find('tr[data-table-stage="21"]').findAll('td').map((td) => td.text());
-    expect(row2.slice(0, 5)).toEqual(['交付模块乙', '界面设计', '已完成', '2026-11-10', '2026-11-28']);
-    const bar2Aria = w.find('.g-row.mod .bar[data-stage="21"]').attributes('aria-label') || '';
-    for (const v of row2.slice(0, 5)) expect(bar2Aria).toContain(v);
-
-    expect(table.findAll('tbody tr')).toHaveLength(3);
-    await row.find('button').trigger('click');
-    expect(w.emitted('open-stage')?.at(-1)).toEqual([11]);
-
-    await w.find('.gantt-table-scroll').trigger('keydown', { key: 'Escape' });
-    await flushPromises();
-    expect(w.find('#gantt-schedule-table-panel').exists()).toBe(false);
-    expect(document.activeElement?.id).toBe('gantt-table-toggle');
   });
 
   it('排期首次失败显示 role=alert 与独立重试且没有伪造条，重试成功恢复甘特条', async () => {
@@ -271,5 +258,19 @@ describe('V1Gantt G-10 键盘、缩放、表格替代与分区状态', () => {
     await flushPromises();
     expect(w.find('[data-testid="gantt-module-error"]').exists()).toBe(true);
     expect(w.find('[data-testid="gantt-empty"]').exists()).toBe(false);
+  });
+
+  it('今天标记线独立于负层级网格层且排在行之后，保证悬停底色不遮挡虚线', async () => {
+    const { wrapper: w } = await mountGantt();
+    const root = w.find<HTMLElement>('#gantt').element;
+    const todayLine = root.querySelector<HTMLElement>('.today-line');
+    expect(todayLine).not.toBeNull();
+    expect(todayLine!.parentElement).toBe(root);
+    expect(root.querySelector('.grid-overlay .today-line')).toBeNull();
+    const rows = Array.from(root.querySelectorAll('.g-row.mod'));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.compareDocumentPosition(todayLine!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 });

@@ -266,7 +266,7 @@ def test_r1_completion_dialog_inline_ai_e2e_with_mock_model(server, browser) -> 
         page.goto(base + "/board?group=status")
         card = page.locator(f'[data-card-key="task:{task["id"]}"]').first
         expect(card).to_be_visible(timeout=15000)
-        card.locator('[data-testid="card-move-select"]').select_option("done")
+        card.drag_to(page.locator('[data-column-key="done"] .kanban-drop-zone'))
 
         completion = page.locator('[data-testid="completion-body"]')
         expect(completion).to_be_visible(timeout=10000)

@@ -95,11 +95,7 @@ describe('V1 编辑器无障碍修复', () => {
         .map((el: Element) => el.tagName);
       expect(flowHeadings[0]).toBe('H2');
 
-      const close = wrapper.find('.dr-head .head-actions .ui-close-btn');
-      expect(close.exists()).toBe(true);
-      expect(close.attributes('aria-label')).toBe('关闭');
-      expect(close.find('svg').attributes('width')).toBe('16');
-      expect(close.find('svg').attributes('height')).toBe('16');
+      expect(wrapper.find('.dr-head .ui-close-btn').exists()).toBe(false);
       expect(wrapper.find('.dr-head .dr-x').exists()).toBe(false);
 
       const violations = await runAxe(wrapper.element, ['heading-order', 'aria-allowed-attr']);

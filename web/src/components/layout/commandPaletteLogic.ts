@@ -44,6 +44,10 @@ export function pageNameFor(to: string): string {
 }
 
 export function backLabelFor(to: string, targetLabel?: string): string {
+  if (targetLabel === undefined) {
+    const path = (to || '/').split(/[?#]/, 1)[0] || '/';
+    if (path === '/') return '返回';
+  }
   const name = targetLabel ?? pageNameFor(to);
   return name ? `返回${name}` : '返回';
 }

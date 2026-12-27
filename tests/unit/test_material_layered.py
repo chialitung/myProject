@@ -548,3 +548,203 @@ def test_global_review_keeps_anchor_changes_and_unknown_decisions():
     prioritize(cards, review, [])
     assert [c["candidate_id"] for c in cards if c["layer"] == "reference"] == ["1", "8"]
     assert cards[0]["related_primary"] == "2"
+
+
+def test_type_review_requires_proof_and_rebuilds_payload():
+    from app.modules.ai.pipeline.layered import check_types, make_card
+
+    facts = {}
+    cards = []
+    for i in range(8):
+        quote = ("下周" if i == 3 else "") + f"审批组{i}负责每次发布审核。"
+        fact = read_fact(dict(line=i, quote=quote, role="action"), {i: quote}, "facts", 0)
+        facts[fact["id"]] = fact
+        cards.append(
+            make_card(
+                dict(title="发布审核", kind="task", layer="primary", uncertain=False),
+                [fact],
+                ["task", "requirement"],
+                {},
+                None,
+                None,
+            )
+        )
+
+    def call(*args):
+        return [
+            dict(id=str(i), proof=proof, kind=kind, reason="属于周期职责")
+            for i, proof, kind in [
+                (1, "负责每次发布审核", "requirement"),
+                (2, "材料未提及", "requirement"),
+                (3, "负责每次发布审核", "risk"),
+                (4, "负责每次发布审核", "requirement"),
+                (5, "审批组4", "requirement"),
+                (9, "负责每次发布审核", "requirement"),
+            ]
+        ]
+
+    original = cards[0]["candidate_id"]
+    check_types(cards, facts, call, [], ["task", "requirement"], {}, None, None)
+    assert cards[0]["original_kind"] == "task" and cards[0]["kind"] == "requirement"
+    assert cards[0]["candidate_id"] == original and cards[0]["status"] == "needs_review"
+    assert "detail" not in cards[0]["data"] and cards[0]["data"]["statement"].startswith("审批组0")
+    assert all(c["kind"] == "task" for c in cards[1:])
+
+
+def test_short_answers_need_an_object_and_intentions_are_not_commitments():
+    from app.modules.ai.pipeline.layered import evidence_gap
+
+    def gap(kind, *quotes):
+        return evidence_gap(dict(kind=kind, evidences=[{"quote": q} for q in quotes]))
+
+    assert gap("requirement", "好去掉")
+    assert gap("risk", "这个太慢了")
+    assert gap("task", "如果有时间可以试一下。")
+    assert not gap("requirement", "是否去掉旧版开关？", "好去掉")
+    assert not gap("requirement", "如果没有权限就不允许删除。")
+    assert not gap("task", "会后我去核对完整名单。")
+
+
+def test_prioritize_preserves_later_exception_when_demoting_duplicates():
+    from app.modules.ai.pipeline.layered import prioritize
+
+    cards = [
+        dict(
+            candidate_id=str(i), layer="primary", title="权限", kind="requirement",
+            evidence_start=i, evidence_quote="允许访问", evidences=[{"quote": "允许访问"}],
+        )
+        for i in range(12)
+    ]
+    cards[1]["evidences"].append({"quote": "仅限在职员工"})
+
+    def call(stage, system, payload):
+        assert payload["cards"][1][-1] == ["允许访问", "仅限在职员工"]
+        return [dict(id="2", issue="duplicate", anchor="1", reason="同一权限")]
+
+    prioritize(cards, call, [])
+    assert cards[1]["layer"] == "primary"
+
+
+def test_prototype_design_needs_confirmation_even_when_group_requests_primary(db_path):
+    ctx = AppContext(db_path)
+    try:
+        for index, verdict in enumerate(("keep", "promote")):
+            text = f"用户可以确认第{index+1}项。"
+
+            def review(req, verdict=verdict):
+                card = req.user_payload["groups"][0]
+                assert card["layer"] == "reference"
+                return {"items": [dict(id=int(card["id"]), verdict=verdict, reason="明确交互")]}
+
+            provider = FakeProvider(by_purpose={
+                "material_facts": {"items": [dict(line=0, quote=text, role="background")]},
+                "material_group": {"items": [dict(
+                    ids=["1"], title="确认操作", layer="primary", kind="requirement", uncertain=False
+                )]},
+                "material_check": review,
+            })
+            res = run_material_pipeline(
+                ctx, text=text, pipeline_version="layered", full_review=True, do_gap_fill=False,
+                gateway=AiGateway(db_path, paths_for_db(db_path).config_dir, provider=provider),
+            )
+            assert bool(res["review_groups"]["primary"]) == (verdict == "promote")
+            assert not res["failed_chunks"]
+    finally:
+        ctx.close_services()
+
+
+def test_merge_verifier_accepts_only_proof_from_the_proposed_anchor():
+    from app.modules.ai.pipeline.layered import verified_duplicates
+
+    cards = {
+        "1": dict(title="主管免审", evidences=[dict(quote="主管本人免审")]),
+        "2": dict(title="非主管提交", evidences=[dict(quote="非主管必须提交")]),
+        "3": dict(title="审批规则", evidences=[dict(quote="主管本人免审，非主管必须提交")]),
+    }
+    rows = [dict(issue="duplicate", id="1", anchor=i) for i in ("2", "3")]
+
+    def check(stage, system, payload):
+        assert stage == "verify_merge"
+        assert payload["pairs"][0]["source"]["quotes"] == ["主管本人免审"]
+        return [dict(id=i, decision="merge", proof="主管本人免审") for i in (1, 2, 3)] + [None, {"id": 1}]
+
+    assert verified_duplicates(rows, cards, check, []) == {("1", "3")}
+    errors = []
+    assert not verified_duplicates(rows, cards, lambda *_: None, errors)
+    assert errors == [{"stage": "verify_merge", "reason": "length"}]
+
+
+def test_semantic_review_protects_obligation_and_rejects_unverified():
+    from app.modules.ai.pipeline.layered import review_portfolio
+
+    cards = [
+        dict(candidate_id=str(i), layer="primary", title="办理规则", kind="requirement",
+             evidence_start=i, evidence_end=i+4, evidences=[dict(quote=q)], progress_only=False,
+             field_evidence={}, explicit_target="", is_change=False, original_reason="规则")
+        for i,q in enumerate(("每年按需复核", "仅讲解内容", "无法确认含义", "两种意见冲突"))
+    ]
+    def review(stage, system, payload):
+        assert stage=="semantic_review"
+        return [dict(id=c["id"],decision="conflict" if c["quotes"][0].endswith("冲突") else "context",
+                     reason="判定", proof=c["quotes"][0] if not c["quotes"][0].startswith("无法") else "并非原文")
+                for c in payload["cards"]]
+    errors=[]
+    review_portfolio(cards,[],{},"",review,errors,["requirement"],{},None,None)
+    assert [c["review"] for c in cards]==["protected","context","unverified","conflict"]
+    assert [c["layer"] for c in cards]==["primary","reference","reference","reference"]
+    assert len(errors)==1 and errors[0]["id"]=="2"
+
+
+def test_consolidate_keeps_all_evidence_and_protects_distinct_conditions():
+    from app.modules.ai.pipeline.layered import prioritize
+
+    cards = [dict(candidate_id=str(i), title="申请", layer="primary", kind="requirement",
+                  data={"statement":q},evidence_start=i*10,evidence_quote=q,
+                  evidences=[dict(evidence_id=str(i),quote=q,start=i*10,end=i*10+len(q))])
+             for i,q in enumerate(["点击申请按钮","提交申请表单","仅限管理员","每年审核一次"]+["申请事项"]*8)]
+    def call(stage,system,payload):
+        if stage=="prioritize":
+            return [dict(id=i,issue="duplicate",anchor="2",reason="同一动作") for i in (1,3)]+[
+                dict(id=4,issue="generic",proof="每年审核一次",reason="泛称")]
+        return [dict(id=i,decision="merge",proof="提交申请表单") for i in (1,2)]
+    prioritize(cards,call,[],verify=True)
+    assert cards[0]["layer"]=="reference" and cards[0]["related_primary"]=="1"
+    assert cards[1]["data"]["statement"]=="点击申请按钮\n提交申请表单"
+    assert cards[1]["included_cards"]==["0"]
+    assert all(c["layer"]=="primary" for c in cards[1:])
+
+
+def test_spoken_calendar_and_grade_need_exact_english_support():
+    from app.modules.ai.pipeline.layered import grounded_title
+
+    assert grounded_title("下周五进行演练", "next Friday we run the simulation")
+    assert not grounded_title("下周四进行演练", "next Friday we run the simulation")
+    assert not grounded_title("下周五进行演练", "last Friday we ran the simulation")
+    assert grounded_title("ABC-1及ABC-2参会", "abc minus one and ABC minus two")
+    assert not grounded_title("ABC-2参会", "abc minus one")
+    assert not grounded_title("ABC-1参会", "other minus one")
+    assert not grounded_title("新增1个部门", "abc minus one")
+
+
+def test_join_does_not_create_evidence_across_unrelated_text():
+    from app.modules.ai.pipeline.layered import attach_details
+    from evals.live_material import pair_match_quality
+
+    def card(i):
+        q = f"第{i}个步骤"
+        return dict(kind="requirement", data={"statement":q}, candidate_id=str(i),
+                    evidences=[dict(start=i,end=i+len(q),quote=q,evidence_id=str(i))])
+    anchor = card(100)
+    source = card(5)
+    assert attach_details(anchor, source)
+    assert anchor["evidence_end"]-anchor["evidence_start"] == len(anchor["evidence_quote"])
+    assert not pair_match_quality(anchor,dict(kind="requirement",start=50,end=56,evidence_quote="中间无关内容"))
+
+
+def test_bare_assent_before_revision_stays_in_reference():
+    from app.modules.ai.pipeline.layered import flag_revisions
+
+    confirmed = dict(title="删除图片", layer="primary", evidences=[dict(quote="删除图片",end=4)])
+    unclear = dict(title="去掉标题", layer="primary", evidences=[dict(quote="好去掉",end=7)])
+    flag_revisions([confirmed,unclear], "删除图片好去掉。这个还是缩小一些吧")
+    assert confirmed["layer"] == "primary" and unclear["layer"] == "reference"

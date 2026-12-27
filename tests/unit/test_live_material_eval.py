@@ -1478,3 +1478,54 @@ def test_candidate_fingerprint_jaccard_and_run_comparison(tmp_path: Path):
     run_cmp = lm.compare_run_dirs(tmp_path / "run-a", tmp_path / "run-b")
     assert (run_cmp["common"], run_cmp["only_a"], run_cmp["only_b"]) == (1, 1, 0)
     assert run_cmp["jaccard"] == 0.5 and run_cmp["per_document"]["doc1.txt"]["jaccard"] == 0.5
+
+
+def test_cold_audit_bypasses_cache_and_uses_new_prefix_per_attempt():
+    from app.modules.ai.gateway import LlmRequest
+    from app.modules.ai.providers import RawProviderResponse
+
+    prompts, audit = [], []
+
+    class Provider:
+        def complete(self, req):
+            prompts.append(req.system_prompt)
+            return RawProviderResponse(
+                model="deepseek-flash", usage_raw={"prompt_cache_hit_tokens": 7, "ignored": True}
+            )
+
+    class Gateway:
+        def _cache_get(self, cache_key):
+            raise AssertionError("must bypass cache")
+
+    provider, gateway = lm.cold_classes(Provider, Gateway, audit)
+    req = LlmRequest("material_check", "test", "original", {}, {})
+    assert gateway()._cache_get("same") is None
+    for _ in range(2):
+        provider().complete(req)
+    assert prompts[0] != prompts[1] and all(s.endswith("original") for s in prompts)
+    assert req.system_prompt == "original"
+    assert audit[0]["prompt_cache_hit_tokens"] == 7 and "ignored" not in audit[0]
+    assert audit[0]["prompt_cache_miss_tokens"] is None
+
+
+@pytest.mark.parametrize("args", [
+    ["--version", "v12"],
+    ["--version", "v11", "--eval-model", "deepseek-flash"],
+    ["--version", "v12", "--eval-model", "deepseek-flash", "--resume"],
+])
+def test_cold_rejects_resume_or_wrong_model_or_pipeline(args):
+    with pytest.raises(SystemExit) as exc:
+        lm.main(["--cold", "--input-price", "2", "--output-price", "8", *args])
+    assert exc.value.code == 2
+
+
+def test_cold_audit_requires_provider_confirmation_and_consistent_ledger():
+    row = dict(request="n", model="deepseek-flash", prompt_cache_hit_tokens=0,
+               prompt_cache_miss_tokens=84, prompt_tokens=84, completion_tokens=6)
+    report = dict(cold_usage=[row], stats={"cache_hits": 0},
+                  usage=dict(llm_calls=1, prompt_tokens=84, completion_tokens=6))
+    assert lm.verify_cold_usage(report)
+    for update in (dict(prompt_cache_hit_tokens=None), dict(prompt_cache_hit_tokens=4),
+                   dict(prompt_cache_miss_tokens=42), dict(completion_tokens=9), dict(model="other")):
+        assert not lm.verify_cold_usage(dict(report, cold_usage=[dict(row, **update)]))
+    assert not lm.verify_cold_usage(dict(report, stats={"cache_hits": 1}))

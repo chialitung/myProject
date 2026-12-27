@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import expect
 
 TODAY = date.today()
@@ -93,6 +94,7 @@ def mention_page(browser, server):
 
 def open_mention_task(page, seed):
     page.goto(f"{seed['api'].base}/?rec=task:{seed['task_id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value(seed["title"], timeout=15000)
     page.locator("#tk-detail").wait_for()
 

@@ -10,6 +10,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import Page, expect
 
 
@@ -380,6 +381,7 @@ def test_workitem_progress_and_title_detail_ai_review(board_seed, field_ai_page,
     })
 
     page.goto(f"{api.base}/?rec=task:{task['id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-detail")).to_be_visible(timeout=15000)
     page.locator('[data-rel-add="progress"]').click()
     expect(page.locator("#tk-progress-body.ProseMirror")).to_be_visible(timeout=15000)
@@ -467,6 +469,7 @@ def test_risk_and_agenda_progress_ai_button_and_context_guard(board_seed, field_
     assert risk["id"] > 0 and agenda["id"] > 0
 
     page.goto(f"{api.base}/?rec=risk:{risk['id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#rk-desc")).to_be_visible(timeout=15000)
     page.locator('[data-rel-add="progress"]').click()
     expect(page.locator("#rk-progress-body.ProseMirror")).to_be_visible(timeout=15000)
@@ -491,6 +494,7 @@ def test_risk_and_agenda_progress_ai_button_and_context_guard(board_seed, field_
     expect(page.locator("#rk-progress-body")).to_contain_text("风险应对进展")
 
     page.goto(f"{api.base}/?rec=agenda:{agenda['id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#ag-detail")).to_be_visible(timeout=15000)
     page.locator('[data-rel-add="progress"]').click()
     expect(page.locator("#ag-progress-body.ProseMirror")).to_be_visible(timeout=15000)

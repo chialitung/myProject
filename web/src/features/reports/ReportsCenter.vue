@@ -10,6 +10,7 @@ import {
   issueReportProof,
   listReportRuns,
   reportDownloadUrl,
+  reportHtmlUrl,
   sendReportArtifact,
 } from '../../api/reports';
 import type { ReportRunDetail, ReportRunSummary } from '../../api/reports';
@@ -390,6 +391,17 @@ onMounted(() => {
               <td class="time-cell" data-label="生成时间">{{ formatGeneratedAt(r) }}</td>
               <td class="ops-cell" data-label="操作">
                 <div class="rep-actions">
+                  <a
+                    class="ui-btn ui-btn--secondary ui-btn--sm rep-action-btn rep-preview-btn"
+                    :href="reportHtmlUrl(r.id)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :aria-label="'预览 ' + r.report_date"
+                    :data-testid="'preview-run-' + r.id"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>
+                    预览
+                  </a>
                   <UiButton
                     variant="secondary"
                     size="sm"

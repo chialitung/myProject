@@ -313,7 +313,7 @@ def test_board_back_link_close_and_card_keyboard_focus(server, page, runtime_err
 
     back = page.locator(".kanban-title-row .ui-back-link.board-back")
     expect(back).to_be_visible()
-    expect(back).to_contain_text("返回项目进展总览")
+    expect(back).to_contain_text("返回")
     assert urllib.parse.urlparse(back.get_attribute("href") or "").path == "/"
     back_box = back.bounding_box()
     title_row_box = page.locator(".kanban-title-row").bounding_box()
@@ -368,7 +368,7 @@ def test_board_back_link_close_and_card_keyboard_focus(server, page, runtime_err
     _assert_clean_errors(runtime_errors)
 
 
-def test_board_move_select_and_responsive_toolbar_and_editor_axe(server, page, runtime_errors) -> None:
+def test_board_drag_move_and_responsive_toolbar_and_editor_axe(server, page, runtime_errors) -> None:
     _mock_kanban_cards(page)
     base = server["base_url"]
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -376,12 +376,10 @@ def test_board_move_select_and_responsive_toolbar_and_editor_axe(server, page, r
     first_card = page.locator('.kanban-card[data-card-key="task:3"]')
     first_card.wait_for()
 
-    move = first_card.locator("select.card-move-select")
-    values = move.locator("option").evaluate_all("opts => opts.map((o) => o.value)")
-    assert values[0] == "" and "todo" not in values and set(values[1:]) == {"doing", "done"}, values
-    move.select_option("doing")
+    expect(first_card.locator("select.card-move-select")).to_have_count(0)
+    expect(first_card).to_have_attribute("draggable", "true")
+    first_card.drag_to(page.locator('[data-column-key="doing"] .kanban-drop-zone'))
     page.locator('[data-column-key="doing"] .kanban-card[data-card-key="task:3"]').wait_for()
-    assert move.input_value() == ""
 
     for w, h in ((1440, 900), (1280, 800), (1024, 768), (800, 600)):
         page.set_viewport_size({"width": w, "height": h})
@@ -543,7 +541,7 @@ def test_standalone_pages_back_link_contract(server, page, runtime_errors) -> No
         back = bar.locator("a.ui-back-link")
         expect(back).to_have_count(1)
         expect(back).to_be_visible()
-        expect(back).to_have_text("返回项目进展总览")
+        expect(back).to_have_text("返回")
         assert back.get_attribute("href") == "/"
         expect(bar.locator("h1")).to_contain_text(heading)
         assert page.locator("#back-to-board").count() == 0

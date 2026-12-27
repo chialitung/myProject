@@ -51,7 +51,7 @@ describe('S-06 page name single source', () => {
     expect(paletteLogic.PAGE_NAMES).toEqual(CANONICAL_NAMES);
     expect(paletteLogic.pageNameFor('/')).toBe('项目进展总览');
     expect(paletteLogic.pageNameFor('/settings?tab=knowledge')).toBe('配置中心');
-    expect(paletteLogic.backLabelFor('/')).toBe('返回项目进展总览');
+    expect(paletteLogic.backLabelFor('/')).toBe('返回');
     expect(paletteLogic.backLabelFor('/board')).toBe('返回工作看板');
   });
 
@@ -89,11 +89,11 @@ describe('S-06b UiBackLink and UiPageHeader label generation', () => {
     expect(source).not.toContain('返回项目看板');
   });
 
-  it('UiBackLink renders 返回{目标页面规范名} for `to` and supports label override', async () => {
+  it('UiBackLink renders 返回 for `/`, 返回{目标页面规范名} for other `to` and supports label override', async () => {
     const router = await makeRouter('/board');
     const wrapper = track(mount(UiBackLink, { global: { plugins: [router] } }));
     expect(wrapper.find('a').attributes('href')).toBe('/');
-    expect(wrapper.text()).toBe('返回项目进展总览');
+    expect(wrapper.text()).toBe('返回');
 
     await wrapper.setProps({ to: '/board' });
     expect(wrapper.find('a').attributes('href')).toBe('/board');
@@ -115,7 +115,7 @@ describe('S-06b UiBackLink and UiPageHeader label generation', () => {
     }));
     const back = header.find('.ui-back-link');
     expect(back.attributes('href')).toBe('/');
-    expect(back.text()).toBe('返回项目进展总览');
+    expect(back.text()).toBe('返回');
     expect(Array.from(header.find('.ui-page-header-main').element.children).pop()).toBe(back.element);
 
     await header.setProps({ backTo: '/board' });
@@ -131,7 +131,7 @@ describe('S-06b UiBackLink and UiPageHeader label generation', () => {
 });
 
 describe('S-06c NotFoundPage real link navigation', () => {
-  it('renders an anchor with 返回项目进展总览 to / and supports browser history back', async () => {
+  it('renders an anchor with 返回 to / and supports browser history back', async () => {
     const router = await makeRouter('/no-such-page');
     const wrapper = track(mount(NotFoundPage, { global: { plugins: [router] } }));
     expect(wrapper.text()).toContain('页面不存在');
@@ -140,7 +140,8 @@ describe('S-06c NotFoundPage real link navigation', () => {
     expect(link.exists()).toBe(true);
     expect(link.element.tagName).toBe('A');
     expect(link.attributes('href')).toBe('/');
-    expect(link.text()).toBe('返回项目进展总览');
+    expect(link.text()).toBe('返回');
+    expect(link.find('svg').exists()).toBe(true);
 
     await link.trigger('click');
     await flushPromises();

@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 VENV_DIR = Path(os.environ.get("TM_BOARD2_VENV", "/home/chialitung/.local/share/tm-board2-dev/venv"))
@@ -140,6 +140,16 @@ def page(browser, runtime_errors):
         yield page
     finally:
         context.close()
+
+
+def ensure_v1_edit_mode(page: Page) -> None:
+    base = page.locator("#workspace section.record-base:visible").last
+    base.wait_for(state="visible", timeout=15000)
+    edit_btn = page.locator("#workspace [data-ws-edit]:visible")
+    if base.get_attribute("data-mode") != "edit" and edit_btn.count():
+        edit_btn.last.click()
+    expect(base).to_have_attribute("data-mode", "edit")
+    expect(base.locator("textarea:visible, input:visible, select:visible, .ProseMirror:visible").first).to_be_visible(timeout=15000)
 
 
 def _bootstrap_payload() -> dict:

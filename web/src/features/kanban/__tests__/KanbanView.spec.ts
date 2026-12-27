@@ -31,6 +31,16 @@ function makeCard(id: number, title: string, status: string): RecordSummary {
 const task1 = makeCard(1, '待办工作项甲', 'todo');
 const task2 = makeCard(2, '进行中工作项乙', 'doing');
 
+function makeDataTransfer() {
+  const data: Record<string, string> = {};
+  return {
+    effectAllowed: '',
+    dropEffect: '',
+    setData: vi.fn((type: string, value: string) => { data[type] = value; }),
+    getData: vi.fn((type: string) => data[type] || ''),
+  };
+}
+
 function mediaController(initialCompact = false) {
   let matches = initialCompact;
   const listeners = new Set<(e: { matches: boolean }) => void>();
@@ -82,8 +92,8 @@ describe('KanbanView 顶栏、卡片键盘与移动替代', () => {
     document.body.innerHTML = '';
     mocks.fetchRecords.mockReset();
     mocks.updateRecord.mockReset();
-    mocks.fetchRecords.mockImplementation(async (params: { status?: string }) => {
-      const items = params.status === 'todo' ? [task1] : params.status === 'doing' ? [task2] : [];
+    mocks.fetchRecords.mockImplementation(async (params: { status?: string; module_id?: number }) => {
+      const items = params.module_id === 1 ? [task1, task2] : params.status === 'todo' ? [task1] : params.status === 'doing' ? [task2] : [];
       return { data: { items, page: { has_more: false, next_cursor: null } }, revision: 7 } as never;
     });
     mocks.updateRecord.mockImplementation(async (_kind: string, id: number, changes: Record<string, unknown>) => ({
@@ -107,7 +117,7 @@ describe('KanbanView 顶栏、卡片键盘与移动替代', () => {
       expect(back.exists()).toBe(true);
       expect(back.element.tagName).toBe('A');
       expect(back.attributes('href')).toBe('/');
-      expect(back.text()).toBe('返回项目进展总览');
+      expect(back.text()).toBe('返回');
       expect(back.find('svg').attributes('width')).toBe('16');
 
       const icon = titleRow.find('.ui-page-header-icon');
@@ -201,24 +211,100 @@ describe('KanbanView 顶栏、卡片键盘与移动替代', () => {
     }
   });
 
-  it('“移动到”原生 select 只列当前列以外目标，复用 moveCardTo 并复位 placeholder', async () => {
+  it('卡片在两种分组下按模块到阶段顺序显示归属', async () => {
+    const { wrapper, router } = await mountKanban(false);
+    try {
+      const expectContext = () => {
+        const card = wrapper.get('.kanban-card[data-card-key="task:1"]');
+        const context = card.get('.card-context');
+        expect(context.find('.card-module').text()).toBe('核心研发');
+        expect(context.find('.card-stage').text()).toBe('开发阶段');
+        const hierarchy = Array.from(context.element.querySelectorAll('.card-module, .card-stage'));
+        expect(hierarchy.map((el) => el.textContent)).toEqual(['核心研发', '开发阶段']);
+        expect(card.find('.card-bottom .card-stage').exists()).toBe(false);
+        expect(card.get('button.card-open').text()).toContain('核心研发');
+      };
+
+      expectContext();
+      await router.replace({ path: '/board', query: { group: 'module' } });
+      await flushPromises();
+      expectContext();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('模块缺失时显示未分配模块', async () => {
+    mocks.fetchRecords.mockImplementation(async (params: { status?: string }) => ({
+      data: { items: params.status === 'todo' ? [{ ...task1, module_name: '' }] : [], page: { has_more: false, next_cursor: null } },
+      revision: 7,
+    } as never));
     const { wrapper } = await mountKanban(false);
     try {
-      const card = wrapper.find('.kanban-card[data-card-key="task:1"]');
-      const select = card.find('select.card-move-select');
-      expect(select.exists()).toBe(true);
-      expect(select.element.tagName).toBe('SELECT');
-      expect(select.attributes('aria-label')).toContain('移动到');
-      const options = select.findAll('option');
-      expect(options.map((o) => o.text())).toEqual(['移动到…', '进行中', '已完成']);
-      expect(options.map((o) => o.attributes('value'))).toEqual(['', 'doing', 'done']);
+      const card = wrapper.get('.kanban-card[data-card-key="task:1"]');
+      expect(card.get('.card-module').text()).toBe('未分配模块');
+      expect(card.get('.card-stage').text()).toBe('开发阶段');
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
-      await select.setValue('doing');
+  it('卡片不提供“移动到”控件，拖拽移动复用业务校验', async () => {
+    const { wrapper } = await mountKanban(false);
+    try {
+      const card = wrapper.get('.kanban-card[data-card-key="task:1"]');
+      expect(card.find('.card-move-select').exists()).toBe(false);
+      expect(card.text()).not.toContain('移动到');
+      const dataTransfer = makeDataTransfer();
+
+      await card.trigger('dragstart', { dataTransfer });
+      await wrapper.get('[data-column-key="doing"] .kanban-drop-zone').trigger('drop', { dataTransfer });
       await flushPromises();
+      expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'task:1');
       expect(mocks.updateRecord).toHaveBeenCalledWith('task', 1, { status: 'doing' }, { ifMatch: 7 });
-      expect((select.element as HTMLSelectElement).value).toBe('');
-      expect(wrapper.find('.kanban-card[data-card-key="task:1"]').exists()).toBe(true);
       expect(wrapper.find('[data-column-key="doing"] .kanban-card[data-card-key="task:1"]').exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('模块分组拖拽先选择目标阶段，取消时不写入', async () => {
+    const { wrapper, router } = await mountKanban(false);
+    try {
+      await router.replace({ path: '/board', query: { group: 'module' } });
+      await flushPromises();
+      const card = wrapper.get('.kanban-card[data-card-key="task:1"]');
+      const dataTransfer = makeDataTransfer();
+      await card.trigger('dragstart', { dataTransfer });
+      await wrapper.get('[data-column-key="2"] .kanban-drop-zone').trigger('drop', { dataTransfer });
+      await flushPromises();
+
+      expect(document.body.querySelector('[data-testid="stage-pick-select"]')).not.toBeNull();
+      expect(mocks.updateRecord).not.toHaveBeenCalled();
+      const cancel = Array.from(document.body.querySelectorAll('button')).find((button) => button.textContent === '取消');
+      expect(cancel).toBeDefined();
+      cancel!.click();
+      await flushPromises();
+      expect(mocks.updateRecord).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-column-key="1"] .kanban-card[data-card-key="task:1"]').exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('拖拽写入失败时回滚卡片并显示错误', async () => {
+    mocks.updateRecord.mockRejectedValueOnce(new Error('写入失败'));
+    const { wrapper } = await mountKanban(false);
+    try {
+      const card = wrapper.get('.kanban-card[data-card-key="task:1"]');
+      const dataTransfer = makeDataTransfer();
+      await card.trigger('dragstart', { dataTransfer });
+      await wrapper.get('[data-column-key="doing"] .kanban-drop-zone').trigger('drop', { dataTransfer });
+      await flushPromises();
+
+      expect(wrapper.find('[data-column-key="todo"] .kanban-card[data-card-key="task:1"]').exists()).toBe(true);
+      expect(wrapper.find('[data-column-key="doing"] .kanban-card[data-card-key="task:1"]').exists()).toBe(false);
+      expect(wrapper.get('.card-inline-error[role="alert"]').text()).toContain('写入失败');
     } finally {
       wrapper.unmount();
     }

@@ -7,7 +7,6 @@ import { useHomeBoardStore, recordKey, type RelationEdge } from '../../stores/ho
 import type { HomeRisk, HomeTask } from './types';
 import V1MdField from './V1MdField.vue';
 import { findFirstInvalidControl, revealAndFocusField } from '../../components/record/formFocusUtils';
-import { UiCloseButton } from '../../components/ui';
 import FieldAiReviewDialog from '../ai/FieldAiReviewDialog.vue';
 import MaterialSourcePanel from '../ai/MaterialSourcePanel.vue';
 import { useFieldAiReview } from '../ai/useFieldAiReview';
@@ -52,11 +51,13 @@ const props = withDefaults(defineProps<{
   preset?: Record<string, unknown>;
   active?: boolean;
   externalChrome?: boolean;
+  initialMode?: 'read' | 'edit';
 }>(), {
   recordId: null,
   preset: () => ({}),
   active: true,
   externalChrome: false,
+  initialMode: undefined,
 });
 
 const emit = defineEmits<{
@@ -211,8 +212,104 @@ const dirty = computed(() =>
   removedEdges.value.length > 0,
 );
 
-const showFooter = computed(() => !id || dirty.value || saving.value);
 const dirtyText = computed(() => (dirty.value ? '未保存 · 字段修改' : ''));
+const isEditing = ref(props.initialMode ? props.initialMode === 'edit' : (!id || props.externalChrome));
+const editBtnRef = ref<HTMLButtonElement | null>(null);
+
+const moduleText = computed(() => (form.moduleId ? store.indexes.moduleById.get(form.moduleId)?.name || '' : ''));
+const stageText = computed(() => {
+  const s = form.stageId ? store.indexes.stageById.get(form.stageId) : undefined;
+  return s ? mdText(s.name || s.stageKey) : '';
+});
+const statusText = computed(() => (task
+  ? TASK_TEXT[form.status] || form.status
+  : risk ? RISK_STATUS[form.status] || form.status : AGENDA_STATUS[form.status] || form.status));
+const agendaTypeText = computed(() => AGENDA_TYPE[form.type] || form.type);
+const ownerTaskTitleText = computed(() => (form.taskId ? store.indexes.taskById.get(form.taskId)?.title || '' : ''));
+
+function editControlSelector(target?: string): string {
+  if (!target || target === 'title') return `#${CSS.escape(fid(prefix + '-title'))}`;
+  const idMap: Record<string, string> = {
+    module: fid(prefix + '-module'),
+    stage: fid(prefix + '-stage'),
+    owner: fid(prefix + '-owner'),
+    due: fid(prefix + '-due'),
+    detail: fid(prefix + '-detail'),
+    desc: fid('rk-desc'),
+    action: fid('rk-action'),
+    note: fid('rk-note'),
+    result: fid('tk-result'),
+    conclusion: fid('ag-conclusion'),
+    'plan-start': fid('tk-plan-start'),
+    actual: fid('tk-actual'),
+    'done-date': fid('ag-date'),
+    resolved: fid('rk-resolved'),
+    task: fid('rk-task'),
+  };
+  if (target === 'status') return `.seg[data-seg="${prefix}-status"] .seg-btn.on`;
+  if (target === 'type') return '.seg[data-seg="ag-type"] .seg-btn.on';
+  const targetId = idMap[target];
+  return targetId ? `#${CSS.escape(targetId)}` : `#${CSS.escape(fid(prefix + '-title'))}`;
+}
+
+let focusToken = 0;
+
+function focusNow(el: HTMLElement, root: HTMLElement) {
+  const det = el.closest('details');
+  if (det && !det.open) det.open = true;
+  revealAndFocusField(el, root);
+}
+
+async function enterEdit(target?: string) {
+  const token = ++focusToken;
+  if (!isEditing.value) isEditing.value = true;
+  await nextTick();
+  const deadline = Date.now() + 2000;
+  const poll = () => {
+    if (token !== focusToken || !isEditing.value) return;
+    const root = rootRef.value;
+    if (!root) return;
+    const el = root.querySelector<HTMLElement>(editControlSelector(target));
+    if (el) {
+      focusNow(el, root);
+      return;
+    }
+    if (Date.now() >= deadline) {
+      const fallback = root.querySelector<HTMLElement>(`#${CSS.escape(fid(prefix + '-title'))}`);
+      if (fallback) focusNow(fallback, root);
+      return;
+    }
+    setTimeout(poll, 25);
+  };
+  poll();
+}
+
+function onReadFieldClick(target: string, event: MouseEvent) {
+  const el = event.target as HTMLElement | null;
+  if (el?.closest('a, button')) return;
+  void enterEdit(target);
+}
+
+function cancelEdit() {
+  if (!isEditing.value) return;
+  focusToken += 1;
+  resetFormFromRecord();
+  progressOpen.value = false;
+  progressBody.value = '';
+  bannerError.value = '';
+  isEditing.value = false;
+  void nextTick(() => editBtnRef.value?.focus({ preventScroll: true }));
+}
+
+function toggleProgressForm() {
+  if (!isEditing.value) isEditing.value = true;
+  progressOpen.value = !progressOpen.value;
+}
+
+function toggleRelPickerWithEdit() {
+  if (!isEditing.value) isEditing.value = true;
+  toggleRelPicker();
+}
 
 const moduleOptions = computed(() => store.indexes.modulesWithStages.filter((m) => !m.archived || m.id === form.moduleId));
 const stageOptions = computed(() => {
@@ -994,7 +1091,7 @@ const sourceProgressText = computed(() => {
   try { return JSON.stringify(sp); } catch { return ''; }
 });
 
-defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, summary: () => '字段修改' });
+defineExpose({ isDirty: () => dirty.value, isEditing: () => isEditing.value, startEdit: enterEdit, save, discard: resetFormFromRecord, summary: () => '字段修改' });
 </script>
 
 <template>
@@ -1004,25 +1101,141 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
         <div class="record-identity">
           <p class="record-kind-label">{{ id ? '' : '新增' }}{{ label }}</p>
           <h2 :id="active ? 'ws-title' : undefined" :title="titleText">{{ titleText }}</h2>
-          <div v-if="task" class="task-alerts" data-task-alerts>
-            <span v-for="labelText in alertLabels" :key="labelText" class="task-alert" :class="{ pending: labelText === '待补信息' }">{{ labelText }}</span>
-          </div>
         </div>
-        <div class="head-actions">
-          <details v-if="id" class="more-menu">
-            <summary class="btn tiny ghost">更多</summary>
-            <div class="more-pop">
-              <button type="button" class="btn tiny danger" :id="fid(prefix + '-del')" :data-delete-record="kind + ':' + id" @click="emit('delete-record', kind, id, titleText)">删除{{ label }}</button>
-            </div>
-          </details>
-          <UiCloseButton label="关闭" @click="emit('request-close')" />
+        <div v-if="task && alertLabels.length" class="task-alerts head-alerts" data-task-alerts>
+          <span v-for="labelText in alertLabels" :key="labelText" class="task-alert" :class="{ pending: labelText === '待补信息' }">{{ labelText }}</span>
         </div>
       </div>
       <div class="ai-live" data-ai-live role="status" aria-live="polite"></div>
       <div v-if="sourceProgressText" class="record-note">来源进展：{{ sourceProgressText }}</div>
 
-      <section class="record-base">
-        <small class="ai-disclosure">点击 AI 会发送本字段至 DeepSeek，按量计费。空标题使用{{ task ? '描述和进展' : risk ? '风险描述和避险举措' : '事项描述' }}。</small>
+      <section class="record-base" :data-mode="isEditing ? 'edit' : 'read'">
+        <small class="ai-disclosure" :class="{ 'ai-disclosure-reserved': !isEditing }" :aria-hidden="!isEditing ? 'true' : undefined">点击 AI 会发送本字段至 DeepSeek，按量计费。空标题使用{{ task ? '描述和进展' : risk ? '风险描述和避险举措' : '事项描述' }}。</small>
+        <template v-if="!isEditing">
+          <div class="field read-field read-title-field" data-read-field="title" tabindex="0" role="group" :aria-label="label + '标题，按 Enter 编辑'" @click="onReadFieldClick('title', $event)" @keydown.enter.prevent="enterEdit('title')" @keydown.space.prevent="enterEdit('title')">
+            <div class="md-field-head read-md-head"><span>{{ label }}标题</span></div>
+            <div class="read-value read-title-value" :class="{ 'is-empty': !form.title.trim() }">{{ form.title || '—' }}</div>
+          </div>
+          <div class="row2 record-category">
+            <div class="field read-field" data-read-field="module" tabindex="0" role="group" aria-label="模块，按 Enter 编辑" @click="onReadFieldClick('module', $event)" @keydown.enter.prevent="enterEdit('module')" @keydown.space.prevent="enterEdit('module')">
+              <span>模块</span>
+              <div class="read-value" :class="{ 'is-empty': !moduleText }">{{ moduleText || '待归类' }}</div>
+            </div>
+            <div class="field read-field" data-read-field="stage" tabindex="0" role="group" aria-label="阶段，按 Enter 编辑" @click="onReadFieldClick('stage', $event)" @keydown.enter.prevent="enterEdit('stage')" @keydown.space.prevent="enterEdit('stage')">
+              <span>阶段</span>
+              <div class="read-value" :class="{ 'is-empty': !stageText }">{{ stageText || '待归类' }}</div>
+            </div>
+          </div>
+          <template v-if="task">
+            <div class="field record-status read-field" data-read-field="status" tabindex="0" role="group" aria-label="状态，按 Enter 编辑" @click="onReadFieldClick('status', $event)" @keydown.enter.prevent="enterEdit('status')" @keydown.space.prevent="enterEdit('status')">
+              <span>状态</span>
+              <span class="pill read-pill" :class="'st-' + form.status">{{ statusText }}</span>
+            </div>
+            <div class="row2">
+              <div class="field read-field" data-read-field="plan-start" tabindex="0" role="group" aria-label="计划开始日期，按 Enter 编辑" @click="onReadFieldClick('plan-start', $event)" @keydown.enter.prevent="enterEdit('plan-start')" @keydown.space.prevent="enterEdit('plan-start')">
+                <span>计划开始日期</span><div class="read-value" :class="{ 'is-empty': !form.planStart }">{{ fmtFull(form.planStart) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="due" tabindex="0" role="group" aria-label="计划完成日期，按 Enter 编辑" @click="onReadFieldClick('due', $event)" @keydown.enter.prevent="enterEdit('due')" @keydown.space.prevent="enterEdit('due')">
+                <span>计划完成日期</span><div class="read-value" :class="{ 'is-empty': !form.dueDate }">{{ fmtFull(form.dueDate) }}</div>
+              </div>
+            </div>
+            <div class="small muted" data-task-schedule>{{ scheduleText }}</div>
+            <div class="field read-field" data-read-field="owner" tabindex="0" role="group" aria-label="经办 / 联系人，按 Enter 编辑" @click="onReadFieldClick('owner', $event)" @keydown.enter.prevent="enterEdit('owner')" @keydown.space.prevent="enterEdit('owner')">
+              <span>经办 / 联系人</span><div class="read-value" :class="{ 'is-empty': !form.owner }">{{ form.owner || '—' }}</div>
+            </div>
+            <div class="field read-field" data-read-field="detail" tabindex="0" role="group" aria-label="工作项描述，按 Enter 编辑" @click="onReadFieldClick('detail', $event)" @keydown.enter.prevent="enterEdit('detail')" @keydown.space.prevent="enterEdit('detail')">
+              <span>工作项描述</span>
+              <div v-if="form.detail.trim()" class="md-content read-md" v-html="mdBlock(form.detail, store.mentionNames)"></div>
+              <div v-else class="read-value is-empty">—</div>
+            </div>
+            <div v-if="form.status === 'done'" class="record-outcome">
+              <div class="field read-field" data-read-field="actual" tabindex="0" role="group" aria-label="实际完成日期，按 Enter 编辑" @click="onReadFieldClick('actual', $event)" @keydown.enter.prevent="enterEdit('actual')" @keydown.space.prevent="enterEdit('actual')">
+                <span>实际完成日期</span><div class="read-value" :class="{ 'is-empty': !form.actualDate }">{{ fmtFull(form.actualDate) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="result" tabindex="0" role="group" aria-label="完成结果，按 Enter 编辑" @click="onReadFieldClick('result', $event)" @keydown.enter.prevent="enterEdit('result')" @keydown.space.prevent="enterEdit('result')">
+                <span>完成结果</span>
+                <div v-if="form.result.trim()" class="md-content read-md" v-html="mdBlock(form.result, store.mentionNames)"></div>
+                <div v-else class="read-value is-empty">—</div>
+              </div>
+            </div>
+          </template>
+          <template v-else-if="risk">
+            <div class="field record-status read-field" data-read-field="status" tabindex="0" role="group" aria-label="状态，按 Enter 编辑" @click="onReadFieldClick('status', $event)" @keydown.enter.prevent="enterEdit('status')" @keydown.space.prevent="enterEdit('status')">
+              <span>状态</span>
+              <span class="pill read-pill" :class="'st-' + form.status">{{ statusText }}</span>
+            </div>
+            <div class="row2">
+              <div class="field read-field" data-read-field="due" tabindex="0" role="group" aria-label="计划完成日期，按 Enter 编辑" @click="onReadFieldClick('due', $event)" @keydown.enter.prevent="enterEdit('due')" @keydown.space.prevent="enterEdit('due')">
+                <span>计划完成日期</span><div class="read-value" :class="{ 'is-empty': !form.due }">{{ fmtFull(form.due) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="owner" tabindex="0" role="group" aria-label="经办 / 联系人，按 Enter 编辑" @click="onReadFieldClick('owner', $event)" @keydown.enter.prevent="enterEdit('owner')" @keydown.space.prevent="enterEdit('owner')">
+                <span>经办 / 联系人</span><div class="read-value" :class="{ 'is-empty': !form.owner }">{{ form.owner || '—' }}</div>
+              </div>
+            </div>
+            <div class="field read-field" data-read-field="desc" tabindex="0" role="group" aria-label="风险描述，按 Enter 编辑" @click="onReadFieldClick('desc', $event)" @keydown.enter.prevent="enterEdit('desc')" @keydown.space.prevent="enterEdit('desc')">
+              <span>风险描述</span>
+              <div v-if="form.desc.trim()" class="md-content read-md" v-html="mdBlock(form.desc, store.mentionNames)"></div>
+              <div v-else class="read-value is-empty">—</div>
+            </div>
+            <div class="field read-field" data-read-field="action" tabindex="0" role="group" aria-label="避险举措，按 Enter 编辑" @click="onReadFieldClick('action', $event)" @keydown.enter.prevent="enterEdit('action')" @keydown.space.prevent="enterEdit('action')">
+              <span>避险举措</span>
+              <div v-if="form.action.trim()" class="md-content read-md" v-html="mdBlock(form.action, store.mentionNames)"></div>
+              <div v-else class="read-value is-empty">—</div>
+            </div>
+            <div v-if="form.status === 'resolved' || form.status === 'ignored'" class="record-outcome">
+              <div class="field read-field" data-read-field="resolved" tabindex="0" role="group" :aria-label="(form.status === 'ignored' ? '判定日期' : '解决日期') + '，按 Enter 编辑'" @click="onReadFieldClick('resolved', $event)" @keydown.enter.prevent="enterEdit('resolved')" @keydown.space.prevent="enterEdit('resolved')">
+                <span>{{ form.status === 'ignored' ? '判定日期' : '解决日期' }}</span><div class="read-value" :class="{ 'is-empty': !form.resolvedAt }">{{ fmtFull(form.resolvedAt) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="note" tabindex="0" role="group" aria-label="解决说明 / 忽略原因，按 Enter 编辑" @click="onReadFieldClick('note', $event)" @keydown.enter.prevent="enterEdit('note')" @keydown.space.prevent="enterEdit('note')">
+                <span>解决说明 / 忽略原因</span>
+                <div v-if="form.note.trim()" class="md-content read-md" v-html="mdBlock(form.note, store.mentionNames)"></div>
+                <div v-else class="read-value is-empty">—</div>
+              </div>
+            </div>
+            <details class="record-owner" :open="Boolean(form.taskId)">
+              <summary>归属工作项（选填）</summary>
+              <div class="field read-field" data-read-field="task" tabindex="0" role="group" aria-label="归属工作项，按 Enter 编辑" @click="onReadFieldClick('task', $event)" @keydown.enter.prevent="enterEdit('task')" @keydown.space.prevent="enterEdit('task')">
+                <span>归属工作项</span><div class="read-value" :class="{ 'is-empty': !ownerTaskTitleText }">{{ ownerTaskTitleText || '不归属工作项' }}</div>
+              </div>
+            </details>
+          </template>
+          <template v-else-if="agenda">
+            <div class="row2 agenda-status-row">
+              <div class="field record-status read-field" data-read-field="type" tabindex="0" role="group" aria-label="事项类型，按 Enter 编辑" @click="onReadFieldClick('type', $event)" @keydown.enter.prevent="enterEdit('type')" @keydown.space.prevent="enterEdit('type')">
+                <span>事项类型</span>
+                <span class="pill read-pill">{{ agendaTypeText }}</span>
+              </div>
+              <div class="field record-status read-field" data-read-field="status" tabindex="0" role="group" aria-label="状态，按 Enter 编辑" @click="onReadFieldClick('status', $event)" @keydown.enter.prevent="enterEdit('status')" @keydown.space.prevent="enterEdit('status')">
+                <span>状态</span>
+                <span class="pill read-pill" :class="'st-' + form.status">{{ statusText }}</span>
+              </div>
+            </div>
+            <div class="row2">
+              <div class="field read-field" data-read-field="due" tabindex="0" role="group" aria-label="计划完成日期，按 Enter 编辑" @click="onReadFieldClick('due', $event)" @keydown.enter.prevent="enterEdit('due')" @keydown.space.prevent="enterEdit('due')">
+                <span>计划完成日期</span><div class="read-value" :class="{ 'is-empty': !form.dueDate }">{{ fmtFull(form.dueDate) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="owner" tabindex="0" role="group" aria-label="经办 / 联系人，按 Enter 编辑" @click="onReadFieldClick('owner', $event)" @keydown.enter.prevent="enterEdit('owner')" @keydown.space.prevent="enterEdit('owner')">
+                <span>经办 / 联系人</span><div class="read-value" :class="{ 'is-empty': !form.owner }">{{ form.owner || '—' }}</div>
+              </div>
+            </div>
+            <div class="field read-field" data-read-field="detail" tabindex="0" role="group" aria-label="事项描述，按 Enter 编辑" @click="onReadFieldClick('detail', $event)" @keydown.enter.prevent="enterEdit('detail')" @keydown.space.prevent="enterEdit('detail')">
+              <span>事项描述</span>
+              <div v-if="form.detail.trim()" class="md-content read-md" v-html="mdBlock(form.detail, store.mentionNames)"></div>
+              <div v-else class="read-value is-empty">—</div>
+            </div>
+            <div v-if="form.status === 'done'" class="record-outcome">
+              <div class="field read-field" data-read-field="done-date" tabindex="0" role="group" aria-label="完成日期，按 Enter 编辑" @click="onReadFieldClick('done-date', $event)" @keydown.enter.prevent="enterEdit('done-date')" @keydown.space.prevent="enterEdit('done-date')">
+                <span>完成日期</span><div class="read-value" :class="{ 'is-empty': !form.doneDate }">{{ fmtFull(form.doneDate) }}</div>
+              </div>
+              <div class="field read-field" data-read-field="conclusion" tabindex="0" role="group" aria-label="处理结论，按 Enter 编辑" @click="onReadFieldClick('conclusion', $event)" @keydown.enter.prevent="enterEdit('conclusion')" @keydown.space.prevent="enterEdit('conclusion')">
+                <span>处理结论</span>
+                <div v-if="form.conclusion.trim()" class="md-content read-md" v-html="mdBlock(form.conclusion, store.mentionNames)"></div>
+                <div v-else class="read-value is-empty">—</div>
+              </div>
+            </div>
+          </template>
+        </template>
+        <template v-else>
         <div v-if="bannerError" class="error-summary" role="alert">{{ bannerError }}</div>
         <V1MdField
           :id="fid(prefix + '-title')"
@@ -1137,12 +1350,13 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             <V1MdField :id="fid('ag-conclusion')" label="处理结论" v-model="form.conclusion" placeholder="明确了什么、谁来跟进" required ai="conclusion" :can-restore="canRestore('conclusion', form.conclusion)" :error="err('conclusion')" error-key="conclusion" @ai-click="handleAiClick" @restore="restore('conclusion')" />
           </div>
         </template>
+        </template>
       </section>
 
       <section class="dr-sect" data-task-rel>
         <div class="tl-head">
           <h3>进展 <b data-progress-count>{{ totalProgress }}</b></h3>
-          <button type="button" class="btn tiny" data-rel-add="progress" :aria-expanded="progressOpen" @click="progressOpen = !progressOpen">＋ 记进展</button>
+          <button type="button" class="btn tiny" data-rel-add="progress" :aria-expanded="progressOpen" @click="toggleProgressForm">＋ 记进展</button>
         </div>
         <form class="progress-form" data-rel-form v-show="progressOpen" @submit.prevent="stageProgressNow(false)">
           <p class="small muted">保存{{ label }}时会一并保存进展，无需先暂存。</p>
@@ -1193,7 +1407,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
       <section ref="relSectionRef" class="dr-sect" data-record-extras>
         <div class="tl-head">
           <h3>关联记录 <b data-rel-count>{{ relCount }}</b></h3>
-          <button class="btn tiny" type="button" data-add-related :id="fid('ag-link-task')" :aria-expanded="relOpen" @click="toggleRelPicker">＋ 关联记录</button>
+          <button class="btn tiny" type="button" data-add-related :id="fid('ag-link-task')" :aria-expanded="relOpen" @click="toggleRelPickerWithEdit">＋ 关联记录</button>
         </div>
         <div data-record-relations>
           <div v-if="relOpen" class="rel-draft link-picker" style="margin-top:8px" data-rel-picker>
@@ -1251,7 +1465,7 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
             <button type="button" class="record-jump" @click="jumpToPeer(e)">{{ peerTitleOf(e) }}</button>
             <span class="rel-tags">
               <span :class="relTagClass(e.type)">{{ relTypeLabel(e.type) }}</span>
-              <button v-if="e.origin !== 'legacy'" type="button" class="rel-chip-x" aria-label="解除关联" data-rel-remove @click="stageRemoveLink(e)">×</button>
+              <button v-if="isEditing && e.origin !== 'legacy'" type="button" class="rel-chip-x" aria-label="解除关联" data-rel-remove @click="stageRemoveLink(e)">×</button>
             </span>
           </div>
           <div v-for="s in stagedLinks" :key="s.localId" class="rel-row rel-draft" data-rel-draft>
@@ -1291,10 +1505,20 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
       <div v-if="id" class="small muted" data-record-created>{{ createdText ? `创建于 ${createdText}` : '创建日期未知' }}</div>
     </div>
 
-    <footer v-if="!externalChrome" v-show="showFooter" class="dr-footer controls">
-      <span class="small muted" data-ws-dirty-text style="margin-right:auto">{{ dirtyText }}</span>
-      <button class="btn ghost" type="button" data-form-back @click="emit('request-close')">关闭</button>
-      <button type="button" class="btn primary" :id="fid(prefix + '-save')" data-ws-save :data-testid="dtid('form-save-btn')" :disabled="saving" @click="save">{{ saving ? '保存中…' : (id ? '保存' : '创建') + label }}</button>
+    <footer v-if="!externalChrome" class="dr-footer controls">
+      <button v-if="id" type="button" class="btn danger" :id="fid(prefix + '-del')" :data-delete-record="kind + ':' + id" data-ws-delete data-testid="drawer-delete-btn" :disabled="saving" @click="emit('delete-record', kind, id, titleText)">删除</button>
+      <span class="small muted" data-ws-dirty-text>{{ dirtyText }}</span>
+      <div class="dr-footer-actions">
+        <template v-if="!isEditing">
+          <button class="btn ghost" type="button" data-form-back @click="emit('request-close')">关闭</button>
+          <button ref="editBtnRef" type="button" class="btn primary" :id="fid(prefix + '-edit')" data-ws-edit data-testid="drawer-edit-btn" @click="enterEdit()">编辑</button>
+        </template>
+        <template v-else>
+          <button v-if="id" type="button" class="btn" data-form-cancel data-testid="form-cancel-btn" :disabled="saving" @click="cancelEdit">取消</button>
+          <button v-else class="btn ghost" type="button" data-form-back :disabled="saving" @click="emit('request-close')">关闭</button>
+          <button type="button" class="btn primary" :id="fid(prefix + '-save')" data-ws-save :data-testid="dtid('form-save-btn')" :disabled="saving" @click="save">{{ saving ? '保存中…' : (id ? '保存' : '创建') + label }}</button>
+        </template>
+      </div>
     </footer>
 
     <dialog ref="depDlgRef" class="board-dialog" :id="active ? 'dep-dialog' : undefined" :aria-labelledby="active ? 'dep-dialog-title' : undefined">
@@ -1383,4 +1607,74 @@ defineExpose({ isDirty: () => dirty.value, save, discard: resetFormFromRecord, s
 .progress-entry button.pe-icon-btn.pe-del-btn:hover { color: var(--danger); background: transparent; }
 .progress-entry button.pe-icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .pe-edit-actions { margin-top: 8px; }
+.dr-footer-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .dr-footer-actions { width: 100%; }
+}
+.task-alerts.head-alerts {
+  margin-top: 0;
+  margin-left: auto;
+  align-self: center;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.task-alerts.head-alerts .task-alert { margin-inline-end: 0; white-space: nowrap; }
+
+.read-field {
+  border-radius: var(--radius-sm, 8px);
+  cursor: text;
+}
+.read-field:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.read-field:focus:not(:focus-visible) { outline: none; }
+.read-field:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.ai-disclosure-reserved { visibility: hidden; user-select: none; }
+.read-md-head { min-height: 32px; display: flex; align-items: center; }
+.read-md-head > span { font-size: 13px; color: var(--text-2); font-weight: 500; }
+.record-status.read-field { min-height: 35px; }
+.record-status.read-field > span:first-child { flex: none; }
+.read-value {
+  box-sizing: border-box;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.read-title-value { min-height: 43px; font-weight: 600; }
+.read-value.is-empty { color: var(--text-3, var(--secondary)); }
+.read-md {
+  box-sizing: border-box;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.read-md :deep(p) { margin: .45em 0; }
+.read-md :deep(> :first-child) { margin-top: 0; }
+.read-md :deep(> :last-child) { margin-bottom: 0; }
+.read-md :deep(ul), .read-md :deep(ol) { margin: .35em 0; padding-left: 1.4em; }
+.read-md :deep(a) { color: var(--primary); text-decoration: underline; cursor: pointer; }
+.read-pill { font-size: 12px; padding: 2px 10px; }
+.read-pill.st-todo, .read-pill.st-ignored { background: var(--surface-subtle); color: var(--text); }
+.read-pill.st-doing { background: var(--tint); color: var(--primary); }
+.read-pill.st-done, .read-pill.st-resolved { background: var(--ok-soft); color: var(--ok); }
 </style>

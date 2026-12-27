@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from conftest import ensure_v1_edit_mode
 from playwright.sync_api import expect
 
 TODAY = date.today()
@@ -199,6 +200,7 @@ def test_v1_home_markdown_editor_and_progress(md_api, md_page) -> None:
 
     page = md_page
     page.goto(f"{api.base}/?rec=task:{task['id']}")
+    ensure_v1_edit_mode(page)
     expect(page.locator("#tk-title")).to_have_value(task["title"], timeout=15000)
 
     detail = page.locator("#tk-detail")

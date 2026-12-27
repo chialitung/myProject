@@ -222,6 +222,8 @@ describe('V1HomePage G-10 页面状态矩阵', () => {
     const patchSpy = vi.spyOn(apiClient, 'patch').mockRejectedValue(new ApiError(409, 'revision_conflict', '版本冲突：他人已修改'));
 
     await mountHome({ rec: 'task:1', stubGantt: true });
+    (document.querySelector('[data-ws-edit]') as HTMLButtonElement).click();
+    await flushPromises();
     const input = document.querySelector<HTMLInputElement>('#tk-title')!;
     input.value = '我的本地并发标题';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -269,6 +271,8 @@ describe('V1HomePage G-10 页面状态矩阵', () => {
     vi.spyOn(apiClient, 'patch').mockRejectedValue(new ApiError(409, 'revision_conflict', '版本冲突'));
 
     await mountHome({ rec: 'task:1', stubGantt: true });
+    (document.querySelector('[data-ws-edit]') as HTMLButtonElement).click();
+    await flushPromises();
     const input = document.querySelector<HTMLInputElement>('#tk-title')!;
     input.value = '本地未保存标题';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -293,6 +297,8 @@ describe('V1HomePage G-10 页面状态矩阵', () => {
     });
 
     await mountHome({ rec: 'task:1', stubGantt: true });
+    (document.querySelector('[data-ws-edit]') as HTMLButtonElement).click();
+    await flushPromises();
     const store = useHomeBoardStore();
     expect(store.revision).toBe(9);
     expect(store.coreRevision).toBe(9);

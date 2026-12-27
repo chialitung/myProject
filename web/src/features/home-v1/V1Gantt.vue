@@ -19,10 +19,8 @@ const store = useHomeBoardStore();
 const scRef = ref<HTMLElement | null>(null);
 const rootRef = ref<HTMLElement | null>(null);
 const toggleBtnRef = ref<HTMLButtonElement | null>(null);
-const tableToggleRef = ref<HTMLButtonElement | null>(null);
 const tipRef = ref<HTMLElement | null>(null);
 const actionsOpen = ref(false);
-const tableOpen = ref(false);
 const zoom = ref(1);
 const labelPx = ref(224);
 const railPx = ref(80);
@@ -74,11 +72,6 @@ function closeFeaturesNow() {
   featureAnchor.value = null;
 }
 
-function closeScheduleTable() {
-  tableOpen.value = false;
-  void nextTick(() => tableToggleRef.value?.focus({ preventScroll: true }));
-}
-
 function onSectionKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing) return;
   if (featureId.value !== null) {
@@ -91,12 +84,6 @@ function onSectionKeydown(event: KeyboardEvent) {
     event.preventDefault();
     event.stopPropagation();
     tipHidden.value = true;
-    return;
-  }
-  if (tableOpen.value) {
-    event.preventDefault();
-    event.stopPropagation();
-    closeScheduleTable();
     return;
   }
   if (actionsOpen.value) {
@@ -218,7 +205,7 @@ const geom = computed(() => {
     const { s, meta, left, w, lane } = item;
     const days = stageDays(s);
     const done = s.status === 'done';
-    const due = done ? 'done' : !metricStage(s) ? '' : (s.planEnd || '') < today ? 'overdue' : (s.planEnd || '') <= soon ? 'soon' : '';
+    const due = done ? 'done' : !metricStage(s) ? '' : (s.planEnd || '') < today ? 'overdue' : (s.planEnd || '') <= soon ? 'soon' : s.status === 'in_progress' ? 'doing' : '';
     const desc = [STATUS_TEXT[s.status], s.isEstimated ? '推算排期' : '', due === 'overdue' ? '已逾期' : '', due === 'soon' ? '7 天内到期' : ''].filter(Boolean);
     const tip = `${meta.abbr} · ${mdText(stageName(s))} · ${s.planStart} → ${s.planEnd} · ${days} 天 · ${desc.join(' · ')}`;
     const inside = w >= 12 + meta.abbr.length * 7;
@@ -522,39 +509,6 @@ onBeforeUnmount(() => {
 
 const names = computed(() => store.mentionNames);
 const labelStyle = computed(() => ({ width: `${labelPx.value}px` }));
-
-interface ScheduleTableRow {
-  id: number;
-  moduleId: number;
-  moduleName: string;
-  stageName: string;
-  statusText: string;
-  planStart: string;
-  planEnd: string;
-  owner: string;
-  progressText: string;
-}
-
-const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
-  const rows: ScheduleTableRow[] = [];
-  for (const mv of geom.value.modViews) {
-    for (const b of mv.bars) {
-      const s = b.s;
-      rows.push({
-        id: s.id,
-        moduleId: mv.m.id,
-        moduleName: mdText(mv.m.name),
-        stageName: mdText(stageName(s)),
-        statusText: STATUS_TEXT[s.status] || s.status,
-        planStart: s.planStart || '',
-        planEnd: s.planEnd || '',
-        owner: s.owner || '—',
-        progressText: s.progress != null ? `${s.progress}%` : '—',
-      });
-    }
-  }
-  return rows;
-});
 </script>
 
 <template>
@@ -573,22 +527,11 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" /></svg>
         <span class="gantt-toggle-text">图例与工具</span>
       </button>
-      <button
-        id="gantt-table-toggle"
-        ref="tableToggleRef"
-        type="button"
-        aria-label="查看排期表格"
-        aria-controls="gantt-schedule-table-panel"
-        :aria-expanded="tableOpen"
-        @click="tableOpen = !tableOpen"
-      >
-        排期表
-      </button>
       <div v-show="actionsOpen" id="gantt-actions" class="gantt-actions" role="group" aria-labelledby="timeline-title">
         <div class="gantt-actions-head">
           <h2 id="timeline-title">项目排期</h2>
           <div class="gantt-legend" aria-label="甘特图图例">
-            <span>已逾期</span><span>7 天内到期</span><span>推算排期</span>
+            <span>已逾期</span><span>7 天内到期</span><span>推算排期</span><span>进行中</span>
           </div>
         </div>
         <div class="gantt-actions-body">
@@ -603,9 +546,6 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
             <button type="button" class="btn ghost" id="zoom-in" aria-label="放大时间轴" :disabled="zoom >= 3 - 1e-6" @click="setZoom(zoom * 1.25)">＋</button>
           </div>
         </div>
-        <p class="gantt-keyboard-help" data-testid="gantt-keyboard-help">
-          键盘操作：聚焦时间轴后按 <kbd>←</kbd> <kbd>→</kbd> 方向键平移时间轴，<kbd>+</kbd> 放大、<kbd>-</kbd> 缩小、<kbd>0</kbd> 重置缩放；按 <kbd>Tab</kbd> 切换模块与阶段条目，<kbd>Enter</kbd> 或空格打开详情；按 <kbd>Esc</kbd> 关闭提示框、特性面板或本工具面板。「今天」标记线表示项目当前日期。
-        </p>
       </div>
     </div>
     <div v-if="schedulePart.error" class="gantt-error-banner" role="alert" data-testid="gantt-error">
@@ -636,7 +576,6 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
           </div>
           <div class="grid-overlay">
             <i v-for="(cell, i) in geom.grid" :key="'g' + i" :class="{ q: cell.q }" :style="{ left: cell.left + 'px' }"></i>
-            <span v-if="geom.inRange" class="today-line" :style="{ left: geom.todayX + 'px' }"></span>
           </div>
           <template v-for="item in geom.modViews" :key="item.m.id">
             <div class="g-row mod" :style="{ '--lanes': item.lanes } as CSSProperties" :data-mod="item.m.id">
@@ -699,6 +638,7 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
               </template>
             </div>
           </template>
+          <span v-if="geom.inRange" class="today-line" :style="{ left: `calc(var(--label) + ${geom.todayX}px)` }"></span>
         </template>
         <div v-else-if="scheduleShowErrorOnly" class="empty-mini" data-testid="gantt-error-placeholder" style="padding:60px">排期加载失败，未显示排期条。请点击上方「重试」重新加载排期分区。</div>
         <div v-else-if="ganttInitialLoading" class="empty-mini gantt-loading" data-testid="gantt-loading" style="padding:60px">
@@ -707,41 +647,6 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
         </div>
         <div v-else-if="coreModuleErrorOnly" class="empty-mini" data-testid="gantt-module-error" style="padding:60px">模块元数据加载失败，暂无法显示模块排期；请使用上方核心分区的「重试」恢复。</div>
         <div v-else class="empty-mini" data-testid="gantt-empty" style="padding:60px"><span>{{ store.indexes.modulesWithStages.length ? '所有模块均已归档，当前尚无排期。' : '尚无模块与排期数据（暂无模块）。' }}</span><button type="button" class="btn tiny" id="gantt-add-module" @click="emit('manage-modules')">{{ store.indexes.modulesWithStages.length ? '管理模块' : '新增模块' }}</button></div>
-      </div>
-    </div>
-    <div v-if="tableOpen" id="gantt-schedule-table-panel" class="gantt-table-panel" data-testid="gantt-schedule-table-panel">
-      <div class="gantt-table-head">
-        <h3 id="gantt-table-title">排期数据表</h3>
-        <button type="button" class="btn tiny" id="gantt-table-close" @click="closeScheduleTable">关闭排期表</button>
-      </div>
-      <div class="gantt-table-scroll" role="region" aria-label="排期表格滚动区" tabindex="0">
-        <table class="gantt-schedule-table">
-          <caption>项目排期数据表（与当前甘特图排期一致，共 {{ scheduleTableRows.length }} 个已排期阶段）</caption>
-          <thead>
-            <tr>
-              <th scope="col">模块名称</th>
-              <th scope="col">阶段名称</th>
-              <th scope="col">状态</th>
-              <th scope="col">计划开始日期</th>
-              <th scope="col">计划完成日期</th>
-              <th scope="col">负责人</th>
-              <th scope="col">进度</th>
-              <th scope="col">详情</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in scheduleTableRows" :key="row.id" :data-table-stage="row.id" :data-module-id="row.moduleId">
-              <td>{{ row.moduleName }}</td>
-              <td>{{ row.stageName }}</td>
-              <td>{{ row.statusText }}</td>
-              <td>{{ row.planStart }}</td>
-              <td>{{ row.planEnd }}</td>
-              <td>{{ row.owner }}</td>
-              <td>{{ row.progressText }}</td>
-              <td><button type="button" class="btn tiny" :data-table-open-stage="row.id" @click="emit('open-stage', row.id)">打开详情</button></td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </div>
     <Teleport to="body">
@@ -763,35 +668,6 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
 #module-features ul { list-style: disc; padding-left: 18px; margin: 6px 0 0; }
 
 .gantt-tools { gap: 6px; }
-#gantt-table-toggle {
-  position: relative;
-  z-index: calc(var(--theme-z-popover) + 1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  min-width: 36px;
-  margin: 0;
-  padding: 0 10px;
-  pointer-events: auto;
-  cursor: pointer;
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1;
-  white-space: nowrap;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  box-shadow: none;
-}
-#gantt-table-toggle:hover,
-#gantt-table-toggle:focus-visible,
-#gantt-table-toggle[aria-expanded="true"] {
-  background: var(--tint);
-  border-color: var(--theme-accent-border);
-}
-#gantt-table-toggle:focus-visible,
 #gantt-toggle:focus-visible {
   outline: 2px solid var(--focus-ring, var(--primary));
   outline-offset: 2px;
@@ -805,26 +681,6 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
 .gantt-actions .btn:focus-visible, #gantt-retry:focus-visible {
   outline: 2px solid var(--focus-ring, var(--primary));
   outline-offset: 2px;
-}
-.gantt-keyboard-help {
-  margin: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--theme-glass-line, var(--line));
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.7;
-}
-.gantt-keyboard-help kbd {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 11px;
-  text-align: center;
 }
 .gantt .bar { scroll-margin-left: calc(var(--label, 224px) + 16px); scroll-margin-right: 24px; }
 .gantt-error-banner {
@@ -846,25 +702,4 @@ const scheduleTableRows = computed<ScheduleTableRow[]>(() => {
 .gantt-auth-link { color: var(--primary); text-decoration: underline; }
 .gantt-auth-link:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
 .gantt-loading p { margin: 10px 0 0; color: var(--text-2); font-size: 13px; }
-.gantt-table-panel {
-  padding: 12px;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 var(--radius) var(--radius);
-  background: var(--surface);
-  color: var(--text);
-}
-.gantt-table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.gantt-table-head h3 { margin: 0; font-size: 14px; color: var(--text); }
-.gantt-table-scroll { max-height: 50dvh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.gantt-table-scroll:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: -2px; }
-.gantt-schedule-table { width: 100%; border-collapse: collapse; background: var(--surface); color: var(--text); font-size: 13px; }
-.gantt-schedule-table caption { padding: 8px 10px; text-align: left; font-weight: 600; color: var(--text); background: var(--surface); }
-.gantt-schedule-table th, .gantt-schedule-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.gantt-schedule-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-subtle, var(--surface)); color: var(--text); font-weight: 600; }
 </style>
