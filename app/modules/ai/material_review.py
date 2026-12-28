@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 from app.domain_common import field_error
 from app.errors import AppError
@@ -14,7 +15,7 @@ from app.modules.ai.material_store import (
     find_application_mapping,
 )
 from app.modules.ai.pipeline.material import prepare_candidate_for_apply
-from app.modules.records.application.precheck_local import local_precheck
+from app.modules.records.application.precheck_local import precheck_import
 from app.modules.records.domain import validate_record
 from app.modules.records.infrastructure.repository import (
     DbRecordContext,
@@ -204,9 +205,29 @@ def _record_create_after(conn, kind: str, changes: dict, acknowledgements: list 
     r = validate_record(
         kind, normalize_changes(kind, changes), prev=None,
         ctx=DbRecordContext(conn, links=[]), business_date=business_date_of(conn),
-        acknowledgements=acknowledgements,
+        acknowledgements=acknowledgements, defer_assignment=True,
     )
     return {**r, "kind": kind}
+
+
+def material_update_changes(conn, kind, rid, data, overrides):
+    """An explicit progress-only review must never copy inferred defaults over a target."""
+    note = (overrides or {}).get("progress_note", data.get("progress_note"))
+    if note is None:
+        return record_changes_for_apply(data)
+    if not isinstance(note, str) or not note.strip():
+        raise field_error("progress_note", "请输入进展正文")
+    detail = get_record_detail(conn, kind, rid)
+    previous = detail.get("progress") or []
+    from datetime import date
+    day = (overrides or {}).get("progress_date", data.get("progress_date")) or business_date_of(conn)
+    try:
+        if date.fromisoformat(day).isoformat() != day:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise field_error("progress_date", "请输入有效进展日期")
+    entry = {"id": uuid4().hex, "date": day, "body": note.strip()}
+    return {"progress": [*previous, entry]}
 
 
 def precheck_record_for_apply(
@@ -219,16 +240,16 @@ def precheck_record_for_apply(
     if rec_op == "update":
         rid = resolve_record_target_id(conn, kind, candidate, data, overrides)
         prev_detail = get_record_detail(conn, kind, rid)
-        merged = {**domain_snapshot(prev_detail or {}), **record_changes_for_apply(data), "id": rid}
-        return rec_op, local_precheck(db_path, kind, merged, exclude_id=rid)
-    return rec_op, local_precheck(db_path, kind, data)
+        merged = {**domain_snapshot(prev_detail or {}), **material_update_changes(conn, kind, rid, data, overrides), "id": rid}
+        return rec_op, precheck_import(db_path, kind, merged, exclude_id=rid)
+    return rec_op, precheck_import(db_path, kind, data)
 
 
 def _requirement_save_preview(conn, req_item: dict, is_create: bool) -> dict:
     existing = get_requirement(conn, req_item["id"])
     active_ids = {int(r[0]) for r in conn.execute("SELECT id FROM modules WHERE deleted = 0").fetchall()}
     allowed_ids = set(active_ids)
-    if existing is not None and not is_create:
+    if existing is not None and not is_create and existing["module_id"] is not None:
         allowed_ids.add(int(existing["module_id"]))
     clean_item = validate_item(req_item, prev=existing, create=is_create, module_ids=allowed_ids)
 
@@ -238,7 +259,7 @@ def _requirement_save_preview(conn, req_item: dict, is_create: bool) -> dict:
     ]
     if is_create:
         pool_items.append(clean_item)
-    pool_module_ids = active_ids | {int(r["module_id"]) for r in pool_items}
+    pool_module_ids = active_ids | {int(r["module_id"]) for r in pool_items if r["module_id"] is not None}
     links = list_requirement_links(conn)
     validate_pool(pool_items, links, pool_module_ids)
     return clean_item
@@ -395,7 +416,7 @@ def _resolve_candidate_relation_target(
         return mk, str(mid), labels.title_of(mk, mid)
 
     try:
-        pk, pdata = prepare_candidate_for_apply(cand, overrides, db_path, None)
+        pk, pdata = prepare_candidate_for_apply(cand, overrides, db_path)
         ck = pk or ckind
         if ck == "requirement":
             req_op = resolve_operation(cand, pdata, overrides, allowed=None)
@@ -488,10 +509,8 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
     else:
         raise field_error("selected", "selected 须为数组或省略")
 
-    default_module_id = payload.get("module_id") if type(payload.get("module_id")) is int else None
     material_proposed_at = payload.get("proposed_at") or job_result.get("material_date")
     if layered:
-        default_module_id = job_result.get("module_id")
         material_proposed_at = job_result.get("material_date")
     labels = _LabelResolver(conn)
 
@@ -522,7 +541,7 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
                 if cand.get("layer") == "isolated":
                     cand = {**cand, "manual_correction": True, "original_title": cand.get("title")}
             else:
-                kind, data = prepare_candidate_for_apply(cand, overrides, db_path, default_module_id)
+                kind, data = prepare_candidate_for_apply(cand, overrides, db_path)
             item["kind"] = kind
             item["operation"] = resolve_operation(cand, data, overrides, allowed=None)
 
@@ -542,7 +561,6 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
                     req_data = _requirement_data_with_ref(data, cand, overrides)
                     req_item, is_create, op_out = build_requirement_item_for_save(
                         conn, req_data, cand, overrides,
-                        default_module_id=default_module_id,
                         material_proposed_at=material_proposed_at,
                     )
                     item["operation"] = op_out
@@ -567,18 +585,19 @@ def build_review_preview(conn, db_path, job_data: dict, payload: dict, *, prepar
                 if rec_op == "create":
                     item["before"] = {}
                     item["after"] = _record_create_after(conn, kind, changes)
-                    pc = local_precheck(db_path, kind, changes)
+                    pc = precheck_import(db_path, kind, changes)
                     item["issues"] = [dict(i) for i in (pc.get("issues") or [])]
                     item["duplicates"] = list(pc.get("duplicates") or [])
                     item["can_apply"] = bool(pc.get("can_save"))
                 elif rec_op == "update":
                     rid = resolve_record_target_id(conn, kind, cand, data, overrides)
+                    changes = material_update_changes(conn, kind, rid, data, overrides)
                     prev, after_r = _record_update_snapshot(conn, kind, rid, changes)
                     item["target"] = {"kind": kind, "id": rid, "title": prev.get("title") or f"{kind}:{rid}"}
                     item["before"] = prev
                     item["after"] = after_r
                     item["existing_relations"] = _existing_relations(conn, labels, kind, rid)
-                    pc = local_precheck(db_path, kind, after_r, exclude_id=rid)
+                    pc = precheck_import(db_path, kind, after_r, exclude_id=rid)
                     item["issues"] = [dict(i) for i in (pc.get("issues") or [])]
                     item["duplicates"] = list(pc.get("duplicates") or [])
                     item["can_apply"] = bool(pc.get("can_save"))

@@ -226,7 +226,10 @@ class DeepSeekProvider:
             "max_tokens": int(req.max_tokens),
             "stream": False,
         }
-        if req.prompt_version.startswith("layered.") and not req.prompt_version.startswith("layered.1.") and self.model == "deepseek-flash":
+        if self.model == "deepseek-flash" and (
+            req.prompt_version.startswith("material_events.")
+            or (req.prompt_version.startswith("layered.") and not req.prompt_version.startswith("layered.1."))
+        ):
             body["thinking"] = {"type": "disabled"}
         if self.use_response_format:
             body["response_format"] = {"type": "json_object"}

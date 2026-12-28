@@ -100,7 +100,7 @@ describe('material draft overrides', () => {
     expect(out.acceptance_criteria).toEqual(['可导出 PDF', '有审计日志']);
     expect(out.open_questions).toEqual([]);
     expect(out.target_requirement_id).toBe('REQ-1024');
-    expect(out.module_id).toBe(3);
+    expect(out.module_id).toBeUndefined();
     expect(out.stage_id).toBeUndefined();
     expect(out.owner).toBeUndefined();
   });
@@ -124,7 +124,8 @@ describe('material draft overrides', () => {
     td.due_date = '2026-12-25';
     td.status = 'doing';
     td.stage_id = '12';
-    expect(overridesForDraft(t, td)).toMatchObject({ detail: '接口联调', owner: '张三', due_date: '2026-12-25', status: 'doing', stage_id: 12 });
+    expect(overridesForDraft(t, td)).toMatchObject({ detail: '接口联调', owner: '张三', due_date: '2026-12-25', status: 'doing' });
+    expect(overridesForDraft(t, td).stage_id).toBeUndefined();
 
     const r = cand({ candidate_id: 'r1', kind: 'risk', data: { title: '延期风险', desc: '联调可能延期' } });
     const rd = createMaterialDraft(r);

@@ -25,6 +25,14 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def transcript_path(root, name):
+    base = Path(name).name
+    for candidate in (root / "docs" / "ai_test" / base, root / "docs" / base):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"找不到材料原文: {base}")
+
+
 def eligible(c):
     """Blind V11 replay variant, deliberately excludes any adjudication inputs."""
     if c.get("status") == "rejected" or c.get("origin") == "inferred":
@@ -40,7 +48,7 @@ def baseline(root=ROOT):
     output = []
     for path in sorted((base / "adjudications-v11").glob("*.json")):
         gold_file = root / "evals/material_gold" / path.name
-        text_file = root / "docs" / (path.stem + ".txt")
+        text_file = transcript_path(root, path.stem + ".txt")
         gold = {r["id"]: r["kind"] for r in _read(gold_file)["items"]}
         for run in (1, 2):
             source = base / f"v11-fixed-r{run}/documents" / path.name
@@ -206,7 +214,7 @@ def trial(path):
     analysis = report.get("analysis") or {}
     usage = report["usage"]
     groups = report.get("review_groups") or {}
-    text = (ROOT / "docs" / report["document"]).read_text(encoding="utf-8")
+    text = transcript_path(ROOT, report["document"]).read_text(encoding="utf-8")
     spans = [f["evidence"] for f in analysis.get("facts", [])]
     invalid = sum(text[e["start"] : e["end"]] != e["quote"] for e in spans)
     gold = _read(ROOT / "evals/material_gold" / path.name)["items"]

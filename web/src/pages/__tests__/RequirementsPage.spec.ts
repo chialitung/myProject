@@ -125,7 +125,7 @@ afterEach(() => {
 });
 
 describe('RequirementsPage 页头与标签操作区', () => {
-  it('玻璃壳主行仅图标、H1 与返回，#add 与 AI资料录入位于标签栏右侧且不在主行', async () => {
+  it('玻璃壳主行仅图标、H1 与返回，#add 与 资料导入位于标签栏右侧且不在主行', async () => {
     const wrapper = await mountPage();
     const shell = wrapper.get('header.ui-page-header-shell');
     expect(shell.find('.ui-page-header-icon').attributes('aria-hidden')).toBe('true');
@@ -145,7 +145,7 @@ describe('RequirementsPage 页头与标签操作区', () => {
     expect(tabsBar.find('nav#tabs').exists()).toBe(true);
     const actions = tabsBar.get('.req-header-actions');
     expect(actions.get('#add').attributes('data-testid')).toBe('req-new-btn');
-    expect(actions.get('.req-ai-link').text()).toContain('AI资料录入');
+    expect(actions.get('.req-ai-link').text()).toContain('资料导入');
     expect(Array.from(tabsBar.element.children)[0].tagName).toBe('NAV');
 
     await actions.get('#add').trigger('click');
@@ -160,13 +160,13 @@ describe('RequirementsPage 提出人下拉选项', () => {
     const select = wrapper.get('[data-testid="req-requester"]');
     expect(select.element.tagName).toBe('SELECT');
     expect(select.attributes('list')).toBeUndefined();
-    expect(select.attributes('required')).toBeDefined();
+    expect(select.attributes('required')).toBeUndefined();
     expect(wrapper.find('#req-people').exists()).toBe(false);
 
     const values = select.findAll('option')
       .map((o) => (o.element as HTMLOptionElement).value);
     expect(values[0]).toBe('');
-    expect(select.find('option[value=""]').text()).toBe('请选择干系人');
+    expect(select.find('option[value=""]').text()).toBe('待补充');
     expect(values).toContain('林工');
     expect(values).toContain('周工');
     expect(values).toContain('外部提出人');
@@ -340,7 +340,7 @@ describe('需求抽屉共享结构', () => {
 });
 
 describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
-  it('主表单空提交时标题、提出人、描述具备字段错误关联并聚焦标题，输入修正后移除 aria-invalid', async () => {
+  it('主表单空提交时提出人可留空，标题和描述具备字段错误关联并聚焦标题，输入修正后移除 aria-invalid', async () => {
     const wrapper = await mountPage(true);
     await wrapper.get('[data-testid="req-new-btn"]').trigger('click');
     await wrapper.get('#edit').trigger('submit');
@@ -354,8 +354,8 @@ describe('S-04b 与 S-08c 字段级错误、脏守卫与焦点回退', () => {
     expect(document.activeElement).toBe(title);
 
     const requester = document.querySelector<HTMLSelectElement>('[data-testid="req-requester"]')!;
-    expect(requester.getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(requester.getAttribute('aria-describedby')!)?.textContent).toContain('请填写提出人');
+    expect(requester.hasAttribute('aria-invalid')).toBe(false);
+    expect(requester.hasAttribute('aria-describedby')).toBe(false);
 
     const desc = document.querySelector<HTMLElement>('#req-description.ProseMirror');
     if (desc) {

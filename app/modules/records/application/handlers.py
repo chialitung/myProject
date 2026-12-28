@@ -110,6 +110,14 @@ def _reconcile_linked_agendas(uow, task_id: int, task_after: dict, task_before: 
 
 
 def create_record(uow, kind: str, data: dict, acknowledgements: list | None = None) -> dict:
+    return _create_record(uow, kind, data, acknowledgements, defer_assignment=False)
+
+
+def create_imported_record(uow, kind: str, data: dict, acknowledgements: list | None = None) -> dict:
+    return _create_record(uow, kind, data, acknowledgements, defer_assignment=True)
+
+
+def _create_record(uow, kind: str, data: dict, acknowledgements: list | None, *, defer_assignment: bool) -> dict:
     _assert_kind(kind)
     if data is None:
         data = {}
@@ -121,7 +129,7 @@ def create_record(uow, kind: str, data: dict, acknowledgements: list | None = No
     biz_date = business_date_of(uow.conn)
     r = validate_record(
         kind, norm, prev=None, ctx=rctx, business_date=biz_date,
-        acknowledgements=acknowledgements,
+        acknowledgements=acknowledgements, defer_assignment=defer_assignment,
     )
 
     explicit_id = norm.get("id")

@@ -1,4 +1,4 @@
-# 项目进展看板 2.0（myProject2）
+# 项目进展看板 2.0
 
 AI 原生的本机项目管理与复杂视图工作台。后端 FastAPI + SQLite（标准库 `sqlite3` 持久层，WAL），前端 Vue 3 + Vite 预编译产物。自更新默认关闭（`update_enabled=false`），升级仅通过离线整包完成。
 
@@ -90,7 +90,7 @@ python -m app --db /path/to/target.sqlite3 migrate-from-backup --from-json /path
 
 ### 迁移字段与 ID 映射策略
 
-- 字段映射遵循 `重构方案.md` §4.1：`stageKey→stage_key`、`moduleId→module_id`、`dueDate→due_date`、`proposedAt→proposed_at` 等；风险 `description/desc` 统一为 `desc`，事项 `type` 映射 `agenda_type`，`target_version` 映射 `version`。
+- 字段映射遵循 `docs/重构方案.md` §4.1（初版迁移设计基线）：`stageKey→stage_key`、`moduleId→module_id`、`dueDate→due_date`、`proposedAt→proposed_at` 等；风险 `description/desc` 统一为 `desc`，事项 `type` 映射 `agenda_type`，`target_version` 映射 `version`。
 - 1.0 的 `shape` 列是字段存在性元数据（`fields/bool/blank`），真实值在各列、`legacy_extra` 和子表中；迁移器按 1.0 `mapper.py` 的 `pack/unpack` 语义还原 camelCase 行，同时兼容 `shape` 存完整 JSON 的合成备份。
 - **跨 kind ID 冲突**：2.0 的 `records.id` 是 task/risk/agenda 共享的全局整数命名空间。1.0 各表独立编号（如 `task:1` 与 `risk:1` 都是 1）。迁移器为每条记录维护 `id_map[(kind, old_id)] -> new_id`：不冲突且不在墓碑/现有 ID 中的原 ID 优先保留；冲突或已退役的分配高于全部原 ID 与 `id_alloc` 的单调新 ID。所有外键（`module_id`、`stage_id`、`task_id`、`completion_task_id`、`task_ids`、`risk_ids`）、关系边 `from/to`、`sourceProgress.record` 端点全部经 `id_map` 重写，关系两端类型严格一致（无孤儿、无跨 kind 误指）。
 - 模块和阶段分别使用各自的 ID 空间映射（报告键为 `module:<old>`、`stage:<old>`）。同时把 1.0 `sequences` 高水位纳入 `id_alloc.next_id` 下限，保证后续自增不复用 1.0 已分配过的序号。
@@ -144,6 +144,6 @@ python tools/verify_release.py --verify-manifest release-update.json --pubkey /p
 
 ## 运行状态与验收报告补充（2026-12-22）
 
-- 2.0 验收总报告见根目录 `2.0验收总报告.md`（含实测性能、AI 离线评测、安全矩阵、打包核验与未验证边界清单）。
-- 浏览器测试注意：Chrome 的 `--user-data-dir` 不能放在本数据盘 FUSE 目录上（会触发浏览器 SIGTRAP）。直接手写 Playwright 脚本时请设 `TMPDIR=/tmp`（或使用 `tests/e2e/conftest.py` 的 `browser` fixture，它已处理此问题）；业务数据库和项目运行状态仍保存在 `myProject2/.runtime/` 内。
-- 停止本机常驻的 2.0 守护服务：找到 `myProject2/.runtime/locks/supervisor-launcher.pid` 中的守护 PID 与 `/readyz` 返回的 `pid`（业务进程 PID），向守护 PID 发 `SIGTERM`（守护进程会清理子进程并释放锁）；切勿向 1.0 的 8765 端口进程发信号。
+- 2.0 初版建设验收总报告见 `docs/2.0验收总报告.md`（2026-12-22 时点快照，含实测性能、AI 离线评测、安全矩阵、打包核验与未验证边界清单）。报告成稿时 2.0 位于子目录 `myProject2/`，现已平移至项目根目录，文中 `myProject2/` 路径对应现根目录。
+- 浏览器测试注意：Chrome 的 `--user-data-dir` 不能放在本数据盘 FUSE 目录上（会触发浏览器 SIGTRAP）。直接手写 Playwright 脚本时请设 `TMPDIR=/tmp`（或使用 `tests/e2e/conftest.py` 的 `browser` fixture，它已处理此问题）；业务数据库和项目运行状态保存在项目根目录 `.runtime/` 内。
+- 停止本机常驻的 2.0 守护服务：读取 `.runtime/locks/service.lock` 中的守护进程 PID（flock 锁文件首行写入守护 PID）与 `/readyz` 返回的 `pid`（业务进程 PID），向守护 PID 发 `SIGTERM`（守护进程会清理子进程并释放锁）；切勿向 1.0 的 8765 端口进程发信号。

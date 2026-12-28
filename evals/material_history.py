@@ -126,16 +126,69 @@ def show(path, limit, run_id):
                 print(encode(dict(record)))
 
 
+def adoption_summary(db, limit, run_id=None):
+    """Read-only totals count one successful background result per job, never raw text."""
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='view' AND name='adoption_metrics'"
+    ).fetchone():
+        return {"available": False, "reason": "历史库尚无新版采纳记录"}
+    db.row_factory = sqlite3.Row
+    scope = """WITH sample AS (
+        SELECT m.* FROM adoption_metrics m JOIN runs r USING(run_id)
+        WHERE CASE WHEN :run IS NOT NULL THEN m.run_id=:run
+        ELSE m.latest_success=1 AND json_extract(r.settings_json,'$.channel')='background' END
+        ORDER BY m.started DESC LIMIT :size
+    ) """
+    args = dict(run=run_id, size=limit)
+
+    def rows(statement):
+        return [dict(row) for row in db.execute(scope + statement, args)]
+
+    return dict(
+        available=True,
+        totals=rows("""SELECT count(*) jobs, sum(incomplete) incomplete,
+            sum(candidates) candidates,sum(applied_count) applied,sum(direct_count) direct,
+            sum(edited_count) edited,sum(merged_count) merged,sum(rejected_count) rejected,
+            sum(accepted_pending) accepted_pending,sum(merged_away) merged_away,
+            sum(pending_count) pending,
+            1.0*sum(direct_count)/nullif(sum(candidates),0) direct_rate,
+            1.0*sum(applied_count)/nullif(sum(candidates),0) adoption_rate,
+            1.0*sum(direct_count)/nullif(sum(applied_count),0) direct_share
+            FROM sample""")[0],
+        by_kind=rows("""SELECT kind,count(*) candidates,sum(adoption='direct') direct,
+            sum(adoption='edited') edited,sum(adoption='merged') merged,
+            sum(adoption='not_applied' AND review_decision='rejected') rejected
+            FROM sample JOIN adoption_cards USING(run_id)
+            WHERE layer='primary' GROUP BY kind"""),
+        changed_fields=rows("""SELECT j.value field,count(*) cards
+            FROM sample JOIN adoption_cards c USING(run_id),json_each(c.changed_fields) j
+            WHERE c.layer='primary' GROUP BY j.value ORDER BY cards DESC"""),
+        runs=rows("""SELECT run_id,started,status,version,chars,model,calls,cost_yuan,elapsed_ms,
+            incomplete,candidates,direct_count,edited_count,merged_count,rejected_count,
+            pending_count,accepted_pending,direct_rate,adoption_rate,direct_share,first_apply_seconds
+            FROM sample ORDER BY started DESC"""),
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="查询材料分析时间线，按运行编号补记复核结论或优化动作")
     parser.add_argument("--db", type=Path, default=ARCHIVE)
     parser.add_argument("--run")
     parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument(
+        "--adoption", action="store_true", help="只读汇总最近成功的后台作业，不打印原文或卡片"
+    )
     parser.add_argument("--action")
     parser.add_argument("--review")
     args = parser.parse_args()
     if not args.db.is_file() or args.limit < 1:
         parser.error("需指定已有历史库和正数条数")
+    if args.adoption:
+        if args.action is not None or args.review is not None:
+            parser.error("--adoption 仅限只读查询")
+        with read(args.db) as db:
+            print(encode(adoption_summary(db, args.limit, args.run)))
+        return
     if args.action is not None or args.review is not None:
         with read(args.db) as db:
             if (

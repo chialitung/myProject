@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { MaterialCandidate, MaterialReviewItem } from '../../api/ai';
-import { UiBadge, UiButton, UiTag } from '../../components/ui';
+import { UiButton } from '../../components/ui';
 import {
   aiAdviceBadge,
   candidateDecisionBadges,
   compactSummaryLines,
   draftDiffersFromCandidate,
-  OPERATION_LABELS,
   operationGroupKey,
+  OPERATION_LABELS,
+  reviewType,
   REVIEW_DECISION_LABELS,
 } from './materialDecision';
 import type { ReviewDecision } from './materialDecision';
-import { kindLabel } from './materialLogic';
 import type { MaterialDraft } from './materialLogic';
 
 const props = defineProps<{
@@ -21,42 +21,35 @@ const props = defineProps<{
   preview?: MaterialReviewItem | null;
   decision: ReviewDecision;
   checked: boolean;
+  showType: boolean;
   applied?: boolean;
-  active?: boolean;
-  relationCount?: number;
-  existingRelationCount?: number;
-  evidenceQuote?: string;
-  mergedLabel?: string;
 }>();
 
 const emit = defineEmits<{
   check: [checked: boolean];
   decision: [value: ReviewDecision];
   detail: [];
-  locate: [];
 }>();
 
 const title = computed(() => props.draft?.title || props.candidate.title || '未命名候选');
+const typeLabel = computed(() => reviewType(props.candidate, props.draft));
 const opKey = computed(() => operationGroupKey(props.candidate, props.preview));
 const advice = computed(() => aiAdviceBadge(props.candidate, props.preview));
 const summaries = computed(() => compactSummaryLines(props.candidate, props.draft ?? undefined, props.preview));
-const extraTags = computed(() => candidateDecisionBadges(props.candidate));
+const warning = computed(() => {
+  const tags = candidateDecisionBadges(props.candidate);
+  if (advice.value.key === 'quarantine') return advice.value.label;
+  if (tags.includes('冲突')) return '冲突';
+  if (props.preview && !props.preview.can_apply && !props.candidate.layer) return '预览校验未通过';
+  return tags.find(tag => tag.includes('推断')) || (props.preview?.issues?.length || props.candidate.status === 'needs_review' ? '需复核' : '');
+});
 const edited = computed(() => draftDiffersFromCandidate(props.candidate, props.draft));
-const shortQuote = computed(() => {
-  const q = (props.evidenceQuote || props.candidate.evidence_quote || '').replace(/\s+/g, ' ').trim();
-  return q.length > 38 ? `${q.slice(0, 38)}…` : q;
-});
-const decisionVariant = computed(() => {
-  if (props.decision === 'accepted') return 'ok';
-  if (props.decision === 'rejected') return 'danger';
-  return 'neutral';
-});
 </script>
 
 <template>
   <article
     class="candidate-card decision-card"
-    :class="{ 'is-active': active, [`is-${decision}`]: true, 'is-applied': applied }"
+    :class="{ 'is-checked': checked, 'without-type': !showType }"
     :data-cid="candidate.candidate_id"
     :data-kind="candidate.kind ?? ''"
     :data-status="candidate.status"
@@ -64,7 +57,7 @@ const decisionVariant = computed(() => {
     :data-operation="opKey"
     data-testid="material-decision-card"
   >
-    <div class="dc-head">
+      <span v-if="showType" class="dc-type" :data-kind-badge="candidate.kind ?? ''" :data-type="typeLabel">{{ typeLabel }}</span>
       <label class="cand-check-label" @click.stop>
         <input
           type="checkbox"
@@ -75,132 +68,114 @@ const decisionVariant = computed(() => {
           @change="emit('check', ($event.target as HTMLInputElement).checked)"
         />
       </label>
-      <div class="dc-head-main">
-        <div class="dc-badges">
-          <UiBadge variant="info" :data-kind-badge="candidate.kind ?? ''">{{ kindLabel(candidate.kind) }}</UiBadge>
-          <UiBadge v-if="opKey === 'update'" variant="warn" data-testid="badge-update">{{ OPERATION_LABELS[opKey] }}</UiBadge>
-          <UiBadge v-else-if="opKey === 'link'" variant="primary">{{ OPERATION_LABELS[opKey] }}</UiBadge>
-          <UiTag v-else data-testid="badge-create">{{ OPERATION_LABELS[opKey] }}</UiTag>
-          <UiBadge :variant="advice.variant" :data-advice="advice.key" data-testid="ai-advice-badge">{{ advice.label }}</UiBadge>
-          <UiBadge :variant="decisionVariant" data-testid="decision-badge">{{ REVIEW_DECISION_LABELS[decision] }}</UiBadge>
-          <UiTag v-if="applied" data-testid="applied-tag">已写入</UiTag>
-          <UiTag v-if="edited" data-testid="draft-edited-tag">已修改</UiTag>
+      <div class="dc-content">
+        <div class="dc-heading">
+          <h3 class="dc-title">
+            <button type="button" class="dc-open" data-testid="card-detail" aria-haspopup="dialog"
+              :aria-label="`查看详情，${title}`" @click="emit('detail')">{{ title }}</button>
+          </h3>
+          <span v-if="opKey === 'update' && preview?.diff.some(d => d.field === 'status' && d.before !== d.after)">状态变化</span>
+          <span v-else-if="opKey !== 'create' && draft?.extra.progress_note == null">{{ OPERATION_LABELS[opKey] }}</span>
+          <span v-if="warning" class="dc-warning" data-testid="card-warning">{{ warning }}</span>
+          <span v-if="decision !== 'pending'" data-testid="decision-badge">{{ REVIEW_DECISION_LABELS[decision] }}</span>
+          <span v-if="applied" data-testid="applied-tag">已写入</span>
+          <span v-else-if="edited" data-testid="draft-edited-tag">已修改</span>
         </div>
-        <h3 class="dc-title" :title="title">{{ title }}</h3>
+        <p v-if="draft?.extra.progress_note != null"><template v-if="preview?.target?.title">{{ preview.target.title }} ·</template> {{ draft.extra.progress_date || '' }} {{ draft.extra.progress_note }}</p>
+        <ul v-else-if="summaries.length" class="dc-summaries" data-testid="card-summaries">
+          <li v-for="line in summaries" :key="line.key" class="dc-summary-line" data-testid="card-summary-line">
+            <template v-if="line.isDiff">
+              <span class="dc-diff-label">{{ line.label }}：</span>
+              <span class="dc-diff-before">{{ line.before }}</span>
+              <span class="dc-arrow" aria-hidden="true"> → </span>
+              <span class="sr-only">改为</span>
+              <span class="dc-diff-after">{{ line.after }}</span>
+            </template>
+            <template v-else>{{ line.text }}</template>
+          </li>
+        </ul>
       </div>
-    </div>
-
-    <div class="dc-badges dc-subbadges">
-      <UiTag v-for="tag in extraTags" :key="tag" :data-testid="tag === '冲突' ? 'badge-conflict' : tag.includes('推断') ? 'badge-inferred' : undefined">{{ tag }}</UiTag>
-      <UiTag v-if="preview && !preview.can_apply && !candidate.layer" class="dc-cant-apply">预览校验未通过</UiTag>
-      <UiTag v-if="preview?.issues?.length" class="dc-issue-count">{{ preview.issues.length }} 个问题</UiTag>
-    </div>
-
-    <ul class="dc-summaries" data-testid="card-summaries">
-      <li v-for="line in summaries" :key="line.key" class="dc-summary-line" data-testid="card-summary-line">
-        <template v-if="line.isDiff">
-          <span class="dc-diff-label">{{ line.label }}：</span>
-          <span class="dc-diff-before">{{ line.before }}</span>
-          <span class="dc-arrow" aria-hidden="true"> → </span>
-          <span class="sr-only">改为</span>
-          <span class="dc-diff-after">{{ line.after }}</span>
-        </template>
-        <template v-else>{{ line.text }}</template>
-      </li>
-    </ul>
-
-    <div v-if="candidate.layer" class="dc-meta">
-      <span>{{ preview?.match?.reason || candidate.layer_reason }}</span>
-    </div>
-    <div class="dc-meta">
-      <span class="tabular" data-testid="card-relation-count">关联 {{ relationCount ?? 0 }}</span>
-      <span v-if="existingRelationCount" class="tabular">已有关系 {{ existingRelationCount }}</span>
-      <span v-if="shortQuote" class="dc-evidence" :title="evidenceQuote || candidate.evidence_quote">证据：{{ shortQuote }}</span>
-      <span v-if="mergedLabel" class="dc-merged">{{ mergedLabel }}</span>
-    </div>
-
-    <div class="dc-foot">
       <div class="dc-decision-actions">
+        <template v-if="applied">
+          <UiButton size="sm" variant="secondary" data-testid="revise-review"
+            @click="emit('decision', decision === 'rejected' ? 'accepted' : 'rejected')">
+            {{ decision === 'rejected' ? '改为采纳' : '改为不采纳' }}
+          </UiButton>
+          <span>仅改结论，保留已写入记录</span>
+        </template>
         <UiButton
           v-if="!applied && decision !== 'accepted'"
           size="sm"
           variant="primary"
           data-testid="decision-accept"
           @click="emit('decision', 'accepted')"
-        >{{ candidate.layer && !preview?.preview_token ? '查看详情' : decision === 'rejected' ? '重新接受' : '接受' }}</UiButton>
-        <UiButton
-          v-if="!applied && decision === 'accepted'"
-          size="sm"
-          variant="secondary"
-          data-testid="decision-pending"
-          @click="emit('decision', 'pending')"
-        >退回待处理</UiButton>
+        >{{ candidate.layer && !preview?.preview_token ? '查看详情' : draft?.extra.progress_note != null && !preview?.can_apply ? '选择目标' : decision === 'rejected' ? '重新采纳' : '采纳' }}</UiButton>
         <UiButton
           v-if="!applied && decision !== 'rejected'"
           size="sm"
           variant="secondary"
           data-testid="decision-reject"
           @click="emit('decision', 'rejected')"
-        >拒绝</UiButton>
-        <UiButton
-          v-if="!applied && decision === 'rejected'"
-          size="sm"
-          variant="ghost"
-          data-testid="decision-reset"
-          @click="emit('decision', 'pending')"
-        >标为待处理</UiButton>
+        >不采纳</UiButton>
       </div>
-      <div class="dc-detail-actions">
-        <UiButton size="sm" variant="ghost" data-testid="locate-evidence" @click="emit('locate')">定位原文</UiButton>
-        <UiButton size="sm" variant="secondary" data-testid="card-detail" @click="emit('detail')">详情</UiButton>
-      </div>
-    </div>
   </article>
 </template>
 
 <style scoped>
 .decision-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  min-height: 150px;
+  box-sizing: border-box;
+  align-items: start;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-6);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   font-size: var(--fs-md);
-  min-width: 0;
 }
-.decision-card.is-accepted { border-left: 3px solid var(--ok); }
-.decision-card.is-rejected { opacity: 0.86; }
-.decision-card.is-active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.dc-head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.cand-check-label { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 32px; cursor: pointer; flex: none; }
+.decision-card:hover, .is-checked { border-color: var(--primary); }
+.is-checked { background: var(--accent-soft); }
+.dc-type {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.dc-type[data-type="风险"] { color: var(--warn); background: var(--warn-soft); }
+.dc-type[data-type="进展"] { color: var(--ok); background: var(--ok-soft); }
+.dc-type:is([data-type="汇报"], [data-type="沟通"], [data-type="决策"]) { color: var(--ink); background: var(--bg); }
+.dc-type[data-type="需求"] { color: var(--info); background: var(--info-soft); }
+.cand-check-label, .dc-decision-actions { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; }
+.cand-check-label { grid-area: 1 / 3; min-width: 28px; min-height: 32px; cursor: pointer; }
 .cand-checkbox { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
-.cand-checkbox:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.dc-head-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
-.dc-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-.dc-subbadges:empty { display: none; }
-.dc-title { margin: 0; font-size: var(--fs-md); font-weight: 600; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
-.dc-summaries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.dc-summary-line { font-size: var(--fs-md); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
-.dc-diff-label { color: var(--secondary); }
-.dc-diff-before { color: var(--secondary); text-decoration: line-through; text-decoration-color: var(--line-strong); }
-.dc-arrow { color: var(--secondary); }
-.dc-diff-after { color: var(--text); font-weight: 500; }
-.dc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); font-size: var(--fs-xs); color: var(--secondary); }
-.dc-evidence { overflow-wrap: anywhere; min-width: 0; }
-.dc-merged { color: var(--primary); font-weight: 600; }
-.dc-cant-apply, .dc-issue-count { color: var(--warn); }
-.dc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-1); border-top: 1px solid var(--line); }
-.dc-decision-actions, .dc-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.dc-detail-actions { margin-left: auto; }
+.cand-checkbox:focus-visible, .dc-open:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.without-type .dc-content { grid-column: 1 / 3; }
+.without-type .dc-decision-actions { grid-column: 1 / -1; }
+.dc-content { grid-area: 1 / 2; overflow-wrap: anywhere; }
+.dc-heading, .dc-decision-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); color: var(--secondary); font-size: var(--fs-sm); }
+.dc-title { margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.5; color: var(--ink); }
+.dc-open { display: block; background: transparent; color: inherit; font: inherit; text-align: left; border: 0; padding: 0; cursor: pointer; overflow-wrap: anywhere; }
+.dc-open::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-card); }
+.dc-warning { color: var(--warn); }
+.dc-summaries, .dc-content p { list-style: none; margin: var(--space-2) 0 0; padding: 0; line-height: 1.6; }
+.dc-summary-line { max-width: 76em; }
+.dc-summary-line + .dc-summary-line, .dc-diff-label, .dc-diff-before, .dc-arrow { color: var(--secondary); }
+.dc-diff-before { text-decoration: line-through; }
+.dc-decision-actions { grid-column: 2 / -1; justify-self: end; justify-content: flex-end; gap: var(--space-3); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 @media (max-width: 640px) {
-  .decision-card { padding: var(--space-3); }
-  .dc-foot { flex-direction: column; align-items: stretch; }
-  .dc-decision-actions, .dc-detail-actions { margin-left: 0; }
-  .dc-detail-actions { justify-content: flex-end; }
-  .decision-card :deep(.ui-btn), .cand-check-label { min-height: 44px; min-width: 44px; }
+  .decision-card { padding: var(--space-4); gap: var(--space-3); }
+  .dc-type { width: 40px; }
+  .dc-decision-actions { grid-column: 1 / -1; }
+  .decision-card :deep(.ui-btn), .cand-check-label, .dc-open { min-height: 44px; min-width: 44px; }
 }
 </style>

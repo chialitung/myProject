@@ -6,6 +6,7 @@ from typing import Any
 
 from app.errors import AppError
 from app.modules.records.application.handlers import (
+    create_imported_record,
     create_link,
     create_record,
     delete_link,

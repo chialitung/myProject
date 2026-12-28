@@ -1448,6 +1448,11 @@ def run_material_pipeline(
     db_path = Path(ctx.db_path)
     gateway = gateway or get_ai_gateway(ctx)
     job_id = job_id or "adhoc-" + uuid.uuid4().hex[:12]
+    from app.modules.ai.prompts import material_events
+    use_events = material_events.enabled(
+        text, pipeline_version=extra_options.get("pipeline_version", "v11"),
+        extraction_mode=extraction_mode, prompt_version=prompt_version, do_infer_risk=do_infer_risk,
+    )
     legacy_v4_prompt = str(prompt_version or "") in ("v4", material_extract.V4_PROMPT_VERSION)
     prompt_version = material_extract.V4_PROMPT_VERSION if legacy_v4_prompt else material_extract.PROMPT_VERSION
     schema = material_extract.V4_SCHEMA if legacy_v4_prompt else material_extract.SCHEMA
@@ -1465,18 +1470,16 @@ def run_material_pipeline(
             module_name = row[0] if row else None
 
     def precheck_fn(kind: str, data: dict) -> dict:
-        from app.modules.records.application.precheck_local import local_precheck
+        from app.modules.records.application.precheck_local import precheck_import
 
         candidate = {k: v for k, v in data.items() if v is not None}
         if kind == "task":
             candidate["detail"] = candidate.get("detail") or candidate.get("title") or ""
             if not candidate.get("owner") or not candidate.get("due_date"):
                 candidate["need_info"] = 1
-            if not candidate.get("stage_id"):
-                candidate["stage_id"] = _default_stage_for(db_path, module_id, data.get("module_id"))
         elif kind == "risk":
             candidate["desc"] = candidate.get("desc") or candidate.get("description") or candidate.get("title") or ""
-        return local_precheck(db_path, kind, candidate)
+        return precheck_import(db_path, kind, candidate)
 
     mode = normalize_extraction_mode(extraction_mode)
     relevance_policy = normalize_relevance_policy(relevance_policy)
@@ -1517,6 +1520,24 @@ def run_material_pipeline(
         )
     if version != "v11":
         raise ValueError("不支持的材料分析版本")
+
+    if use_events and triage_info["extract_enabled"]:
+        from app.modules.ai.material_events import extract
+
+        started = time.perf_counter()
+        result = extract(
+            db_path=db_path, gateway=gateway, job_id=job_id, text=text, kinds=requested_kinds,
+            module=module_id, whitelist=whitelist, precheck=precheck_fn, timeout_s=timeout_s,
+            allow_external=allow_external, check_cancel=check_cancel, on_progress=on_progress,
+            links=do_link_extract,
+        )
+        result.update(status="succeeded", job_id=job_id, prompt_version=material_events.VERSION,
+                      extraction_mode=mode, relevance_policy=relevance_policy, document_type=doc_type_code,
+                      triage=triage_info, text=text, text_hash=sha256_hex(text), requested_kinds=requested_kinds,
+                      elapsed_ms=round((time.perf_counter() - started) * 1000, 2))
+        if not job_id.startswith("adhoc-"):
+            _save_job_result_json(db_path, job_id, result)
+        return result
 
     async def extract_block(
         block_text: str,
@@ -2542,21 +2563,6 @@ def _run_coro_sync(coro):
         return pool.submit(asyncio.run, coro).result()
 
 
-def _default_stage_for(db_path: Path, module_id: int | None, data_module_id: Any) -> int | None:
-    mid = data_module_id if type(data_module_id) is int else module_id
-    with engine.connection(db_path, readonly=True) as conn:
-        if mid is not None:
-            row = conn.execute(
-                "SELECT id FROM stages WHERE module_id = ? AND archived = 0 ORDER BY order_no, id LIMIT 1",
-                (mid,),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                "SELECT id FROM stages WHERE archived = 0 ORDER BY module_id, order_no, id LIMIT 1"
-            ).fetchone()
-    return int(row[0]) if row else None
-
-
 def _candidate_fact_key(cand: dict[str, Any]) -> tuple:
     data = cand.get("data") or {}
     kind = data.get("kind") or cand.get("kind") or ""
@@ -2681,7 +2687,7 @@ def compose_risk_description(data: dict[str, Any], fallback: str = "") -> str:
     return "\n".join(lines) if lines else fallback
 
 
-def prepare_candidate_for_apply(candidate: dict, overrides: dict | None = None, db_path: Path | None = None, default_module_id: int | None = None) -> tuple[str, dict]:
+def prepare_candidate_for_apply(candidate: dict, overrides: dict | None = None, db_path: Path | None = None) -> tuple[str, dict]:
     data = {k: v for k, v in (candidate.get("data") or {}).items() if v is not None}
     if overrides:
         for k, v in overrides.items():
@@ -2690,6 +2696,13 @@ def prepare_candidate_for_apply(candidate: dict, overrides: dict | None = None, 
             else:
                 data[k] = v
     kind = data.get("kind") or candidate.get("kind")
+    # Import decisions do not assign new items or move existing ones, even for old drafts.
+    data.pop("module_id", None)
+    data.pop("stage_id", None)
+    if candidate.get("change_type") and data.get("operation", candidate.get("operation")) == "update":
+        if "title" not in (overrides or {}):
+            data.pop("title", None)
+        return kind, data
     data.pop("evidence_quote", None)
     data.pop("cluster_id", None)
     data.pop("id", None)
@@ -2711,13 +2724,6 @@ def prepare_candidate_for_apply(candidate: dict, overrides: dict | None = None, 
         for k in ("event", "cause", "impact", "trigger", "mitigation", "review_date", "probability", "impact_level", "risk_type", "reasoning"):
             data.pop(k, None)
     if kind == "task":
-        if not data.get("stage_id") and db_path is not None:
-            data["stage_id"] = _default_stage_for(db_path, data.get("module_id") or default_module_id, data.get("module_id"))
-        if not data.get("module_id") and data.get("stage_id") and db_path is not None:
-            with engine.connection(db_path, readonly=True) as conn:
-                r = conn.execute("SELECT module_id FROM stages WHERE id=?", (data["stage_id"],)).fetchone()
-                if r and r[0] is not None:
-                    data["module_id"] = int(r[0])
         if not data.get("detail"):
             data["detail"] = str(candidate.get("evidence_quote") or data.get("title") or "")[:500]
         if not data.get("owner") or not data.get("due_date"):

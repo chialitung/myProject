@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
+import time
 import uuid
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
 
+from app.modules.ai import adoption
 from app.modules.ai.jsonutil import canonical_json as encode
 from app.modules.ai.jsonutil import sha256_hex
 from app.modules.ai.prompts import material_layered
@@ -18,6 +21,26 @@ from app.platform.sandbox import ensure_private
 
 LOG = logging.getLogger(__name__)
 CHANGES = {
+    "material_apply.v7": [
+        "旧回执中73项新需求缺模块被拒。导入预检和写入延后归类，允许空提出人，更新保留归属。",
+        "提取提示词与模型不变。用测试库副本检查旧候选重试、已入库记录及关联完整性。",
+    ],
+    "material_events.v1.3": [
+        "v1.2 星渡周会7/7已有变更可预览，但裸需求编号被拒导致有效关系4/5。保留原操作提示词。",
+        "裸编号、前缀编号统一校验原句与库内需求，排除否定引用后交由原关系校验；验证实际采纳结果。",
+    ],
+    "material_events.v1.2": [
+        "v1.1 复测4条明确转态被标进展，虽返回目标状态但实际状态更新0/4。要求操作互斥，以本对象原文校验转态。",
+        "保留否定和状态未变时的真实进展。按相同17事件和5条有向边核查预览及落库。",
+    ],
+    "material_events.v1.1": [
+        "v1 星渡周会 17 张卡，16 张通过预览。事项办结结论被字段白名单丢弃，事项类型误填默认值。",
+        "增量仅保留显式变更字段，办结写入原文结论，编号与证据不一致时保留人工确认；支持进展日期复核。",
+    ],
+    "material_events.v1": [
+        "星渡周会 v11 已有目标 0/7、状态 0/4、进展 0/2、关系 0/5。均衡短变更材料整篇提取事件及有向边，Flash 关闭思考。",
+        "按证据编号及同类标题本地核对，状态最小更新、按发生日追加进展、保留需求原描述。",
+    ],
     "layered.10.5": [
         "10.4严格95/170、语义37/38、标题12/12。核对同句转写的确认人，隔离无租赁上下文的租户直译。",
         "在首次归组前按可独立验收操作拆分引文，保留原坐标及来源编号，不改动条件与结果。",
@@ -192,7 +215,7 @@ def open_history(path):
     ensure_private(path, is_dir=False)
     with closing(sqlite3.connect(path, timeout=10)) as db:
         db.execute("PRAGMA foreign_keys=ON")
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + adoption.SCHEMA)
         with db:
             yield db
 
@@ -223,7 +246,7 @@ def current_revision(db, version):
         root / "adjudicator.py",
     ]
     fingerprint = sha256_hex(encode([sha256_hex(p.read_text(encoding="utf8")) for p in sources]))
-    return revision(db, version, CHANGES.get(version, []), prompts, fingerprint)
+    return revision(db, version, [*CHANGES.get(version, []), *CHANGES["material_apply.v7"]], prompts, fingerprint)
 
 
 def observe(db, run_id, kind, detail):
@@ -302,11 +325,74 @@ def summarize(rows):
     )
 
 
+def record_request(db_path, job_id, event, payload):
+    """Preserve queued input even if cancelled before a worker starts."""
+    try:
+        settings = {
+            k: payload[k]
+            for k in (
+                "module_id",
+                "kinds",
+                "max_tokens",
+                "max_cost_yuan",
+                "extra_tokens",
+                "extra_budget_yuan",
+                "max_cost_yuan_delta",
+                "chunk_chars",
+                "pipeline_version",
+                "extraction_mode",
+                "document_type",
+                "force_extract",
+                "allow_external",
+                "do_infer_risk",
+                "source_type",
+            )
+            if k in payload
+        }
+        with open_history(history_path(db_path)) as db:
+            if event == "queued":
+                text = payload["text"]
+                digest = sha256_hex(text)
+                db.execute("INSERT OR IGNORE INTO sources VALUES(?,?)", (digest, text))
+                db.execute(
+                    "INSERT OR IGNORE INTO material_requests VALUES(?,?,?,?,?)",
+                    (job_id, now(), payload.get("filename"), digest, encode(settings)),
+                )
+            db.execute(
+                "INSERT INTO material_events VALUES(?,?,?,?)", (job_id, now(), event, encode(settings))
+            )
+    except Exception as exc:
+        LOG.warning("材料请求留档失败 %s", type(exc).__name__)
+
+
+def record_review(db_path, job_id, event, detail):
+    """Bind an explicit review or submission to the most recent completed attempt."""
+    try:
+        path = history_path(db_path)
+        if not path.is_file():
+            return False
+        with open_history(path) as db:
+            row = db.execute(
+                """SELECT run_id FROM runs WHERE job_id=? AND finished IS NOT NULL
+                AND status IN ('succeeded','paused_budget') ORDER BY started DESC LIMIT 1""",
+                (job_id,),
+            ).fetchone()
+            if not row:
+                return False
+            observe(db, row[0], event, dict(detail, at=now()))
+            return True
+    except Exception as exc:
+        LOG.warning("材料审阅留档失败 %s", type(exc).__name__)
+        return False
+
+
 def record_analysis(func):
     """A resume is a new attempt. Never replay a paid operation on archive failure."""
 
     @wraps(func)
     def recorded(ctx, **kwargs):
+        started_clock = time.monotonic()
+        source = kwargs.pop("archive_source", {})
         run = uuid.uuid4().hex
         job = kwargs["job_id"] = kwargs.get("job_id") or "adhoc-" + run[:12]
         path = history_path(ctx.db_path)
@@ -316,6 +402,12 @@ def record_analysis(func):
             else kwargs.get("prompt_version") or "v11"
         )
         text = kwargs["text"]
+        from app.modules.ai.prompts import material_events
+        from app.modules.ai.material_v5 import triage_document
+        if material_events.enabled(**kwargs) and triage_document(
+            text, kwargs.get("document_type"), force_extract=bool(kwargs.get("force_extract"))
+        )["extract_enabled"]:
+            version = material_events.VERSION
         settings = {
             k: v
             for k, v in kwargs.items()
@@ -324,6 +416,8 @@ def record_analysis(func):
                 k.startswith("do_")
                 or k
                 in (
+                    "allow_external",
+                    "atomic_max_parents",
                     "kinds",
                     "module_id",
                     "chunk_chars",
@@ -340,15 +434,35 @@ def record_analysis(func):
                 )
             )
         }
+        settings.update(
+            {
+                k: source[k]
+                for k in ("channel", "filename", "source_type", "max_cost_yuan")
+                if k in source
+            }
+        )
         try:
             before = ledger(ctx.db_path, job)
+        except Exception as exc:
+            LOG.warning("材料初始用量读取失败 %s %s", run, type(exc).__name__)
+            before = None
+        try:
             with open_history(path) as db:
                 db.execute("INSERT OR IGNORE INTO sources VALUES(?,?)", (sha256_hex(text), text))
                 rev = current_revision(db, version)
                 db.execute(
                     """INSERT INTO runs(run_id,job_id,started,origin,text_hash,chars,revision,
-                    status,settings_json) VALUES(?,?,?,'pipeline',?,?,?,'running',?)""",
-                    (run, job, now(), sha256_hex(text), len(text), rev, encode(settings)),
+                    status,settings_json,document) VALUES(?,?,?,'pipeline',?,?,?,'running',?,?)""",
+                    (
+                        run,
+                        job,
+                        now(),
+                        sha256_hex(text),
+                        len(text),
+                        rev,
+                        encode(settings),
+                        settings.get("filename"),
+                    ),
                 )
         except Exception as exc:
             LOG.warning("材料历史初始化失败 %s %s", run, type(exc).__name__)
@@ -364,18 +478,31 @@ def record_analysis(func):
             raise
         finally:
             try:
-                after = ledger(ctx.db_path, job)
-                usage = summarize(v for k, v in after.items() if k not in before)
+                result = dict(result)
+                result.setdefault("elapsed_ms", round(1000 * (time.monotonic() - started_clock)))
+                try:
+                    after = ledger(ctx.db_path, job) if before is not None else {}
+                    usage = (
+                        summarize(v for k, v in after.items() if k not in before)
+                        if before is not None
+                        else {}
+                    )
+                except Exception as exc:
+                    LOG.warning("材料用量读取失败 %s %s", run, type(exc).__name__)
+                    usage = {}
                 with open_history(path) as db:
                     finish(db, run, result, usage, failure=failure)
-                    if result.get("failed_chunks"):
+                    if result.get("failed_chunks") or result.get("errors"):
                         observe(
                             db,
                             run,
                             "issues",
                             [
                                 {k: r[k] for k in ("stage", "index", "reason", "id") if k in r}
-                                for r in result["failed_chunks"]
+                                for r in [
+                                    *(result.get("failed_chunks") or []),
+                                    *(result.get("errors") or []),
+                                ]
                                 if isinstance(r, dict)
                             ],
                         )
@@ -391,8 +518,6 @@ def record_applied(db_path, job_id):
     if not path.is_file():
         return
     try:
-        import json
-
         with engine.connection(db_path, readonly=True) as conn:
             edits = conn.execute(
                 """SELECT candidate_id,target_kind,target_id,operation,created_at,
@@ -400,16 +525,30 @@ def record_applied(db_path, job_id):
                 (job_id,),
             ).fetchall()
         with open_history(path) as db:
+            attempts = db.execute(
+                """SELECT run_id,finished,result_json FROM runs
+                   WHERE job_id=? AND finished IS NOT NULL ORDER BY started DESC""",
+                (job_id,),
+            ).fetchall()
+            cards = {}
+            for run, finished, result in attempts:
+                raw = json.loads(result or "{}")
+                for c in (raw.get("candidates") or []) + (raw.get("rejected_candidates") or []):
+                    cards.setdefault(c.get("candidate_id"), []).append((run, finished, c))
             for cid, kind, target, operation, created, snapshot in edits:
-                attempt = db.execute(
-                    """SELECT run_id FROM runs WHERE job_id=? AND finished<=?
-                    AND EXISTS(SELECT 1 FROM cards c WHERE c.run_id=runs.run_id AND c.candidate_id=?)
-                    ORDER BY started DESC LIMIT 1""",
-                    (job_id, created, cid),
-                ).fetchone()
+                attempt = next(
+                    (
+                        a
+                        for a in cards.get(cid, [])
+                        if datetime.fromisoformat(a[1]) <= datetime.fromisoformat(created)
+                    ),
+                    None,
+                )
                 if not attempt:
                     continue
                 data = json.loads(snapshot)
+                event = adoption.adoption_event(attempt[2], data, kind, target, operation, created)
+                observe(db, attempt[0], "adoption", event)
                 observe(
                     db,
                     attempt[0],

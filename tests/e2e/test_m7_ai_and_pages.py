@@ -354,18 +354,23 @@ def test_a_material_full_flow_real(m7_page, m7_server) -> None:
     material_text = f"{MAT_LINE_1}\n{MAT_LINE_2}\n今日例会同步常规进度，无其他变更事项。"
     page.get_by_test_id("material-text").fill(material_text)
     page.get_by_test_id("material-start").click()
+    page.get_by_test_id("confirm-analysis").click()
 
-    expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=45000)
-    expect(page.get_by_test_id("tab-pending")).to_contain_text("(2)")
+    expect(page.get_by_test_id("review-progress")).to_be_visible(timeout=45000)
+    expect(page.get_by_test_id("count-pending")).to_have_text("2")
     expect(page.get_by_test_id("tab-all")).to_contain_text("(2)")
     expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
 
     accepted_card = page.locator('.candidate-card[data-status="accepted"]').first
     expect(accepted_card).to_be_visible()
-    expect(accepted_card.get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
-    accepted_card.get_by_test_id("locate-evidence").click()
+    accepted_card.get_by_test_id("card-detail").click()
+    expect(page.get_by_test_id("drawer-ai-advice")).to_have_text("AI 建议")
+    page.get_by_test_id("drawer-evidence-button").click()
+    page.get_by_test_id("drawer-evidence-locate").first.click()
     expect(page.get_by_test_id("material-highlight-pane")).to_be_visible()
     expect(page.get_by_test_id("evidence-mark")).to_have_text(MAT_QUOTE_1)
+    page.keyboard.press("Escape")
+    expect(page.locator(".ui-drawer-panel")).to_have_count(0)
 
     page.get_by_test_id("tab-all").click()
     review_card = page.locator('.candidate-card[data-status="needs_review"]').first
@@ -374,17 +379,18 @@ def test_a_material_full_flow_real(m7_page, m7_server) -> None:
     review_card.get_by_test_id("card-detail").click()
     reason_drawer = page.locator(".ui-drawer-panel")
     expect(reason_drawer).to_be_visible()
-    expect(reason_drawer.get_by_test_id("drawer-reasons")).to_contain_text("数字与原文不一致")
+    expect(reason_drawer.get_by_test_id("drawer-ai-advice")).to_have_text("需复核")
+    reason_drawer.get_by_test_id("drawer-evidence-button").click()
+    expect(page.get_by_test_id("drawer-reasons")).to_contain_text("数字与原文不一致")
+    page.keyboard.press("Escape")
+    expect(reason_drawer).to_be_visible()
     page.keyboard.press("Escape")
     expect(reason_drawer).to_have_count(0)
     review_card.get_by_test_id("decision-accept").click()
     expect(review_card).to_have_attribute("data-decision", "accepted")
-    expect(review_card.get_by_test_id("ai-advice-badge")).to_have_text("需复核")
-    expect(review_card.get_by_test_id("decision-badge")).to_have_text("已接受")
-    review_card.get_by_test_id("decision-pending").click()
-
-    expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
-    page.get_by_test_id("select-high-trust").click()
+    expect(review_card.get_by_test_id("decision-badge")).to_have_text("已采纳")
+    review_card.get_by_test_id("decision-reject").click()
+    accepted_card.get_by_test_id("decision-accept").click()
     expect(page.get_by_test_id("material-apply")).to_contain_text("(1)")
     page.get_by_test_id("material-apply").click()
     expect(page.get_by_test_id("material-apply-receipt")).to_be_visible(timeout=20000)
@@ -550,17 +556,18 @@ def test_a2_material_requirement_relations_and_sources(m7_page, m7_server) -> No
         expect(page.get_by_test_id("material-studio")).to_be_visible()
         page.get_by_test_id("material-text").fill(source_text)
         page.get_by_test_id("material-start").click()
+        page.get_by_test_id("confirm-analysis").click()
 
-        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+        expect(page.get_by_test_id("review-progress")).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
         expect(page.locator('[data-cid="c_req_upd"]')).to_have_attribute("data-decision", "pending")
-        expect(page.locator('[data-cid="c_req_upd"]').get_by_test_id("badge-update")).to_be_visible()
+        expect(page.locator('[data-cid="c_req_upd"]').get_by_test_id("card-detail")).to_be_visible()
         expect(page.locator('[data-cid="c_risk_inf"]')).to_have_attribute("data-decision", "pending")
-        expect(page.locator('[data-cid="c_risk_inf"]').get_by_test_id("badge-inferred")).to_be_visible()
+        expect(page.locator('[data-cid="c_risk_inf"]').get_by_test_id("card-warning")).to_contain_text("推断")
         expect(page.locator('[data-cid="c_req_new"] [data-kind-badge="requirement"]')).to_contain_text("需求")
-        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
-        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
-        page.get_by_test_id("select-high-trust").click()
+        expect(page.locator('[data-cid="c_req_new"]')).not_to_contain_text("AI 建议")
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-accept").click()
+        page.locator('[data-cid="c_task_new"]').get_by_test_id("decision-accept").click()
         expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
         page.get_by_test_id("tab-all").click()
 
@@ -575,11 +582,11 @@ def test_a2_material_requirement_relations_and_sources(m7_page, m7_server) -> No
         expect(rel_boxes.nth(2)).to_be_enabled()
         expect(rel_boxes.nth(3)).to_be_disabled()
         expect(rel_boxes.nth(4)).to_be_disabled()
-        expect(page.locator('[data-testid="relation-row"][data-rel-idx="3"]').get_by_test_id("relation-disabled-hint")).to_contain_text("需先接受关系两端的候选")
+        expect(page.locator('[data-testid="relation-row"][data-rel-idx="3"]').get_by_test_id("relation-disabled-hint")).to_contain_text("需先采纳关系两端的候选")
 
-        # relation r0 referencing c_task_new disables when that candidate returns to pending
+        # relation r0 referencing c_task_new disables when that candidate is rejected
         task_card = page.locator('[data-cid="c_task_new"]')
-        task_card.get_by_test_id("decision-pending").click()
+        task_card.get_by_test_id("decision-reject").click()
         expect(rel_boxes.nth(0)).to_be_disabled()
         expect(rel_boxes.nth(2)).to_be_disabled()
         task_card.get_by_test_id("decision-accept").click()
@@ -598,11 +605,15 @@ def test_a2_material_requirement_relations_and_sources(m7_page, m7_server) -> No
         expect(review_drawer).to_have_count(0)
 
         # multi evidence primary + secondary highlight and per-evidence jump
-        page.locator('[data-cid="c_req_new"]').get_by_test_id("locate-evidence").click()
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("card-detail").click()
+        page.get_by_test_id("drawer-evidence-button").click()
+        page.get_by_test_id("drawer-evidence-locate").first.click()
         expect(page.get_by_test_id("evidence-mark")).to_have_text(q_req_1)
         expect(page.get_by_test_id("evidence-mark-secondary")).to_have_text(q_req_2)
         page.get_by_test_id("evidence-jump-btn").nth(1).click()
         expect(page.get_by_test_id("evidence-mark")).to_have_text(q_req_2)
+        page.keyboard.press("Escape")
+        expect(page.locator(".ui-drawer-panel")).to_have_count(0)
 
         # accepting inferred risk enables its affects relation, never auto-checks the relation
         page.locator('[data-cid="c_risk_inf"]').get_by_test_id("decision-accept").click()
@@ -702,11 +713,12 @@ def test_a3_material_narrow_dark_and_source(browser: Browser, m7_server) -> None
         page.get_by_test_id("material-text").fill(source_text)
         expect(page.get_by_test_id("material-start")).to_be_enabled()
         page.get_by_test_id("material-start").click()
-        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+        page.get_by_test_id("confirm-analysis").click()
+        expect(page.get_by_test_id("review-progress")).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
-        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
-        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
-        page.get_by_test_id("select-high-trust").click()
+        expect(page.locator('[data-cid="c_req_new"]')).not_to_contain_text("AI 建议")
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-accept").click()
+        page.locator('[data-cid="c_task_new"]').get_by_test_id("decision-accept").click()
         expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
         page.get_by_test_id("tab-all").click()
 
@@ -714,11 +726,13 @@ def test_a3_material_narrow_dark_and_source(browser: Browser, m7_server) -> None
         page.locator('[data-cid="c_req_new"]').get_by_test_id("card-detail").click()
         drawer = page.locator(".ui-drawer-panel")
         expect(drawer).to_be_visible()
+        drawer.locator('[data-read-field="statement"]').click()
         drawer.locator('textarea[data-field="statement"]').fill("支持深色窄屏验收导出")
         page.keyboard.press("Escape")
         expect(drawer).to_have_count(0)
         page.locator('[data-cid="c_task_new"]').get_by_test_id("card-detail").click()
         expect(drawer).to_be_visible()
+        drawer.locator('[data-read-field="owner"]').click()
         drawer.locator('input[data-field="owner"]').fill("陈工改")
         page.keyboard.press("Escape")
         expect(drawer).to_have_count(0)
@@ -876,13 +890,14 @@ def test_a4_material_v5_modes_stats_and_skip(m7_page, m7_server) -> None:
     page.route("**/api/v2/ai/material/jobs", _job_created)
     try:
         page.goto(base + "/ai/material")
-        expect(page.get_by_test_id("material-extraction-mode")).to_have_value("balanced")
+        expect(page.get_by_test_id("material-extraction-mode")).to_have_count(0)
         expect(page.get_by_test_id("material-document-type")).to_have_value("")
         expect(page.get_by_test_id("material-do-infer-risk")).not_to_be_checked()
 
         page.get_by_test_id("material-text").fill(source_text)
         page.get_by_test_id("material-start").click()
-        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=20000)
+        page.get_by_test_id("confirm-analysis").click()
+        expect(page.get_by_test_id("review-progress")).to_be_visible(timeout=20000)
 
         assert posted_bodies[0]["extraction_mode"] == "balanced"
         assert posted_bodies[0].get("document_type") is None
@@ -890,7 +905,10 @@ def test_a4_material_v5_modes_stats_and_skip(m7_page, m7_server) -> None:
         assert posted_bodies[0]["force_extract"] is False
 
         # stats and token/cost from job without extra requests
+        page.get_by_test_id("view-original").click()
+        page.get_by_text("分析详情", exact=True).click()
         stats_bar = page.get_by_test_id("material-stage-stats")
+        page.get_by_text("阶段统计", exact=True).click()
         expect(stats_bar).to_be_visible()
         expect(stats_bar.locator('[data-stat="relevance"]')).to_contain_text("保留 3/4 · 滤除 1")
         expect(stats_bar.locator('[data-stat="dedup"]')).to_contain_text("7→5（合并 2）")
@@ -899,24 +917,30 @@ def test_a4_material_v5_modes_stats_and_skip(m7_page, m7_server) -> None:
         expect(page.get_by_test_id("material-token-usage")).to_contain_text("¥0.004")
         expect(page.get_by_test_id("material-doctype-tag")).to_contain_text("需求")
 
-        # operation groups stay compact; inference/completed/conflict/update require explicit review
+        page.keyboard.press("Escape")
+        expect(page.locator(".ui-drawer-panel")).to_have_count(0)
         expect(page.get_by_test_id("material-apply")).to_contain_text("(0)")
-        expect(page.locator('[data-testid="candidate-group"][data-group="create"]')).to_contain_text("新建")
-        expect(page.locator('[data-testid="candidate-group"][data-group="update"]')).to_contain_text("编辑")
+        operation = page.get_by_test_id("operation-filter")
+        operation.select_option("update")
+        expect(page.locator('[data-cid="c_req_upd"]')).to_be_visible()
+        expect(page.locator('[data-cid="c_req_new"]')).to_have_count(0)
+        operation.select_option("")
         for cid in ("c_completed", "c_risk_inf", "c_conflict", "c_req_upd"):
             expect(page.locator(f'[data-cid="{cid}"]')).to_have_attribute("data-decision", "pending")
-        expect(page.locator('[data-cid="c_completed"]')).to_contain_text("已完成进展")
-        expect(page.locator('[data-cid="c_req_new"]').get_by_test_id("ai-advice-badge")).to_have_text("AI 建议")
+        page.locator('[data-cid="c_completed"]').get_by_test_id("card-detail").click()
+        expect(page.get_by_test_id("material-decision-drawer-body")).to_contain_text("已完成进展")
+        page.keyboard.press("Escape")
+        expect(page.locator(".ui-drawer-panel")).to_have_count(0)
+        expect(page.locator('[data-cid="c_req_new"]')).not_to_contain_text("AI 建议")
 
-        # high-trust batch decision accepts only eligible candidates
-        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
-        page.get_by_test_id("select-high-trust").click()
+        # 仅手动采纳勾选项
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-accept").click()
+        page.locator('[data-cid="c_task_new"]').get_by_test_id("decision-accept").click()
         expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
         page.get_by_test_id("tab-all").click()
-        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-pending").click()
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-reject").click()
         expect(page.get_by_test_id("material-apply")).to_contain_text("(1)")
-        expect(page.get_by_test_id("select-high-trust")).to_be_enabled()
-        page.get_by_test_id("select-high-trust").click()
+        page.locator('[data-cid="c_req_new"]').get_by_test_id("decision-accept").click()
         expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
         expect(page.locator('[data-cid="c_risk_inf"]')).to_have_attribute("data-decision", "pending")
 
@@ -929,21 +953,30 @@ def test_a4_material_v5_modes_stats_and_skip(m7_page, m7_server) -> None:
         assert "c_task_new" in first_ep_title, first_ep_title
 
         # knowledge sharing auto skip -> document_summary + force extract entry
-        page.get_by_test_id("material-extraction-mode").select_option("high_recall")
+        page.get_by_test_id("back-to-import").click()
+        page.get_by_test_id("material-text").fill(source_text)
+        page.get_by_text("更多选项").click()
         page.get_by_test_id("material-document-type").select_option("knowledge_sharing")
         page.get_by_test_id("material-do-infer-risk").check()
         page.get_by_test_id("material-start").click()
+        page.get_by_test_id("confirm-analysis").click()
         skip_card = page.get_by_test_id("material-skip-summary")
         expect(skip_card).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("document-summary")).to_have_text(skip_summary)
+        page.get_by_test_id("view-original").click()
+        page.get_by_text("分析详情", exact=True).click()
+        page.get_by_text("阶段统计", exact=True).click()
         expect(stats_bar.locator('[data-stat="relevance"]')).to_contain_text("已跳过")
-        assert posted_bodies[1]["extraction_mode"] == "high_recall"
+        page.keyboard.press("Escape")
+        expect(page.locator(".ui-drawer-panel")).to_have_count(0)
+        assert posted_bodies[1]["extraction_mode"] == "balanced"
         assert posted_bodies[1]["document_type"] == "knowledge_sharing"
         assert posted_bodies[1]["do_infer_risk"] is True
 
         force_btn = page.get_by_test_id("material-force-extract")
         expect(force_btn).to_be_enabled()
         force_btn.click()
+        page.get_by_test_id("confirm-analysis").click()
         expect(skip_card).to_have_count(0, timeout=20000)
         expect(page.get_by_test_id("material-apply")).to_contain_text("(2)")
         assert posted_bodies[2]["force_extract"] is True
@@ -1400,7 +1433,8 @@ def test_j_axe_core_and_desktop_screenshots(browser: Browser, m7_server) -> None
         page.goto(base + "/ai/material")
         page.get_by_test_id("material-text").fill(f"{MAT_LINE_1}\n{MAT_LINE_2}")
         page.get_by_test_id("material-start").click()
-        expect(page.get_by_test_id("material-job-status")).to_have_text("succeeded", timeout=45000)
+        page.get_by_test_id("confirm-analysis").click()
+        expect(page.get_by_test_id("review-progress")).to_be_visible(timeout=45000)
         _run_axe(page, "/ai/material", axe_src, "material.png")
 
         page.goto(base + "/reports")

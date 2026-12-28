@@ -391,7 +391,7 @@ def test_drawer_requester_select_options_and_keyboard(drawer_seed, drawer_page) 
     assert requester.evaluate("el => el.tagName") == "SELECT"
     expect(requester).not_to_have_attribute("list", "req-people")
     expect(page.locator("#req-people")).to_have_count(0)
-    expect(requester.locator('option[value=""]')).to_have_text("请选择干系人")
+    expect(requester.locator('option[value=""]')).to_have_text("待补充")
     expect(requester).to_have_value("")
 
     expect(requester.locator(f'option[value="{person_name}"]')).to_have_count(1)
@@ -520,3 +520,20 @@ def test_drawer_new_module_defaults_to_last_created_and_survives_reload(drawer_s
     expect(trigger).to_contain_text(first_formal_name)
     expect(trigger).not_to_contain_text(fm["name"])
     page.get_by_test_id("req-drawer-close").click()
+
+
+def test_unassigned_requirements_batch_assignment(drawer_seed, drawer_page):
+    api = drawer_seed["api"]
+    item = {**drawer_seed["items"][0], "id": uuid.uuid4().hex, "title": "待分类导入需求", "module_id": None, "requester": ""}
+    api.post("/api/v2/requirements/save", {"item": item, "links": api.pool()["links"], "create": True}, match=True)
+    page = drawer_page
+    page.goto(api.base + "/requirements")
+    page.get_by_test_id("req-filter-module").select_option("unassigned")
+    page.get_by_test_id("req-search").fill(item["title"])
+    expect(page.locator("#results")).to_contain_text(item["title"])
+    page.get_by_label("全选当前结果").check()
+    page.get_by_label("待归类需求的目标模块").select_option(str(drawer_seed["module"]["id"]))
+    page.get_by_role("button", name="归类 1 条").click()
+    expect(page.locator("#results")).not_to_contain_text(item["title"])
+    saved = next(row for row in api.pool()["items"] if row["id"] == item["id"])
+    assert saved["module_id"] == drawer_seed["module"]["id"] and saved["requester"] == ""

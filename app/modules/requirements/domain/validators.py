@@ -112,14 +112,18 @@ def validate_item(
         raise field_error("id", "不能更改需求编号")
 
     mid = merged.get("module_id")
-    if not ident(mid) or not _module_known(module_ids, mid):
+    if mid is not None and (not ident(mid) or not _module_known(module_ids, mid)):
         raise field_error("module_id", "请选择有效的所属模块")
 
     if isinstance(merged.get("title"), str):
         merged["title"] = clean_title(merged["title"])
-    for f in ("title", "requester", "description"):
+    requester = merged.get("requester")
+    if requester is not None and not isinstance(requester, str):
+        raise field_error("requester", "提出人须为文本")
+    merged["requester"] = (requester or "").strip()
+    for f in ("title", "description"):
         if not nonempty(merged.get(f)):
-            raise field_error(f, {"title": "请填写需求标题", "requester": "请填写提出人", "description": "请填写需求描述"}[f])
+            raise field_error(f, {"title": "请填写需求标题", "description": "请填写需求描述"}[f])
     for f in ("version", "reason"):
         if merged.get(f) is None and f not in item and f not in base:
             merged[f] = ""

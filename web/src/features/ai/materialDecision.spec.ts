@@ -7,12 +7,13 @@ import type {
 import {
   acceptedIdsFromDecisions,
   aiAdviceBadge,
+  reviewType,
   compactSummaryLines,
+  draftDiffersFromCandidate,
   filterReviewCandidates,
   formatFullReviewValue,
   formatReviewValue,
   groupReviewCandidatesByOperation,
-  highTrustReviewCandidates,
   initialReviewDecisions,
   loadLastMaterialReview,
   loadMaterialReviewState,
@@ -68,6 +69,20 @@ function preview(id: string, patch: Partial<MaterialReviewItem> = {}): MaterialR
   };
 }
 
+describe('reviewType', () => {
+  it('distinguishes agenda types, live edits and progress from the source kind', () => {
+    expect(reviewType(cand('a'))).toBe('工作');
+    expect(reviewType(cand('a', { kind: 'risk' }))).toBe('风险');
+    expect(reviewType(cand('a', { kind: 'requirement' }))).toBe('需求');
+    const agenda = cand('a', { kind: 'agenda', data: { agenda_type: 'report' } });
+    expect(reviewType(agenda)).toBe('汇报');
+    expect(reviewType(agenda, { ...createMaterialDraft(agenda), agenda_type: 'decide' })).toBe('决策');
+    expect(reviewType(cand('a', { kind: 'agenda', data: { type: 'communicate' } }))).toBe('沟通');
+    expect(reviewType(cand('a', { change_type: 'progress' }))).toBe('进展');
+    expect(reviewType(cand('a', { kind: 'agenda', data: {} }))).toBe('事项');
+  });
+});
+
 describe('material human review decisions', () => {
   it('initializes every candidate as pending regardless of AI status', () => {
     const list = [
@@ -90,26 +105,7 @@ describe('material human review decisions', () => {
     expect(unappliedAcceptedIds(decisions, ['a'])).toEqual(['c']);
   });
 
-  it('accepts high trust only when defaultCandidateSelected and preview.can_apply are both true', () => {
-    const list = [
-      cand('ok'),
-      cand('blocked', {}),
-      cand('req-update', { kind: 'requirement', operation: 'update' }),
-      cand('inferred', { origin: 'inferred' }),
-      cand('review', { status: 'needs_review' }),
-    ];
-    const pmap = {
-      ok: preview('ok', { can_apply: true }),
-      blocked: preview('blocked', { can_apply: false }),
-      'req-update': preview('req-update', { can_apply: true }),
-      inferred: preview('inferred', { can_apply: true }),
-      review: preview('review', { can_apply: true }),
-    };
-    expect(highTrustReviewCandidates(list, pmap).map((c) => c.candidate_id)).toEqual(['ok']);
-    expect(highTrustReviewCandidates([cand('ok')], {}).length).toBe(0);
-  });
-
-  it('groups by operation and filters by human decision, kind and search', () => {
+  it('groups by operation and filters by human decision and search', () => {
     const list = [
       cand('t1', { title: '支付联调' }),
       cand('r1', { kind: 'risk', title: '延期风险', operation: 'update' }),
@@ -121,13 +117,13 @@ describe('material human review decisions', () => {
       q1: preview('q1', { operation: 'link' }),
     };
     const groups = groupReviewCandidatesByOperation(list, pmap);
-    expect(groups.map((g) => [g.key, g.label])).toEqual([['create', '新建'], ['update', '编辑'], ['link', '关联']]);
+    expect(groups.map((g) => [g.key, g.label])).toEqual([['create', '新建'], ['update', '完善已有记录'], ['link', '关联']]);
     const decisions = { t1: 'accepted', r1: 'rejected', q1: 'pending' } as const;
     expect(filterReviewCandidates({
-      candidates: list, decisions, decisionFilter: 'rejected', kindFilter: '', query: '', drafts: {}, previewMap: pmap,
+      candidates: list, decisions, decisionFilter: 'rejected', query: '', drafts: {}, previewMap: pmap,
     }).map((c) => c.candidate_id)).toEqual(['r1']);
     expect(filterReviewCandidates({
-      candidates: list, decisions, decisionFilter: 'all', kindFilter: 'requirement', query: '导出', drafts: {}, previewMap: pmap,
+      candidates: list, decisions, decisionFilter: 'all', query: '导出', drafts: {}, previewMap: pmap,
     }).map((c) => c.candidate_id)).toEqual(['q1']);
   });
 
@@ -136,7 +132,9 @@ describe('material human review decisions', () => {
     expect(aiAdviceBadge(cand('b', { status: 'rejected' })).label).toBe('AI 隔离');
     expect(aiAdviceBadge(cand('c', { status: 'needs_review' })).label).toBe('需复核');
     expect(aiAdviceBadge(cand('d'), preview('d', { can_apply: false })).label).toBe('需复核');
+    expect(compactSummaryLines(cand('a', { data: {} }), undefined)).toEqual([]);
     const lines = compactSummaryLines(cand('a'), undefined, preview('a', {
+      operation: 'update',
       diff: [
         { field: 'owner', label: '负责人', before: '张三', after: '李四' },
         { field: 'due', label: '截止', before: null, after: '2027-01-01' },
@@ -259,4 +257,17 @@ describe('mergeApplyResponses', () => {
     expect(merged.results).toHaveLength(2);
     expect(merged.results.find((r) => r.candidate_id === 'b')?.id).toBe(12);
   });
+});
+
+it('保留模型给出的进展发生日，人工改日后才标为已修改', () => {
+  const candidate: MaterialCandidate = {
+    candidate_id: 'ev_x', kind: 'task', status: 'needs_review', title: '回归',
+    change_type: 'progress', operation: 'update', evidence_quote: '昨天通过两项',
+    data: { target_id: 17, progress_date: '2026-12-23', progress_note: '通过两项' },
+  };
+  const draft = restoreMaterialDraft(candidate);
+  expect(draft.extra).toEqual({ operation: 'update', progress_date: '2026-12-23', progress_note: '通过两项' });
+  expect(draftDiffersFromCandidate(candidate, draft)).toBe(false);
+  draft.extra.progress_date = '2026-12-22';
+  expect(draftDiffersFromCandidate(candidate, draft)).toBe(true);
 });

@@ -156,12 +156,12 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         to="/ai/material"
         class="nav-row link-row"
         :class="{ 'is-active': route.path === '/ai/material' }"
-        aria-label="AI 整理"
-        :title="!showLabels ? 'AI 整理' : undefined"
+        aria-label="资料导入"
+        :title="!showLabels ? '资料导入' : undefined"
         @click="emit('navigate')"
       >
         <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 3v5m-2.5-2.5h5"/></svg>
-        <span v-if="showLabels" class="nav-label">AI 整理</span>
+        <span v-if="showLabels" class="nav-label">资料导入</span>
       </RouterLink>
       <RouterLink
         to="/requirements"

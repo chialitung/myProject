@@ -26,13 +26,13 @@ export type OperationGroupKey = 'create' | 'update' | 'link' | 'choose' | 'dupli
 
 export const REVIEW_DECISION_LABELS: Record<ReviewDecision, string> = {
   pending: '待处理',
-  accepted: '已接受',
-  rejected: '已拒绝',
+  accepted: '已采纳',
+  rejected: '不采纳',
 };
 
 export const OPERATION_LABELS: Record<OperationGroupKey, string> = {
   create: '新建',
-  update: '编辑',
+  update: '完善已有记录',
   link: '关联',
   choose: '待选目标',
   duplicate: '已关联',
@@ -245,13 +245,6 @@ export function previewMapById(items: MaterialReviewItem[]): Record<string, Mate
   return map;
 }
 
-export function highTrustReviewCandidates(
-  candidates: MaterialCandidate[],
-  previewMap: Record<string, MaterialReviewItem>,
-): MaterialCandidate[] {
-  return candidates.filter((c) => defaultCandidateSelected(c) && previewMap[c.candidate_id]?.can_apply === true);
-}
-
 export function operationGroupKey(cand: MaterialCandidate, preview?: MaterialReviewItem | null): OperationGroupKey {
   const raw = preview?.operation || candidateOperation(cand);
   if (raw === 'choose' || raw === 'duplicate') return raw;
@@ -276,7 +269,6 @@ export function filterReviewCandidates(options: {
   candidates: MaterialCandidate[];
   decisions: Record<string, ReviewDecision>;
   decisionFilter: DecisionFilter;
-  kindFilter: string;
   query: string;
   drafts: Record<string, MaterialDraft>;
   previewMap: Record<string, MaterialReviewItem>;
@@ -286,7 +278,6 @@ export function filterReviewCandidates(options: {
     const cid = c.candidate_id;
     const decision = options.decisions[cid] ?? 'pending';
     if (options.decisionFilter !== 'all' && decision !== options.decisionFilter) return false;
-    if (options.kindFilter && c.kind !== options.kindFilter) return false;
     if (!q) return true;
     const preview = options.previewMap[cid];
     const haystack = [
@@ -360,7 +351,7 @@ export function compactSummaryLines(
   preview?: MaterialReviewItem | null,
 ): CompactSummaryLine[] {
   const diff = Array.isArray(preview?.diff) ? preview.diff : [];
-  if (diff.length) {
+  if (diff.length && operationGroupKey(cand, preview) === 'update') {
     return diff.slice(0, 2).map((d, idx) => ({
       key: `${d.field}-${idx}`,
       isDiff: true,
@@ -370,13 +361,17 @@ export function compactSummaryLines(
     }));
   }
   const lines: CompactSummaryLine[] = [];
-  const desc = (draft?.description || String(cand.data?.statement ?? cand.data?.detail ?? cand.data?.desc ?? cand.data?.description ?? '')).trim();
-  if (desc) {
-    const compact = desc.replace(/\s+/g, ' ');
-    lines.push({ key: 'desc', isDiff: false, label: '', text: compact.length > 90 ? `${compact.slice(0, 90)}…` : compact });
+  const content = draft ?? createMaterialDraft(cand);
+  function proposed(fields: string[], fallback: string) {
+    const change = diff.find(d => fields.includes(d.field));
+    return String(change ? change.after ?? '' : fallback).trim();
   }
-  const owner = String(cand.data?.owner ?? '').trim();
-  const due = String(cand.data?.due_date ?? cand.data?.due ?? '').trim();
+  const desc = proposed(['detail', 'description', 'statement', 'desc'], content.description).replace(/\s+/g, ' ');
+  if (desc && desc !== content.title) {
+    lines.push({ key: 'desc', isDiff: false, label: '', text: desc.length > 90 ? `${desc.slice(0, 90)}…` : desc });
+  }
+  const owner = proposed(['owner'], content.owner);
+  const due = proposed(['due_date', 'due'], content.due_date);
   if (owner || due) {
     lines.push({
       key: 'meta',
@@ -385,10 +380,7 @@ export function compactSummaryLines(
       text: [owner ? `负责人 ${owner}` : '', due ? `截止 ${due}` : ''].filter(Boolean).join(' · '),
     });
   }
-  if (!lines.length) {
-    lines.push({ key: 'evidence', isDiff: false, label: '', text: formatReviewValue(cand.evidence_quote || candidateTitle(cand), 90) });
-  }
-  return lines.slice(0, 2);
+  return lines;
 }
 
 export function relationEndpointMatches(ref: unknown, candidateId: string): boolean {
@@ -419,7 +411,7 @@ export function candidateDecisionBadges(cand: MaterialCandidate): string[] {
   const tags: string[] = [];
   if (isInferredCandidate(cand)) tags.push(cand.kind === 'risk' ? '推断风险' : '推断');
   if (isConflictCandidate(cand)) tags.push('冲突');
-  if (isCompletedProgressCandidate(cand)) tags.push('已完成进展');
+  if (cand.change_type !== 'progress' && isCompletedProgressCandidate(cand)) tags.push('已完成进展');
   return tags;
 }
 
@@ -485,4 +477,26 @@ export function previewRelationsForCandidate(
   relations: MaterialReviewRelation[],
 ): MaterialReviewRelation[] {
   return relationsForCandidate(candidateId, relations);
+}
+
+const jobLabels: Record<string, string> = {
+  queued: '排队中', pending: '等待中', running: '分析中', paused_budget: '预算暂停',
+  succeeded: '已完成', done: '已完成', failed: '失败', cancelled: '已取消',
+};
+export function jobLabel(status: string) { return jobLabels[status] ?? status; }
+
+const agendaLabels: Record<string, string> = { decide: '决策', report: '汇报', communicate: '沟通' };
+
+export function reviewType(c: MaterialCandidate, draft?: MaterialDraft | null): string {
+  if (draft?.extra.progress_note != null || (!draft?.extra.operation && (c.change_type === 'progress' || isProgressClue(c)))) return '进展';
+  if (c.kind === 'agenda') return agendaLabels[String(draft?.agenda_type || c.data?.agenda_type || c.data?.type)] ?? '事项';
+  if (c.kind === 'task') return '工作';
+  if (c.kind === 'requirement') return '需求';
+  if (c.kind === 'risk') return '风险';
+  return '待定';
+}
+
+export function isProgressClue(candidate: MaterialCandidate) {
+  return candidate.progress_only || candidate.fact_role === 'completed_progress'
+    || candidate.reason_codes?.includes('completed_progress_filtered');
 }

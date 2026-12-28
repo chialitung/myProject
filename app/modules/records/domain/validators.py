@@ -125,6 +125,7 @@ def validate_record(
     progress=None,
     business_date: str | None = None,
     acknowledgements: list | None = None,
+    defer_assignment: bool = False,
 ) -> dict:
     if kind not in RECORD_KINDS:
         raise field_error("kind", "记录类型须为 task、risk 或 agenda")
@@ -181,9 +182,11 @@ def validate_record(
         r["created_at"] = business_date
 
     if kind == "task":
-        r = _validate_task_fields(r, prev, rctx, acknowledgements)
+        r = _validate_task_fields(r, prev, rctx, acknowledgements, defer_assignment)
     elif kind == "risk":
         r = _validate_risk_fields(r, prev, rctx)
+        if defer_assignment and not prev:
+            r["module_id"] = r["stage_id"] = None
     else:
         r = _validate_agenda_fields(r, prev, rctx)
 
@@ -203,7 +206,7 @@ def _check_stage_module_consistency(r: dict, rctx: RecordContext) -> None:
 
 
 def _validate_task_fields(
-    r: dict, prev: dict | None, rctx: RecordContext, acknowledgements: list | None
+    r: dict, prev: dict | None, rctx: RecordContext, acknowledgements: list | None, defer_assignment: bool
 ) -> dict:
     if r.get("status", "todo") not in TASK_STATUSES:
         raise field_error("status", "未知状态")
@@ -211,7 +214,7 @@ def _validate_task_fields(
     if not nonempty(r.get("title")):
         raise field_error("title", "缺少标题")
 
-    if not prev or prev.get("stage_id"):
+    if (not prev and not defer_assignment) or (prev and prev.get("stage_id")):
         if not ident(r.get("stage_id")):
             raise field_error("stage_id", "请选择所属阶段")
         if not rctx.exists("stage", r["stage_id"]):

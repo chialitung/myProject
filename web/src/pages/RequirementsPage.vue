@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute } from 'vue-router';
 import { ApiError } from '../api/client';
 import { freshWorkspaceRevision } from '../api/ai';
-import { deleteRequirement, fetchRequirements, saveRequirement } from '../api/requirements';
+import { assignRequirements, deleteRequirement, fetchRequirements, saveRequirement } from '../api/requirements';
 import type { RequirementItem, RequirementLink } from '../api/requirements';
 import { fetchFutureModules } from '../api/futureModules';
 import type { FutureModule } from '../api/futureModules';
@@ -137,7 +137,7 @@ function statusLabel(s: string): string {
 const activeFutureModules = computed(() => futureModules.value.filter((m) => !m.deleted));
 
 function moduleName(id?: number | null): string {
-  if (id == null) return '未指定';
+  if (!id) return '待归类';
   return modules.value.find((m) => Number(m.id) === Number(id))?.name
     || futureModules.value.find((m) => m.id === Number(id))?.name
     || `模块 ${id}`;
@@ -154,7 +154,7 @@ const versionOptions = computed(() =>
 const baseFiltered = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return items.value.filter((it) => {
-    if (filterModule.value && String(it.module_id) !== String(filterModule.value)) return false;
+    if (filterModule.value && String(it.module_id ?? 'unassigned') !== String(filterModule.value)) return false;
     if (filterPerson.value && it.requester !== filterPerson.value) return false;
     if (filterVersion.value && (it.version || '') !== filterVersion.value) return false;
     if (q && !`${it.title} ${it.id} ${it.requester} ${it.description || ''}`.toLowerCase().includes(q)) return false;
@@ -185,7 +185,6 @@ const groupedRows = computed(() => {
 });
 
 const emptyText = computed(() => {
-  if (!modules.value.length && !activeFutureModules.value.length) return '请先在项目看板的「管理模块」中创建模块。';
   return items.value.length ? '没有匹配的需求，请调整筛选条件。' : '暂无需求，点击「新增需求」记录第一条需求。';
 });
 
@@ -232,6 +231,27 @@ const reqPickerItems = computed(() => {
     return true;
   });
 });
+
+const assignmentModule = ref('');
+const pendingAssignment = computed(() => filteredItems.value
+  .filter(it => it.module_id == null && selectedIds.has(it.id)).map(it => it.id));
+
+async function assignSelected() {
+  const ids = pendingAssignment.value;
+  if (!ids.length || !assignmentModule.value || saving.value) return;
+  saving.value = true;
+  loadError.value = '';
+  try {
+    await assignRequirements(ids, Number(assignmentModule.value), await freshWorkspaceRevision());
+    ids.forEach(id => selectedIds.delete(id));
+    assignmentModule.value = '';
+    await loadAll();
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '归类失败，请刷新后重试';
+  } finally {
+    saving.value = false;
+  }
+}
 
 const allSelected = computed(() => filteredItems.value.length > 0 && filteredItems.value.every((it) => selectedIds.has(it.id)));
 const someSelected = computed(() => !allSelected.value && filteredItems.value.some((it) => selectedIds.has(it.id)));
@@ -345,7 +365,7 @@ function assignFormFromItem(it: RequirementItem) {
   form.status = it.status;
   form.version = it.version || '';
   form.reason = it.reason || '';
-  form.module_id = Number(it.module_id);
+  form.module_id = it.module_id;
   progress.value = Array.isArray(it.progress) ? it.progress.map((p) => ({ ...p })) : [];
   editingProgressId.value = null;
   progressEditError.value = '';
@@ -1164,13 +1184,14 @@ onBeforeUnmount(() => {
           </nav>
           <div class="req-header-actions">
             <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
-            <RouterLink class="btn req-ai-link" to="/ai/material">AI资料录入</RouterLink>
+            <RouterLink class="btn req-ai-link" to="/ai/material">资料导入</RouterLink>
           </div>
         </div>
         <div class="filters" id="filters">
           <input id="search" v-model="searchQuery" type="search" placeholder="搜索需求标题或描述" aria-label="搜索需求" data-testid="req-search">
           <select id="module" v-model="filterModule" aria-label="筛选模块" data-testid="req-filter-module">
             <option value="">全部模块</option>
+            <option value="unassigned">待归类</option>
             <optgroup label="正式模块">
               <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
             </optgroup>
@@ -1207,6 +1228,13 @@ onBeforeUnmount(() => {
             全选当前结果
           </label>
           <span id="selectedCount" role="status">已选 {{ selectedIds.size }} 条</span>
+          <template v-if="pendingAssignment.length">
+            <select v-model="assignmentModule" aria-label="待归类需求的目标模块" style="width:auto;max-width:100%">
+              <option value="">选择模块</option>
+              <option v-for="m in [...modules, ...activeFutureModules].filter(m => !('archived' in m && m.archived))" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
+            </select>
+            <button class="btn" type="button" :disabled="!assignmentModule || saving || loading" @click="assignSelected">归类 {{ pendingAssignment.length }} 条</button>
+          </template>
           <button class="btn" id="download" type="button" :disabled="!selectedIds.size" @click="downloadSelected">下载 Excel</button>
         </div>
         <div id="downloadError" class="error" role="alert"></div>
@@ -1278,8 +1306,8 @@ onBeforeUnmount(() => {
             </label>
             <div class="req-field-block">
               <label for="req-requester-select">提出人</label>
-              <select id="req-requester-select" v-model="form.requester" required data-testid="req-requester" :aria-invalid="fieldErrors.requester ? 'true' : undefined" :aria-describedby="fieldErrors.requester ? 'req-requester-error' : undefined">
-                <option value="">请选择干系人</option>
+              <select id="req-requester-select" v-model="form.requester" data-testid="req-requester" :aria-invalid="fieldErrors.requester ? 'true' : undefined" :aria-describedby="fieldErrors.requester ? 'req-requester-error' : undefined">
+                <option value="">待补充</option>
                 <option v-for="p in requesterOptions" :key="p" :value="p">{{ p }}</option>
               </select>
               <p v-if="fieldErrors.requester" id="req-requester-error" class="ui-field-error req-field-error" role="alert">{{ fieldErrors.requester }}</p>

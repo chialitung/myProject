@@ -60,7 +60,7 @@ const filtered = computed(() => {
 const visibleItems = computed(() => filtered.value.slice(0, 50));
 
 function moduleName(id?: number | null): string {
-  if (id == null) return '未指定模块';
+  if (id == null) return '待归类';
   return modules.value.find((m) => Number(m.id) === Number(id))?.name ?? `模块 ${id}`;
 }
 

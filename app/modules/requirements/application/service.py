@@ -15,6 +15,24 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def assign_requirements(uow, ids, module_id) -> None:
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
+        raise field_error("ids", "请选择不重复的待归类需求")
+    if type(module_id) is not int or not uow.conn.execute(
+        "SELECT 1 FROM modules WHERE id=? AND deleted=0 AND archived=0", (module_id,)
+    ).fetchone():
+        raise field_error("module_id", "请选择有效的所属模块")
+    now = _now()
+    for uid in ids:
+        before = rq.get_requirement(uow.conn, uid)
+        if before is None or before["module_id"] is not None:
+            raise field_error("ids", "需求不存在或已归类，请刷新后重试")
+        after = {**before, "module_id": module_id}
+        repo.update_requirement(uow, after, now)
+        uow.add_audit("save_requirement", "requirement", uid, before, after)
+    uow.add_outbox("requirement.changed", {"ids": ids, "create": False})
+
+
 def save_requirement(
     uow,
     item: dict,
@@ -44,7 +62,7 @@ def save_requirement(
 
     active_ids = {int(r[0]) for r in uow.conn.execute("SELECT id FROM modules WHERE deleted = 0").fetchall()}
     allowed_ids = set(active_ids)
-    if existing is not None and not create:
+    if existing is not None and not create and existing["module_id"] is not None:
         allowed_ids.add(int(existing["module_id"]))
     clean_item = validate_item(item, prev=existing, create=create, module_ids=allowed_ids)
 
@@ -54,7 +72,7 @@ def save_requirement(
     ]
     if create:
         pool_items.append(clean_item)
-    pool_module_ids = active_ids | {int(r["module_id"]) for r in pool_items}
+    pool_module_ids = active_ids | {int(r["module_id"]) for r in pool_items if r["module_id"] is not None}
     checked = validate_pool(pool_items, links, pool_module_ids)
 
     now = _now()

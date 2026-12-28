@@ -310,7 +310,9 @@ export function createMaterialDraft(cand: MaterialCandidate): MaterialDraft {
     mitigation: str(d.mitigation ?? (cand.layer ? d.action : undefined)),
     review_date: str(d.review_date),
     agenda_type: str(d.agenda_type ?? d.type),
-    extra: {},
+    extra: cand.change_type === 'progress'
+      ? { operation: 'update', progress_note: d.progress_note, progress_date: d.progress_date ?? '' }
+      : {},
   };
 }
 
@@ -318,11 +320,10 @@ export function overridesForDraft(cand: MaterialCandidate, draft: MaterialDraft)
   const kind = cand.kind ?? '';
   const base = createMaterialDraft(cand);
   const out: Record<string, unknown> = { ...draft.extra };
+  delete out.module_id;
+  delete out.stage_id;
   const title = draft.title.trim();
   if (title) out.title = title;
-  if (draft.module_id) out.module_id = Number(draft.module_id);
-  if (draft.stage_id && kind !== 'requirement') out.stage_id = Number(draft.stage_id);
-
   const desc = draft.description.trim();
   if (desc) {
     if (kind === 'requirement') out.statement = desc;
@@ -338,7 +339,7 @@ export function overridesForDraft(cand: MaterialCandidate, draft: MaterialDraft)
     out.status = draft.status;
   }
   if (kind === 'requirement') {
-    if (draft.requester.trim()) out.requester = draft.requester.trim();
+    if (draft.requester.trim() || base.requester.trim()) out.requester = draft.requester.trim();
     if (draft.proposed_at.trim()) out.proposed_at = draft.proposed_at.trim();
     if (draft.acceptance_criteria.trim() || draft.acceptance_criteria !== base.acceptance_criteria) {
       out.acceptance_criteria = splitLines(draft.acceptance_criteria);

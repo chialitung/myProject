@@ -63,6 +63,8 @@ def register_ai_jobs(ctx: Any) -> None:
                 ctx,
                 text=text,
                 job_id=job_id,
+                archive_source={"channel": "background", "filename": payload.get("filename"),
+                                "source_type": payload.get("source_type"), "max_cost_yuan": max_cost},
                 gateway=gateway,
                 allow_external=allow_external,
                 kinds=payload.get("kinds"),

@@ -20,15 +20,15 @@ from app.bootstrap.context import AppContext
 from app.domain_common import field_error
 from app.errors import AppError
 from app.modules.ai.adjudicator import counts_by_status, load_whitelist
-from app.modules.ai.command_bus import create_record
+from app.modules.ai.command_bus import create_imported_record
 from app.modules.ai.field_review import run_field_review
 from app.modules.ai.gateway import AiGateway, get_ai_gateway
-from app.modules.ai.material_history import record_applied
+from app.modules.ai.material_history import record_applied, record_request, record_review
 from app.modules.ai.material_links import validate_material_relations
 from app.modules.ai.material_review import (
     build_review_preview,
     precheck_record_for_apply,
-    record_changes_for_apply,
+    material_update_changes,
     resolve_operation,
     resolve_record_target_id,
 )
@@ -99,6 +99,13 @@ def _load_job(db_path, job_id: str) -> dict:
         if row is None:
             raise AppError("not_found", "任务不存在", 404, {"job_id": job_id})
         job = dict(row)
+        material = {}
+        if job["kind"] == "ai.material":
+            source = json.loads(job["payload_json"] or "{}")
+            material = {"source_text": source.get("text"), "source_module": source.get("module_id"),
+                        "applied_ids": [r[0] for r in conn.execute(
+                            "SELECT candidate_id FROM ai_material_applications WHERE job_id=?", (job_id,)
+                        )]}
         steps = [
             dict(r)
             for r in conn.execute(
@@ -120,6 +127,7 @@ def _load_job(db_path, job_id: str) -> dict:
     counts = (result or {}).get("counts") if isinstance(result, dict) else None
     return {
         "job_id": job_id,
+        **material,
         "kind": job.get("kind"),
         "status": job.get("status"),
         "progress": job.get("progress"),
@@ -368,6 +376,14 @@ def _material_mode_options(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _material_source(payload: dict) -> dict:
+    name = payload.get("filename")
+    return {
+        "filename": name if isinstance(name, str) else None,
+        "source_type": "file" if name and isinstance(name, str) else "text",
+    }
+
+
 @router.post("/api/v2/ai/material/jobs", dependencies=[Depends(_ai_jobs_rate_limit)])
 def create_material_job(
     request: Request,
@@ -392,8 +408,10 @@ def create_material_job(
         "max_cost_yuan": payload.get("max_cost_yuan"),
         "chunk_chars": payload.get("chunk_chars"),
         **_material_mode_options(payload),
+        **_material_source(payload),
     }
     job_id = ctx.job_queue.enqueue("ai.material", body, max_attempts=10)
+    record_request(ctx.db_path, job_id, "queued", body)
     now = datetime.now(UTC).isoformat()
     conn = engine.connect(ctx.db_path)
     try:
@@ -412,6 +430,22 @@ def create_material_job(
     return _json({"job_id": job_id, "status": "queued"}, rev, status_code=201)
 
 
+@router.get("/api/v2/ai/material/jobs")
+def list_material_jobs(ctx: AppContext = Depends(get_context), offset: int = 0):
+    if offset < 0:
+        raise field_error("offset", "起始位置不能为负数")
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rows = conn.execute(
+            """SELECT id AS job_id, created_at, status, progress,
+                      coalesce(nullif(json_extract(payload_json,'$.filename'),''),
+                               substr(json_extract(payload_json,'$.text'),1,48)) AS title
+               FROM job_queue WHERE kind='ai.material'
+               ORDER BY created_at DESC, id DESC LIMIT 21 OFFSET ?""", (offset,),
+        ).fetchall()
+        return _json({"items": [dict(r) for r in rows[:20]], "more": len(rows) > 20},
+                     int(engine.current_revision(conn)))
+
+
 @router.get("/api/v2/ai/jobs/{job_id}")
 def get_ai_job(job_id: str, ctx: AppContext = Depends(get_context), compact: bool = False):
     if compact:
@@ -425,9 +459,11 @@ def get_ai_job(job_id: str, ctx: AppContext = Depends(get_context), compact: boo
 
 @router.post("/api/v2/ai/jobs/{job_id}/cancel")
 def cancel_ai_job(job_id: str, ctx: AppContext = Depends(get_context)):
-    _load_job(ctx.db_path, job_id)
+    existing = _load_job(ctx.db_path, job_id)
     ctx.job_runner.cancel(job_id)
     ctx.job_queue.cancel(job_id)
+    if existing["kind"] == "ai.material":
+        record_request(ctx.db_path, job_id, "cancel_requested", {})
     rev = _current_rev(ctx.db_path)
     emit_job_progress(ctx.db_path, ctx.hub, job_id, "cancelled", 0.0, "任务已取消", persist_queue_progress=False)
     return _json(_load_job(ctx.db_path, job_id), rev)
@@ -484,8 +520,43 @@ def resume_ai_job(
         conn.commit()
     finally:
         conn.close()
+    if existing["kind"] == "ai.material":
+        record_request(ctx.db_path, job_id, "resume", body)
     emit_job_progress(ctx.db_path, ctx.hub, job_id, "queued", float(existing["progress"] or 0.0), "任务已恢复排队", persist_queue_progress=False)
     return _json(_load_job(ctx.db_path, job_id), rev)
+
+
+@router.post("/api/v2/ai/material/decisions")
+def material_decisions(payload: dict[str, Any], ctx: AppContext = Depends(get_context)):
+    """Record explicit review choices only. This endpoint cannot apply a candidate."""
+    job_id, items = payload.get("job_id"), payload.get("items")
+    if not isinstance(job_id, str) or not job_id or not isinstance(items, list) or not items:
+        raise field_error("items", "需要任务编号和审阅记录")
+    job = _load_job(ctx.db_path, job_id)
+    if job["kind"] != "ai.material" or job["status"] not in ("succeeded", "paused_budget"):
+        raise field_error("job_id", "当前任务没有可审阅的材料结果")
+    ids = {c.get("candidate_id") for c in job["candidates"] + job["rejected_candidates"]}
+    seen = set()
+    review = []
+    for entry in items:
+        cid = entry.get("candidate_id") if isinstance(entry, dict) else None
+        if not isinstance(cid, str) or cid not in ids or cid in seen:
+            raise field_error("candidate_id", "候选不属于本次审阅或重复")
+        seen.add(cid)
+        decision = entry.get("decision")
+        if decision not in ("pending", "accepted", "rejected", "merged"):
+            raise field_error("decision", "未知审阅操作")
+        target = entry.get("merged_into")
+        if decision == "merged" and (not isinstance(target, str) or target == cid or target not in ids):
+            raise field_error("merged_into", "合并目标无效")
+        fields = entry.get("reviewed_fields")
+        if fields is not None and not isinstance(fields, dict):
+            raise field_error("reviewed_fields", "审阅字段须为对象")
+        review.append({"candidate_id": cid, "decision": decision,
+                       "merged_into": target if decision == "merged" else None,
+                       **({"reviewed_fields": fields} if fields is not None else {})})
+    saved = record_review(ctx.db_path, job_id, "decision", {"items": review})
+    return _json({"recorded": saved}, _current_rev(ctx.db_path))
 
 
 @router.post("/api/v2/ai/material/review-preview")
@@ -532,6 +603,8 @@ def apply_material(
     if not isinstance(raw_selected, list) or not raw_selected:
         raise field_error("selected", "selected 须为 1 条以上非空数组")
 
+    merged_ids = {e["candidate_id"] for e in raw_selected if isinstance(e, dict)
+                  and isinstance(e.get("candidate_id"), str) and e.get("review_merged") is True}
     req_kinds = payload.get("requested_kinds", payload.get("kinds"))
     if req_kinds is None:
         req_kinds = job_result.get("requested_kinds")
@@ -546,10 +619,10 @@ def apply_material(
 
     acknowledgements = payload.get("acknowledgements") if isinstance(payload.get("acknowledgements"), list) else None
     req_hash = hash_request_body(payload)
-    default_module_id = payload.get("module_id") if type(payload.get("module_id")) is int else None
 
     prepared: list[tuple[dict, str, dict, dict]] = []
     pre_failed: list[dict] = []
+    progress_ids = []
     for entry in ([] if layered else raw_selected):
         if isinstance(entry, str):
             cid, overrides = entry, None
@@ -574,7 +647,14 @@ def apply_material(
                 "error_code": "candidate_not_found",
             })
             continue
-        kind, data = prepare_candidate_for_apply(cand, overrides, ctx.db_path, default_module_id)
+        if (overrides or {}).get("progress_note", (cand.get("data") or {}).get("progress_note")) is not None:
+            progress_ids.append(cid)
+        if cid in progress_ids and (
+            (overrides or {}).get("operation", cand.get("operation")) != "update" or cand.get("kind") not in ("task", "risk", "agenda")
+            or (overrides or {}).get("kind", cand.get("kind")) != cand.get("kind")
+        ):
+            raise field_error("progress_note", "只能为已有工作项、风险或事项追加进展")
+        kind, data = prepare_candidate_for_apply(cand, overrides, ctx.db_path)
         if req_kinds_set is not None and kind not in req_kinds_set:
             pre_failed.append({
                 "candidate_id": cid,
@@ -638,7 +718,6 @@ def apply_material(
             if (not current or current[0] != "ai.material" or current[1] != "succeeded"
                     or json.loads(current[2] or "{}") != job_result):
                 raise AppError("stale_preview", "任务状态已改变，请重新预览", 409)
-            default_module_id = job_result.get("module_id")
             acknowledgements = None
             if payload.get("proposed_at") or not all(isinstance(e, dict) and
                     isinstance(e.get("preview_token"), str) for e in raw_selected):
@@ -696,7 +775,6 @@ def apply_material(
                             data,
                             cand,
                             meta.get("overrides"),
-                            default_module_id=default_module_id,
                             material_proposed_at=payload.get("proposed_at") or job_result.get("material_date"),
                         )
                         full_links = list_requirement_links(uow.conn)
@@ -708,14 +786,15 @@ def apply_material(
                 else:
                     rec_op = resolve_operation(cand, data, meta.get("overrides"), allowed=("create", "update", "link"))
                     if rec_op == "create":
-                        created = create_record(uow, kind, data, acknowledgements)
+                        created = create_imported_record(uow, kind, data, acknowledgements)
                         operation = "create"
                         target_id_str = str(created.get("id"))
                         native_id = created.get("id")
                         applied_payload = dict(data)
                     elif rec_op == "update":
                         rid = resolve_record_target_id(uow.conn, kind, cand, data, meta.get("overrides"))
-                        upd = update_record(uow, kind, rid, record_changes_for_apply(data), acknowledgements=acknowledgements)
+                        changes = material_update_changes(uow.conn, kind, rid, data, meta.get("overrides"))
+                        upd = update_record(uow, kind, rid, changes, acknowledgements=acknowledgements)
                         operation = "update"
                         native_id = rid
                         target_id_str = str(rid)
@@ -734,7 +813,7 @@ def apply_material(
                         uow,
                         job_id=job_id,
                         document_id=doc_id,
-                        candidate=cand,
+                        candidate=dict(cand, review_merged=True) if cid in merged_ids else cand,
                         target_kind=kind,
                         target_id=target_id_str,
                         operation=operation,
@@ -877,6 +956,13 @@ def apply_material(
             uow.save_idempotency(idempotency_key, req_hash, envelope)
 
     record_applied(ctx.db_path, job_id)
+    record_review(ctx.db_path, job_id, "submission", {
+        "progress_only": progress_ids,
+        "results": [{k: item[k] for k in ("candidate_id", "status", "target_kind", "target_id",
+                     "operation", "reused", "error_code", "overridden_check") if k in item}
+                    for item in all_results],
+        "relations": [{k: v for k, v in rel.items() if k != "error"} for rel in relation_results],
+    })
     body = {"data": data_obj, "revision": int(uow.revision)}
     return JSONResponse(content=body, headers={"ETag": f'"rev-{uow.revision}"'})
 
@@ -1077,6 +1163,7 @@ def material_run_sync(
     try:
         res = run_material_pipeline(
             ctx, text=text, job_id=sync_id, gateway=gateway, allow_external=allow_external,
+            archive_source={"channel": "sync", **_material_source(payload)},
             kinds=payload.get("kinds"), module_id=payload.get("module_id"),
             chunk_chars=int(payload.get("chunk_chars") or 1200),
             max_tokens=int(payload.get("max_tokens") or 4096), **options,

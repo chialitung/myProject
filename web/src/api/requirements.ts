@@ -14,7 +14,7 @@ export interface RequirementItem {
   status: RequirementStatus | string;
   version: string;
   reason: string;
-  module_id: number;
+  module_id: number | null;
   progress: Array<{ id: string; date: string; body: string }>;
 }
 
@@ -37,6 +37,10 @@ function track<T>(p: Promise<import('./client').ApiResult<T>>) {
 
 export function fetchRequirements() {
   return track(apiClient.get<{ items: RequirementItem[]; links: RequirementLink[] }>('/requirements'));
+}
+
+export function assignRequirements(ids: string[], module_id: number, rev: number) {
+  return track(apiClient.post<{ ids: string[] }>('/requirements/assign', { ids, module_id }, revOpt(rev)));
 }
 
 export function saveRequirement(

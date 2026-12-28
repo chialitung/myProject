@@ -140,6 +140,7 @@ export interface MaterialAnalysis {
   quarantine: Array<{ reason: string; chunk: number }>;
 }
 export interface MaterialCandidate {
+  change_type?: 'create' | 'status' | 'progress' | 'improve';
   layer?: ReviewLayer;
   layer_reason?: string;
   progress_only?: boolean;
@@ -210,6 +211,9 @@ export interface MaterialApplyResponse {
 }
 
 export interface AiJobData {
+  source_text?: string;
+  source_module?: number | null;
+  applied_ids?: string[];
   job_id: string;
   kind: string;
   status: string;
@@ -366,6 +370,7 @@ export function getAiUsage() {
 }
 
 export interface MaterialJobV5Params {
+  filename?: string;
   pipeline_version?: 'layered' | 'v11';
   extraction_mode?: 'balanced' | 'high_recall' | string;
   document_type?: string | null;
@@ -413,10 +418,19 @@ export function resumeAiJob(jobId: string, body: { extra_cost_yuan?: number; ext
   return tracked(apiClient.post<AiJobData>(`/ai/jobs/${encodeURIComponent(jobId)}/resume`, body));
 }
 
+export function recordMaterialDecisions(job_id: string, items: Array<{
+  candidate_id: string;
+  decision: 'accepted' | 'pending' | 'rejected' | 'merged';
+  merged_into?: string;
+  reviewed_fields?: Record<string, unknown>;
+}>) {
+  return apiClient.post<{ recorded: boolean }>('/ai/material/decisions', { job_id, items });
+}
+
 export function applyMaterial(
   body: {
     job_id: string;
-    selected: Array<{ candidate_id: string; overrides?: Record<string, unknown> }>;
+    selected: Array<{ candidate_id: string; overrides?: Record<string, unknown>; review_merged?: boolean }>;
     relations: MaterialRelation[];
     module_id?: number | null;
   },

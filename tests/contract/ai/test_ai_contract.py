@@ -423,8 +423,8 @@ def test_v5_requirement_create_update_links_and_evidence_sources(client, app):
         _v5_cand("c_req_upd", "requirement", "Q7 更新候选", parts[1], offsets[parts[1]], op="update", default_selected=False, data_extra={
             "target_requirement_id": "Q7", "statement": "支持十分钟内完成全量同步",
         }),
-        _v5_cand("c_req_bad", "requirement", "缺提出人需求", parts[0], offsets[parts[0]], data_extra={
-            "module_id": 1, "statement": "无提出人不应入库",
+        _v5_cand("c_req_bad", "requirement", "提出人类型错误需求", parts[0], offsets[parts[0]], data_extra={
+            "module_id": 1, "requester": 123, "statement": "无效提出人不应入库",
         }),
         _v5_cand("c_t1", "task", "完成导出接口开发", parts[2], offsets[parts[2]], data_extra={
             "stage_id": 1, "owner": "张三", "due_date": "2026-12-30",
@@ -468,7 +468,7 @@ def test_v5_requirement_create_update_links_and_evidence_sources(client, app):
     assert d["applied_count"] == 5 and d["failed_count"] == 1, d
     by_cid_res = {x["candidate_id"]: x for x in d["results"]}
     assert by_cid_res["c_req_bad"]["status"] == "failed"
-    assert "requester" in by_cid_res["c_req_bad"]["error"]
+    assert "提出人" in by_cid_res["c_req_bad"]["error"]
 
     new_req_id = by_cid_res["c_req_new"]["id"]
     assert new_req_id == "Q8"
@@ -764,3 +764,156 @@ def test_v5_requirement_link_reuses_target_without_save(client, app, monkeypatch
     l2_item = next(it for it in linked_items if it["candidate_id"] == "c_l2")
     assert l2_item["candidate_snapshot"]["overrides"] == {"target_requirement_id": "Q7"}
     assert l2_item["candidate_snapshot"]["data"]["target_requirement_id"] == "Q7"
+
+
+def test_material_collection_from_upload_to_commit(client, app):
+    from app.modules.ai.material_history import history_path, open_history
+
+    ctx = app.state.ctx
+    _seed_module_stage(ctx)
+    quotes = ["张三完成接口开发", "李四验证接口", "王五编写操作文档"]
+    text = "。".join(quotes) + "。"
+    items = [
+        dict(title=q, kind="task", detail=q, stage_id=1, module_id=1, evidence_quote=q) for q in quotes
+    ]
+    fp = FakeProvider(
+        by_purpose={"material_extract": {"items": items}, "material_gap_fill": {"items": []}}
+    )
+    app.dependency_overrides[get_ai_gateway_dep] = lambda: AiGateway(
+        ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=fp
+    )
+    base = "/api/v2/ai/material"
+    response = client.post(base + "/jobs", json=dict(text=text, filename="会议.txt"))
+    job = response.json()["data"]["job_id"]
+    queued = client.post(base + "/jobs", json=dict(text="取消前的原文")).json()["data"]["job_id"]
+    client.post(f"/api/v2/ai/jobs/{queued}/cancel").raise_for_status()
+    _run_jobs(ctx)
+    data = client.get(f"/api/v2/ai/jobs/{job}").json()
+    cards = data["data"]["candidates"]
+    ids = [x["candidate_id"] for x in cards]
+    assert len(ids) == 3
+    for invalid in [
+        [{"candidate_id": "wrong", "decision": "accepted"}],
+        [{"candidate_id": ids[1], "decision": "applied"}],
+        [{"candidate_id": ids[1], "decision": "accepted", "reviewed_fields": []}],
+        [{"candidate_id": ids[0], "decision": "merged", "merged_into": ids[0]}],
+    ]:
+        assert client.post(base + "/decisions", json=dict(job_id=job, items=invalid)).status_code == 422
+    review = [dict(candidate_id=i, decision="rejected" if i == ids[2] else "accepted") for i in ids]
+    review[2]["reviewed_fields"] = {"title": "核对后不采纳"}
+    assert client.post(base + "/decisions", json=dict(job_id=job, items=review)).json()["data"][
+        "recorded"
+    ]
+    path = history_path(ctx.db_path)
+    with open_history(path) as db:
+        assert db.execute(
+            "SELECT source_text FROM sources JOIN material_requests USING(text_hash) WHERE job_id=?",
+            (job,),
+        ).fetchone() == (text,)
+        assert db.execute(
+            "SELECT event FROM material_events WHERE job_id=? ORDER BY rowid", (queued,)
+        ).fetchall() == [("queued",), ("cancel_requested",)]
+        assert db.execute(
+            "SELECT filename,accepted_pending,rejected_count,applied_count FROM adoption_metrics"
+        ).fetchone() == ("会议.txt", 2, 1, 0)
+    selected = [
+        dict(candidate_id=ids[0], overrides=dict(title=cards[0]["data"]["title"], status="todo")),
+        dict(candidate_id=ids[1], overrides=dict(title="改为验证支付接口")),
+        dict(candidate_id="invalid"),
+    ]
+    headers = {"If-Match": f'"rev-{data["revision"]}"', "Idempotency-Key": "collect-test"}
+    for _ in range(2):
+        result = client.post(base + "/apply", json=dict(job_id=job, selected=selected), headers=headers)
+        assert result.status_code == 200 and result.json()["data"]["applied_count"] == 2
+    with open_history(path) as db:
+        assert db.execute(
+            "SELECT direct_count,edited_count,applied_count,direct_rate,adoption_rate,direct_share FROM adoption_metrics"
+        ).fetchone() == (1, 1, 2, 1 / 3, 2 / 3, 0.5)
+        assert db.execute(
+            "SELECT json_extract(detail_json,'$.items[2].reviewed_fields.title') FROM observations WHERE kind='decision'"
+        ).fetchone() == ("核对后不采纳",)
+        assert db.execute("SELECT count(*) FROM observations WHERE kind='submission'").fetchone() == (1,)
+        assert db.execute(
+            "SELECT json_extract(application,'$.changes.title.after') FROM adoption_cards WHERE adoption='edited'"
+        ).fetchone() == ("改为验证支付接口",)
+
+
+def test_import_history_and_append_progress_only(client, app):
+    ctx = app.state.ctx
+    _v5_seed_pool(ctx)
+    text = "接口开发。联调已完成。"
+    jid = _v5_write_job(ctx, text, [
+        _v5_cand("task", "task", "接口开发", "接口开发", 0, data_extra={"stage_id": 1}),
+        _v5_cand("note", "task", "另一个标题", "联调已完成", 5),
+    ])
+    history = client.get("/api/v2/ai/material/jobs").json()["data"]
+    assert history["items"][0]["job_id"] == jid
+    assert history["items"][0]["title"] == text
+    assert client.get("/api/v2/ai/material/jobs?offset=-1").status_code == 422
+
+    def submit(cid, key, **overrides):
+        with engine.connection(ctx.db_path, readonly=True) as conn:
+            rev = engine.current_revision(conn)
+        return client.post("/api/v2/ai/material/apply",
+                           json={"job_id": jid, "selected": [{"candidate_id": cid, "overrides": overrides}]},
+                           headers={"If-Match": f'"rev-{rev}"', "Idempotency-Key": key})
+
+    assert submit("task", "import-create").json()["data"]["applied_count"] == 1
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        rid = conn.execute("SELECT target_id FROM ai_material_applications WHERE job_id=?", (jid,)).fetchone()[0]
+    opts = dict(operation="update", target_id=rid, progress_note="联调已完成")
+    invalid_day = submit("note", "import-invalid-day", **opts, progress_date="2026-02-30")
+    assert invalid_day.status_code == 422 or invalid_day.json()["data"]["failed_count"] == 1
+    opts["progress_date"] = "2026-02-24"
+    invalid = submit("note", "import-empty", **dict(opts, progress_note=" "))
+    assert invalid.status_code == 422 or invalid.json()["data"]["failed_count"] == 1
+    preview = client.post("/api/v2/ai/material/review-preview", json={
+        "job_id": jid, "selected": [{"candidate_id": "note", "overrides": opts}],
+    }).json()["data"]["items"][0]
+    assert preview["can_apply"] and preview["after"]["title"] == "接口开发", preview
+    assert preview["after"]["progress"][-1]["body"] == "联调已完成"
+    assert preview["after"]["progress"][-1]["date"] == "2026-02-24"
+    result = submit("note", "import-append", **opts)
+    assert result.json()["data"]["applied_count"] == 1, result.text
+    submit("note", "import-repeat", **opts)
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert conn.execute("SELECT title FROM records WHERE id=?", (rid,)).fetchone()[0] == "接口开发"
+        assert [r[0] for r in conn.execute("SELECT body FROM progress_entries WHERE record_id=?", (rid,))] == ["联调已完成"]
+    assert set(client.get(f"/api/v2/ai/jobs/{jid}").json()["data"]["applied_ids"]) == {"task", "note"}
+
+
+def test_material_deferred_assignment_and_batch_maintenance(client, app):
+    ctx = app.state.ctx
+    _seed_module_stage(ctx)
+    candidates = [
+        _v5_cand(str(i), kind, "导入记录" + str(i), "导入", 0,
+                 data_extra={"module_id": 1, "stage_id": 1})
+        for i, kind in enumerate(["requirement", "requirement", "task"])
+    ]
+    jid = _v5_write_job(ctx, "导入", candidates)
+    rev = client.get("/api/v2/requirements").json()["revision"]
+    result = client.post("/api/v2/ai/material/apply", json={
+        "job_id": jid, "module_id": 1, "candidate_ids": ["0", "1", "2"],
+    }, headers={"If-Match": f'"rev-{rev}"', "Idempotency-Key": "deferred-assign"})
+    assert result.status_code == 200, result.text
+    data = result.json()["data"]
+    assert data["applied_count"] == 3, data
+    ids = {r["candidate_id"]: r["id"] for r in data["results"]}
+    reqs = [ids["0"], ids["1"]]
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert tuple(conn.execute("SELECT module_id,stage_id FROM records WHERE id=?", (ids["2"],)).fetchone()) == (None, None)
+    headers = {"If-Match": '"rev-%s"' % result.json()["revision"]}
+    for bad in ({"ids": reqs, "module_id": True}, {"ids": reqs + ["missing"], "module_id": 1}):
+        assert client.post("/api/v2/requirements/assign", json=bad, headers=headers).status_code == 422
+    items = client.get("/api/v2/requirements").json()["data"]["items"]
+    assert len(items) == 2 and all(r["module_id"] is None and r["requester"] == "" for r in items)
+    assigned = client.post("/api/v2/requirements/assign", json={"ids": reqs, "module_id": 1}, headers=headers)
+    assert assigned.status_code == 200, assigned.text
+    items = client.get("/api/v2/requirements").json()["data"]["items"]
+    assert all(r["module_id"] == 1 and r["progress"] for r in items)
+    response = client.post("/api/v2/commands", json={"ops": [{
+        "op": "update", "type": "task", "id": ids["2"], "data": {"module_id": 1, "stage_id": 1},
+    }]}, headers={"If-Match": '"rev-%s"' % assigned.json()["revision"]})
+    assert response.status_code == 200, response.text
+    with engine.connection(ctx.db_path, readonly=True) as conn:
+        assert tuple(conn.execute("SELECT module_id,stage_id FROM records WHERE id=?", (ids["2"],)).fetchone()) == (1, 1)

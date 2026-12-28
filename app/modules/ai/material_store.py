@@ -71,21 +71,12 @@ def compose_requirement_description(data: dict[str, Any], fallback: str = "") ->
     return desc.strip() if isinstance(desc, str) and desc.strip() else fallback
 
 
-def _clean_module_id(value: Any) -> int | None:
-    if isinstance(value, str) and value.strip().isdigit():
-        return int(value.strip())
-    if type(value) is int and value > 0:
-        return value
-    return None
-
-
 def build_requirement_item_for_save(
     conn,
     data: dict[str, Any],
     candidate: dict[str, Any],
     overrides: dict[str, Any] | None,
     *,
-    default_module_id: int | None = None,
     material_proposed_at: Any = None,
 ) -> tuple[dict[str, Any], bool, str]:
     """Build clean save_requirement item from merged candidate data; returns (item, create, operation)."""
@@ -113,9 +104,6 @@ def build_requirement_item_for_save(
             val = data.get(field)
             if isinstance(val, str) and val.strip():
                 item[field] = val.strip()
-        mid = _clean_module_id(data.get("module_id"))
-        if mid is not None:
-            item["module_id"] = mid
         if data.get("status") in REQ_STATUSES:
             item["status"] = data["status"]
         if "version" in data and isinstance(data["version"], str):
@@ -125,15 +113,16 @@ def build_requirement_item_for_save(
         if data.get("proposed_at"):
             item["proposed_at"] = _work_date(conn, data.get("proposed_at"))
         composed = compose_requirement_description(data, fallback="")
-        item["description"] = composed or old["description"]
+        if candidate.get("change_type") == "improve":
+            if composed and composed not in old["description"]:
+                item["description"] = (old["description"].rstrip() + "\n\n" + composed).strip()
+        else:
+            item["description"] = composed or old["description"]
         return item, False, "update"
 
-    module_id = _clean_module_id(data.get("module_id")) or _clean_module_id(default_module_id)
-    if module_id is None:
-        raise field_error("module_id", "创建需求缺少有效的所属模块 module_id")
     requester = data.get("requester")
-    if not isinstance(requester, str) or not requester.strip():
-        raise field_error("requester", "创建需求缺少提出人 requester")
+    if requester is not None and not isinstance(requester, str):
+        raise field_error("requester", "提出人须为文本")
     title = data.get("title")
     if not isinstance(title, str) or not title.strip():
         raise field_error("title", "创建需求缺少标题 title")
@@ -142,9 +131,9 @@ def build_requirement_item_for_save(
     req_id = allocate_requirement_id(conn)
     item = {
         "id": req_id,
-        "module_id": module_id,
+        "module_id": None,
         "title": title.strip(),
-        "requester": requester.strip(),
+        "requester": (requester or "").strip(),
         "proposed_at": _work_date(conn, data.get("proposed_at") or material_proposed_at),
         "description": compose_requirement_description(data, fallback=title.strip()),
         "status": status,

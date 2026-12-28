@@ -69,7 +69,7 @@ def test_create_with_client_progress_rejected_422():
     "field,value",
     [
         ("title", "   "),
-        ("requester", ""),
+        ("requester", 5),
         ("description", None),
         ("proposed_at", "2026-02-30"),
         ("proposed_at", "2026/01/01"),

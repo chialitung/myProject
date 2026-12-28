@@ -8,6 +8,7 @@ import MaterialStudio from './MaterialStudio.vue';
 
 const apiMocks = vi.hoisted(() => ({
   applyMaterial: vi.fn(),
+  recordMaterialDecisions: vi.fn(),
   cancelAiJob: vi.fn(),
   createMaterialJob: vi.fn(),
   freshWorkspaceRevision: vi.fn(),
@@ -104,7 +105,7 @@ async function mountStudio(job: AiJobData) {
   apiMocks.previewMaterialReview.mockResolvedValue({ data: previewData(job.candidates), revision: 7 });
 
   const wrapper = mount(MaterialStudio, {
-    global: { plugins: [pinia, router] },
+    global: { plugins: [pinia, router], stubs: { ImportHistory: true } },
   });
   mountedWrappers.push(wrapper);
   await flushPromises();
@@ -114,6 +115,7 @@ async function mountStudio(job: AiJobData) {
 async function startSeededJob(wrapper: VueWrapper) {
   await wrapper.get('[data-testid="material-text"]').setValue('证据c1原文内容 证据c2原文内容');
   await wrapper.get('[data-testid="material-start"]').trigger('click');
+  bodyEl<HTMLButtonElement>('[data-testid="confirm-analysis"]')!.click();
   await flushPromises();
   await flushPromises();
 }
@@ -164,8 +166,8 @@ describe('MaterialStudio human decision review', () => {
     await startSeededJob(wrapper);
 
     expect(wrapper.find('[data-testid="material-action-bar"]').exists()).toBe(true);
-    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已接受可重试');
-    expect(wrapper.get('[data-kind-badge="task"]').text()).toBe('工作项');
+    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已采纳可重试');
+    expect(wrapper.get('[data-kind-badge="task"]').text()).toBe('工作');
     expect(wrapper.get('[data-testid="count-pending"]').text()).toBe('3');
     expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('0');
     expect(wrapper.get<HTMLButtonElement>('[data-testid="material-apply"]').attributes('disabled')).toBeDefined();
@@ -178,19 +180,28 @@ describe('MaterialStudio human decision review', () => {
 
     await wrapper.get('[data-testid="tab-accepted"]').trigger('click');
     expect(wrapper.get('[data-cid="c1"]').attributes('data-decision')).toBe('accepted');
-    await wrapper.get('[data-cid="c1"]').get('[data-testid="decision-pending"]').trigger('click');
+    await wrapper.get('[data-cid="c1"]').get('[data-testid="decision-reject"]').trigger('click');
     expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('0');
 
     await wrapper.get('[data-testid="tab-pending"]').trigger('click');
     await wrapper.get('[data-cid="c2"]').get('[data-testid="decision-reject"]').trigger('click');
     await wrapper.get('[data-testid="tab-rejected"]').trigger('click');
     const rejectedCard = wrapper.get('[data-cid="c2"]');
-    expect(rejectedCard.text()).toContain('重新接受');
+    expect(rejectedCard.text()).toContain('重新采纳');
     await rejectedCard.get('[data-testid="decision-accept"]').trigger('click');
     expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('1');
 
-    await wrapper.get('[data-testid="select-high-trust"]').trigger('click');
-    expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('2');
+    await flushPromises();
+    expect(apiMocks.recordMaterialDecisions.mock.calls).toEqual([
+      ['job-review-1', [{ candidate_id: 'c1', decision: 'accepted' }]],
+      ['job-review-1', [{ candidate_id: 'c1', decision: 'rejected' }]],
+      ['job-review-1', [{ candidate_id: 'c2', decision: 'rejected' }]],
+      ['job-review-1', [{ candidate_id: 'c2', decision: 'accepted' }]],
+    ]);
+    await wrapper.get('[data-testid="tab-pending"]').trigger('click');
+    expect(wrapper.find('[data-testid="select-high-trust"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="batch-pending"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('1');
     expect(wrapper.get('[data-testid="count-pending"]').text()).toBe('1');
   });
 
@@ -211,6 +222,9 @@ describe('MaterialStudio human decision review', () => {
     expect(drawerBody.textContent).toContain('新建联调任务');
     expect(drawerBody.querySelectorAll('[data-testid="drawer-diff-row"]')).toHaveLength(3);
 
+    expect(drawerBody.querySelector('[data-testid="drawer-read"]')).toBeTruthy();
+    drawerBody.querySelector<HTMLButtonElement>('[data-read-field="title"]')!.click();
+    await flushPromises();
     const titleInput = drawerBody.querySelector<HTMLInputElement>('[data-field="title"]')!;
     setNativeInput(titleInput, '持久化后的标题');
     await flushPromises();
@@ -274,12 +288,12 @@ describe('MaterialStudio human decision review', () => {
 
     await wrapper.get('[data-testid="select-all-visible"]').setValue(true);
     await wrapper.get('[data-testid="batch-accept"]').trigger('click');
-    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已接受可重试');
+    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已采纳可重试');
     await wrapper.get('[data-testid="material-apply"]').trigger('click');
     await flushPromises();
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="material-action-bar"]').text()).toContain('失败项保持已接受可重试');
+    expect(wrapper.get('[data-testid="material-action-bar"]').text()).toContain('失败项保持已采纳可重试');
     const vm = wrapper.vm as unknown as { appliedIds: string[]; decisions: Record<string, string> };
     expect(vm.appliedIds).toEqual(['c1']);
     expect(vm.decisions.c2).toBe('accepted');
@@ -294,7 +308,7 @@ describe('MaterialStudio human decision review', () => {
     expect(secondBody.selected.map((s) => s.candidate_id)).toEqual(['c2']);
     expect(vm.appliedIds.sort()).toEqual(['c1', 'c2']);
     expect(wrapper.get('[data-testid="material-apply-receipt"]').text()).toContain('成功 2 条，失败 0 条');
-    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已接受可重试');
+    expect(wrapper.get('[data-testid="material-action-bar"]').text()).not.toContain('失败项保持已采纳可重试');
   });
 
   it('windows large result lists with unique candidate keys and finds offscreen items via search', async () => {
@@ -360,6 +374,8 @@ describe('MaterialStudio human decision review', () => {
 
     await wrapper.get('[data-cid="c1"]').get('[data-testid="card-detail"]').trigger('click');
     await flushPromises();
+    bodyEl<HTMLButtonElement>('[data-read-field="owner"]')!.click();
+    await flushPromises();
     const ownerInput = bodyEl<HTMLInputElement>('input[data-field="owner"]')!;
     setNativeInput(ownerInput, '第一次输入');
     setNativeInput(ownerInput, '王五最终');
@@ -402,16 +418,16 @@ describe('MaterialStudio human decision review', () => {
     await flushPromises();
     expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('1');
 
+    (wrapper.vm as unknown as { newImport: () => void }).newImport();
+    await flushPromises();
     apiMocks.createMaterialJob.mockRejectedValueOnce(new Error('创建接口暂不可用'));
     await wrapper.get('[data-testid="material-text"]').setValue('新的会议材料内容');
     await wrapper.get('[data-testid="material-start"]').trigger('click');
+    bodyEl<HTMLButtonElement>('[data-testid="confirm-analysis"]')!.click();
     await flushPromises();
 
     expect(wrapper.get('[data-testid="material-error"]').text()).toContain('创建接口暂不可用');
-    expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('1');
-    expect(wrapper.get('[data-testid="material-job-status"]').text()).toBe('succeeded');
-    const vm = wrapper.vm as unknown as { decisions: Record<string, string> };
-    expect(vm.decisions.c_old).toBe('accepted');
+    expect(wrapper.find('[data-testid="resume-last-review"]').exists()).toBe(true);
     expect(JSON.parse(localStorage.getItem('tm2.materialReview.test.last')!).jobId).toBe('job-review-1');
 
     const runningNew: AiJobData = { ...jobData('job-running-new', []), status: 'running', progress: 0.2, result: null, candidates: [] };
@@ -419,6 +435,7 @@ describe('MaterialStudio human decision review', () => {
     apiMocks.createMaterialJob.mockResolvedValueOnce({ data: { job_id: 'job-running-new', status: 'running' }, revision: 8 });
     await wrapper.get('[data-testid="material-text"]').setValue('运行中的新任务原文');
     await wrapper.get('[data-testid="material-start"]').trigger('click');
+    bodyEl<HTMLButtonElement>('[data-testid="confirm-analysis"]')!.click();
     await flushPromises();
     await flushPromises();
 
@@ -466,6 +483,8 @@ describe('MaterialStudio human decision review', () => {
 
     await wrapper.get('[data-cid="req1"]').get('[data-testid="card-detail"]').trigger('click');
     await flushPromises();
+    bodyEl<HTMLButtonElement>('[data-read-field="status"]')!.click();
+    await flushPromises();
     const statusSelect = bodyEl<HTMLSelectElement>('select[data-field="status"]')!;
     const values = Array.from(statusSelect.querySelectorAll('option')).map((o) => [o.value, o.textContent]);
     expect(values).toEqual([
@@ -493,6 +512,10 @@ describe('MaterialStudio human decision review', () => {
     expect(wrapper.get('[data-testid="count-applied"]').text()).toBe('1');
 
     await wrapper.get('[data-testid="tab-all"]').trigger('click');
+    await wrapper.get('[data-cid="req1"]').get('[data-testid="revise-review"]').trigger('click');
+    expect(wrapper.get('[data-testid="count-rejected"]').text()).toBe('1');
+    await wrapper.get('[data-cid="req1"]').get('[data-testid="revise-review"]').trigger('click');
+    expect(wrapper.get('[data-testid="material-apply"]').attributes('disabled')).toBeDefined();
     await wrapper.get('[data-cid="req1"]').get('[data-testid="card-detail"]').trigger('click');
     await flushPromises();
 
@@ -504,25 +527,26 @@ describe('MaterialStudio human decision review', () => {
     expect(fieldset.contains(titleInput)).toBe(true);
     expect(pickerBtn && fieldset.contains(pickerBtn)).toBe(true);
     expect(bodyEl('[data-testid="drawer-diff"]')!.textContent).toContain('结尾完整');
-    expect((bodyEl<HTMLButtonElement>('[data-testid="drawer-pending"]')!).disabled).toBe(true);
+    expect(bodyEl('[data-testid="drawer-pending"]')).toBeNull();
   });
 
-  it('disables high-trust acceptance until the initial preview is ready', async () => {
-    const list = [cand('c1')];
+  it('uses the displayed type for notebook filters, including agenda subtypes and progress', async () => {
+    const list = [
+      cand('t'), cand('r', { kind: 'risk' }), cand('p', { change_type: 'progress', data: { progress_note: '联调完成' } }),
+      cand('q', { kind: 'requirement' }),
+      ...['report', 'communicate', 'decide'].map(type => cand(type, { kind: 'agenda', data: { agenda_type: type } })),
+    ];
     const wrapper = await mountStudio(jobData('job-review-1', list));
-    let resolvePreview: ((value: unknown) => void) | undefined;
-    apiMocks.previewMaterialReview.mockImplementation(() => new Promise((resolve) => {
-      resolvePreview = resolve;
-    }));
     await startSeededJob(wrapper);
-
-    const button = wrapper.get('[data-testid="select-high-trust"]');
-    expect(button.attributes('disabled')).toBeDefined();
-    resolvePreview?.({ data: previewData(list), revision: 7 });
-    await flushPromises();
-    expect(button.attributes('disabled')).toBeUndefined();
-    await button.trigger('click');
-    expect(wrapper.get('[data-testid="count-accepted"]').text()).toBe('1');
+    const tabs = wrapper.findAll('[data-review-type]');
+    expect(tabs.map(t => t.attributes('data-review-type'))).toEqual(['全部', '工作', '风险', '汇报', '沟通', '决策', '需求', '进展']);
+    for (const [i, id] of ['t', 'r', 'report', 'communicate', 'decide', 'q', 'p'].entries()) {
+      await tabs[i + 1].trigger('click');
+      expect(wrapper.findAll('[data-cid]').map(c => c.attributes('data-cid'))).toEqual([id]);
+      expect(wrapper.find('.dc-type').exists()).toBe(false);
+    }
+    await tabs[0].trigger('click');
+    expect(wrapper.findAll('.dc-type')).toHaveLength(7);
   });
 
   it('shows save failure once when localStorage rejects writes', async () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { runCommands } from '../../api/modules';
 import { useHomeBoardStore, recordKey } from '../../stores/homeBoard';
 import type { HomeRisk, HomeTask } from './types';
 import {
@@ -89,7 +90,7 @@ const activeModules = computed(() =>
 
 const moduleOptions = computed(() => [
   ...activeModules.value.map((m) => ({ value: String(m.id), label: mdText(m.name) })),
-  { value: 'unknown', label: '未归类' },
+  { value: 'unknown', label: '待归类' },
 ]);
 
 const stageOptions = computed(() => {
@@ -131,7 +132,7 @@ const sourceItems = computed<SourceItem[]>(() => {
     const stg = r.stageId ? store.indexes.stageById.get(Number(r.stageId)) : undefined;
     const mid = stg ? stg.moduleId : (r.moduleId != null ? Number(r.moduleId) : null);
     const mod = mid != null ? modMap.get(mid) : undefined;
-    const moduleName = mod ? mod.name : '未归类';
+    const moduleName = mod ? mod.name : '待归类';
     const stageLabel = stg ? mdText(stageName(stg)) : '未分阶段';
     const due = String(props.kind === 'risk' ? (r.due || '') : (r.dueDate || ''));
     const created = String(r.createdAt || '');
@@ -419,7 +420,48 @@ function onScroll() {
   if (sc.scrollTop > 0 && more.getBoundingClientRect().top <= sc.getBoundingClientRect().bottom + 28) loadMore();
 }
 
+const assigning = ref(false);
+const savingAssignment = ref(false);
+const assignmentError = ref('');
+const targetStage = ref('');
+const checked = ref(new Set<number>());
+const pendingRows = computed(() => filteredRows.value.filter(item => !item.record.moduleId && !item.record.stageId));
+const checkedRows = computed(() => pendingRows.value.filter(item => checked.value.has(item.id)));
+
+function resetAssignment() {
+  assigning.value = false;
+  targetStage.value = '';
+  checked.value.clear();
+  assignmentError.value = '';
+}
+
+watch([moduleFilter, () => props.kind], resetAssignment);
+
+async function assignChecked() {
+  const stage = store.indexes.stageById.get(Number(targetStage.value));
+  if (!stage || stage.archived || !checkedRows.value.length || savingAssignment.value) return;
+  savingAssignment.value = true;
+  assignmentError.value = '';
+  try {
+    await runCommands(checkedRows.value.map(({ id }) => ({
+      op: 'update', type: props.kind, id, data: { module_id: stage.moduleId, stage_id: stage.id },
+    })), { ifMatch: store.revision });
+    resetAssignment();
+    await store.load();
+  } catch (error) {
+    assignmentError.value = error instanceof Error ? error.message : '归类失败，请刷新后重试';
+  } finally {
+    savingAssignment.value = false;
+  }
+}
+
 function openItem(item: ViewRow) {
+  if (assigning.value) {
+    if (item.record.moduleId || item.record.stageId || savingAssignment.value) return;
+    if (checked.value.has(item.id)) checked.value.delete(item.id);
+    else checked.value.add(item.id);
+    return;
+  }
   selectedKey.value = item.key;
   selectedIndex.value = displayedRows.value.findIndex((r) => r.key === item.key);
   emit('open-record', props.kind, item.id);
@@ -551,6 +593,24 @@ function onAddClick() {
 
     <div v-show="invalidRange" class="field-err" :id="`${prefix}-range-err`" role="alert">计划完成起不能晚于计划完成止。</div>
 
+    <div v-if="moduleFilter === 'unknown' && (pendingRows.length || assigning)" class="assignment-tools">
+      <button v-if="!assigning" type="button" class="btn" @click="assigning = true">批量归类</button>
+      <template v-else>
+        <label><input type="checkbox" :checked="checkedRows.length > 0 && checkedRows.length === pendingRows.length"
+          :indeterminate="checkedRows.length > 0 && checkedRows.length < pendingRows.length"
+          @change="checked = new Set(($event.target as HTMLInputElement).checked ? pendingRows.map(row => row.id) : [])"> 全选当前结果</label>
+        <select v-model="targetStage" aria-label="目标模块和阶段">
+          <option value="">选择模块和阶段</option>
+          <optgroup v-for="m in activeModules" :key="m.id" :label="m.name">
+            <option v-for="s in (store.indexes.stagesByModule.get(m.id) || []).filter(s => !s.archived)" :key="s.id" :value="String(s.id)">{{ m.name }} · {{ stageName(s) }}</option>
+          </optgroup>
+        </select>
+        <button type="button" class="btn" :disabled="!targetStage || !checkedRows.length || savingAssignment" @click="assignChecked">归类 {{ checkedRows.length }} 项</button>
+        <button type="button" class="btn ghost" :disabled="savingAssignment" @click="resetAssignment">取消</button>
+        <span v-if="assignmentError" role="alert" class="field-err">{{ assignmentError }}</span>
+      </template>
+    </div>
+
     <div :id="`${prefix}-list`">
       <div v-if="invalidRange" class="empty-mini" style="display:none"></div>
       <div v-else-if="!filteredRows.length" class="empty-mini">
@@ -575,13 +635,13 @@ function onAddClick() {
               type="button"
               class="record-row list-row"
               :class="{ 'is-selected': item.key === selectedKey }"
-              :data-list-key="item.key"
+              :aria-pressed="assigning ? checked.has(item.id) : undefined" :data-list-key="item.key"
               :data-task="kind === 'task' ? item.id : undefined"
               :data-risk="kind === 'risk' ? item.id : undefined"
               :data-agenda="kind === 'agenda' ? item.id : undefined"
               @click="openItem(item)"
             >
-              <span class="record-title">{{ item.titleText }}</span>
+              <span class="record-title"><span v-if="assigning" aria-hidden="true">{{ checked.has(item.id) ? '☑' : '☐' }} </span>{{ item.titleText }}</span>
               <span class="record-date" :class="{ 'is-overdue': item.overdue }" title="计划完成时间">{{ item.due ? fmtFull(item.due) : '未定日期' }}</span>
               <span class="record-context">
                 <span :class="item.badgeClass">{{ item.statusText }}</span>
@@ -603,13 +663,13 @@ function onAddClick() {
           type="button"
           class="record-row list-row"
           :class="{ 'is-selected': item.key === selectedKey }"
-          :data-list-key="item.key"
+          :aria-pressed="assigning ? checked.has(item.id) : undefined" :data-list-key="item.key"
           :data-task="kind === 'task' ? item.id : undefined"
           :data-risk="kind === 'risk' ? item.id : undefined"
           :data-agenda="kind === 'agenda' ? item.id : undefined"
           @click="openItem(item)"
         >
-          <span class="record-title">{{ item.titleText }}</span>
+          <span class="record-title"><span v-if="assigning" aria-hidden="true">{{ checked.has(item.id) ? '☑' : '☐' }} </span>{{ item.titleText }}</span>
           <span class="record-date" :class="{ 'is-overdue': item.overdue }" title="计划完成时间">{{ item.due ? fmtFull(item.due) : '未定日期' }}</span>
           <span class="record-context">
             <span :class="item.badgeClass">{{ item.statusText }}</span>
@@ -630,3 +690,8 @@ function onAddClick() {
     <button type="button" class="btn primary" :id="`${prefix}-add`" @click="onAddClick">新增{{ label }}</button>
   </footer>
 </template>
+
+<style scoped>
+.assignment-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-block: var(--space-2); }
+.assignment-tools select { width: auto; min-width: 0; max-width: 100%; }
+</style>

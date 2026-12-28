@@ -1101,6 +1101,8 @@ def discover_gold(
         if not doc_path.is_file():
             doc_path = (project_root / "docs" / f"{path.stem}.txt").resolve()
         if not doc_path.is_file():
+            doc_path = (project_root / "docs" / "ai_test" / Path(doc_rel).name).resolve()
+        if not doc_path.is_file():
             raise FileNotFoundError(f"找不到 gold 对应文档: {doc_rel}")
         entries.append(
             {

@@ -15,7 +15,7 @@ from app.modules.requirements.application.future_modules import (
     list_future_modules,
     update_future_module,
 )
-from app.modules.requirements.application.service import delete_requirement, save_requirement
+from app.modules.requirements.application.service import assign_requirements, delete_requirement, save_requirement
 from app.modules.requirements.queries import get_requirement, list_requirement_links, list_requirements
 from app.platform.db import engine
 from app.platform.security.concurrency import verify_if_match
@@ -59,6 +59,18 @@ def get_requirements(
         }
         rev = engine.current_revision(conn)
     return _json(data, rev)
+
+
+@router.post("/api/v2/requirements/assign")
+def assign_requirements_route(
+    body: dict = Body(...),
+    if_match: str | None = Header(default=None, alias="If-Match"),
+    ctx: AppContext = Depends(get_context),
+):
+    with ctx.uow() as uow:
+        verify_if_match(if_match, uow.revision)
+        assign_requirements(uow, body.get("ids"), body.get("module_id"))
+    return _json({"ids": body["ids"]}, uow.revision)
 
 
 @router.post("/api/v2/requirements/save")

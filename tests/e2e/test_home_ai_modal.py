@@ -1,4 +1,4 @@
-"""首页「资料导入」在首页内弹窗打开而不跳转独立路由的真实浏览器 E2E（弹窗标题仍为「AI资料录入」）。"""
+"""首页独立资料导入与本地文件预览。"""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ import httpx
 from playwright.sync_api import expect
 
 
-def test_home_ai_material_opens_in_modal_and_keeps_route(browser, server) -> None:
+def test_home_opens_import_page(browser, server) -> None:
     base = server["base_url"]
     client = httpx.Client(base_url=base, trust_env=False, timeout=20.0)
     sess = client.get("/api/v2/session").json()["data"]
     r = client.post(
         "/api/v2/modules",
-        json={"name": f"弹窗模块{uuid.uuid4().hex[:5]}"},
+        json={"name": f"导入模块{uuid.uuid4().hex[:5]}"},
         headers={"X-CSRF-Token": sess["csrf_token"], "X-Requested-With": "XMLHttpRequest", "Origin": base, "Idempotency-Key": uuid.uuid4().hex},
     )
     assert r.status_code in (200, 201), r.text
@@ -28,22 +28,29 @@ def test_home_ai_material_opens_in_modal_and_keeps_route(browser, server) -> Non
         expect(page.locator("#ai-material")).to_be_visible()
         page.locator("#ai-material").click()
 
-        dlg = page.get_by_test_id("ai-material-dialog")
-        expect(dlg).to_be_visible()
-        expect(dlg.locator('[data-testid="material-studio"]')).to_be_visible(timeout=15000)
-        assert page.url.startswith(base + "/") and "/ai/material" not in page.url
-        expect(dlg.get_by_test_id("material-text")).to_be_visible()
-        dlg.get_by_test_id("material-text").fill("弹窗内录入测试文本")
-
-        page.get_by_test_id("ai-material-dialog-close").click()
-        expect(dlg).not_to_be_visible()
-        expect(page.locator('[data-testid="material-studio"]')).to_have_count(0)
-
-        # 再次打开内容重新挂载，Esc 关闭
+        expect(page).to_have_url(base + "/ai/material")
+        expect(page.locator("h1")).to_have_text("资料导入")
+        body = page.get_by_test_id("material-text")
+        body.fill("导入测试文本")
+        page.locator(".ui-back-link").click()
         page.locator("#ai-material").click()
-        expect(dlg.get_by_test_id("material-text")).to_be_visible(timeout=15000)
-        page.keyboard.press("Escape")
-        expect(page.locator('[data-testid="material-studio"]')).to_have_count(0)
+        expect(body).to_have_value("导入测试文本")
+        upload = page.get_by_test_id("material-file-input")
+        upload.set_input_files({"name": "bad.docx", "mimeType": "application/octet-stream", "buffer": b"bad"})
+        expect(page.get_by_test_id("material-error")).to_contain_text("无法读取")
+        expect(body).to_have_value("导入测试文本")
+        upload.set_input_files({"name": "summary.md", "mimeType": "text/markdown", "buffer": "# 周报".encode()})
+        expect(body).to_have_value("# 周报")
+        from io import BytesIO
+        from zipfile import ZipFile
+        doc = BytesIO()
+        with ZipFile(doc, "w") as z:
+            z.writestr("word/document.xml", '<w:document xmlns:w="urn:test"><w:p><w:t>工作进展</w:t></w:p></w:document>')
+        upload.set_input_files({"name": "report.docx", "mimeType": "application/octet-stream", "buffer": doc.getvalue()})
+        expect(body).to_have_value("工作进展")
+        for width in (390, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert errors == [], f"pageerror: {errors}"
     finally:
         context.close()

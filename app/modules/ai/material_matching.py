@@ -17,7 +17,7 @@ UPDATE = {
     "requirement": {"title", "requester", "statement", "proposed_at"},
 }
 CREATE = {
-    "task": {"stage_id", "status"},
+    "task": {"status"},
     "risk": {"status", "cause", "event", "impact", "trigger", "mitigation", "review_date"},
     "agenda": {"status"},
     "requirement": {"status", "user_story", "acceptance_criteria", "open_questions"},
@@ -176,11 +176,9 @@ def prepare_layered(conn, result, cand, ov, db_path, item, cache):
     if module is not None and ov.get("module_id", module) != module:
         raise field_error("module_id", "不可修改原任务范围")
     if op == "create":
-        allowed = UPDATE[kind] | CREATE[kind] | {"module_id"}
+        allowed = UPDATE[kind] | CREATE[kind]
         changes = {k: v for k, v in ov.items() if k in allowed}
-        _, data = prepare_candidate_for_apply(cand, changes, db_path, module)
-        if module is not None and data.get("module_id", module) != module:
-            raise field_error("module_id", "所选阶段与原模块不一致")
+        _, data = prepare_candidate_for_apply(cand, changes, db_path)
         return kind, data, {"operation": op}
     target = ov.get("target_id", match["target_id"])
     target_row = next((r for r in rows if str(r["id"]) == str(target)), None)

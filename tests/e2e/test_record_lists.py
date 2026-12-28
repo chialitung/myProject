@@ -391,3 +391,22 @@ def test_home_bottom_trio_fills_one_viewport_at_max_scroll(list_env, list_page) 
     kw = page.locator("#keywork-list")
     kw.evaluate("el => el.scrollTop = 120")
     assert kw.evaluate("el => el.scrollTop") > 80
+
+
+def test_batch_classify_unassigned_risks(list_env, list_page):
+    api = list_env["api"]
+    risk = api.post("/api/v2/records", {"kind": "risk", "data": {
+        "title": "待归类风险", "desc": "归类检查", "status": "open",
+    }})
+    page = list_page
+    page.goto(api.base + "/")
+    page.locator("#risk-all").click()
+    page.locator("#rl-adv-toggle").click()
+    page.locator("#rl-module").select_option("unknown")
+    page.get_by_role("button", name="批量归类").click()
+    page.locator(f'[data-list-key="risk:{risk["id"]}"]').click()
+    page.get_by_label("目标模块和阶段").select_option(str(list_env["s1"]["id"]))
+    page.get_by_role("button", name="归类 1 项").click()
+    expect(page.locator("#rl-list")).not_to_contain_text("待归类风险")
+    saved = api.client.get(f'/api/v2/records/risk/{risk["id"]}').json()["data"]
+    assert saved["stage_id"] == list_env["s1"]["id"]

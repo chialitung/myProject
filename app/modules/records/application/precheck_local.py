@@ -51,6 +51,16 @@ def local_precheck(
     candidate: dict,
     exclude_id: int | None = None,
 ) -> dict:
+    return _precheck(db_path, kind, candidate, exclude_id, defer_assignment=False)
+
+
+def precheck_import(db_path, kind, candidate, exclude_id=None) -> dict:
+    return _precheck(db_path, kind, candidate, exclude_id, defer_assignment=True)
+
+
+def _precheck(
+    db_path: str | Path, kind: str, candidate: dict, exclude_id: int | None, *, defer_assignment: bool,
+) -> dict:
     start = time.perf_counter()
     issues: list[dict[str, Any]] = []
     duplicates: list[dict[str, Any]] = []
@@ -94,7 +104,7 @@ def local_precheck(
             validate_record(
                 kind,
                 normalize_changes(kind, candidate),
-                prev=None,
+                prev=None, defer_assignment=defer_assignment,
                 ctx=rctx,
                 business_date=business_date_of(conn),
             )

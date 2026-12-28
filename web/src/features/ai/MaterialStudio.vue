@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { ComponentPublicInstance } from 'vue';
 import { useRouter } from 'vue-router';
-import { useVirtualizer } from '@tanstack/vue-virtual';
+import MaterialVirtualRows from './MaterialVirtualRows.vue';
+import ConfirmAnalysis from './ConfirmAnalysis.vue';
+import ImportHistory from './ImportHistory.vue';
+import { jobLabel, materialReviewStoragePrefix, isProgressClue, draftDiffersFromCandidate } from './materialDecision';
 import { ApiError } from '../../api/client';
 import {
   applyMaterial,
@@ -10,14 +12,13 @@ import {
   createMaterialJob,
   freshWorkspaceRevision,
   getAiJob,
-  getAiSettings,
   previewMaterialReview,
+  recordMaterialDecisions,
   resumeAiJob,
 } from '../../api/ai';
 import type {
   AiJobData,
   ReviewLayer,
-  AiSettings,
   MaterialApplyResponse,
   MaterialCandidate,
   MaterialEvidence,
@@ -25,24 +26,24 @@ import type {
   MaterialReviewItem,
   MaterialReviewRelation,
 } from '../../api/ai';
-import { UiBadge, UiButton, UiEmptyState, UiTag } from '../../components/ui';
+import { UiBadge, UiButton, UiDrawer, UiEmptyState, UiTag } from '../../components/ui';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
-import { useEnvironment } from '../../composables/useEnvironment';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { notifyRecordsChanged } from '../records/recordCache';
+import MaterialOriginal from './MaterialOriginal.vue';
 import MaterialDecisionCard from './MaterialDecisionCard.vue';
 import MaterialDecisionDrawer from './MaterialDecisionDrawer.vue';
-import { REVIEW_KIND_OPTIONS } from './materialDecision';
 import {
   acceptedIdsFromDecisions,
   filterReviewCandidates,
   groupReviewCandidatesByOperation,
-  highTrustReviewCandidates,
+  OPERATION_LABELS,
+  operationGroupKey,
+  reviewType,
   loadLastMaterialReview,
   loadMaterialReviewState,
   mergeApplyResponses,
   previewMapById,
-  relationsForCandidate,
   restoreMaterialDraft,
   restoreReviewDecisions,
   saveMaterialReviewPointer,
@@ -53,7 +54,6 @@ import {
 import type { DecisionFilter, OperationGroupKey, ReviewDecision } from './materialDecision';
 import {
   buildApplyReceiptRows,
-  buildHighlightSegments,
   candidateEvidenceList,
   createMaterialDraft,
   DOCUMENT_TYPE_OPTIONS,
@@ -69,7 +69,6 @@ import {
   relationEvidenceDisplay,
   relationSelectable,
   relationTypeLabel,
-  resolveEvidenceRange,
   selectedRelationObjects,
 } from './materialLogic';
 import type { MaterialDraft, MergeConflictField } from './materialLogic';
@@ -84,13 +83,67 @@ const drawerStack = useDrawerStack();
 const router = useRouter();
 
 const text = ref('');
-const viewMode = ref<'edit' | 'highlight'>('edit');
-const moduleId = ref<string>('');
-const selectedKinds = ref<string[]>(['requirement', 'task', 'risk', 'agenda']);
-const allowExternal = ref(false);
-const maxCostYuan = ref<string>('');
-const { isTest } = useEnvironment();
-const pipelineVersion = ref<'v11' | 'layered'>('v11');
+const reading = ref(false);
+const filename = ref('');
+const composing = ref(true);
+const reviewTypes = ['全部', '工作', '风险', '汇报', '沟通', '决策', '需求', '进展'] as const;
+const importKinds = ['requirement', 'task', 'risk', 'agenda'];
+const draftKey = () => 'tm2.importText.' + materialReviewStoragePrefix();
+function rememberInput() {
+  if (!composing.value) return;
+  try { sessionStorage.setItem(draftKey(), JSON.stringify({ text: text.value, filename: filename.value })); }
+  catch (err) { reportSaveError(err); }
+}
+function restoreInput() {
+  try {
+    const input = JSON.parse(sessionStorage.getItem(draftKey()) || '{}');
+    text.value = input.text || '';
+    filename.value = input.filename || '';
+    loadedFile = filename.value ? { name: filename.value, text: text.value } : undefined;
+  } catch { text.value = ''; filename.value = ''; loadedFile = undefined; }
+}
+function newImport(reuse = false) {
+  stopPolling();
+  saveReviewNow();
+  resetReviewState();
+  job.value = null;
+  jobId.value = '';
+  composing.value = true;
+  studioError.value = '';
+  aiStateError.value = null;
+  if (reuse) rememberInput();
+  if (!reuse) {
+    restoreInput();
+    documentType.value = '';
+    selectedKinds.value = [...importKinds];
+    doInferRisk.value = false;
+  }
+}
+let loadedFile: { name: string; text: string } | undefined;
+let reviewQueue = Promise.resolve();
+
+// Order rapid decisions without making navigation or a committed write wait on telemetry.
+function recordChoice(ids: string[], decision: ReviewDecision | 'merged', mergedInto?: string) {
+  const job = jobId.value;
+  if (!job || !ids.length) return;
+  const candidates = new Map(allCandidates.value.map(c => [c.candidate_id, c]));
+  const items = ids.map(candidate_id => {
+    const candidate = candidates.get(candidate_id);
+    const edited = candidate && draftDiffersFromCandidate(candidate, drafts.value[candidate_id]);
+    return {
+      candidate_id, decision, ...(mergedInto ? { merged_into: mergedInto } : {}),
+      ...(edited ? { reviewed_fields: overridesFor(candidate) } : {}),
+    };
+  });
+  reviewQueue = reviewQueue.then(async () => {
+    const response = await recordMaterialDecisions(job, items);
+    if (response?.data?.recorded === false) throw new Error();
+  }).catch(() => {
+    if (jobId.value === job) saveErrorMessage.value = '审阅记录未能留档，请检查本地存储和服务连接';
+  });
+}
+const sourceOpen = ref(false);
+const selectedKinds = ref<string[]>([...importKinds]);
 const layered = computed(() => job.value?.result?.pipeline_version === 'layered');
 const analysis = computed(() => job.value?.result?.analysis);
 const factMap = computed(() => new Map(analysis.value?.facts.map(f => [f.id, f])));
@@ -121,11 +174,9 @@ const layer = ref<ReviewLayer>('primary');
 const layers = [
   { id: 'primary', label: '主清单' }, { id: 'reference', label: '备查' }, { id: 'isolated', label: '隔离' },
 ] as const;
-const extractionMode = ref<'balanced' | 'high_recall'>('balanced');
 const documentType = ref('');
 const doInferRisk = ref(false);
-const aiSettings = ref<AiSettings | null>(null);
-const aiSettingsError = ref('');
+const bootstrapError = ref('');
 
 const jobId = ref('');
 const job = ref<AiJobData | null>(null);
@@ -137,7 +188,8 @@ const extraBudget = ref('0.5');
 const resuming = ref(false);
 
 const activeTab = ref<DecisionFilter>('pending');
-const kindFilter = ref('');
+const kindFilter = ref<typeof reviewTypes[number]>('全部');
+const operationFilter = ref<OperationGroupKey | ''>('');
 const searchQuery = ref('');
 const decisions = ref<Record<string, ReviewDecision>>({});
 const acceptedPreviews = ref<Record<string, string>>({});
@@ -150,12 +202,8 @@ const mergedLabels = ref<Record<string, string>>({});
 const mergedEvidences = ref<Record<string, MaterialEvidence[]>>({});
 const mergeConflicts = ref<Record<string, MergeConflictField[]>>({});
 const initializedJobId = ref('');
-const activeCandidateId = ref('');
-const activeEvidenceIdx = ref(0);
 const applyResult = ref<MaterialApplyResponse | null>(null);
 const applying = ref(false);
-const highlightScrollTick = ref(0);
-const highlightPaneRef = ref<HTMLElement | null>(null);
 
 const previewById = ref<Record<string, MaterialReviewItem>>({});
 const previewRelations = ref<MaterialReviewRelation[]>([]);
@@ -212,13 +260,11 @@ function switchLayer(id: ReviewLayer) {
 }
 function locateFact(id: string) {
   analysisEvidence.value = factMap.value.get(id)?.evidence ?? null;
-  activeEvidenceIdx.value = 0;
-  viewMode.value = 'highlight';
-  highlightScrollTick.value += 1;
+  sourceOpen.value = true;
 }
 function readyToApply(id: string) {
   const item = previewById.value[id];
-  return Boolean(item?.can_apply && item.preview_token);
+  return Boolean(item?.can_apply && (!layered.value || item.preview_token));
 }
 const groupCounts = computed(() => ({
   accepted: allCandidates.value.filter((c) => c.status === 'accepted').length,
@@ -230,17 +276,32 @@ const acceptedIds = computed(() => acceptedIdsFromDecisions(decisions.value));
 const selectedIds = computed(() => acceptedIds.value);
 const pendingApplyIds = computed(() => unappliedAcceptedIds(decisions.value, appliedIds.value));
 
+const operationCandidates = computed(() => layerCandidates.value.filter(c =>
+  !operationFilter.value || operationGroupKey(c, previewById.value[c.candidate_id]) === operationFilter.value));
+const typeCandidates = computed(() => operationCandidates.value.filter(c =>
+  kindFilter.value === '全部' || reviewType(c, drafts.value[c.candidate_id]) === kindFilter.value));
+const typeCounts = computed(() => {
+  const counts: Record<string, number> = {};
+  for (const c of operationCandidates.value) {
+    if (activeTab.value !== 'all' && (decisions.value[c.candidate_id] ?? 'pending') !== activeTab.value) continue;
+    const label = reviewType(c, drafts.value[c.candidate_id]);
+    counts[label] = (counts[label] ?? 0) + 1;
+    counts['全部'] = (counts['全部'] ?? 0) + 1;
+  }
+  return counts;
+});
+
 const decisionCounts = computed(() => {
   let pending = 0;
   let accepted = 0;
   let rejected = 0;
-  for (const c of layerCandidates.value) {
+  for (const c of typeCandidates.value) {
     const d = decisions.value[c.candidate_id] ?? 'pending';
     if (d === 'accepted') accepted += 1;
     else if (d === 'rejected') rejected += 1;
     else pending += 1;
   }
-  const visibleIds = new Set(layerCandidates.value.map((c) => c.candidate_id));
+  const visibleIds = new Set(typeCandidates.value.map((c) => c.candidate_id));
   return {
     pending,
     accepted,
@@ -255,39 +316,10 @@ const canPollStatus = computed(() => isJobActive.value);
 
 const sourceText = computed(() => job.value?.result?.text || text.value);
 
-const activeCandidate = computed(() => allCandidates.value.find((c) => c.candidate_id === activeCandidateId.value) ?? null);
 
 function evidencesForCandidate(cand: MaterialCandidate): MaterialEvidence[] {
   return mergedEvidences.value[cand.candidate_id] ?? candidateEvidenceList(cand);
 }
-
-const activeEvidences = computed(() => analysisEvidence.value ? [analysisEvidence.value] : (activeCandidate.value ? evidencesForCandidate(activeCandidate.value) : []));
-
-const highlightRanges = computed(() => {
-  if (!activeEvidences.value.length) return [];
-  return activeEvidences.value
-    .map((ev, idx) => {
-      const r = resolveEvidenceRange(sourceText.value, ev.quote, ev.start, ev.end);
-      return r ? { ...r, active: idx === activeEvidenceIdx.value } : null;
-    })
-    .filter((r): r is NonNullable<typeof r> => Boolean(r));
-});
-
-const highlightSegments = computed(() => buildHighlightSegments(
-  sourceText.value,
-  highlightRanges.value.map((r) => ({ start: r.start, end: r.end, active: r.active })),
-));
-
-const costEstimate = computed(() => {
-  const tokens = Math.ceil(text.value.trim().length / 1.5);
-  const price = Number(aiSettings.value?.input_price_yuan_per_million ?? 2);
-  const yuan = (tokens * price) / 1_000_000;
-  const output = Number(aiSettings.value?.output_price_yuan_per_million ?? 8);
-  const chunks = Math.ceil(text.value.trim().length / 1200);
-  const estimate = (calls: number, generated: number) =>
-    (chunks * calls * (1800 * price + generated * output) / 1_000_000).toFixed(2);
-  return { tokens, yuan: yuan.toFixed(4), low: estimate(1, 500), high: estimate(4, 1800) };
-});
 
 const receiptRows = computed(() => (applyResult.value ? buildApplyReceiptRows(applyResult.value) : []));
 const relationReceiptRows = computed(() => receiptRows.value.filter((r) => r.isRelation));
@@ -331,49 +363,25 @@ const showSkipSummary = computed(() => {
 });
 
 const visibleCandidates = computed(() => filterReviewCandidates({
-  candidates: layerCandidates.value,
+  candidates: typeCandidates.value,
   decisions: decisions.value,
   decisionFilter: activeTab.value,
-  kindFilter: kindFilter.value,
   query: searchQuery.value,
   drafts: drafts.value,
   previewMap: previewById.value,
 }));
 
-const groupedVisibleCandidates = computed(() => groupReviewCandidatesByOperation(visibleCandidates.value, previewById.value));
-
-type VirtualRow =
-  | { key: string; type: 'group'; groupKey: OperationGroupKey; label: string; count: number; items: MaterialCandidate[] }
-  | { key: string; type: 'item'; candidate: MaterialCandidate };
-
-const virtualRows = computed<VirtualRow[]>(() => {
-  const rows: VirtualRow[] = [];
-  for (const grp of groupedVisibleCandidates.value) {
-    rows.push({
-      key: `group-${grp.key}`,
-      type: 'group',
-      groupKey: grp.key,
-      label: grp.label,
-      count: grp.items.length,
-      items: grp.items,
-    });
-    for (const c of grp.items) rows.push({ key: c.candidate_id, type: 'item', candidate: c });
+const virtualRows = computed(() => {
+  const items = groupReviewCandidatesByOperation(visibleCandidates.value, previewById.value).flatMap(group => group.items);
+  const rows = [];
+  for (let i = 0; i < items.length; i += 2) {
+    const pair = items.slice(i, i + 2);
+    rows.push({ key: JSON.stringify(pair.map(c => c.candidate_id)), items: pair });
   }
   return rows;
 });
 
 const candidateScrollRef = ref<HTMLElement | null>(null);
-const rowVirtualizer = useVirtualizer(computed(() => ({
-  count: virtualRows.value.length,
-  getScrollElement: () => candidateScrollRef.value,
-  estimateSize: (index: number) => (virtualRows.value[index]?.type === 'group' ? 44 : 196),
-  getItemKey: (index: number) => virtualRows.value[index]?.key ?? index,
-  overscan: 8,
-  initialRect: { width: 720, height: 680 },
-})));
-const virtualItems = computed(() => rowVirtualizer.value.getVirtualItems());
-const virtualTotalSize = computed(() => rowVirtualizer.value.getTotalSize());
-
 const checkedSet = computed(() => new Set(checkedIds.value));
 const appliedSet = computed(() => new Set(appliedIds.value));
 const allVisibleChecked = computed(() => visibleCandidates.value.length > 0 && visibleCandidates.value.every((c) => checkedSet.value.has(c.candidate_id)));
@@ -408,25 +416,11 @@ const detailReasons = computed(() => (detailCandidate.value ? reasonText(detailC
 const detailClusterCount = computed(() => (detailCandidate.value ? clusterMembers(detailCandidate.value).length : 0));
 const detailMergeConflicts = computed(() => (detailCandidate.value ? mergeConflicts.value[detailCandidate.value.candidate_id] ?? [] : []));
 
-function stagesForDraft(d: MaterialDraft) {
-  const mid = Number(d.module_id || moduleId.value);
-  if (!mid) return workspace.stages;
-  return modules.value.find((m) => Number(m.id) === mid)?.stages ?? [];
-}
-
-const detailStages = computed(() => (detailDraft.value ? stagesForDraft(detailDraft.value) : []));
-
 const requesterOptions = computed(() =>
   Array.from(new Set(workspace.stakeholders.filter((s) => s.enabled !== 0 && s.enabled !== false).map((s) => s.name).filter(Boolean))).sort(),
 );
 
-watch(highlightScrollTick, async () => {
-  await nextTick();
-  const el = highlightPaneRef.value?.querySelector('mark.evidence-mark-active');
-  el?.scrollIntoView?.({ block: 'center', behavior: 'auto' });
-});
-
-watch([activeTab, kindFilter, searchQuery], () => {
+watch([activeTab, kindFilter, operationFilter, searchQuery], () => {
   if (candidateScrollRef.value) candidateScrollRef.value.scrollTop = 0;
 });
 
@@ -482,7 +476,7 @@ function mergePreviewItems(items: MaterialReviewItem[], targetJobId: string, seq
     if (layered.value && decisions.value[cid] === 'accepted' && !appliedSet.value.has(cid)
         && (!item.preview_token || acceptedPreviews.value[cid] !== item.preview_token)) {
       setDecision(cid, 'pending');
-      previewError.value = '上次确认的内容已变化，请重新核对后接受。';
+      previewError.value = '上次确认的内容已变化，请重新核对后采纳。';
     }
     next[cid] = item;
     lastAppliedPreviewSeq[cid] = seq;
@@ -511,7 +505,8 @@ async function loadReviewPreview(targetJobId = jobId.value) {
   try {
     const res = await previewMaterialReview({
       job_id: targetJobId,
-      ...(layered.value ? { selected: allCandidates.value.map(c => ({
+      ...(layered.value || allCandidates.value.some(c => draftDiffersFromCandidate(c, drafts.value[c.candidate_id]))
+        ? { selected: allCandidates.value.map(c => ({
         candidate_id: c.candidate_id, overrides: overridesFor(c),
       })) } : {}),
     });
@@ -546,7 +541,7 @@ async function requestSinglePreview(cid: string) {
     if (applied > 0) mergePreviewRelations(Array.isArray(res.data?.relations) ? res.data.relations : []);
   } catch {
     if (layered.value && jobId.value === targetJobId) {
-      previewError.value = '预览未更新，请重新加载后再接受。';
+      previewError.value = '预览未更新，请重新加载后再采纳。';
     }
   }
 }
@@ -588,6 +583,7 @@ function resetReviewState() {
   previewById.value = {};
   previewRelations.value = [];
   previewError.value = '';
+  sourceOpen.value = false;
   detailOpen.value = false;
   detailCandidateId.value = '';
   initializedJobId.value = '';
@@ -598,10 +594,6 @@ function resetReviewState() {
 function initializeCandidates(j: AiJobData) {
   layer.value = 'primary';
   analysisEvidence.value = null;
-  if (j.result?.pipeline_version === 'layered') {
-    pipelineVersion.value = 'layered';
-    viewMode.value = 'highlight';
-  }
   if (initializedJobId.value === j.job_id) return;
   hydrating = true;
   initializedJobId.value = j.job_id;
@@ -621,22 +613,35 @@ function initializeCandidates(j: AiJobData) {
   const visibleRaw = rawAll.filter((c) => !away.has(c.candidate_id));
 
   const nextDrafts: Record<string, MaterialDraft> = {};
-  for (const c of rawAll) nextDrafts[c.candidate_id] = restoreMaterialDraft(c, saved?.drafts?.[c.candidate_id]);
+  for (const c of rawAll) {
+    const prior = saved?.drafts?.[c.candidate_id];
+    const draft = restoreMaterialDraft(c, prior);
+    if (!prior && !c.layer && !c.change_type && c.kind !== 'requirement' && isProgressClue(c)) {
+      draft.extra = {
+        operation: 'update',
+        progress_note: c.data?.progress_note ?? (c.evidence_quote || draft.description),
+        progress_date: c.data?.progress_date ?? '',
+      };
+    }
+    nextDrafts[c.candidate_id] = draft;
+  }
   drafts.value = nextDrafts;
   decisions.value = restoreReviewDecisions(rawAll, saved?.decisions);
   acceptedPreviews.value = { ...saved?.acceptedPreviews };
   checkedIds.value = (saved?.checkedIds ?? []).filter((id) => visibleRaw.some((c) => c.candidate_id === id));
-  appliedIds.value = (saved?.appliedIds ?? []).filter((id) => rawAll.some((c) => c.candidate_id === id));
+  appliedIds.value = [...new Set([...(saved?.appliedIds ?? []), ...(j.applied_ids ?? [])])].filter((id) => rawAll.some((c) => c.candidate_id === id));
+  for (const id of appliedIds.value) {
+    decisions.value[id] = saved?.decisions?.[id] === 'rejected' ? 'rejected' : 'accepted';
+  }
   selectedRelationIndices.value = [...(saved?.selectedRelationIndices ?? [])];
   mergedLabels.value = { ...(saved?.mergedLabels ?? {}) };
   mergedEvidences.value = { ...(saved?.mergedEvidences ?? {}) };
   mergeConflicts.value = { ...(saved?.mergedConflicts ?? {}) };
   applyResult.value = saved?.applyResult ?? null;
   activeTab.value = 'pending';
-  kindFilter.value = '';
+  kindFilter.value = '全部';
+  operationFilter.value = '';
   searchQuery.value = '';
-  activeCandidateId.value = visibleRaw[0]?.candidate_id ?? '';
-  activeEvidenceIdx.value = 0;
   if (saved?.applyResult || saved?.decisions) {
     saveStatus.value = 'saved';
     lastSavedAt.value = saved.updatedAt;
@@ -650,9 +655,10 @@ function initializeCandidates(j: AiJobData) {
 async function pollJob() {
   if (!jobId.value || stopped) return;
   polling.value = true;
+  const requested = jobId.value;
   try {
-    const res = await getAiJob(jobId.value, pipelineVersion.value === 'layered');
-    if (stopped) return;
+    const res = await getAiJob(requested, layered.value);
+    if (stopped || requested !== jobId.value) return;
     job.value = res.data;
     if (res.data.status === 'succeeded' || res.data.status === 'done') {
       initializeCandidates(res.data);
@@ -662,6 +668,7 @@ async function pollJob() {
       stopPolling();
     }
   } catch (err) {
+    if (stopped || requested !== jobId.value) return;
     studioError.value = err instanceof Error ? err.message : '任务查询失败';
     stopPolling();
   }
@@ -677,25 +684,19 @@ async function startJob(forceOverride?: boolean) {
     studioError.value = '请至少选择一种候选类型';
     return;
   }
-  if (aiSettings.value?.is_external && !allowExternal.value) {
-    studioError.value = '未同意外发：外部模型不会收到材料，当前仅本地功能可用';
-    return;
-  }
   studioError.value = '';
   aiStateError.value = null;
   starting.value = true;
   try {
     const res = await createMaterialJob({
       text: content,
-      module_id: moduleId.value ? Number(moduleId.value) : null,
+      ...(loadedFile?.text === text.value ? { filename: loadedFile.name } : {}),
       kinds: selectedKinds.value.length < 4 ? [...selectedKinds.value] : null,
-      allow_external: allowExternal.value || Boolean(aiSettings.value && !aiSettings.value.is_external),
-      ...(pipelineVersion.value === 'layered' ? { pipeline_version: 'layered' as const } : {}),
-      extraction_mode: pipelineVersion.value === 'layered' ? 'balanced' : extractionMode.value,
+      allow_external: true,
+      extraction_mode: 'balanced',
       document_type: documentType.value || null,
       force_extract: Boolean(forceOverride),
       do_infer_risk: doInferRisk.value,
-      ...(maxCostYuan.value ? { max_cost_yuan: Number(maxCostYuan.value) } : {}),
     });
     if (saveTimer && jobId.value && initializedJobId.value === jobId.value) {
       clearTimeout(saveTimer);
@@ -706,7 +707,9 @@ async function startJob(forceOverride?: boolean) {
     resetReviewState();
     jobId.value = res.data.job_id;
     job.value = null;
-    viewMode.value = 'edit';
+    if (stopped) return;
+    composing.value = false;
+    try { sessionStorage.removeItem(draftKey()); } catch { /* optional tab storage */ }
     saveLastReviewPointerFor(jobId.value);
     void pollJob();
   } catch (err) {
@@ -724,8 +727,8 @@ async function startJob(forceOverride?: boolean) {
   }
 }
 
-async function resumeLastReview() {
-  const ptr = lastReviewPointer.value;
+async function resumeLastReview(id?: string) {
+  const ptr = id ? { jobId: id } : lastReviewPointer.value;
   if (!ptr || resumingLast.value) return;
   resumingLast.value = true;
   studioError.value = '';
@@ -736,7 +739,11 @@ async function resumeLastReview() {
     resetReviewState();
     jobId.value = ptr.jobId;
     job.value = res.data;
-    if (res.data.result?.text) text.value = res.data.result.text;
+    composing.value = false;
+    text.value = res.data.result?.text || res.data.source_text || '';
+    filename.value = '';
+    loadedFile = undefined;
+    saveLastReviewPointerFor(ptr.jobId);
     const finished = res.data.status === 'succeeded' || res.data.status === 'done';
     if (finished || (Array.isArray(res.data.candidates) && res.data.candidates.length > 0)) {
       initializeCandidates(res.data);
@@ -778,25 +785,30 @@ async function onResumeJob() {
   }
 }
 
-function onFileChange(ev: Event) {
+async function onFileChange(ev: Event) {
   const inputEl = ev.target as HTMLInputElement;
   const file = inputEl.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    text.value = String(reader.result ?? '');
-  };
-  reader.onerror = () => {
-    studioError.value = '本地文件读取失败';
-  };
-  reader.readAsText(file, 'utf-8');
   inputEl.value = '';
+  reading.value = true;
+  studioError.value = '';
+  try {
+    const { readMaterialFile } = await import('./materialFile');
+    const content = await readMaterialFile(file);
+    if (stopped) return;
+    text.value = content;
+    filename.value = file.name;
+    loadedFile = { name: file.name, text: content };
+    rememberInput();
+  } catch (err) {
+    studioError.value = err instanceof Error ? err.message : '本地文件读取失败';
+  } finally { reading.value = false; }
 }
 
 function reportSaveError(err: unknown) {
   saveStatus.value = 'error';
   if (!saveErrorMessage.value) {
-    saveErrorMessage.value = `本地自动保存失败，关闭弹窗前请及时处理：${err instanceof Error ? err.message : '存储空间不足或不可用'}`;
+    saveErrorMessage.value = `本地自动保存失败，离开前请及时处理：${err instanceof Error ? err.message : '存储空间不足或不可用'}`;
   }
 }
 
@@ -850,13 +862,21 @@ function pruneSelectedRelations() {
 }
 
 function setDecision(cid: string, value: ReviewDecision) {
-  if (layered.value && value === 'accepted' && !readyToApply(cid)) {
+  if (appliedSet.value.has(cid)) {
+    if (value === 'pending' || value === decisions.value[cid]) return;
+    recordChoice([cid], value);
+    decisions.value = { ...decisions.value, [cid]: value };
+    pruneSelectedRelations();
+    return;
+  }
+  if ((layered.value || drafts.value[cid]?.extra.progress_note != null) && value === 'accepted' && !readyToApply(cid)) {
     const c = allCandidates.value.find(item => item.candidate_id === cid);
     if (c) openDetail(c);
     return;
   }
   if (layered.value && value === 'accepted') acceptedPreviews.value[cid] = previewById.value[cid].preview_token!;
   else delete acceptedPreviews.value[cid];
+  if (decisions.value[cid] !== value) recordChoice([cid], value);
   const next = { ...decisions.value, [cid]: value };
   decisions.value = next;
   pruneSelectedRelations();
@@ -865,7 +885,7 @@ function setDecision(cid: string, value: ReviewDecision) {
 function setBatchDecisions(cids: string[], value: ReviewDecision) {
   const ids = cids.filter((id) => {
     if (appliedSet.value.has(id)) return false;
-    if (!layered.value) return true;
+    if (!layered.value) return value !== 'accepted' || drafts.value[id]?.extra.progress_note == null || readyToApply(id);
     const c = visibleCandidates.value.find(candidate => candidate.candidate_id === id);
     if (!c || layerOf(c) !== 'primary') return false;
     const p = previewById.value[id];
@@ -878,6 +898,7 @@ function setBatchDecisions(cids: string[], value: ReviewDecision) {
       else delete acceptedPreviews.value[id];
     }
   }
+  recordChoice(ids.filter(id => decisions.value[id] !== value), value);
   decisions.value = withBatchDecision(decisions.value, ids, value);
   pruneSelectedRelations();
 }
@@ -903,14 +924,10 @@ function setBatchDecisionForChecked(value: ReviewDecision) {
   setBatchDecisions(checkedIds.value, value);
 }
 
-function acceptHighTrust() {
-  const ids = highTrustReviewCandidates(allCandidates.value, previewById.value).map((c) => c.candidate_id);
-  setBatchDecisions(ids, 'accepted');
-}
-
 function clearReviewFilter() {
   activeTab.value = 'pending';
-  kindFilter.value = '';
+  kindFilter.value = '全部';
+  operationFilter.value = '';
   searchQuery.value = '';
 }
 
@@ -924,7 +941,7 @@ function isRelationDisabled(rel: MaterialRelation): boolean {
 
 function relationDisabledReason(rel: MaterialRelation): string {
   const info = isRelationSelectableForSelection(rel);
-  if (info.reason === '需先勾选两端候选') return '需先接受关系两端的候选';
+  if (info.reason === '需先勾选两端候选') return '需先采纳关系两端的候选';
   return info.reason;
 }
 
@@ -947,21 +964,13 @@ function relationEvidenceView(rel: MaterialRelation) {
   return relationEvidenceDisplay(rel, allCandidates.value);
 }
 
-function relationCountFor(cid: string): number {
-  const preview = previewById.value[cid];
-  if (preview && previewRelations.value.length) {
-    return relationsForCandidate(cid, previewRelations.value).length + preview.existing_relations.length;
-  }
-  return relationsForCandidate(cid, jobRelations.value).length + (preview?.existing_relations.length ?? 0);
-}
-
-function existingRelationCountFor(cid: string): number {
-  return previewById.value[cid]?.existing_relations.length ?? 0;
-}
-
 function updateDraft(cid: string, patch: Partial<MaterialDraft>) {
   const current = drafts.value[cid];
-  if (!current) return;
+  if (!current || appliedSet.value.has(cid)) return;
+  if (!layered.value && (patch.extra?.progress_note != null || current.extra.progress_note != null)) {
+    delete previewById.value[cid];
+    setDecision(cid, 'pending');
+  }
   drafts.value = { ...drafts.value, [cid]: { ...current, ...patch, extra: { ...(current.extra ?? {}), ...(patch.extra ?? {}) } } };
   if (layered.value) {
     const previous = previewById.value[cid];
@@ -984,21 +993,6 @@ function reasonText(cand: MaterialCandidate): string[] {
   const byCode = new Map(reasons.map((r) => [r.code, r.message]));
   const codes = cand.reason_codes?.length ? cand.reason_codes : reasons.map((r) => r.code);
   return codes.map((code) => reasonLabel(code, byCode.get(code)));
-}
-
-function locateEvidence(cand: MaterialCandidate, idx = 0) {
-  analysisEvidence.value = null;
-  activeCandidateId.value = cand.candidate_id;
-  const total = evidencesForCandidate(cand).length;
-  activeEvidenceIdx.value = total ? Math.min(Math.max(idx, 0), total - 1) : 0;
-  viewMode.value = 'highlight';
-  highlightScrollTick.value += 1;
-}
-
-function locateEvidenceFromDrawer(idx: number) {
-  if (!detailCandidate.value) return;
-  locateEvidence(detailCandidate.value, idx);
-  detailOpen.value = false;
 }
 
 function clusterMembers(cand: MaterialCandidate): MaterialCandidate[] {
@@ -1057,10 +1051,9 @@ function mergeCluster(cand: MaterialCandidate) {
   checkedIds.value = checkedIds.value.filter((id) => !merged.removedIds.includes(id));
   const nextDecisions = { ...decisions.value };
   for (const rid of merged.removedIds) delete nextDecisions[rid];
+  recordChoice(merged.removedIds, 'merged', primary.candidate_id);
   decisions.value = nextDecisions;
   pruneSelectedRelations();
-  activeCandidateId.value = primary.candidate_id;
-  activeEvidenceIdx.value = 0;
   detailCandidateId.value = primary.candidate_id;
   scheduleSinglePreview(primary.candidate_id);
 }
@@ -1084,7 +1077,7 @@ function onMergeConflictPick(cand: MaterialCandidate, field: string, value: stri
 function overridesFor(cand: MaterialCandidate): Record<string, unknown> {
   const d = drafts.value[cand.candidate_id] ?? createMaterialDraft(cand);
   const next = overridesForDraft(cand, d);
-  if (!layered.value) return next;
+  if (!layered.value && !cand.change_type) return next;
   if (cand.layer === 'isolated' && d.extra.corrected) return next;
   const base = overridesForDraft(cand, createMaterialDraft(cand));
   const changes: Record<string, unknown> = {};
@@ -1100,6 +1093,9 @@ async function onApply() {
   studioError.value = '';
   try {
     const targetIds = pendingApplyIds.value;
+    if (targetIds.some(id => drafts.value[id]?.extra.progress_note != null && !readyToApply(id))) {
+      throw new Error('请先核对追加进展的目标和正文');
+    }
     if (layered.value && !targetIds.every(id => readyToApply(id) && acceptedPreviews.value[id] === previewById.value[id]?.preview_token)) {
       await loadReviewPreview();
       throw new Error('已刷新预览，请核对变更后再次提交');
@@ -1108,6 +1104,7 @@ async function onApply() {
       .map((cid) => allCandidates.value.find((c) => c.candidate_id === cid))
       .filter((c): c is MaterialCandidate => Boolean(c))
       .map((cand) => ({ candidate_id: cand.candidate_id, overrides: overridesFor(cand),
+        ...(mergedLabels.value[cand.candidate_id] ? { review_merged: true } : {}),
         ...(layered.value ? { preview_token: acceptedPreviews.value[cand.candidate_id] } : {}) }));
     const relations = selectedRelationObjects(
       jobRelations.value, selectedRelationIndices.value, allCandidates.value, selectedIds.value,
@@ -1117,7 +1114,7 @@ async function onApply() {
       throw new Error('提交前内容已变更，请重新预览');
     }
     const res = await applyMaterial(
-      { job_id: jobId.value, selected, relations, ...(moduleId.value ? { module_id: Number(moduleId.value) } : {}) },
+      { job_id: jobId.value, selected, relations },
       rev,
     );
     applyResult.value = mergeApplyResponses(applyResult.value, res.data);
@@ -1164,39 +1161,22 @@ function openRequirementRecord(id: string) {
   void router?.push({ path: '/requirements', query: { req_id: id } });
 }
 
-function setVirtualRowRef(el: Element | ComponentPublicInstance | null) {
-  if (el instanceof HTMLElement) rowVirtualizer.value.measureElement(el);
-}
 
 function onDetailConflictPick(field: string, value: string) {
   if (detailCandidate.value) onMergeConflictPick(detailCandidate.value, field, value);
 }
 
-function itemCandidate(row: VirtualRow): MaterialCandidate {
-  return row.type === 'item' ? row.candidate : row.items[0];
-}
-
-function groupRow(row: VirtualRow): Extract<VirtualRow, { type: 'group' }> {
-  return row as Extract<VirtualRow, { type: 'group' }>;
-}
-
 onMounted(async () => {
+  restoreInput();
   lastReviewPointer.value = loadLastMaterialReview();
   window.addEventListener('pagehide', saveReviewNow);
-  try {
-    const res = await getAiSettings();
-    aiSettings.value = res.data;
-    allowExternal.value = !res.data.is_external;
-  } catch (err) {
-    aiSettingsError.value = err instanceof Error ? err.message : '';
-  }
   if (!workspace.modules.length) {
     try {
       const { apiClient } = await import('../../api/client');
       const res = await apiClient.bootstrap();
       workspace.applyBootstrap(res.data, res.revision ?? undefined);
     } catch (err) {
-      if (!aiSettingsError.value) aiSettingsError.value = err instanceof Error ? err.message : '';
+      if (!bootstrapError.value) bootstrapError.value = err instanceof Error ? err.message : '';
     }
   }
 });
@@ -1213,7 +1193,17 @@ onBeforeUnmount(() => {
   saveReviewNow();
 });
 
+function openOriginal() {
+  analysisEvidence.value = null;
+  sourceOpen.value = true;
+}
+
 defineExpose({
+  newImport,
+  composing,
+  busy: computed(() => applying.value || starting.value || resumingLast.value),
+  canViewSource: computed(() => !composing.value && Boolean(sourceText.value && job.value)),
+  openOriginal,
   selectedIds,
   acceptedIds,
   appliedIds,
@@ -1233,95 +1223,83 @@ defineExpose({
       <option v-for="name in requesterOptions" :key="name" :value="name" />
     </datalist>
 
-    <div v-if="showResumeBar && lastReviewPointer" class="resume-review-bar surface-card" data-testid="resume-review-bar" role="region" aria-label="继续上次审阅">
-      <span class="resume-review-text">
-        上次审阅<span v-if="resumeTimeText"> · {{ resumeTimeText }}</span>
-      </span>
-      <div class="resume-review-actions">
-        <UiButton size="sm" variant="secondary" :loading="resumingLast" data-testid="resume-last-review" @click="resumeLastReview">继续上次审阅</UiButton>
-        <UiButton size="sm" variant="ghost" data-testid="dismiss-resume-review" aria-label="关闭上次审阅提示" @click="dismissedResumeBar = true">关闭</UiButton>
-      </div>
-    </div>
-
-    <section class="studio-toolbar surface-card" aria-label="整理参数">
-      <div class="toolbar-grid">
-        <label class="field-label">
-          <span>模块范围</span>
-          <select v-model="moduleId" class="form-select" data-testid="material-module">
-            <option value="">全部模块</option>
-            <option v-for="m in modules" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
-          </select>
-        </label>
-        <fieldset class="kind-field">
-          <legend class="field-caption">类型偏好</legend>
-          <div class="kind-checks">
-            <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('requirement')" data-testid="kind-requirement" @change="toggleKind('requirement', ($event.target as HTMLInputElement).checked)" />需求</label>
-            <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('task')" @change="toggleKind('task', ($event.target as HTMLInputElement).checked)" />任务</label>
-            <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('risk')" @change="toggleKind('risk', ($event.target as HTMLInputElement).checked)" />风险</label>
-            <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('agenda')" @change="toggleKind('agenda', ($event.target as HTMLInputElement).checked)" />事项</label>
-          </div>
-        </fieldset>
-        <label class="field-label budget-field">
-          <span>预算上限（元）</span>
-          <input v-model="maxCostYuan" type="number" min="0" step="0.01" class="form-input" placeholder="不限" data-testid="material-max-cost" />
-        </label>
-      </div>
-      <div class="toolbar-v5-row">
-        <label v-if="isTest" class="field-label">分析方式
-          <select v-model="pipelineVersion" class="form-select v5-select" data-testid="pipeline-version" :disabled="isJobActive">
-            <option value="v11">经典分析</option>
-            <option value="layered">分层分析（试用）</option>
-          </select>
-        </label>
-        <label v-if="pipelineVersion === 'v11'" class="field-label">抽取模式
-          <select v-model="extractionMode" class="form-select v5-select" data-testid="material-extraction-mode">
-            <option value="balanced">均衡模式</option>
-            <option value="high_recall">高召回</option>
-          </select>
-        </label>
-        <label class="field-label">文档类型
-          <select v-model="documentType" class="form-select v5-select" data-testid="material-document-type">
-            <option v-for="opt in DOCUMENT_TYPE_OPTIONS" :key="opt.value || 'auto'" :value="opt.value">{{ opt.label }}</option>
-          </select>
-        </label>
-        <label class="check-inline v5-check"><input v-model="doInferRisk" type="checkbox" data-testid="material-do-infer-risk" />风险预判</label>
-      </div>
-      <div class="toolbar-bottom">
-        <label class="consent-label">
-          <input v-model="allowExternal" type="checkbox" data-testid="material-consent" />
-          <span>允许将输入材料发送至 DeepSeek 进行整理（会产生 token 费用）</span>
-        </label>
-        <div class="toolbar-run-group">
-          <span v-if="pipelineVersion === 'layered'" class="cost-estimate tabular">
-            V4.1 Flash · 全流程暂估 ¥{{ costEstimate.low }}–{{ costEstimate.high }} · 样本不足，按配置费率测算
+    <div v-if="composing" class="import-grid">
+      <div class="compose">
+        <div v-if="showResumeBar && lastReviewPointer" class="resume-review-bar surface-card" data-testid="resume-review-bar" role="region" aria-label="继续上次审阅">
+          <span class="resume-review-text">
+            上次审阅<span v-if="resumeTimeText"> · {{ resumeTimeText }}</span>
           </span>
-          <span v-else class="cost-estimate tabular">约 {{ text.trim().length }} 字 · 预估 {{ costEstimate.tokens }} tokens · 约 ¥{{ costEstimate.yuan }}</span>
-          <UiButton variant="primary" size="sm" :loading="starting" :disabled="!text.trim() || isJobActive" data-testid="material-start" @click="startJob()">开始整理</UiButton>
+          <div class="resume-review-actions">
+            <UiButton size="sm" variant="secondary" :loading="resumingLast" data-testid="resume-last-review" @click="resumeLastReview()" :disabled="reading || starting || resumingLast">继续上次审阅</UiButton>
+            <UiButton size="sm" variant="ghost" data-testid="dismiss-resume-review" aria-label="关闭上次审阅提示" @click="dismissedResumeBar = true">关闭</UiButton>
+          </div>
         </div>
-      </div>
-      <p v-if="aiSettingsError" class="error-text" role="alert">{{ aiSettingsError }}</p>
-    </section>
 
+        <section class="studio-toolbar surface-card" aria-label="导入资料">
+          <div class="input-title">
+            <h2 class="panel-heading">资料正文</h2>
+            <span>{{ filename || 'TXT · Word · Markdown' }}</span>
+            <label class="file-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6V4h7l2 3h9v13H3ZM3 10h18"/></svg>
+              {{ reading ? '读取中…' : '选择文件' }}
+              <input type="file" accept=".txt,.md,.doc,.docx" :disabled="reading || starting || resumingLast" class="sr-only-file" data-testid="material-file-input" @change="onFileChange" />
+            </label>
+          </div>
+          <textarea v-model="text" class="source-textarea" rows="12" :disabled="reading || starting || resumingLast"
+            @input="filename = ''; nextTick(rememberInput)" aria-label="材料原文输入"
+            placeholder="粘贴会议纪要、聊天记录或工作简报…" data-testid="material-text" />
+          <details class="advanced"><summary>更多选项</summary>
+          <div class="toolbar-grid">
+            <fieldset class="kind-field">
+              <legend class="field-caption">类型偏好</legend>
+              <div class="kind-checks">
+                <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('requirement')" data-testid="kind-requirement" @change="toggleKind('requirement', ($event.target as HTMLInputElement).checked)" />需求</label>
+                <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('task')" @change="toggleKind('task', ($event.target as HTMLInputElement).checked)" />任务</label>
+                <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('risk')" @change="toggleKind('risk', ($event.target as HTMLInputElement).checked)" />风险</label>
+                <label class="check-inline"><input type="checkbox" :checked="selectedKinds.includes('agenda')" @change="toggleKind('agenda', ($event.target as HTMLInputElement).checked)" />事项</label>
+              </div>
+            </fieldset>
+          </div>
+          <div class="toolbar-v5-row">
+            <label class="field-label">文档类型
+              <select v-model="documentType" class="form-select v5-select" data-testid="material-document-type">
+                <option v-for="opt in DOCUMENT_TYPE_OPTIONS" :key="opt.value || 'auto'" :value="opt.value">{{ opt.label }}</option>
+              </select>
+            </label>
+            <label class="check-inline v5-check"><input v-model="doInferRisk" type="checkbox" data-testid="material-do-infer-risk" />风险预判</label>
+          </div>
+          </details>
+          <div class="toolbar-bottom">
+            <span class="input-count tabular">{{ text.trim().length }} 字</span>
+            <ConfirmAnalysis :loading="starting" :disabled="!text.trim() || reading || resumingLast || isJobActive" @confirm="startJob()" />
+          </div>
+          <p v-if="bootstrapError" class="error-text" role="alert">{{ bootstrapError }}</p>
+        </section>
+
+      </div>
+      <ImportHistory :disabled="reading || starting || resumingLast" @select="resumeLastReview" />
+    </div>
+    <div v-else-if="(!job && !studioError) || (studioError && !polling && !initializedJobId)" class="result-tools">
+      <UiButton v-if="studioError && !polling && !initializedJobId" @click="resumeLastReview(jobId)">重新查询</UiButton>
+      <span v-if="!job && !studioError" role="status">正在查询任务…</span>
+    </div>
     <div v-if="aiStateError" class="ai-gate-card" data-testid="material-ai-gate" role="alert">
       <strong>{{ aiStateError.code === 'ai_not_configured' ? '模型未配置，AI 功能不可用；本地预检仍可用' : '需要外发授权才能调用外部模型' }}</strong>
       <p>{{ aiStateError.message }}</p>
       <RouterLink to="/settings?tab=ai" class="gate-link">前往 AI 设置</RouterLink>
     </div>
 
-    <section v-if="job" class="job-progress-card surface-card" data-testid="material-job-progress" aria-label="任务进度">
-      <div class="job-progress-head">
+    <section v-if="job && (!['succeeded', 'done'].includes(job.status) || job.error)" class="job-notice" aria-label="任务进度">
+      <div class="job-notice-head">
         <div class="job-badges">
-          <UiBadge :variant="job.status === 'succeeded' || job.status === 'done' ? 'ok' : job.status === 'failed' || job.status === 'cancelled' ? 'danger' : job.status === 'paused_budget' ? 'warn' : 'info'" data-testid="material-job-status">{{ job.status }}</UiBadge>
-          <span class="job-step-text">{{ job.progress_message || job.status }}</span>
+          <UiBadge :variant="job.status === 'failed' || job.status === 'cancelled' ? 'danger' : job.status === 'paused_budget' ? 'warn' : 'info'" data-testid="material-job-status">{{ jobLabel(job.status) }}</UiBadge>
+          <span v-if="isJobActive || !['succeeded', 'done'].includes(job.status)" class="job-step-text">{{ isJobActive ? Math.round((job.progress || 0) * 100) + '%' : '' }} {{ job.progress_message }}</span>
         </div>
         <div class="job-actions">
-          <UiTag v-if="triageView.hasTriage || triageView.mode !== 'balanced'" data-testid="material-mode-tag">{{ triageView.mode === 'high_recall' ? '高召回' : '均衡' }}</UiTag>
-          <UiTag v-if="triageView.documentTypeLabel" data-testid="material-doctype-tag">{{ triageView.documentTypeLabel }}</UiTag>
-          <span v-if="tokenUsage" class="usage-text tabular" data-testid="material-token-usage">本次 tokens {{ tokenUsage.tokens }} · {{ layered ? '按费率估算 ' : '' }}¥{{ tokenUsage.costYuan }}</span>
           <UiButton v-if="isJobActive" size="sm" variant="secondary" data-testid="material-cancel" @click="onCancelJob">取消任务</UiButton>
         </div>
       </div>
-      <div class="progress-track" role="progressbar" aria-label="材料整理进度" :aria-valuenow="Math.round((job.progress || 0) * 100)" aria-valuemin="0" aria-valuemax="100">
+      <div v-if="isJobActive || job.status === 'paused_budget'" class="progress-track" role="progressbar" aria-label="材料整理进度" :aria-valuenow="Math.round((job.progress || 0) * 100)" aria-valuemin="0" aria-valuemax="100">
         <div class="progress-fill" :style="{ width: `${Math.min(100, Math.max(0, (job.progress || 0) * 100))}%` }" />
       </div>
       <p v-if="job.error" class="error-text" role="alert">{{ job.error.message || job.error.code || '任务失败' }}</p>
@@ -1330,26 +1308,13 @@ defineExpose({
         <label class="resume-label">追加预算（元）<input v-model="extraBudget" type="number" min="0.01" step="0.1" class="form-input resume-input" data-testid="resume-budget-input" /></label>
         <UiButton size="sm" variant="primary" :loading="resuming" data-testid="resume-budget-btn" @click="onResumeJob">追加预算继续</UiButton>
       </div>
-      <details v-if="layered && usageRows.length" class="usage-details">
-        <summary>分阶段用量 · 缓存复用 {{ job.result?.stats?.cache_hits ?? 0 }} 次</summary>
-        <div v-for="row in usageRows" :key="row.purpose + row.status + row.model" class="usage-line">
-          <span>{{ stageName(row.purpose) }} · {{ row.model }} · {{ row.calls }} 次调用</span>
-          <span>{{ row.tokens }} tokens · {{ row.status === 'settled' ? '估算' : '待结算' }} ¥{{ row.yuan.toFixed(4) }}</span>
-        </div>
-      </details>
-      <div v-if="stageStats.length" class="stage-stats-bar" data-testid="material-stage-stats" aria-label="整理阶段统计">
-        <div v-for="st in stageStats" :key="st.key" class="stage-stat" :data-stat="st.key" data-testid="stage-stat-item">
-          <span class="stage-stat-label">{{ st.label }}</span>
-          <strong class="stage-stat-value tabular">{{ st.value }}</strong>
-        </div>
-      </div>
     </section>
 
     <section v-if="showSkipSummary" class="skip-summary-card surface-card" data-testid="material-skip-summary" aria-label="文档摘要与强制提取">
       <div class="skip-summary-head">
         <UiBadge variant="warn">已跳过条目抽取</UiBadge>
         <UiTag v-if="triageView.documentTypeLabel">{{ triageView.documentTypeLabel }}</UiTag>
-        <UiButton variant="primary" size="sm" :loading="starting" :disabled="isJobActive" data-testid="material-force-extract" @click="startJob(true)">强制提取</UiButton>
+        <ConfirmAnalysis force :loading="starting" :disabled="isJobActive" @confirm="startJob(true)" />
       </div>
       <p v-if="triageView.summary" class="doc-summary" data-testid="document-summary">{{ triageView.summary }}</p>
     </section>
@@ -1360,11 +1325,11 @@ defineExpose({
       <UiButton size="sm" variant="secondary" data-testid="dismiss-save-error" @click="saveErrorMessage = ''">知道了</UiButton>
     </div>
 
-    <details v-if="analysis && !showSkipSummary" class="surface-card analysis-block" open data-testid="material-analysis">
-      <summary>全文分析 · {{ sections.length }} 个议题 · {{ analysis.facts.length }} 条事实</summary>
-      <p v-if="analysis.incomplete" class="error-text" role="alert">
+    <p v-if="analysis?.incomplete && !showSkipSummary" class="error-text" role="alert">
         部分内容未核实，{{ job?.result?.failed_chunks?.length ?? 0 }} 处处理异常，{{ analysis.quarantine.length }} 条引文待核对。请对照原文。
-      </p>
+    </p>
+    <details v-if="analysis && !showSkipSummary" class="surface-card analysis-block" data-testid="material-analysis">
+      <summary>全文分析 · {{ sections.length }} 个议题 · {{ analysis.facts.length }} 条事实</summary>
       <div class="analysis-topics">
         <section v-for="section in sections" :key="section.heading" class="analysis-section">
           <h3>{{ section.heading }}</h3>
@@ -1386,78 +1351,55 @@ defineExpose({
         <p v-for="(entry,i) in analysis.quarantine" :key="i">{{ entry.chunk < 0 ? '补漏' : '第 ' + (entry.chunk + 1) + ' 段' }} · {{ entry.reason }}</p>
       </details>
     </details>
-    <div class="studio-split">
-      <section class="source-panel surface-card" aria-label="原文材料">
-        <div class="panel-head">
-          <h2 class="panel-heading">原文材料</h2>
-          <div class="head-controls">
-            <div class="view-toggle" role="group" aria-label="原文视图切换">
-              <button type="button" class="toggle-btn" :class="{ 'is-active': viewMode === 'edit' }" data-testid="view-edit-btn" @click="viewMode = 'edit'">编辑原文</button>
-              <button type="button" class="toggle-btn" :class="{ 'is-active': viewMode === 'highlight' }" data-testid="view-highlight-btn" @click="viewMode = 'highlight'">查看高亮</button>
-            </div>
-            <label class="file-btn">
-              读取本地 txt/md
-              <input type="file" accept=".txt,.md,text/plain,text/markdown" class="sr-only-file" data-testid="material-file-input" @change="onFileChange" />
-            </label>
+    <UiDrawer v-model:open="sourceOpen" title="原文材料" size="lg">
+      <details v-if="job && (stageStats.length || tokenUsage || usageRows.length || triageView.hasTriage)" class="source-stats">
+        <summary>分析详情</summary>
+        <div class="job-badges">
+          <UiTag v-if="triageView.hasTriage || triageView.mode !== 'balanced'" data-testid="material-mode-tag">{{ triageView.mode === 'high_recall' ? '高召回' : '均衡' }}</UiTag>
+          <UiTag v-if="triageView.documentTypeLabel" data-testid="material-doctype-tag">{{ triageView.documentTypeLabel }}</UiTag>
+          <span v-if="tokenUsage" class="usage-text tabular" data-testid="material-token-usage">本次 tokens {{ tokenUsage.tokens }} · {{ layered ? '按费率估算 ' : '' }}¥{{ tokenUsage.costYuan }}</span>
+        </div>
+        <details v-if="layered && usageRows.length" class="usage-details">
+          <summary>分阶段用量 · 缓存复用 {{ job.result?.stats?.cache_hits ?? 0 }} 次</summary>
+          <div v-for="row in usageRows" :key="row.purpose + row.status + row.model" class="usage-line">
+            <span>{{ stageName(row.purpose) }} · {{ row.model }} · {{ row.calls }} 次调用</span>
+            <span>{{ row.tokens }} tokens · {{ row.status === 'settled' ? '估算' : '待结算' }} ¥{{ row.yuan.toFixed(4) }}</span>
           </div>
-        </div>
-        <textarea
-          v-show="viewMode === 'edit'"
-          v-model="text"
-          class="source-textarea"
-          rows="22"
-          aria-label="材料原文输入"
-          placeholder="粘贴会议记录、聊天记录或工作简报"
-          data-testid="material-text"
-        />
-        <div v-show="viewMode === 'highlight'" ref="highlightPaneRef" class="highlight-pane" data-testid="material-highlight-pane">
-          <template v-for="seg in highlightSegments" :key="seg.key">
-            <mark v-if="seg.active" class="evidence-mark evidence-mark-active" data-testid="evidence-mark">{{ seg.text }}</mark>
-            <mark v-else-if="seg.highlighted" class="evidence-mark evidence-mark-secondary" data-testid="evidence-mark-secondary">{{ seg.text }}</mark>
-            <span v-else>{{ seg.text }}</span>
-          </template>
-        </div>
-        <div v-if="activeCandidate && activeEvidences.length" class="evidence-nav" aria-label="候选出处逐条跳转">
-          <UiButton
-            v-for="(ev, idx) in activeEvidences"
-            :key="`${activeCandidate.candidate_id}-ev-${ev.evidence_id ?? idx}`"
-            size="sm"
-            :variant="idx === activeEvidenceIdx && viewMode === 'highlight' ? 'primary' : 'ghost'"
-            :data-ev-idx="idx"
-            :aria-label="`出处 ${idx + 1}，跳转到对应原文${ev.status ? `（${ev.status}）` : ''}`"
-            data-testid="evidence-jump-btn"
-            @click="locateEvidence(activeCandidate, idx)"
-          >出处 {{ idx + 1 }}</UiButton>
-        </div>
-      </section>
+        </details>
+        <details v-if="stageStats.length"><summary>阶段统计</summary><div class="stage-stats-bar" data-testid="material-stage-stats" aria-label="整理阶段统计">
+          <div v-for="st in stageStats" :key="st.key" class="stage-stat" :data-stat="st.key" data-testid="stage-stat-item">
+            <span class="stage-stat-label">{{ st.label }}</span>
+            <strong class="stage-stat-value tabular">{{ st.value }}</strong>
+          </div>
+        </div></details>
+      </details>
+      <MaterialOriginal v-if="sourceOpen" :source-text="sourceText" :active-evidences="analysisEvidence ? [analysisEvidence] : []" :index="0" />
+    </UiDrawer>
 
-      <section class="candidate-panel surface-card review-controls" aria-label="候选审阅列表">
+    <section v-if="initializedJobId && !showSkipSummary" class="candidate-panel surface-card review-controls" aria-label="候选审阅列表">
         <div v-if="layered" class="layer-tabs" role="group" aria-label="线索分层">
           <UiButton v-for="tab in layers" :key="tab.id" size="sm" :variant="layer === tab.id ? 'primary' : 'ghost'"
             :aria-pressed="layer === tab.id" :data-testid="'layer-' + tab.id" @click="switchLayer(tab.id)">
             {{ tab.label }} ({{ allCandidates.filter(c => layerOf(c) === tab.id).length }})
           </UiButton>
         </div>
-        <div class="review-progress-wrap" data-testid="review-progress">
-          <div class="review-progress-stats">
-            <div class="review-stat" data-stat="pending"><span>待处理</span><strong class="tabular" data-testid="count-pending">{{ decisionCounts.pending }}</strong></div>
-            <div class="review-stat" data-stat="accepted"><span>已接受</span><strong class="tabular" data-testid="count-accepted">{{ decisionCounts.accepted }}</strong></div>
-            <div class="review-stat" data-stat="rejected"><span>已拒绝</span><strong class="tabular" data-testid="count-rejected">{{ decisionCounts.rejected }}</strong></div>
-            <div class="review-stat" data-stat="applied"><span>已写入</span><strong class="tabular" data-testid="count-applied">{{ decisionCounts.applied }}</strong></div>
-          </div>
-          <span class="autosave-status" :data-state="saveStatus" data-testid="autosave-status">{{ saveStatusText }}</span>
+        <div class="categories" role="group" aria-label="按类型筛选" data-testid="review-progress">
+          <button v-for="label in reviewTypes" :key="label" type="button" :aria-pressed="kindFilter === label"
+            :data-review-type="label" @click="kindFilter = label">
+            {{ label }} <strong>{{ typeCounts[label] ?? 0 }}</strong>
+          </button>
         </div>
-
         <div class="candidate-head review-filter-head">
-          <div class="cand-tabs" role="tablist" aria-label="按人工决定筛选">
-            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'pending' }" :aria-selected="activeTab === 'pending'" data-testid="tab-pending" @click="activeTab = 'pending'">待处理 ({{ decisionCounts.pending }})</button>
-            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'accepted' }" :aria-selected="activeTab === 'accepted'" data-testid="tab-accepted" @click="activeTab = 'accepted'">已接受 ({{ decisionCounts.accepted }})</button>
-            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'rejected' }" :aria-selected="activeTab === 'rejected'" data-testid="tab-rejected" @click="activeTab = 'rejected'">已拒绝 ({{ decisionCounts.rejected }})</button>
-            <button type="button" role="tab" class="cand-tab" :class="{ 'is-active': activeTab === 'all' }" :aria-selected="activeTab === 'all'" data-testid="tab-all" @click="activeTab = 'all'">全部 ({{ layerCandidates.length }})</button>
+          <div class="cand-tabs" role="group" aria-label="按人工决定筛选">
+            <button type="button" class="cand-tab" :class="{ 'is-active': activeTab === 'pending' }" :aria-pressed="activeTab === 'pending'" data-testid="tab-pending" @click="activeTab = 'pending'">待处理 <strong data-testid="count-pending">{{ decisionCounts.pending }}</strong></button>
+            <button type="button" class="cand-tab" :class="{ 'is-active': activeTab === 'accepted' }" :aria-pressed="activeTab === 'accepted'" data-testid="tab-accepted" @click="activeTab = 'accepted'">已采纳 <strong data-testid="count-accepted">{{ decisionCounts.accepted }}</strong></button>
+            <button type="button" class="cand-tab" :class="{ 'is-active': activeTab === 'rejected' }" :aria-pressed="activeTab === 'rejected'" data-testid="tab-rejected" @click="activeTab = 'rejected'">不采纳 <strong data-testid="count-rejected">{{ decisionCounts.rejected }}</strong></button>
+            <button type="button" class="cand-tab" :class="{ 'is-active': activeTab === 'all' }" :aria-pressed="activeTab === 'all'" data-testid="tab-all" @click="activeTab = 'all'">全部 ({{ typeCandidates.length }})</button>
           </div>
           <div class="review-secondary-filters">
-            <select v-model="kindFilter" class="form-select review-kind-select" aria-label="类型筛选" data-testid="review-kind-filter">
-              <option v-for="opt in REVIEW_KIND_OPTIONS" :key="opt.value || 'all'" :value="opt.value">{{ opt.label }}</option>
+            <select v-model="operationFilter" class="form-select operation-filter" aria-label="按写入操作筛选" data-testid="operation-filter">
+              <option value="">全部操作</option>
+              <option v-for="(label, key) in OPERATION_LABELS" :key="key" :value="key">{{ label }}</option>
             </select>
             <input v-model="searchQuery" type="search" class="form-input review-search" placeholder="搜索标题、内容或编号" aria-label="搜索候选" data-testid="review-search" />
           </div>
@@ -1473,19 +1415,10 @@ defineExpose({
               @change="setBatchChecked(visibleCandidates, ($event.target as HTMLInputElement).checked)"
             />勾选当前列表
           </label>
-          <span class="selected-count tabular" data-testid="batch-checked-count">已勾选 {{ checkedIds.length }}</span>
+          <span v-if="checkedIds.length" class="selected-count tabular" data-testid="batch-checked-count">已勾选 {{ checkedIds.length }}</span>
           <div class="batch-actions">
-            <UiButton size="sm" variant="secondary" :disabled="!checkedIds.length" data-testid="batch-accept" @click="setBatchDecisionForChecked('accepted')">批量接受</UiButton>
-            <UiButton size="sm" variant="secondary" :disabled="!checkedIds.length" data-testid="batch-reject" @click="setBatchDecisionForChecked('rejected')">批量拒绝</UiButton>
-            <UiButton size="sm" variant="ghost" :disabled="!checkedIds.length" data-testid="batch-pending" @click="setBatchDecisionForChecked('pending')">标为待处理</UiButton>
-            <UiButton
-              size="sm"
-              variant="secondary"
-              :disabled="!allCandidates.length || (previewLoading && !Object.keys(previewById).length)"
-              :loading="previewLoading && !Object.keys(previewById).length"
-              data-testid="select-high-trust"
-              @click="acceptHighTrust"
-            >接受高可信</UiButton>
+            <UiButton size="sm" variant="secondary" :disabled="!checkedIds.length" data-testid="batch-accept" @click="setBatchDecisionForChecked('accepted')">批量采纳</UiButton>
+            <UiButton size="sm" variant="secondary" :disabled="!checkedIds.length" data-testid="batch-reject" @click="setBatchDecisionForChecked('rejected')">批量不采纳</UiButton>
           </div>
         </div>
 
@@ -1498,7 +1431,7 @@ defineExpose({
         <div ref="candidateScrollRef" class="candidate-list candidate-virtual-scroll" data-testid="candidate-list" aria-label="审阅候选卡片">
           <UiEmptyState v-if="!allCandidates.length" :title="job ? '当前暂无候选' : '尚未生成候选'" compact>
             <template #actions>
-              <UiButton v-if="job" size="sm" variant="secondary" @click="viewMode = 'edit'">返回编辑原文</UiButton>
+              <UiButton v-if="job" size="sm" variant="secondary" @click="newImport(true)">返回编辑原文</UiButton>
             </template>
           </UiEmptyState>
           <UiEmptyState v-else-if="!virtualRows.length" title="当前筛选暂无候选" compact>
@@ -1506,55 +1439,24 @@ defineExpose({
               <UiButton size="sm" variant="secondary" data-testid="clear-review-filter" @click="clearReviewFilter">清除筛选</UiButton>
             </template>
           </UiEmptyState>
-          <div v-else class="virtual-canvas" :style="{ height: `${virtualTotalSize}px` }">
-            <div
-              v-for="vRow in virtualItems"
-              :key="String(vRow.key)"
-              :ref="setVirtualRowRef"
-              class="virtual-row"
-              :data-index="vRow.index"
-              :style="{ transform: `translateY(${vRow.start}px)` }"
-            >
-              <template v-if="virtualRows[vRow.index]">
-                <div
-                  v-if="virtualRows[vRow.index].type === 'group'"
-                  class="cand-group-head"
-                  :data-group="groupRow(virtualRows[vRow.index]).groupKey"
-                  data-testid="candidate-group"
-                >
-                  <strong class="cand-group-title">{{ groupRow(virtualRows[vRow.index]).label }}</strong>
-                  <span class="cand-group-count tabular">{{ groupRow(virtualRows[vRow.index]).count }}</span>
-                  <UiButton
-                    size="sm"
-                    variant="ghost"
-                    :data-group-select="groupRow(virtualRows[vRow.index]).groupKey"
-                    @click="setBatchChecked(groupRow(virtualRows[vRow.index]).items, true)"
-                  >勾选本组</UiButton>
-                </div>
-                <MaterialDecisionCard
-                  v-else
-                  :candidate="itemCandidate(virtualRows[vRow.index])"
-                  :draft="drafts[itemCandidate(virtualRows[vRow.index]).candidate_id]"
-                  :preview="previewById[itemCandidate(virtualRows[vRow.index]).candidate_id] ?? null"
-                  :decision="decisions[itemCandidate(virtualRows[vRow.index]).candidate_id] ?? 'pending'"
-                  :checked="checkedSet.has(itemCandidate(virtualRows[vRow.index]).candidate_id)"
-                  :applied="appliedSet.has(itemCandidate(virtualRows[vRow.index]).candidate_id)"
-                  :active="viewMode === 'highlight' && activeCandidateId === itemCandidate(virtualRows[vRow.index]).candidate_id"
-                  :relation-count="relationCountFor(itemCandidate(virtualRows[vRow.index]).candidate_id)"
-                  :existing-relation-count="existingRelationCountFor(itemCandidate(virtualRows[vRow.index]).candidate_id)"
-                  :evidence-quote="evidencesForCandidate(itemCandidate(virtualRows[vRow.index]))[0]?.quote ?? ''"
-                  :merged-label="mergedLabels[itemCandidate(virtualRows[vRow.index]).candidate_id]"
-                  @check="toggleCheck(itemCandidate(virtualRows[vRow.index]).candidate_id, $event)"
-                  @decision="setDecision(itemCandidate(virtualRows[vRow.index]).candidate_id, $event)"
-                  @detail="openDetail(itemCandidate(virtualRows[vRow.index]))"
-                  @locate="locateEvidence(itemCandidate(virtualRows[vRow.index]), 0)"
-                />
-              </template>
-            </div>
-          </div>
+          <MaterialVirtualRows v-else :rows="virtualRows" :container="candidateScrollRef" v-slot="{ items }">
+            <MaterialDecisionCard
+              v-for="item in items"
+              :key="item.candidate_id"
+              :candidate="item"
+              :show-type="kindFilter === '全部'"
+              :draft="drafts[item.candidate_id]"
+              :preview="previewById[item.candidate_id] ?? null"
+              :decision="decisions[item.candidate_id] ?? 'pending'"
+              :checked="checkedSet.has(item.candidate_id)"
+              :applied="appliedSet.has(item.candidate_id)"
+              @check="toggleCheck(item.candidate_id, $event)"
+              @decision="setDecision(item.candidate_id, $event)"
+              @detail="openDetail(item)"
+            />
+          </MaterialVirtualRows>
         </div>
-      </section>
-    </div>
+    </section>
 
     <section v-if="jobRelations.length" class="relation-confirm-card surface-card review-controls" data-testid="relation-confirm" aria-label="关系确认">
       <div class="panel-head">
@@ -1596,12 +1498,12 @@ defineExpose({
 
     <div v-if="allCandidates.length" class="studio-action-bar" data-testid="material-action-bar">
       <div class="apply-summary">
-        <strong>待写入已接受 {{ pendingApplyIds.length }} 项</strong>
-        <span class="override-hint">已写入 {{ appliedIds.length }} 项</span>
-        <span v-if="hasFailedReceipt" class="override-hint">失败项保持已接受可重试</span>
+        <span class="autosave-status" :data-state="saveStatus" data-testid="autosave-status">{{ saveStatusText }}</span>
+        <span class="override-hint">已写入 <strong data-testid="count-applied">{{ appliedIds.length }}</strong> 项</span>
+        <span v-if="hasFailedReceipt" class="override-hint">失败项保持已采纳可重试</span>
       </div>
       <UiButton variant="primary" :disabled="pendingApplyIds.length === 0 || isJobActive" :loading="applying" data-testid="material-apply" @click="onApply">
-        写入已接受 ({{ pendingApplyIds.length }})
+        写入已采纳 ({{ pendingApplyIds.length }})
       </UiButton>
     </div>
 
@@ -1648,14 +1550,13 @@ defineExpose({
       :evidences="detailEvidences"
       :reasons="detailReasons"
       :modules="modules"
-      :stages="detailStages"
       :cluster-count="detailClusterCount"
       :merged-label="detailCandidate ? mergedLabels[detailCandidate.candidate_id] : ''"
       :merge-conflicts="detailMergeConflicts"
       @update:open="detailOpen = $event"
       @patch-draft="detailCandidate && updateDraft(detailCandidate.candidate_id, $event)"
       @decision="detailCandidate && setDecision(detailCandidate.candidate_id, $event)"
-      @locate="locateEvidenceFromDrawer"
+      :source-text="sourceText"
       @merge="detailCandidate && mergeCluster(detailCandidate)"
       @conflict-pick="onDetailConflictPick"
     />
@@ -1664,8 +1565,8 @@ defineExpose({
 
 <style scoped>
 .material-studio { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: 80px; font-size: var(--fs-md); }
-.studio-toolbar { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
-.toolbar-grid { display: grid; grid-template-columns: minmax(180px, 1fr) auto 160px; gap: var(--space-4); align-items: end; }
+.studio-toolbar { padding: var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }
+.toolbar-grid { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: var(--space-4); align-items: end; }
 .field-label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-xs); color: var(--secondary); }
 .form-input, .form-select, .form-textarea { padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-md); font-family: inherit; min-width: 0; }
 .form-input, .form-select { height: 34px; }
@@ -1689,17 +1590,15 @@ defineExpose({
 .check-inline input { accent-color: var(--primary); }
 .check-inline input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .toolbar-bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
-.toolbar-run-group { display: inline-flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.consent-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); color: var(--text); cursor: pointer; }
-.cost-estimate { font-size: var(--fs-xs); color: var(--secondary); }
+.input-count { font-size: var(--fs-xs); color: var(--secondary); }
 .resume-review-bar { padding: var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); border-left: 3px solid var(--primary); }
 .resume-review-text { font-size: var(--fs-xs); color: var(--text); }
 .resume-review-actions { display: flex; align-items: center; gap: var(--space-2); }
 .ai-gate-card { padding: var(--space-4); border: 1px solid var(--warn); border-radius: var(--radius-sm); background: var(--surface); display: flex; flex-direction: column; gap: var(--space-2); }
 .ai-gate-card p { margin: 0; font-size: var(--fs-sm); color: var(--text); }
 .gate-link { color: var(--primary); font-size: var(--fs-sm); font-weight: 600; }
-.job-progress-card { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
-.job-progress-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.job-notice { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.job-notice-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .job-badges, .job-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .job-step-text { font-size: var(--fs-sm); color: var(--ink); }
 .usage-text { font-size: var(--fs-xs); color: var(--secondary); }
@@ -1712,25 +1611,14 @@ defineExpose({
 .studio-error-banner { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); }
 .save-error-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--text); font-size: var(--fs-xs); }
 .error-text { margin: 0; font-size: var(--fs-xs); color: var(--danger); }
-.studio-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-.source-panel, .candidate-panel { display: flex; flex-direction: column; min-width: 0; }
+.candidate-panel { display: flex; flex-direction: column; min-width: 0; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .panel-heading { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--ink); }
-.head-controls { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.view-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.toggle-btn { min-height: 32px; padding: 0 var(--space-3); border: 0; background: var(--surface); color: var(--secondary); font-size: var(--fs-xs); cursor: pointer; }
-.toggle-btn.is-active { background: var(--accent-soft); color: var(--primary); font-weight: 600; }
-.toggle-btn:focus-visible, .cand-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.cand-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .file-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--secondary); cursor: pointer; background: var(--surface); }
 .sr-only-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.source-textarea, .highlight-pane { margin: var(--space-4); width: calc(100% - 2 * var(--space-4)); min-height: 480px; box-sizing: border-box; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-md); line-height: 1.8; font-family: inherit; }
+.source-textarea { margin: var(--space-4); width: calc(100% - 2 * var(--space-4)); min-height: 480px; box-sizing: border-box; padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-md); line-height: 1.8; font-family: inherit; }
 .source-textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.highlight-pane { overflow-y: auto; max-height: 600px; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
-.evidence-mark { padding: 1px 0; border-radius: 2px; }
-.evidence-mark-active { background: var(--warn-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--warn); outline: 1px solid var(--warn); }
-.evidence-mark-secondary { background: var(--warn-soft); color: var(--text); text-decoration: underline; text-decoration-color: var(--warn); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.evidence-nav { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
-
 .usage-details { font-size: var(--fs-sm); color: var(--secondary); }
 .usage-details summary { cursor: pointer; }
 .usage-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
@@ -1744,11 +1632,6 @@ defineExpose({
 .fact-jump span { color: var(--secondary); margin-right: var(--space-2); }
 .fact-jump { display: block; width: 100%; text-align: left; color: var(--text); background: transparent; border: 0; cursor: pointer; padding: var(--space-2); }
 .layer-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3); }
-.review-progress-wrap { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
-.review-progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); overflow: hidden; }
-.review-stat { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: var(--space-2) var(--space-3); font-size: var(--fs-xs); color: var(--secondary); border-right: 1px solid var(--line); }
-.review-stat:last-child { border-right: 0; }
-.review-stat strong { color: var(--ink); font-size: var(--fs-md); font-weight: 600; }
 .autosave-status { font-size: var(--fs-xs); color: var(--secondary); }
 .autosave-status[data-state="saved"] { color: var(--ok); }
 .autosave-status[data-state="error"] { color: var(--danger); }
@@ -1757,21 +1640,14 @@ defineExpose({
 .cand-tab { min-height: 32px; padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--secondary); font-size: var(--fs-xs); cursor: pointer; }
 .cand-tab.is-active { background: var(--accent-soft); color: var(--primary); border-color: var(--line); font-weight: 600; }
 .review-secondary-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.review-kind-select { width: 128px; }
 .review-search { flex: 1 1 160px; }
 .batch-select-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
 .batch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: auto; }
 .batch-check-label { min-height: 32px; }
 .selected-count { font-size: var(--fs-xs); color: var(--secondary); }
-.cand-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-2); box-sizing: border-box; background: var(--surface); }
-.cand-group-title { font-size: var(--fs-sm); color: var(--text); font-weight: 600; }
-.cand-group-count { font-size: var(--fs-xs); color: var(--secondary); }
 .preview-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-2) var(--space-3) 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--warn); border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-xs); background: var(--warn-soft); }
 .preview-loading-text { padding: var(--space-2) var(--space-4) 0; font-size: var(--fs-xs); color: var(--secondary); }
-.candidate-virtual-scroll { position: relative; height: 680px; overflow-y: auto; overflow-x: hidden; padding: var(--space-3); box-sizing: border-box; }
-.virtual-canvas { position: relative; width: 100%; min-width: 0; }
-.virtual-row { position: absolute; top: 0; left: 0; width: 100%; box-sizing: border-box; padding-bottom: var(--space-2); }
-
+.candidate-virtual-scroll { contain: layout paint; overflow-anchor: none; position: relative; height: 680px; overflow-y: auto; overflow-x: hidden; padding: var(--space-3); box-sizing: border-box; }
 .studio-action-bar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-pop); }
 .apply-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--fs-sm); color: var(--ink); }
 .override-hint { font-size: var(--fs-xs); color: var(--secondary); }
@@ -1795,20 +1671,14 @@ defineExpose({
 .result-ok-text { font-size: var(--fs-xs); color: var(--secondary); }
 
 @media (max-width: 1100px) {
-  .studio-split { grid-template-columns: minmax(0, 1fr); }
   .toolbar-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .studio-toolbar, .apply-result-card { padding: var(--space-3); }
   .kind-checks { gap: var(--space-2) var(--space-3); }
-  .toolbar-run-group { width: 100%; justify-content: space-between; }
   .panel-head { padding: var(--space-3); }
-  .source-textarea, .highlight-pane { margin: var(--space-3); width: calc(100% - 2 * var(--space-3)); min-height: 320px; padding: var(--space-3); }
-  .review-progress-wrap, .candidate-head, .batch-select-bar { padding: var(--space-3); }
-  .review-progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-stat:nth-child(2) { border-right: 0; }
-  .review-stat:nth-child(1), .review-stat:nth-child(2) { border-bottom: 1px solid var(--line); }
-  .review-kind-select { flex: 1 1 110px; width: auto; }
+  .source-textarea { margin: var(--space-3); width: calc(100% - 2 * var(--space-3)); min-height: 320px; padding: var(--space-3); }
+  .candidate-head, .batch-select-bar { padding: var(--space-3); }
   .review-search { flex-basis: 100%; }
   .batch-actions { margin-left: 0; width: 100%; }
   .candidate-virtual-scroll { height: 560px; padding: var(--space-2); }
@@ -1821,5 +1691,60 @@ defineExpose({
 }
 @media (prefers-reduced-motion: reduce) {
   .progress-fill, .studio-action-bar { transition: none; }
+}
+.import-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: var(--space-7); align-items: start; max-width: 1200px; margin: auto; width: 100%; }
+.compose { display: grid; gap: var(--space-3); min-width: 0; grid-template-columns: minmax(0,1fr); }
+.surface-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.input-title, .result-tools, .categories button { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.input-title span { margin-left: auto; color: var(--secondary); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.file-btn { gap: var(--space-2); color: var(--primary); }
+.file-btn:focus-within, .categories button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.studio-toolbar .source-textarea { padding: var(--space-6); width: 100%; margin: 0; min-height: 38dvh; resize: vertical; }
+summary { cursor: pointer; color: var(--secondary); font-size: var(--fs-sm); padding-block: var(--space-2); }
+.advanced[open] { display: grid; gap: var(--space-3); }
+.review-filter-head { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: var(--space-4) var(--space-5); }
+.review-secondary-filters { flex: 1 1 320px; max-width: min(100%, 490px); }
+.operation-filter { width: auto; max-width: 100%; }
+.source-stats { margin-bottom: var(--space-5); }
+.categories {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) 0;
+  background: var(--bg);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: inset 0 -1px var(--line);
+}
+.categories button {
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+  min-height: 38px;
+  font: inherit;
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  cursor: pointer;
+}
+.categories strong { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.categories button:hover, .file-btn:hover { background: var(--accent-soft); color: var(--primary); }
+.categories button[aria-pressed=true] {
+  color: var(--primary);
+  font-weight: 600;
+  background: var(--surface);
+  border-bottom-color: var(--surface);
+  box-shadow: inset 0 2px var(--primary);
+}
+.categories button:active, .file-btn:active { border-color: var(--primary); }
+@media(max-width: 960px) {
+  .categories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: var(--space-3); }
+  .categories button { padding-inline: var(--space-1); }
+  .categories button:nth-child(-n+4) { border-radius: var(--radius-sm); }
+}
+@media(max-width: 1050px) {
+  .import-grid, .toolbar-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 650px) {
+  .studio-toolbar { padding: var(--space-5); }
+  .categories button { gap: var(--space-1); font-size: var(--fs-sm); }
 }
 </style>

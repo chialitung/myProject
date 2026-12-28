@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { autoUpdate, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
@@ -12,7 +12,7 @@ import V1RecordListView from '../features/home-v1/V1RecordListView.vue';
 import V1StageEditor from '../features/home-v1/V1StageEditor.vue';
 import type { HomeModule, HomeRisk, HomeStage, HomeTask } from '../features/home-v1/types';
 
-const MaterialStudio = defineAsyncComponent(() => import('../features/ai/MaterialStudio.vue'));
+
 import {
   AGENDA_TYPE, RISK_STATUS, STAGE_MAP, STATUS_TEXT, TASK_TEXT, escapeHtml, fmtFull, mdBlock, mdText, riskTitle, stageName, taskAlertLabels, taskScheduleText,
 } from '../features/home-v1/v1Utils';
@@ -49,27 +49,6 @@ const { background, src: wallpaper } = useHomeBackground();
 const mainRef = ref<HTMLElement | null>(null);
 const wsRef = ref<HTMLElement | null>(null);
 const metricDlgRef = ref<HTMLDialogElement | null>(null);
-const aiMaterialDlgRef = ref<HTMLDialogElement | null>(null);
-const aiMaterialOpen = ref(false);
-
-function openAiMaterialModal() {
-  aiMaterialOpen.value = true;
-  void nextTick(() => {
-    const dlg = aiMaterialDlgRef.value;
-    if (dlg && !dlg.open) dlg.showModal();
-  });
-}
-
-function closeAiMaterialModal() {
-  aiMaterialDlgRef.value?.close();
-}
-
-function onAiModalOpenRecord(kind: string, id: number) {
-  closeAiMaterialModal();
-  const k: RecordKind = kind === 'risk' || kind === 'agenda' ? kind : 'task';
-  void store.load();
-  openRecordDrawer(k, id);
-}
 const choiceDlgRef = ref<HTMLDialogElement | null>(null);
 const deleteDlgRef = ref<HTMLDialogElement | null>(null);
 const leaveDlgRef = ref<HTMLDialogElement | null>(null);
@@ -941,10 +920,10 @@ void mdText;
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
             需求管理
           </RouterLink>
-          <button id="ai-material" class="action-toggle action-direct" type="button" @click="openAiMaterialModal">
+          <RouterLink id="ai-material" class="action-toggle action-direct" to="/ai/material">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
             资料导入
-          </button>
+          </RouterLink>
           <a href="/reports" target="_blank" rel="noopener" id="report-center" class="action-toggle action-direct" title="在新标签页打开周报中心">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
             周报中心
@@ -1156,16 +1135,6 @@ void mdText;
     </div>
 
     <div class="toast" id="toast" :class="{ show: toastVisible, err: toastErr }" :role="toastErr ? 'alert' : 'status'" :aria-live="toastErr ? 'assertive' : 'polite'">{{ toastText }}</div>
-
-    <dialog ref="aiMaterialDlgRef" class="board-dialog ai-material-dialog" aria-label="AI资料录入" data-testid="ai-material-dialog" @close="aiMaterialOpen = false">
-      <header class="dr-head">
-        <h2>AI资料录入</h2>
-        <button type="button" class="dr-x" aria-label="关闭" data-testid="ai-material-dialog-close" @click="closeAiMaterialModal">×</button>
-      </header>
-      <div class="ai-dlg-body">
-        <MaterialStudio v-if="aiMaterialOpen" :open-record="onAiModalOpenRecord" />
-      </div>
-    </dialog>
 
     <dialog ref="metricDlgRef" class="board-dialog" id="metric-details" aria-labelledby="metric-title" @keydown="onListArrowKeys" @cancel="metricOrigin = null">
       <header class="dr-head"><h2 id="metric-title">{{ metricItem.label }}</h2><button type="button" class="dr-x" aria-label="关闭" @click="metricOrigin = null; metricDlgRef?.close()">×</button></header>
@@ -1394,11 +1363,4 @@ void mdText;
 .markers { position: absolute; top: 10px; left: 12px; line-height: 28px; pointer-events: none; }
 .feature-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .v1-main :deep(.stat .v small) { letter-spacing: 0; }
-.board-dialog.ai-material-dialog {
-  width: min(1180px, calc(100vw - 32px)); max-width: none; height: 92dvh; max-height: 94dvh; padding: 0;
-}
-.board-dialog.ai-material-dialog[open] { display: flex; flex-direction: column; }
-.ai-dlg-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; }
-.ai-dlg-body :deep(.material-studio) { padding-bottom: 12px; }
-.ai-dlg-body :deep(.source-textarea), .ai-dlg-body :deep(.highlight-pane) { min-height: 320px; }
 </style>

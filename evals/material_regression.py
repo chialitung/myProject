@@ -10,6 +10,14 @@ from evals.live_material import gold_content_sha256, match_candidates, pair_matc
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def transcript_path(name):
+    base = Path(name).name
+    for candidate in (ROOT / "docs" / "ai_test" / base, ROOT / "docs" / base):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"找不到材料原文: {base}")
+
+
 def scores(cards, gold):
     pairs = match_candidates(cards, gold)["matched_pairs"]
     edges = [
@@ -78,7 +86,7 @@ def matrix(directories):
     result = {}
     for label in sorted((ROOT / "evals/material_gold").glob("*.json")):
         g = json.loads(label.read_text())
-        text = (ROOT / "docs" / Path(g["document"]).name).read_text()
+        text = transcript_path(g["document"]).read_text(encoding="utf-8")
         files = [d / label.name for d in directories if (d / label.name).is_file()]
         if not files:
             raise ValueError(f"missing report: {label.name}")

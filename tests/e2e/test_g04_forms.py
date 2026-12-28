@@ -285,7 +285,7 @@ def test_s04b_requirements_field_errors_child_dialog_and_item_clear(seed, real_p
     page.get_by_test_id("req-save-btn").click()
     expect(page.get_by_test_id("req-error")).to_be_visible()
     expect(page.locator("#title")).to_have_attribute("aria-invalid", "true")
-    expect(page.get_by_test_id("req-requester")).to_have_attribute("aria-invalid", "true")
+    expect(page.get_by_test_id("req-requester")).not_to_have_attribute("aria-invalid", "true")
     expect(page.locator("#req-description.ProseMirror")).to_have_attribute("aria-invalid", "true")
     assert_all_invalid_described_by(page, "#edit")
     assert_focus_unobscured(page, '[data-testid="req-drawer"]', "#title")
@@ -318,7 +318,7 @@ def test_s04b_requirements_field_errors_child_dialog_and_item_clear(seed, real_p
     page.get_by_test_id("req-link-new-confirm").click()
 
     expect(child_title).to_have_attribute("aria-invalid", "true")
-    expect(page.get_by_test_id("req-new-link-requester")).to_have_attribute("aria-invalid", "true")
+    expect(page.get_by_test_id("req-new-link-requester")).not_to_have_attribute("aria-invalid", "true")
     child_desc = page.locator("#req-link-child-desc.ProseMirror")
     expect(child_desc).to_have_attribute("aria-invalid", "true")
     title_desc = child_title.get_attribute("aria-describedby")

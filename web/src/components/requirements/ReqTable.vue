@@ -37,7 +37,7 @@ const emit = defineEmits<{
         <td>{{ moduleName(it.module_id) }}</td>
         <td><span class="badge" :class="it.status">{{ statusLabel(it.status) }}</span></td>
         <td>{{ it.version || '—' }}</td>
-        <td>{{ it.requester }}</td>
+        <td>{{ it.requester || '—' }}</td>
         <td>{{ (it.proposed_at || '').slice(0, 10) }}</td>
       </tr>
     </tbody>
