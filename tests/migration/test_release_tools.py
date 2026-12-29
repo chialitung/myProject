@@ -54,6 +54,17 @@ def test_groups_completeness_and_local_files():
         shutil.rmtree(base, ignore_errors=True)
 
 
+def test_release_pinned_backgrounds():
+    for stem in GATE["BACKGROUND_HASHES"]:
+        data = (ROOT / "web/src/assets" / f"{stem}.jpg").read_bytes()
+        name = f"app/static/dist/assets/{stem}-test123.jpg"
+        GATE["scan"](name, data)
+        with pytest.raises(ValueError, match="背景图片"):
+            GATE["scan"](name, data + b"modified")
+        with pytest.raises(ValueError, match="背景图片"):
+            GATE["scan"]("app/static/dist/assets/unknown-test123.jpg", data)
+
+
 def test_sensitive_regex_and_text_rules():
     scan = GATE["scan"]
     with pytest.raises(ValueError, match="私钥"):

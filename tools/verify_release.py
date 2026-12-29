@@ -28,7 +28,7 @@ GROUPS = {
     "": "LICENSE README.md pyproject.toml requirements.lock start-linux.sh start-windows.bat start_board2.py",
     "tools/": "verify_release.py make_update_manifest.py",
     "app/": "__init__.py __main__.py cli.py domain_common.py errors.py main.py",
-    "app/api/": "__init__.py ai.py board_extras.py commands.py core.py data_mgmt.py database_admin.py deps.py diagnostics.py environment.py errors.py home_board.py knowledge.py library.py qa.py records.py reminder_templates.py reminders.py reports.py requirements.py settings_ai.py settings_smtp.py views.py weekly_mail.py workspace.py",
+    "app/api/": "__init__.py ai.py board_extras.py commands.py core.py data_mgmt.py database_admin.py deps.py diagnostics.py environment.py errors.py home_board.py knowledge.py library.py meetings.py qa.py records.py reminder_templates.py reminders.py reports.py requirements.py settings_ai.py settings_smtp.py views.py weekly_mail.py workspace.py",
     "app/bootstrap/": "__init__.py capabilities.py context.py environments.py",
     "app/modules/": "__init__.py",
     "app/modules/ai/": "__init__.py adjudicator.py adoption.py command_bus.py config.py errors.py evidence.py field_review.py gateway.py integration.py jsonutil.py material_atomic.py material_claims.py material_events.py material_history.py material_links.py material_matching.py material_precision.py material_review.py material_risk.py material_store.py material_v5.py precision_rules.py providers.py tools.py",
@@ -37,6 +37,7 @@ GROUPS = {
     "app/modules/knowledge/": "__init__.py effectivity.py entity_sync.py evolution.py extractors.py file_indexer.py project_graph.py structured_qa.py qa_calculation.py qa_grounding.py qa_jobs.py qa_service.py service.py vector_client.py",
     "app/modules/knowledge/prompts/": "__init__.py rule_qa.py",
     "app/modules/library/": "__init__.py file_ops.py search.py service.py",
+    "app/modules/meetings/": "__init__.py diarize.py insights.py review.py service.py transcript.py worker.py",
     "app/modules/knowledge/infrastructure/": "__init__.py vector_client.py vector_worker.py",
     "app/modules/migration/": "__init__.py daily_backup.py from_backup.py import_apply.py service.py",
     "app/modules/records/": "__init__.py queries.py",
@@ -82,6 +83,12 @@ RUNTIME = {
     "requirements.lock", "pyproject.toml", "start-linux.sh", "start-windows.bat", "start_board2.py",
 }
 
+# Fixed project backgrounds from web/src/assets. Other binary files remain prohibited.
+BACKGROUND_HASHES = {
+    "berry-gradient": "560910705f0cf196471148a7fa50e2945fab9f7c37678b2037269bebdb67586b",
+    "earth-horizon": "6f50cc8517910167edb131ad76f46344f3721f429e7b0641705144e362b5a15b",
+}
+
 LIMIT_DEFAULT = 2 * 1024 * 1024
 LIMIT_DIST = 4 * 1024 * 1024
 
@@ -107,7 +114,7 @@ def require(condition: bool, reason: str) -> None:
 
 
 def dist_files(root: str | Path | None = None) -> set[str]:
-    """Explicitly enumerate prebuilt frontend files: only regular UTF-8 files, no .map/dotfiles.
+    """Explicitly enumerate prebuilt frontend files: UTF-8 and pinned backgrounds, no .map/dotfiles.
 
     Only top-level files and assets/<file> one level deep are allowed.
     """
@@ -143,6 +150,11 @@ def runtime_files(root: str | Path | None = None) -> set[str]:
 def scan(name: str, data: bytes) -> None:
     limit = LIMIT_DIST if name.startswith("app/static/dist/") else LIMIT_DEFAULT
     require(len(data) <= limit, f"{name}：文件超过大小上限 {limit} 字节")
+    if name.endswith(".jpg"):
+        match = re.fullmatch(r"app/static/dist/assets/(berry-gradient|earth-horizon)-[A-Za-z0-9_-]+\.jpg", name)
+        require(match and hashlib.sha256(data).hexdigest() == BACKGROUND_HASHES[match[1]],
+                f"{name}：背景图片未获准或内容不匹配")
+        return
     require(b"\0" not in data, f"{name}：包含 NUL 字节（二进制文件禁止入包）")
     try:
         text = data.decode("utf-8")
