@@ -7,7 +7,7 @@
 - **状态枚举**（以代码与 v006 迁移为准，比旧方案多出 `doing`）：
   - 工作项 `task`：`todo / doing / done`
   - 风险 `risk`：`open / doing / resolved / ignored`
-  - 事项 `agenda`：`open / doing / done`，且 `agenda_type` 限 `report / communicate / decide`
+  - 事项 `agenda`：`open / doing / done`，且 `agenda_type` 限 `report / communicate / decide`；`GET /api/v2/records` 支持 `agenda_type` 查询参数（支持逗号分隔多个值，仅白名单内的值生效，其他值返回空集）
 - **通用字段校验**：工作项手动新建或原 `stage_id` 非空时，`stage_id` 必填且存在，资料导入新建可暂空；未给 `module_id` 时由阶段反推，给了但不一致返回 422。`title` 非空。`created_at` 非空后不可改；新建为空时填业务日期（`workspace_meta.business_date`，缺省 UTC 今日）。
 - **task 特有约束**：
   - 新建或原值非空时要求 `detail`、`owner`、`due_date` 非空。例外：`need_info=1` 或 `source_progress` 非空时，`owner` 和 `due_date` 可暂空。

@@ -70,7 +70,7 @@ def test_v006_expands_status_check_preserves_children_and_restores_from_backup(t
     conn.close()
 
     backups = tmp_path / "backups"
-    assert migrate.migrate(db_path, migrations_dir=MIGRATIONS, backup_dir=backups) == 7
+    assert migrate.migrate(db_path, migrations_dir=MIGRATIONS, backup_dir=backups) == 8
     backup_files = sorted(backups.glob("pre-migrate-*.sqlite3"))
     assert len(backup_files) == 1
     assert migrate.verify_database(backup_files[0])["schema_version"] == 5
@@ -82,7 +82,7 @@ def test_v006_expands_status_check_preserves_children_and_restores_from_backup(t
     assert conn.execute("SELECT COUNT(*) FROM progress_entries WHERE record_id=1 AND id='p1'").fetchone()[0] == 1
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    assert conn.execute("SELECT schema_version FROM workspace_meta WHERE id=1").fetchone()[0] == 7
+    assert conn.execute("SELECT schema_version FROM workspace_meta WHERE id=1").fetchone()[0] == 8
 
     conn.execute("UPDATE records SET status='doing' WHERE id=2")
     conn.execute("UPDATE records SET status='doing' WHERE id=3")

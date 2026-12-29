@@ -27,7 +27,7 @@
 | `--font-sans` | `-apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif` | 全局系统无衬线字体 |
 | `--motion-fast` / `--motion-base` / `--motion-slide` | 150ms / 200ms / 180ms | 悬停与微交互 / 标准出入场 / 菜单与 Popover 淡入 |
 | `--ease-standard` / `--ease-enter` / `--ease-exit` | `cubic-bezier(0.2,0,0,1)` / `(0.16,1,0.3,1)` / `(0.4,0,1,1)` | 标准、进入与退出缓动 |
-| `--z-sticky` / `--z-dropdown` / `--z-drawer` / `--z-dialog` / `--z-popover` / `--z-toast` | 500 / 1000 / 1100 / 1200 / 1250 / 1300 | 吸顶、普通下拉基础、抽屉、弹窗、跨宿主 Popover/菜单与通知层级；`UiPopover`/`UiDropdownMenu`/`UiSelect` 浮层面板使用 `--z-popover: 1250`，高于抽屉（1101）与弹窗遮罩（1200），低于 Toast（1300） |
+| `--z-sticky` / `--z-dropdown` / `--z-drawer` / `--z-dialog` / `--z-popover` / `--z-toast` | 500 / 1000 / 1100 / 1200 / 1250 / 1300 | 吸顶、普通下拉基础、抽屉、弹窗、跨宿主 Popover/菜单与通知层级；`UiPopover`/`UiDropdownMenu`/`UiSelect` 浮层面板使用 `--z-popover: 1250`，高于抽屉（1101）与弹窗遮罩（1200），低于 Toast（1300）。全局测试环境横幅 `.global-test-banner` 使用固定 `z-index: 1050`（高于普通下拉 1000、低于抽屉 1100 与所有模态/通知浮层），不得高于弹层遮挡其头部 |
 
 面板标题字号为 16–18px、字重 600；正文行高 1.5–1.6；日期、百分比与计数使用 `font-variant-numeric: tabular-nums`（等宽数字）。贴边导航保留直边，表格按行分隔，避免逐行卡片化。
 

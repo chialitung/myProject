@@ -125,7 +125,7 @@ afterEach(() => {
 });
 
 describe('RequirementsPage 页头与标签操作区', () => {
-  it('玻璃壳主行仅图标、H1 与返回，#add 与 资料导入位于标签栏右侧且不在主行', async () => {
+  it('玻璃壳主行仅图标、H1 与返回，标签栏右侧仅有 #add 且无资料导入入口', async () => {
     const wrapper = await mountPage();
     const shell = wrapper.get('header.ui-page-header-shell');
     expect(shell.find('.ui-page-header-icon').attributes('aria-hidden')).toBe('true');
@@ -145,7 +145,8 @@ describe('RequirementsPage 页头与标签操作区', () => {
     expect(tabsBar.find('nav#tabs').exists()).toBe(true);
     const actions = tabsBar.get('.req-header-actions');
     expect(actions.get('#add').attributes('data-testid')).toBe('req-new-btn');
-    expect(actions.get('.req-ai-link').text()).toContain('资料导入');
+    expect(actions.find('.req-ai-link').exists()).toBe(false);
+    expect(actions.text()).not.toContain('资料导入');
     expect(Array.from(tabsBar.element.children)[0].tagName).toBe('NAV');
 
     await actions.get('#add').trigger('click');

@@ -43,6 +43,7 @@ export interface StageTreeNode {
 
 export interface ListRecordsParams {
   kind?: string | string[];
+  agenda_type?: string | string[];
   module_id?: number | null;
   stage_id?: number | null;
   status?: string | string[];

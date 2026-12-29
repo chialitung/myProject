@@ -150,6 +150,39 @@ describe('KanbanView 顶栏、卡片键盘与移动替代', () => {
     }
   });
 
+  it('类型标签拆分为工作/风险/汇报/沟通/决策，单选切换并按子类查询', async () => {
+    const { wrapper } = await mountKanban(false);
+    try {
+      const tabs = wrapper.findAll('.kind-toggles [role="tab"]');
+      expect(tabs.map((t) => t.text())).toEqual(['工作', '风险', '汇报', '沟通', '决策']);
+      expect(tabs[0].attributes('aria-selected')).toBe('true');
+      expect(wrapper.get('.kind-badge').text()).toBe('工作');
+
+      mocks.fetchRecords.mockClear();
+      await wrapper.get('[data-tab="report"]').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('[data-tab="report"]').attributes('aria-selected')).toBe('true');
+      expect(wrapper.get('[data-tab="task"]').attributes('aria-selected')).toBe('false');
+      const reportCalls = mocks.fetchRecords.mock.calls.map((c) => c[0]);
+      expect(reportCalls.length).toBeGreaterThan(0);
+      for (const p of reportCalls) {
+        expect(p).toMatchObject({ kind: 'agenda', agenda_type: 'report' });
+      }
+
+      await wrapper.get('[data-tab="report"]').trigger('keydown', { key: 'ArrowRight' });
+      await flushPromises();
+      expect(wrapper.get('[data-tab="communicate"]').attributes('aria-selected')).toBe('true');
+      expect(mocks.fetchRecords.mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'agenda', agenda_type: 'communicate' });
+
+      await wrapper.get('[data-tab="risk"]').trigger('click');
+      await flushPromises();
+      expect(mocks.fetchRecords.mock.calls.at(-1)?.[0].kind).toBe('risk');
+      expect(mocks.fetchRecords.mock.calls.at(-1)?.[0].agenda_type).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('窄桌面切换到筛选弹层，日期与隐藏归档收进 UiPopover 且搜索、新建保持渲染', async () => {
     const { wrapper, media } = await mountKanban(true);
     try {

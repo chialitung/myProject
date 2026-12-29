@@ -44,7 +44,7 @@ def _list_params(request: Request) -> dict:
     params: dict = {}
     for key in request.query_params.keys():
         values = request.query_params.getlist(key)
-        params[key] = values if len(values) > 1 and key in ("kind", "status") else values[-1]
+        params[key] = values if len(values) > 1 and key in ("kind", "status", "agenda_type") else values[-1]
     return params
 
 

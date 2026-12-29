@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 VENV_PY = Path("/home/chialitung/.local/share/tm-board2-dev/venv/bin/python")
 
 
+@pytest.fixture(autouse=True)
+def _disable_ollama_companion(monkeypatch):
+    monkeypatch.setenv("TM_BOARD2_OLLAMA_AUTOSTART", "0")
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

@@ -9,7 +9,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import CompletionDialog from '../../components/record/CompletionDialog.vue';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
 import { UiBackLink, UiBadge, UiButton, UiDialog, UiPageHeader, UiPopover, UiSkeleton, UiSwitch, UiTag } from '../../components/ui';
-import { AGENDA_TYPE_LABELS, isRecordDone, KIND_LABELS, localToday, statusBadgeVariant } from '../records/format';
+import { AGENDA_TYPE_LABELS, isRecordDone, localToday, statusBadgeVariant } from '../records/format';
 import { cacheRecordSummaries, notifyRecordsChanged, onRecordsChanged } from '../records/recordCache';
 import { useCompletionDialog } from '../records/useCompletionDialog';
 import {
@@ -18,6 +18,8 @@ import {
   defaultKanbanDateRange,
   itemMatchesColumn,
   KANBAN_STATUS_LABELS,
+  KANBAN_TYPE_TABS,
+  type KanbanTypeTabKey,
   normalizeKanbanStatus,
   queryForColumn,
   type KanbanColumnData,
@@ -53,7 +55,12 @@ function queryId(val: unknown): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-const kinds = ref<RecordKind[]>(['task']);
+const activeTypeTab = ref<KanbanTypeTabKey>('task');
+const typeTabRefs = ref<Array<HTMLButtonElement | null>>([]);
+const activeTabSpec = computed(
+  () => KANBAN_TYPE_TABS.find((t) => t.key === activeTypeTab.value) ?? KANBAN_TYPE_TABS[0],
+);
+const activeKinds = computed<RecordKind[]>(() => [activeTabSpec.value.kind]);
 const hideArchived = ref(true);
 const localSearch = ref(queryText(route.query.q));
 const moduleId = ref<number | undefined>(queryId(route.query.module_id));
@@ -93,8 +100,10 @@ const stagePick = reactive({
 let colLoadSeq = 0;
 
 function queryBase() {
+  const tab = activeTabSpec.value;
   const params: Record<string, string | number | undefined> = {
-    kind: kinds.value.join(','),
+    kind: tab.kind,
+    agenda_type: tab.agendaType,
     archived: hideArchived.value ? 0 : undefined,
     q: localSearch.value.trim() || undefined,
     module_id: moduleId.value,
@@ -111,7 +120,7 @@ async function loadColumnItems(col: KanbanColumnData, append = false) {
   try {
     const res = await fetchRecords({
       ...queryBase(),
-      ...queryForColumn(groupBy.value, col.key, kinds.value),
+      ...queryForColumn(groupBy.value, col.key, activeKinds.value),
       sort: 'order_no',
       order: 'asc',
       limit: 100,
@@ -168,16 +177,20 @@ async function rebuildColumns() {
   columnError.value = '';
   observer?.disconnect();
   try {
-    const specs = buildKanbanColumns(groupBy.value, kinds.value, workspace.modules);
-    columns.value = specs.map((s) => ({
-      ...s,
-      items: [],
-      nextCursor: null,
-      hasMore: false,
-      loading: false,
-      loaded: false,
-      renderLimit: 80,
-    }));
+    const prevByKey = new Map(columns.value.map((c) => [c.key, c]));
+    const specs = buildKanbanColumns(groupBy.value, activeKinds.value, workspace.modules);
+    columns.value = specs.map((s) => {
+      const prev = prevByKey.get(s.key);
+      return {
+        ...s,
+        items: prev ? [...prev.items] : [],
+        nextCursor: null,
+        hasMore: false,
+        loading: false,
+        loaded: false,
+        renderLimit: prev?.renderLimit ?? 80,
+      };
+    });
     await nextTick();
     if (seq !== colLoadSeq) return;
     observeColumns();
@@ -190,7 +203,7 @@ async function rebuildColumns() {
   }
 }
 
-watch([groupBy, kinds, hideArchived], () => {
+watch([groupBy, activeTypeTab, hideArchived], () => {
   const q = { ...route.query, group: groupBy.value };
   void router.replace({ path: route.path, query: q });
   void rebuildColumns();
@@ -242,13 +255,20 @@ watch(
   },
 );
 
-function toggleKind(k: RecordKind) {
-  if (kinds.value.includes(k)) {
-    if (kinds.value.length === 1) return;
-    kinds.value = kinds.value.filter((x) => x !== k);
-  } else {
-    kinds.value = [...kinds.value, k];
-  }
+function selectTypeTab(key: KanbanTypeTabKey) {
+  activeTypeTab.value = key;
+}
+
+function onTypeTabKeydown(event: KeyboardEvent, index: number) {
+  let next = -1;
+  if (event.key === 'ArrowRight') next = (index + 1) % KANBAN_TYPE_TABS.length;
+  else if (event.key === 'ArrowLeft') next = (index - 1 + KANBAN_TYPE_TABS.length) % KANBAN_TYPE_TABS.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = KANBAN_TYPE_TABS.length - 1;
+  if (next < 0) return;
+  event.preventDefault();
+  activeTypeTab.value = KANBAN_TYPE_TABS[next].key as KanbanTypeTabKey;
+  typeTabRefs.value[next]?.focus();
 }
 
 const displayedItems = computed(() => {
@@ -300,7 +320,7 @@ function cardStatusLabel(card: RecordSummary): string {
 
 function cardKindLabel(card: RecordSummary): string {
   if (card.kind === 'agenda') return AGENDA_TYPE_LABELS[String(card.agenda_type ?? '')] || '事项';
-  return card.kind === 'risk' ? '风险项' : '工作项';
+  return card.kind === 'risk' ? '风险项' : '工作';
 }
 
 const COMPACT_TOOLBAR_QUERY = '(max-width: 1024px)';
@@ -814,17 +834,24 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="kanban-filters">
-      <div class="kind-toggles" role="group" aria-label="记录类型">
+      <div class="kind-toggles" role="tablist" aria-label="记录类型">
         <button
-          v-for="k in (['task', 'risk', 'agenda'] as RecordKind[])"
-          :key="k"
+          v-for="(tab, index) in KANBAN_TYPE_TABS"
+          :id="`kanban-type-tab-${tab.key}`"
+          :key="tab.key"
+          :ref="(el) => { typeTabRefs[index] = el as HTMLButtonElement | null }"
           type="button"
+          role="tab"
           class="kind-chip"
-          :class="{ 'is-active': kinds.includes(k) }"
-          :data-kind="k"
-          :aria-pressed="kinds.includes(k)"
-          @click="toggleKind(k)"
-        >{{ KIND_LABELS[k] }}</button>
+          :class="{ 'is-active': activeTypeTab === tab.key }"
+          :data-tab="tab.key"
+          :data-kind="tab.kind"
+          :aria-selected="activeTypeTab === tab.key"
+          aria-controls="kanban-board-scroll"
+          :tabindex="activeTypeTab === tab.key ? 0 : -1"
+          @click="selectTypeTab(tab.key as KanbanTypeTabKey)"
+          @keydown="onTypeTabKeydown($event, index)"
+        >{{ tab.label }}</button>
       </div>
       <input
         v-model="localSearch"
@@ -913,7 +940,7 @@ onBeforeUnmount(() => {
         </UiButton>
         <div v-if="createMenuOpen" class="create-menu-pop">
           <div id="kanban-create-menu-list" class="create-menu-panel" role="menu" aria-label="新建类型" data-testid="kanban-create-menu-list">
-            <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-task" @click="pickCreate('task')">新建工作项</button>
+            <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-task" @click="pickCreate('task')">新建工作</button>
             <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-risk" @click="pickCreate('risk')">新建风险项</button>
             <button type="button" role="menuitem" class="create-menu-item" data-testid="kanban-create-agenda" @click="pickCreate('agenda')">新建事项</button>
           </div>
@@ -924,7 +951,7 @@ onBeforeUnmount(() => {
     <p v-if="dateRangeError" class="kanban-date-error" data-testid="kanban-date-error" role="alert">{{ dateRangeError }}</p>
     <p v-if="columnError" class="kanban-error" role="alert">{{ columnError }}</p>
 
-    <div id="kanban-board-scroll" ref="boardScrollRef" class="kanban-board-scroll" :class="`is-${groupBy}`" data-testid="kanban-board-scroll" @scroll="onBoardHorizontalScroll">
+    <div id="kanban-board-scroll" ref="boardScrollRef" class="kanban-board-scroll" :class="`is-${groupBy}`" role="tabpanel" :aria-labelledby="`kanban-type-tab-${activeTypeTab}`" data-testid="kanban-board-scroll" @scroll="onBoardHorizontalScroll">
       <section
         v-for="col in columns"
         :key="col.key"
@@ -1016,7 +1043,7 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </article>
-          <div v-if="col.loading && !col.loaded" class="col-skeleton"><UiSkeleton :lines="4" /></div>
+          <div v-if="col.loading && !col.items.length" class="col-skeleton"><UiSkeleton :lines="4" /></div>
           <div v-else-if="col.loaded && !visibleCount(col)" class="col-empty" :data-empty-for="col.key">
             {{ localSearch.trim() ? '无匹配卡片' : '暂无卡片' }}
           </div>
@@ -1097,14 +1124,15 @@ onBeforeUnmount(() => {
 .group-btn:focus-visible, .kind-chip:focus-visible, .board-search:focus-visible, .date-input:focus-visible, .create-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .kanban-filters { display: flex; align-items: center; column-gap: var(--space-4); row-gap: var(--space-2); flex-wrap: wrap; min-width: 0; width: auto; }
 .filter-popover-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-2); min-width: min(260px, calc(100vw - 88px)); max-width: 100%; }
-.kind-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 100%; }
-.kind-chip { min-height: 30px; height: auto; padding: 0 var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-pill); background-color: var(--surface); color: var(--secondary); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
-.kind-chip.is-active { background-color: var(--accent-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.kind-toggles { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 2px var(--space-2) 0; border-bottom: 1px solid var(--line-strong); }
+.kind-chip { min-height: 34px; height: auto; margin-bottom: -1px; padding: var(--space-1) var(--space-6); border: 1px solid var(--line); border-bottom-color: var(--line-strong); border-radius: 10px 10px 0 0; background-color: color-mix(in srgb, var(--surface) 55%, var(--bg)); color: var(--secondary); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
+.kind-chip:hover { background-color: var(--accent-soft); color: var(--primary); }
+.kind-chip.is-active { background-color: var(--surface); border-color: var(--primary); border-bottom-color: var(--surface); color: var(--primary); font-weight: 600; box-shadow: inset 0 3px 0 var(--primary); }
 .date-range-filter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); min-width: 0; max-width: 100%; }
 .date-range-label, .date-range-sep { color: var(--secondary); font-size: var(--fs-sm); white-space: nowrap; }
 .date-input { width: 130px; min-width: 0; max-width: 100%; min-height: 30px; height: auto; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .date-input[aria-invalid="true"] { border-color: var(--danger); }
-.board-search { min-height: 30px; height: auto; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 180px; min-width: 110px; flex: 0 1 180px; }
+.board-search { min-height: 30px; height: auto; margin-left: auto; padding: 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background-color: var(--surface); color: var(--text); font-size: var(--fs-sm); width: 180px; min-width: 110px; flex: 0 1 180px; }
 .kanban-date-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
 .create-menu { position: relative; flex: none; }
 .create-caret { margin-left: 2px; transition: transform var(--motion-fast) var(--ease-standard); }
@@ -1141,7 +1169,7 @@ onBeforeUnmount(() => {
 .col-status-dot.is-done { background: var(--ok); }
 .col-title { font-size: var(--fs-md); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-sub { font-size: var(--fs-xs); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-count { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--secondary); background-color: var(--neutral-soft); border: 1px solid var(--line); padding: 2px 9px; border-radius: var(--radius-pill); }
+.col-count { flex: none; min-width: 34px; box-sizing: border-box; text-align: center; font-size: var(--fs-xs); font-weight: 600; color: var(--secondary); background-color: var(--neutral-soft); border: 1px solid var(--line); padding: 2px 9px; border-radius: var(--radius-pill); }
 .kanban-drop-zone { flex: 1 1 auto; overflow: visible; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); min-height: 120px; border-radius: 0 0 13px 13px; transition: background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
 .kanban-drop-zone.is-over { background: color-mix(in srgb, var(--primary) 6%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
 .kanban-card { border-radius: 14px; padding: var(--space-5) var(--space-6); background-color: var(--surface); border-color: var(--line); cursor: grab; transition: transform var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard); }
@@ -1173,7 +1201,7 @@ onBeforeUnmount(() => {
 .card-inline-error { margin: var(--space-3) 0 0; font-size: var(--fs-xs); color: var(--danger); }
 .card-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .card-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.col-skeleton { padding: var(--space-3); }
+.col-skeleton { min-height: 120px; box-sizing: border-box; padding: var(--space-3); }
 .col-empty { margin: var(--space-3); min-height: 96px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--secondary); font-size: var(--fs-xs); }
 .kanban-col-footer { margin-top: auto; padding: var(--space-2) var(--space-5); border-top: 1px solid var(--line); border-radius: 0 0 13px 13px; background: var(--surface); display: flex; justify-content: center; gap: var(--space-2); min-height: 38px; }
 .kanban-col-footer:empty { display: none; }
@@ -1186,7 +1214,6 @@ onBeforeUnmount(() => {
   .group-btn { flex: 1 1 0; padding: 0 var(--space-2); }
   .kanban-filters { column-gap: var(--space-4); row-gap: var(--space-2); }
   .board-search { flex: 1 1 140px; min-width: 0; width: auto; }
-  .create-menu-pop { left: 0; right: auto; }
   .kanban-horizontal-scrollbar { left: var(--space-4); right: var(--space-4); }
   .kanban-board-scroll { gap: var(--space-4); }
   .kanban-board-scroll.is-status { flex-direction: column; overflow: visible; }

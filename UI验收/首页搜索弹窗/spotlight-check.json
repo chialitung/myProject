@@ -1,0 +1,76 @@
+{
+  "desktop_style": {
+    "rect": {
+      "x": 432.5002746582031,
+      "y": 116.99951171875,
+      "w": 559.99951171875,
+      "h": 109.9998779296875
+    },
+    "bg": "rgba(255, 255, 255, 0.72)",
+    "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.4), color(srgb 1 1 1 / ",
+    "backdrop": "blur(32px) saturate(1.8)",
+    "radius": "16px",
+    "btn": {
+      "bg": "rgb(18, 111, 98)",
+      "radius": "999px",
+      "x": 907.499755859375,
+      "y": 135.99949645996094,
+      "w": 68,
+      "h": 35.99995422363281
+    },
+    "inputFont": "20px",
+    "placeholderColor": "rgb(80, 90, 98)",
+    "inputColor": "rgb(32, 38, 43)",
+    "headerH": 0,
+    "activeId": "home-fuzzy-search-input",
+    "labelledByText": "搜索"
+  },
+  "light_contrast": {
+    "bg_sample_darkest": [
+      244,
+      247,
+      247
+    ],
+    "bg_sample_brightest": [
+      249,
+      247,
+      247
+    ],
+    "placeholder_vs_darkest": 6.54,
+    "input_vs_darkest": 14.19
+  },
+  "empty_error": {
+    "invalid": "true",
+    "describedBy": "home-fuzzy-search-input-error",
+    "errId": "home-fuzzy-search-input-error",
+    "errText": "请输入要搜索的内容",
+    "activeId": "home-fuzzy-search-input"
+  },
+  "clear_button": true,
+  "escape_focus_id": "home-search-trigger",
+  "navigated_url": "http://127.0.0.1:18765/library?q=%E4%B8%8D%E8%83%BD%E5%87%86%E6%97%B6%E4%B8%8A%E7%BA%BF",
+  "dark_contrast": {
+    "theme": "jade-dark",
+    "bg_brightest": [
+      33,
+      37,
+      37
+    ],
+    "placeholder_vs_brightest": 9.16,
+    "input_vs_brightest": 13.67
+  },
+  "reduce_transparency": {
+    "bg": "rgb(37, 39, 41)",
+    "backdrop": "none"
+  },
+  "forced_colors_open": true,
+  "reduce_motion_duration": "0.001s",
+  "mobile_390": {
+    "left": 16,
+    "right": 359,
+    "width": 343,
+    "inputW": 183,
+    "btnRight": 342,
+    "pageOverflow": false
+  }
+}

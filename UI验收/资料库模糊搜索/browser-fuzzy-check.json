@@ -1,0 +1,31 @@
+{
+  "checks": {
+    "no_qa_tab": true,
+    "single_search_input": true,
+    "single_h1_back": true,
+    "filter_applied_badge": true,
+    "keywords_chips": true,
+    "result_count": 2,
+    "source_filter_file_only": true,
+    "goto_material_returns_browse": true,
+    "detail_loaded_after_goto": true,
+    "cancel_stays_in_browse_no_late_overwrite": true,
+    "narrow_390_no_overflow": true
+  },
+  "timings_s": {
+    "ui_search_s": 1.78,
+    "cancel_return_s": 0.038
+  },
+  "kw_texts": [
+    "口头同意走什么审批",
+    "口头确认",
+    "审批流程",
+    "同意流程"
+  ],
+  "item_sources": [
+    "file",
+    "file"
+  ],
+  "after_source_filter_count": 2,
+  "page_errors": []
+}

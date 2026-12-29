@@ -21,6 +21,10 @@ from app.api.environment import router as environment_router
 from app.api.errors import register_exception_handlers
 from app.api.home_board import router as home_board_router
 from app.api.knowledge import router as knowledge_router
+from app.api.library import router as library_router
+from app.api.meetings import router as meetings_router
+from app.modules.meetings.service import MeetingService
+from app.api.qa import router as qa_router
 from app.api.records import router as records_router
 from app.api.reminder_templates import router as reminder_templates_router
 from app.api.reminders import router as reminders_router
@@ -86,6 +90,7 @@ def create_app(
         try:
             yield
         finally:
+            await app.state.meetings.close()
             active = app.state.ctx
             active.close_services()
             active.outbox_publisher.stop()
@@ -94,6 +99,7 @@ def create_app(
 
     app = FastAPI(title="项目进展看板 2.0", lifespan=lifespan)
     app.state.ctx = ctx
+    app.state.meetings = MeetingService()
     app.state.env_manager = manager
     app.state.start_background = start_background
     app.state.enable_jobs = enable_jobs
@@ -115,6 +121,9 @@ def create_app(
     app.include_router(settings_ai_router)
     app.include_router(ai_router)
     app.include_router(knowledge_router)
+    app.include_router(library_router)
+    app.include_router(meetings_router)
+    app.include_router(qa_router)
     app.include_router(reports_router)
     app.include_router(reminders_router)
     app.include_router(settings_smtp_router)

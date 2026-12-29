@@ -124,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-backoff", type=float, default=15.0)
     p.add_argument("--stop-grace", type=float, default=8.0)
     p.add_argument("--once", action="store_true", help="只运行一个子进程，异常退出不重启")
+    p.add_argument("--no-ollama", action="store_true", help="不随后台自动启动和托管本地 Ollama")
     return p
 
 
@@ -142,6 +143,7 @@ class Supervisor:
         self.proc: subprocess.Popen | None = None
         self.lock_fd: int | None = None
         self.log_handle = None
+        self.ollama = None
 
     def acquire_lock(self) -> bool:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -279,6 +281,14 @@ class Supervisor:
         restarts = 0
         rc = 0
         try:
+            from app.platform.ollama_runtime import OllamaSupervisor
+
+            self.ollama = OllamaSupervisor(
+                log_path=self.log_path.parent / "ollama.log",
+                enabled=not getattr(self.args, "no_ollama", False),
+            )
+            ost = self.ollama.start()
+            print(f"ollama companion state={ost['state']} owned={ost['owned']} base_url={ost['base_url']}", flush=True)
             while True:
                 proc = self.spawn()
                 ready = self.wait_ready(proc)
@@ -291,6 +301,8 @@ class Supervisor:
                     return 2
                 ready_at = time.monotonic()
                 while proc.poll() is None and not self.stop_event.is_set():
+                    if self.ollama is not None:
+                        self.ollama.tick()
                     self.stop_event.wait(0.2)
                 if self.stop_event.is_set():
                     self.terminate_child(proc)
@@ -312,6 +324,8 @@ class Supervisor:
                 self.stop_event.wait(delay)
         finally:
             self.terminate_child()
+            if self.ollama is not None:
+                self.ollama.stop()
             self.release_lock()
             for sig, handler in old_handlers.items():
                 signal.signal(sig, handler)

@@ -207,7 +207,8 @@ const geom = computed(() => {
     const done = s.status === 'done';
     const due = done ? 'done' : !metricStage(s) ? '' : (s.planEnd || '') < today ? 'overdue' : (s.planEnd || '') <= soon ? 'soon' : s.status === 'in_progress' ? 'doing' : '';
     const desc = [STATUS_TEXT[s.status], s.isEstimated ? '推算排期' : '', due === 'overdue' ? '已逾期' : '', due === 'soon' ? '7 天内到期' : ''].filter(Boolean);
-    const tip = `${meta.abbr} · ${mdText(stageName(s))} · ${s.planStart} → ${s.planEnd} · ${days} 天 · ${desc.join(' · ')}`;
+    const fullTip = `${meta.abbr} · ${mdText(stageName(s))} · ${s.planStart} → ${s.planEnd} · ${days} 天 · ${desc.join(' · ')}`;
+    const tip = `从 ${s.planStart} 到 ${s.planEnd}，持续 ${days} 天`;
     const inside = w >= 12 + meta.abbr.length * 7;
     const cap = 8 + meta.abbr.length * 7;
     const rightFits = (!prev || left + w >= prev.left + prev.w) && left + w + cap <= ((next?.left ?? width + 8));
@@ -220,7 +221,7 @@ const geom = computed(() => {
       abbr: meta.abbr,
       mark: done && w >= 32 + meta.abbr.length * 7,
       tip,
-      ariaLabel: `${mdText(store.indexes.moduleById.get(s.moduleId)?.name)} · ${tip}`,
+      ariaLabel: `${mdText(store.indexes.moduleById.get(s.moduleId)?.name)} · ${fullTip}`,
       compact: !inside,
     };
   };

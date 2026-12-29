@@ -259,7 +259,7 @@ onMounted(() => {
 }
 .bootstrap-error-text { flex: 1; font-size: var(--fs-sm); }
 .global-test-banner {
-  position: relative; z-index: 1500; flex-shrink: 0; padding: 6px 12px; text-align: center;
+  position: relative; z-index: 1050; flex-shrink: 0; padding: 6px 12px; text-align: center;
   background-color: var(--warn-soft, #FDF3E3); color: var(--warn, #8A4B06);
   border-bottom: 1px solid var(--warn, #D97706); font-size: var(--fs-xs); font-weight: 600;
 }

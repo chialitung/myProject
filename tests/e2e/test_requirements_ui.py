@@ -407,7 +407,7 @@ def test_requirements_header_shell_outside_main_and_tabs_actions(req_page, serve
                 lastIsBack: bar.lastElementChild.classList.contains('ui-back-link'),
                 noCount: !document.getElementById('count'),
                 actionsInTabsBar: actions.parentElement === tabsBar && tabsBar.children[0] === tabsNav,
-                actionsOutsideHeader: !shell.contains(tabsBar.querySelector('#add')) && !shell.contains(document.querySelector('.req-ai-link')),
+                actionsOutsideHeader: !shell.contains(tabsBar.querySelector('#add')) && !document.querySelector('.req-ai-link'),
                 panelGapFromShell: panel.getBoundingClientRect().top - sr.bottom,
                 headingTopInShell: hr.top - sr.top, h1TopInHeading: tr.top - hr.top,
                 h1MarginTop: hcs.marginTop, barMarginTop: bcs.marginTop, barMarginBottom: bcs.marginBottom,

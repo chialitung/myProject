@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from app.platform.config import DEFAULT_PORT, FORBIDDEN_PORT, default_db_path
+from app.platform.config import DEFAULT_PORT, FORBIDDEN_PORT, default_db_path, paths_for_db
 
 
 def validate_bind(host: str, port: int) -> tuple[str, int]:
@@ -44,6 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=int(os.environ.get("TM_BOARD2_PORT", DEFAULT_PORT)))
     serve.add_argument("--no-jobs", action="store_true")
     serve.add_argument("--env-managed", action="store_true", help="允许网页切换并持久化生产/测试数据库环境")
+    serve.add_argument("--no-ollama", action="store_true", help="不随后台自动启动和托管本地 Ollama")
 
     backup = sub.add_parser("backup")
     backup.add_argument("--db", type=Path, default=argparse.SUPPRESS)
@@ -117,18 +118,39 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2
+        import threading
+
         import uvicorn
 
         from app.main import create_app
+        from app.platform.ollama_runtime import OllamaSupervisor
 
         env_managed = _serve_env_managed(args)
-        uvicorn.run(
-            create_app(db_path=db_path, enable_jobs=not args.no_jobs, env_managed=env_managed),
-            host=host,
-            port=port,
-            log_level="info",
-            timeout_graceful_shutdown=5,
+        ollama_sup = OllamaSupervisor(
+            log_path=paths_for_db(db_path).logs_dir / "ollama.log",
+            enabled=not args.no_ollama,
         )
+        ost = ollama_sup.start()
+        print(f"ollama companion state={ost['state']} owned={ost['owned']} base_url={ost['base_url']}", flush=True)
+        stop_ollama = threading.Event()
+        ollama_thread = threading.Thread(
+            target=ollama_sup.run_monitor, args=(stop_ollama, 2.0), name="tm2-ollama-monitor", daemon=True
+        )
+        if ollama_sup.enabled:
+            ollama_thread.start()
+        try:
+            uvicorn.run(
+                create_app(db_path=db_path, enable_jobs=not args.no_jobs, env_managed=env_managed),
+                host=host,
+                port=port,
+                log_level="info",
+                timeout_graceful_shutdown=5,
+            )
+        finally:
+            stop_ollama.set()
+            if ollama_thread.is_alive():
+                ollama_thread.join(timeout=3.0)
+            ollama_sup.stop()
         return 0
 
     if args.command == "backup":

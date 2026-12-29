@@ -1184,7 +1184,6 @@ onBeforeUnmount(() => {
           </nav>
           <div class="req-header-actions">
             <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>
-            <RouterLink class="btn req-ai-link" to="/ai/material">资料导入</RouterLink>
           </div>
         </div>
         <div class="filters" id="filters">

@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "initial_closed": true,
+    "submenu_labels": [
+      "资料导入",
+      "档案仓库"
+    ],
+    "hover_menu_panel_keeps_open": true,
+    "reenter_at_100ms_kept_open": true,
+    "escape_returns_focus_to_trigger": true,
+    "nav_archive_to_library": true,
+    "nav_import_to_material": true
+  },
+  "timings_ms": {
+    "hover_to_visible_ms": 36.0,
+    "leave_to_close_ms": 209.7
+  },
+  "responsive": {
+    "1440": {
+      "visible_action_toggles": 6,
+      "rows": 1,
+      "overlaps": 0,
+      "h_overflow": false
+    },
+    "1280": {
+      "visible_action_toggles": 6,
+      "rows": 1,
+      "overlaps": 0,
+      "h_overflow": false
+    },
+    "1024": {
+      "visible_action_toggles": 6,
+      "rows": 1,
+      "overlaps": 0,
+      "h_overflow": false
+    },
+    "390": {
+      "visible_action_toggles": 6,
+      "rows": 2,
+      "overlaps": 0,
+      "h_overflow": false
+    }
+  },
+  "page_errors": []
+}

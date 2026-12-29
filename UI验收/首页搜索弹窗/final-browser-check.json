@@ -1,0 +1,41 @@
+{
+  "checks": {
+    "landing_auto_results": true,
+    "escape_focus_trigger": true
+  },
+  "metrics": {
+    "toolbar": {
+      "1440": {
+        "count": 7,
+        "rows": 1,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "1280": {
+        "count": 7,
+        "rows": 1,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "1024": {
+        "count": 7,
+        "rows": 1,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "390": {
+        "count": 7,
+        "rows": 2,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      }
+    },
+    "active_on_open_desktop": "home-fuzzy-search-input",
+    "active_on_open_mobile": "home-fuzzy-search-input"
+  },
+  "page_errors": []
+}

@@ -549,16 +549,10 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
 
     base = server["base_url"]
     live_page.goto(f"{base}/board?group=status")
-    live_page.locator('button.kind-chip[data-kind="risk"]').click()
-    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
     r_open_card = live_page.locator(f'[data-card-key="risk:{r_open["id"]}"]').first
     r_doing_card = live_page.locator(f'[data-card-key="risk:{r_doing["id"]}"]').first
     r_done_card = live_page.locator(f'[data-card-key="risk:{r_done["id"]}"]').first
     a_open_card = live_page.locator(f'[data-card-key="agenda:{a_open["id"]}"]').first
-    r_open_card.wait_for(timeout=10000)
-    r_doing_card.wait_for(timeout=10000)
-    r_done_card.wait_for(timeout=10000)
-    a_open_card.wait_for(timeout=10000)
     live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first.wait_for(timeout=10000)
 
     headers = live_page.locator(".kanban-column .col-title")
@@ -567,9 +561,13 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     expect(live_page.get_by_text("紧凑", exact=True)).to_have_count(0)
     expect(live_page.locator(".is-compact")).to_have_count(0)
 
+    live_page.locator('button.kind-chip[data-tab="risk"]').click()
+    r_open_card.wait_for(timeout=10000)
+    r_doing_card.wait_for(timeout=10000)
+    r_done_card.wait_for(timeout=10000)
     live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="risk:{r_open["id"]}"]').wait_for()
-    live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="agenda:{a_open["id"]}"]').wait_for()
     live_page.locator(f'[data-testid="kanban-col-doing"] [data-card-key="risk:{r_doing["id"]}"]').wait_for()
+    live_page.locator(f'[data-testid="kanban-col-done"] [data-card-key="risk:{r_done["id"]}"]').wait_for()
     live_page.locator(f'[data-testid="kanban-col-done"] [data-card-key="risk:{r_done["id"]}"]').wait_for()
     expect(live_page.locator(f'[data-card-key="risk:{r_done["id"]}"] .status-glyph')).to_have_attribute("aria-label", "已完成")
     expect(live_page.locator(f'[data-card-key="risk:{r_doing["id"]}"] .status-glyph')).to_have_attribute("aria-label", "进行中")
@@ -582,7 +580,7 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     live_page.locator('button.group-btn[data-group="status"]').click()
     live_page.locator(f'[data-testid="kanban-col-todo"] [data-card-key="risk:{r_open["id"]}"]').wait_for(timeout=8000)
 
-    contrast_js = """() => {
+    contrast_js = """(key) => {
       const lum = (rgb) => {
         const scale = rgb.startsWith('color(srgb') ? 1 : 255;
         const vals = rgb.match(/[0-9.]+/g).slice(0, 3).map(Number).map((v) => {
@@ -596,17 +594,26 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       };
       const out = [];
-      for (const key of ['risk:""" + str(r_open["id"]) + """', 'task:""" + str(t_escape["id"]) + """', 'agenda:""" + str(a_open["id"]) + """']) {
-        const card = document.querySelector(`[data-card-key="${key}"]`);
-        const bg = getComputedStyle(card).backgroundColor;
-        out.push(ratio(getComputedStyle(card.querySelector('.card-title')).color, bg));
-        out.push(ratio(getComputedStyle(card.querySelector('.kind-badge')).color, getComputedStyle(card.querySelector('.kind-badge')).backgroundColor));
-        out.push(ratio(getComputedStyle(card.querySelector('.card-meta')).color, bg));
-      }
+      const card = document.querySelector(`[data-card-key="${key}"]`);
+      const bg = getComputedStyle(card).backgroundColor;
+      out.push(ratio(getComputedStyle(card.querySelector('.card-title')).color, bg));
+      out.push(ratio(getComputedStyle(card.querySelector('.kind-badge')).color, getComputedStyle(card.querySelector('.kind-badge')).backgroundColor));
+      out.push(ratio(getComputedStyle(card.querySelector('.card-meta')).color, bg));
       return out;
     }"""
-    assert min(live_page.evaluate(contrast_js)) >= 4.5
+    assert min(live_page.evaluate(contrast_js, f"risk:{r_open['id']}")) >= 4.5
 
+    live_page.locator('button.kind-chip[data-tab="communicate"]').click()
+    a_open_card.wait_for(timeout=10000)
+    assert min(live_page.evaluate(contrast_js, f"agenda:{a_open['id']}")) >= 4.5
+
+    live_page.locator('button.kind-chip[data-tab="task"]').click()
+    t_escape_card = live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first
+    t_escape_card.wait_for(timeout=10000)
+    assert min(live_page.evaluate(contrast_js, f"task:{t_escape['id']}")) >= 4.5
+
+    live_page.locator('button.kind-chip[data-tab="risk"]').click()
+    r_open_card.wait_for(timeout=10000)
     r_open_card.drag_to(live_page.locator('[data-drop-key="doing"]').first)
     live_page.wait_for_function(
         "(id) => fetch('/api/v2/records/risk/' + id, {headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(r => r.json()).then(b => b.data.status === 'doing')",
@@ -663,6 +670,8 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     saved_resolved = api.detail("risk", r_open["id"])
     assert saved_resolved["status"] == "resolved" and saved_resolved["note"] == "已通过合同条款消除风险"
 
+    live_page.locator('button.kind-chip[data-tab="communicate"]').click()
+    live_page.locator(f'[data-card-key="agenda:{a_open["id"]}"]').first.wait_for(timeout=10000)
     live_page.locator(f'[data-card-key="agenda:{a_open["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
     live_page.get_by_test_id("completion-conclusion").locator(".ProseMirror").wait_for()
     live_page.get_by_test_id("completion-conclusion").locator(".ProseMirror").fill("已与各方确认里程碑口径")
@@ -671,6 +680,8 @@ def test_e2_kanban_three_columns_risk_choices_and_rich_completion(live_page, api
     saved_agenda = api.detail("agenda", a_open["id"])
     assert saved_agenda["status"] == "done" and saved_agenda["conclusion"] == "已与各方确认里程碑口径"
 
+    live_page.locator('button.kind-chip[data-tab="task"]').click()
+    live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first.wait_for(timeout=10000)
     live_page.locator(f'[data-card-key="task:{t_escape["id"]}"]').first.drag_to(live_page.locator('[data-drop-key="done"]').first)
     live_page.get_by_test_id("completion-result").locator(".ProseMirror").fill("先写草稿但不保存")
     live_page.set_viewport_size({"width": 390, "height": 844})
@@ -810,34 +821,33 @@ def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_pag
     base = server["base_url"]
     live_page.set_viewport_size({"width": 1440, "height": 900})
     live_page.goto(f"{base}/board?group=status")
-    live_page.locator('button.kind-chip[data-kind="risk"]').click()
-    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
-    for key in (f"task:{t_main['id']}", f"risk:{r['id']}", f"agenda:{a['id']}"):
-        live_page.locator(f'[data-card-key="{key}"]').first.wait_for(timeout=10000)
-
-    expect(live_page.locator(f'[data-card-key="task:{t_main["id"]}"] .kind-badge')).to_have_text("工作项")
-    expect(live_page.locator(f'[data-card-key="risk:{r["id"]}"] .kind-badge')).to_have_text("风险项")
-    expect(live_page.locator(f'[data-card-key="agenda:{a["id"]}"] .kind-badge')).to_have_text("决策")
-
-    surface_check = live_page.evaluate(
-        """([k1, k2, k3]) => {
-          const probe = document.createElement('div');
-          probe.style.backgroundColor = 'var(--surface)';
-          probe.style.borderColor = 'var(--line)';
-          document.body.appendChild(probe);
-          const expectedBg = getComputedStyle(probe).backgroundColor;
-          const expectedBorder = getComputedStyle(probe).borderTopColor;
-          probe.remove();
-          return [k1, k2, k3].map((key) => {
-            const cs = getComputedStyle(document.querySelector(`[data-card-key="${key}"]`));
-            return { bg: cs.backgroundColor, border: cs.borderTopColor, expectedBg, expectedBorder };
-          });
-        }""",
-        [f"task:{t_main['id']}", f"risk:{r['id']}", f"agenda:{a['id']}"],
-    )
-    for item in surface_check:
-        assert item["bg"] == item["expectedBg"], surface_check
-        assert item["border"] == item["expectedBorder"], surface_check
+    for tab_key, key, badge in (
+        ("task", f"task:{t_main['id']}", "工作"),
+        ("risk", f"risk:{r['id']}", "风险项"),
+        ("decide", f"agenda:{a['id']}", "决策"),
+    ):
+        live_page.locator(f'button.kind-chip[data-tab="{tab_key}"]').click()
+        card = live_page.locator(f'[data-card-key="{key}"]').first
+        card.wait_for(timeout=10000)
+        expect(card.locator(".kind-badge")).to_have_text(badge)
+        item = live_page.evaluate(
+            """(key) => {
+              const probe = document.createElement('div');
+              probe.style.backgroundColor = 'var(--surface)';
+              probe.style.borderColor = 'var(--line)';
+              document.body.appendChild(probe);
+              const expectedBg = getComputedStyle(probe).backgroundColor;
+              const expectedBorder = getComputedStyle(probe).borderTopColor;
+              probe.remove();
+              const cs = getComputedStyle(document.querySelector(`[data-card-key="${key}"]`));
+              return { bg: cs.backgroundColor, border: cs.borderTopColor, expectedBg, expectedBorder };
+            }""",
+            key,
+        )
+        assert item["bg"] == item["expectedBg"], item
+        assert item["border"] == item["expectedBorder"], item
+    live_page.locator('button.kind-chip[data-tab="task"]').click()
+    live_page.locator(f'[data-card-key="task:{t_main["id"]}"]').first.wait_for(timeout=10000)
 
     expect(live_page.locator(".board-standalone-bar")).to_have_count(0)
     back_box = live_page.locator(".kanban-title-row .board-back").bounding_box()
@@ -850,7 +860,7 @@ def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_pag
     menu = live_page.get_by_test_id("kanban-create-menu-list")
     btn.hover()
     menu.wait_for(state="visible")
-    expect(menu.locator('[role="menuitem"]')).to_have_text(["新建工作项", "新建风险项", "新建事项"])
+    expect(menu.locator('[role="menuitem"]')).to_have_text(["新建工作", "新建风险项", "新建事项"])
     mbox = menu.bounding_box()
     assert mbox["y"] >= 0 and mbox["x"] + mbox["width"] <= 1440, mbox
 
@@ -901,6 +911,87 @@ def test_kanban_menu_badges_white_cards_equal_height_and_compact_topbar(live_pag
     assert mbox_mobile["x"] >= 0 and mbox_mobile["x"] + mbox_mobile["width"] <= 390.5, mbox_mobile
     live_page.keyboard.press("Escape")
     menu.wait_for(state="hidden")
+    assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
+
+
+def test_kanban_notebook_type_tabs_and_right_aligned_filters(live_page, api, server) -> None:
+    mod = api.create_module("看板五标签模块")
+    stg = api.create_stage(mod["id"], "看板五标签阶段")
+    t = api.create_task(mod["id"], stg["id"], "五标签工作样本", due_date=iso(2))
+    r = api.create_record("risk", {
+        "title": "五标签风险样本", "desc": "风险描述", "module_id": mod["id"], "due_date": iso(2),
+    })
+    agendas = {}
+    for atype, title in (("report", "五标签汇报样本"), ("communicate", "五标签沟通样本"), ("decide", "五标签决策样本")):
+        agendas[atype] = api.create_record("agenda", {
+            "title": title, "agenda_type": atype, "status": "open", "module_id": mod["id"], "due_date": iso(2),
+        })
+
+    base = server["base_url"]
+    live_page.set_viewport_size({"width": 1440, "height": 900})
+    live_page.goto(f"{base}/board?group=status&module_id={mod['id']}")
+
+    tablist = live_page.locator('.kanban-filters [role="tablist"]')
+    expect(tablist.get_by_role("tab")).to_have_text(["工作", "风险", "汇报", "沟通", "决策"])
+    expect(tablist.get_by_role("tab", selected=True)).to_have_text("工作")
+    t_card = live_page.locator(f'[data-card-key="task:{t["id"]}"]').first
+    t_card.wait_for(timeout=10000)
+    expect(t_card.locator(".kind-badge")).to_have_text("工作")
+
+    style = live_page.locator('[data-tab="task"]').evaluate(
+        """el => {
+          const cs = getComputedStyle(el);
+          return { tl: cs.borderTopLeftRadius, bl: cs.borderBottomLeftRadius, shadow: cs.boxShadow };
+        }"""
+    )
+    assert style["tl"] != "0px" and style["bl"] == "0px" and style["shadow"] != "none", style
+    gutter = live_page.evaluate("() => getComputedStyle(document.documentElement).scrollbarGutter")
+    assert "stable" in gutter, gutter
+
+    col_geom_before = live_page.eval_on_selector_all(
+        ".kanban-column", "els => els.map(e => [e.getBoundingClientRect().x, e.getBoundingClientRect().width])"
+    )
+
+    align = live_page.evaluate(
+        """() => {
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect().toJSON();
+          return { filters: r('.kanban-filters'), tabs: r('.kind-toggles'), search: r('.board-search'), create: r('.create-menu') };
+        }"""
+    )
+    assert abs(align["tabs"]["left"] - align["filters"]["left"]) <= 1, align
+    assert abs(align["create"]["right"] - align["filters"]["right"]) <= 1, align
+    assert align["search"]["left"] - align["tabs"]["right"] > 40, align
+
+    cases = [
+        ("risk", "risk", None, f'risk:{r["id"]}'),
+        ("report", "agenda", "report", f'agenda:{agendas["report"]["id"]}'),
+        ("communicate", "agenda", "communicate", f'agenda:{agendas["communicate"]["id"]}'),
+        ("decide", "agenda", "decide", f'agenda:{agendas["decide"]["id"]}'),
+    ]
+    all_keys = [f'task:{t["id"]}', f'risk:{r["id"]}'] + [f'agenda:{a["id"]}' for a in agendas.values()]
+    for tab_key, kind, atype, visible_key in cases:
+        with live_page.expect_request(
+            lambda req: "/api/v2/records?" in req.url
+            and f"kind={kind}" in req.url
+            and (f"agenda_type={atype}" in req.url if atype else "agenda_type=" not in req.url)
+        ):
+            live_page.locator(f'button.kind-chip[data-tab="{tab_key}"]').click()
+        live_page.locator(f'[data-card-key="{visible_key}"]').first.wait_for(timeout=10000)
+        expect(live_page.locator(f'[data-card-key="{visible_key}"] .kind-badge')).to_have_text(
+            {"risk": "风险项", "report": "汇报", "communicate": "沟通", "decide": "决策"}[tab_key]
+        )
+        for key in all_keys:
+            if key != visible_key:
+                expect(live_page.locator(f'[data-card-key="{key}"]')).to_have_count(0)
+        col_geom_now = live_page.eval_on_selector_all(
+            ".kanban-column", "els => els.map(e => [e.getBoundingClientRect().x, e.getBoundingClientRect().width])"
+        )
+        assert all(abs(a - b) <= 1 for p, q in zip(col_geom_before, col_geom_now) for a, b in zip(p, q)), (col_geom_before, col_geom_now)
+
+    live_page.set_viewport_size({"width": 390, "height": 844})
+    live_page.wait_for_timeout(200)
+    expect(live_page.locator('[data-tab="decide"]')).to_be_visible()
+    expect(live_page.get_by_test_id("kanban-new-btn")).to_be_visible()
     assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
 
 
@@ -1092,13 +1183,19 @@ def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_
     live_page.goto(f"{base}/board?group=status&module_id={mod['id']}")
     expect(date_from).to_have_value(def_from.isoformat())
     expect(date_to).to_have_value(def_to.isoformat())
-    live_page.locator('button.kind-chip[data-kind="risk"]').click()
-    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
-    for item in (t_def_start, r_def_mid, a_def_end):
-        kind = "task" if item is t_def_start else ("risk" if item is r_def_mid else "agenda")
-        live_page.locator(f'[data-card-key="{kind}:{item["id"]}"]').first.wait_for(timeout=10000)
-    for kind, item in (("task", t_before), ("risk", r_after), ("risk", r_nodate)):
-        expect(live_page.locator(f'[data-card-key="{kind}:{item["id"]}"]')).to_have_count(0)
+    live_page.locator(f'[data-card-key="task:{t_def_start["id"]}"]').first.wait_for(timeout=10000)
+    expect(live_page.locator(f'[data-card-key="task:{t_before["id"]}"]')).to_have_count(0)
+
+    live_page.locator('button.kind-chip[data-tab="risk"]').click()
+    live_page.locator(f'[data-card-key="risk:{r_def_mid["id"]}"]').first.wait_for(timeout=10000)
+    for item in (r_after, r_nodate):
+        expect(live_page.locator(f'[data-card-key="risk:{item["id"]}"]')).to_have_count(0)
+    expect(live_page.locator(f'[data-card-key="task:{t_def_start["id"]}"]')).to_have_count(0)
+
+    live_page.locator('button.kind-chip[data-tab="communicate"]').click()
+    live_page.locator(f'[data-card-key="agenda:{a_def_end["id"]}"]').first.wait_for(timeout=10000)
+    live_page.locator('button.kind-chip[data-tab="task"]').click()
+    live_page.locator(f'[data-card-key="task:{t_def_start["id"]}"]').first.wait_for(timeout=10000)
     topbar_h = live_page.locator(".kanban-topbar").bounding_box()["height"]
     assert topbar_h < 90, f"顶部工具条过高: {topbar_h}"
 
@@ -1161,8 +1258,8 @@ def test_kanban_due_date_range_defaults_custom_invalid_deeplink_and_mobile(live_
     live_page.goto(f"{base}/board?date_from=&date_to=&group=status&module_id={mod['id']}")
     expect(date_from).to_have_value("")
     expect(date_to).to_have_value("")
-    live_page.locator('button.kind-chip[data-kind="risk"]').click()
     live_page.locator(f'[data-card-key="task:{t_before["id"]}"]').first.wait_for(timeout=10000)
+    live_page.locator('button.kind-chip[data-tab="risk"]').click()
     live_page.locator(f'[data-card-key="risk:{r_nodate["id"]}"]').first.wait_for(timeout=10000)
 
     live_page.set_viewport_size({"width": 390, "height": 844})
@@ -1186,8 +1283,6 @@ def test_kanban_create_menu_opens_v1_drawer_for_all_kinds(live_page, api, server
     base = server["base_url"]
     live_page.set_viewport_size({"width": 1440, "height": 900})
     live_page.goto(f"{base}/board?group=status")
-    live_page.locator('button.kind-chip[data-kind="risk"]').click()
-    live_page.locator('button.kind-chip[data-kind="agenda"]').click()
     live_page.locator(".kanban-column").first.wait_for(timeout=10000)
 
     btn = live_page.get_by_test_id("kanban-new-btn")
@@ -1206,12 +1301,13 @@ def test_kanban_create_menu_opens_v1_drawer_for_all_kinds(live_page, api, server
     live_page.get_by_test_id("v1-workspace").wait_for(state="hidden", timeout=10000)
     t_card = live_page.locator(".kanban-card", has_text=t_title).first
     t_card.wait_for(timeout=10000)
-    expect(t_card.locator(".kind-badge")).to_have_text("工作项")
+    expect(t_card.locator(".kind-badge")).to_have_text("工作")
     t_id = int(t_card.get_attribute("data-card-key").split(":")[1])
     t_card.drag_to(live_page.locator('[data-drop-key="doing"]'))
     live_page.locator('[data-testid="kanban-col-doing"] .kanban-card', has_text=t_title).wait_for(timeout=8000)
     assert api.detail("task", t_id)["status"] == "doing"
 
+    live_page.locator('button.kind-chip[data-tab="risk"]').click()
     btn.click()
     live_page.get_by_test_id("kanban-create-risk").click()
     live_page.get_by_test_id("v1-workspace").wait_for(state="visible")
@@ -1226,6 +1322,7 @@ def test_kanban_create_menu_opens_v1_drawer_for_all_kinds(live_page, api, server
     r_card.wait_for(timeout=10000)
     expect(r_card.locator(".kind-badge")).to_have_text("风险项")
 
+    live_page.locator('button.kind-chip[data-tab="communicate"]').click()
     btn.click()
     live_page.get_by_test_id("kanban-create-agenda").click()
     live_page.get_by_test_id("v1-workspace").wait_for(state="visible")

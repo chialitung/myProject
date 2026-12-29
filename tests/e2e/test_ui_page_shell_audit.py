@@ -398,7 +398,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         dataTheme: document.documentElement.dataset.theme,
                         pad: [pcs.paddingTop, pcs.paddingRight, pcs.paddingBottom, pcs.paddingLeft],
                         innerFullWidth: !header.classList.contains('settings-width') && !header.classList.contains('rep-shell') && !header.classList.contains('req-header-inner')
-                          && Math.abs(header.getBoundingClientRect().left) <= 1 && Math.abs(header.getBoundingClientRect().width - window.innerWidth) <= 1,
+                          && Math.abs(header.getBoundingClientRect().left) <= 1 && Math.abs(header.getBoundingClientRect().width - document.documentElement.getBoundingClientRect().width) <= 1,
                         iconX: icon ? icon.getBoundingClientRect().x : -1,
                         h1X: h1 ? h1.getBoundingClientRect().x : -1,
                         backRight: br.right,
@@ -413,7 +413,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         shellTag: shell.tagName,
                         shellPos: scs.position, shellTop: scs.top, shellBorderB: scs.borderBottomWidth,
                         shellBg: scs.backgroundColor, shellBlur: scs.backdropFilter,
-                        shellFullBleed: Math.abs(shellR.left) <= 1 && Math.abs(shellR.width - window.innerWidth) <= 1,
+                        shellFullBleed: Math.abs(shellR.left) <= 1 && Math.abs(shellR.width - document.documentElement.getBoundingClientRect().width) <= 1,
                         iconFirst: main.firstElementChild === icon,
                         iconW: icon ? icon.getBoundingClientRect().width : 0, iconH: icon ? icon.getBoundingClientRect().height : 0,
                         iconSvgW: iconSvg ? iconSvg.getBoundingClientRect().width : 0, iconSvgH: iconSvg ? iconSvg.getBoundingClientRect().height : 0,
@@ -423,7 +423,6 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         noSettingsProject: !document.getElementById('settings-project'),
                         bodyGapFromShell: firstBodyEl ? firstBodyEl.getBoundingClientRect().top - shellR.bottom : null,
                         addStyle: document.querySelector('#add') ? csOf(document.querySelector('#add')) : null,
-                        aiLinkStyle: document.querySelector('.req-ai-link') ? csOf(document.querySelector('.req-ai-link')) : null,
                         groupSwitchH: document.querySelector('.group-switch') ? document.querySelector('.group-switch').getBoundingClientRect().height : null,
                         envSwitchH: document.querySelector('#environment-switch') ? document.querySelector('#environment-switch').getBoundingClientRect().height : null,
                         noHeaderToolbar: !document.querySelector('.ui-page-header-toolbar'),
@@ -431,7 +430,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         reqActionsInTabsBar: (() => {
                           const bar = document.querySelector('.req-tabs-bar');
                           const acts = bar ? bar.querySelector(':scope > .req-header-actions') : null;
-                          return !!bar && bar.children[0] === bar.querySelector('nav#tabs') && !!acts && acts.contains(document.getElementById('add')) && acts.contains(document.querySelector('.req-ai-link')) && !header.contains(acts);
+                          return !!bar && bar.children[0] === bar.querySelector('nav#tabs') && !!acts && acts.contains(document.getElementById('add')) && !document.querySelector('.req-ai-link') && !header.contains(acts);
                         })(),
                         settingsHeaderPos: document.querySelector('.settings-header') ? getComputedStyle(document.querySelector('.settings-header')).position : null,
                         settingsNavRole: document.getElementById('settings-nav') ? document.getElementById('settings-nav').getAttribute('role') : null,
@@ -455,7 +454,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                           const bottom = b && mainR.top >= b.getBoundingClientRect().bottom - 1 ? b.getBoundingClientRect().bottom : 0;
                           return mainR.top - bottom;
                         })(),
-                        scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth,
+                        scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth, rootW: document.documentElement.getBoundingClientRect().width,
                         backRect: rect(back), h1Top: h1.getBoundingClientRect().top, mainRect: { w: mainR.width, h: mainR.height },
                         backPos: bcs.position, backOverlapMax,
                       };
@@ -499,8 +498,6 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                         and m["addStyle"] is not None
                         and abs(m["addStyle"]["h"] - 32) <= 1
                         and m["addStyle"]["pl"] == "8px"
-                        and m["aiLinkStyle"] is not None
-                        and abs(m["aiLinkStyle"]["h"] - 32) <= 1
                     )
                 if path == "/settings":
                     conditions["settings_env_32"] = m["envSwitchH"] is not None and abs(m["envSwitchH"] - 32) <= 1
@@ -520,7 +517,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                     tpw = m["settingsTabpanelWidthDelta"]
                     conditions["settings_tabpanel_no_extra_spacing"] = bool(tpw) and tpw["dw"] <= 1 and tpw["display"] == "flex" and tpw["rowGap"] in ("normal", "0px")
 
-                positions_by_w[w][path] = (m["iconX"], m["h1X"], m["backRight"], m["backRect"]["y"] - m["h1Top"], m["backOverlapMax"], m["backPos"], m["mainWrap"])
+                positions_by_w[w][path] = (m["iconX"], m["h1X"], m["backRight"], m["backRect"]["y"] - m["h1Top"], m["backOverlapMax"], m["backPos"], m["mainWrap"], m["rootW"])
                 store.add_check(
                     "header-matrix",
                     f"{path}@{w}x{h}",
@@ -539,7 +536,7 @@ def test_01_header_matrix_jade_light(browser, store: AuditStore) -> None:
                 "h1_x_same": max(v[1] for v in vals) - min(v[1] for v in vals) <= 1,
                 "back_right_same": max(v[2] for v in vals) - min(v[2] for v in vals) <= 1,
                 "icon_x_matches_pad": all(abs(v[0] - expected_pad_x) <= 1 for v in vals),
-                "back_right_matches_pad": all(abs(v[2] - (w - expected_pad_x)) <= 1 for v in vals),
+                "back_right_matches_pad": all(abs(v[2] - (v[7] - expected_pad_x)) <= 1 for v in vals),
             }
             aligned_conditions["back_natural_flow_no_overlap"] = all(
                 v[4] <= 1 and v[5] != "absolute" and v[6] == "wrap" for v in vals
@@ -804,7 +801,7 @@ def test_03_overlays_sizes_and_alert(browser, store: AuditStore) -> None:
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(200)
             narrow = page.evaluate(
-                """() => { const r = document.querySelector('.ui-dialog-panel').getBoundingClientRect(); return { x: r.x, right: r.right, w: r.width, innerW: window.innerWidth, scrollW: document.documentElement.scrollWidth }; }"""
+                """() => { const r = document.querySelector('.ui-dialog-panel').getBoundingClientRect(); return { x: r.x, right: r.right, w: r.width, innerW: window.innerWidth, layoutW: document.documentElement.getBoundingClientRect().width, scrollW: document.documentElement.scrollWidth }; }"""
             )
             store.add_check(
                 "overlay",
@@ -812,7 +809,7 @@ def test_03_overlays_sizes_and_alert(browser, store: AuditStore) -> None:
                 narrow,
                 {
                     "left_margin_16": narrow["x"] >= 15 and abs(narrow["x"] - 16) <= 1,
-                    "right_margin_16": narrow["right"] <= narrow["innerW"] - 15 and abs(narrow["right"] - (narrow["innerW"] - 16)) <= 1,
+                    "right_margin_16": narrow["right"] <= narrow["layoutW"] - 15 and abs(narrow["right"] - (narrow["layoutW"] - 16)) <= 1,
                     "no_page_h_overflow": narrow["scrollW"] <= narrow["innerW"],
                 },
                 target=f"dialog-{tier}@390",

@@ -25,6 +25,7 @@ def test_home_opens_import_page(browser, server) -> None:
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         page.goto(base + "/")
+        page.locator("#doc-management-trigger").hover()
         expect(page.locator("#ai-material")).to_be_visible()
         page.locator("#ai-material").click()
 
@@ -33,6 +34,7 @@ def test_home_opens_import_page(browser, server) -> None:
         body = page.get_by_test_id("material-text")
         body.fill("导入测试文本")
         page.locator(".ui-back-link").click()
+        page.locator("#doc-management-trigger").hover()
         page.locator("#ai-material").click()
         expect(body).to_have_value("导入测试文本")
         upload = page.get_by_test_id("material-file-input")

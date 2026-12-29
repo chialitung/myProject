@@ -1,0 +1,36 @@
+{
+  "desktop1440": {
+    "shell_bottom": 104.59375,
+    "trig_justify": "space-between",
+    "trig_align": "left",
+    "trig_child_lefts": [
+      1042,
+      1376
+    ],
+    "meta_grid_cols": "359.5px 359.5px",
+    "detail_h": 754,
+    "row_qa_hint": [
+      "问答",
+      "问答"
+    ],
+    "row_reveal_labels": [
+      "打开目录",
+      "打开目录"
+    ]
+  },
+  "drawer_390": {
+    "close_top": 16,
+    "close_visible": true,
+    "forms": 1
+  },
+  "after_more_edit_narrow": {
+    "dialogs_open": 1,
+    "version_dialog_visible": true,
+    "drawer_panels_visible": 0
+  },
+  "after_edit_dialog_close": {
+    "version_dialog_visible": false,
+    "drawer_title_visible": true
+  },
+  "body_overflow_390": false
+}

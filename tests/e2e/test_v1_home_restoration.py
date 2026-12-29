@@ -628,15 +628,25 @@ def test_v1_menus_hover_sync_and_table_removed(api, real_page) -> None:
         expect(page.locator(removed_selector)).to_have_count(0)
 
     actions = page.locator("nav.board-actions")
-    expect(actions.locator(":scope > .action-direct")).to_have_count(5)
-    for selector in ("#board-page-link", "#requirements-link", "#ai-material", "#report-center"):
+    expect(actions.locator(":scope > .action-direct")).to_have_count(4)
+    expect(actions.locator(":scope > .home-search-zone")).to_have_count(1)
+    for selector in ("#board-page-link", "#requirements-link", "#report-center"):
         loc = actions.locator(f":scope > {selector}")
         expect(loc).to_have_count(1)
         expect(loc).to_be_visible()
-    expect(page.locator("#ai-material")).to_have_text("资料导入")
+    expect(page.locator("#doc-management-trigger")).to_be_visible()
+    expect(actions.locator("#home-search-trigger")).to_have_count(1)
+    expect(actions.locator("#home-search-trigger")).to_be_visible()
     expect(page.locator("#report-center")).to_have_attribute("target", "_blank")
     expect(page.locator("#report-center")).to_have_attribute("href", "/reports")
-    expect(page.locator("#ai-material, #report-center")).to_have_count(2)
+    page.locator("#doc-management-trigger").hover()
+    expect(page.locator("#ai-material")).to_be_visible()
+    expect(page.locator("#ai-material")).to_have_text("资料导入")
+    expect(page.locator("#archive-warehouse-link")).to_be_visible()
+    expect(page.locator("#archive-warehouse-link")).to_have_text("档案仓库")
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(350)
+    expect(page.locator("#doc-management-menu")).to_have_count(0)
     expect(page.locator("#project-relations, #copilot-open, .appearance-switch")).to_have_count(0)
 
     for width in (1440, 1280, 1024, 390):
@@ -647,7 +657,7 @@ def test_v1_menus_hover_sync_and_table_removed(api, real_page) -> None:
                 return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
             })"""
         )
-        assert len(boxes) == 6
+        assert len(boxes) == 7
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         rows: list[float] = []
         for box in boxes:

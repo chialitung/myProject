@@ -732,7 +732,7 @@ html[data-reduced-motion="1"] .ui-sync-status-leave-to {
   height: 100dvh;
   z-index: calc(var(--z-drawer) + 1);
   width: 560px;
-  max-width: 100vw;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   border-radius: 0;

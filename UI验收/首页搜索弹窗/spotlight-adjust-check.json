@@ -1,0 +1,33 @@
+{
+  "light_panel": {
+    "w": 635.577392578125,
+    "h": 73.99993133544922,
+    "x": 394.7034606933594,
+    "y": 116.9994888305664,
+    "pBorderW": "1px",
+    "pBorderC": "rgb(222, 227, 230)",
+    "bBorderW": "1px",
+    "bBorderC": "rgb(222, 227, 230)",
+    "bBg": "rgba(0, 0, 0, 0)",
+    "bColor": "rgb(32, 38, 43)",
+    "kbdCount": 0
+  },
+  "button_hover_bg": "color(srgb 0.870588 0.890196 0.901961 / 0.36)",
+  "error": {
+    "text": "请输入要搜索的内容",
+    "color": "rgb(186, 48, 56)",
+    "bottom": 194,
+    "panelBottom": 219,
+    "inputLeft": 449.703125,
+    "errLeft": 449.703125,
+    "invalid": "true"
+  },
+  "light_error_contrast": 5.59,
+  "dark_error_contrast": 6.81,
+  "mobile_390": {
+    "left": 16,
+    "right": 359,
+    "w": 343,
+    "overflow": false
+  }
+}

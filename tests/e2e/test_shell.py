@@ -570,9 +570,9 @@ def test_standalone_pages_back_link_contract(server, page, runtime_errors) -> No
             expect(page.get_by_test_id("settings-env-confirm-btn")).to_have_count(0)
         if path == "/requirements":
             expect(page.locator(".req-tabs-bar .req-header-actions > #add")).to_be_visible()
-            expect(page.locator(".req-tabs-bar .req-header-actions > .req-ai-link")).to_be_visible()
+            assert page.locator(".req-ai-link").count() == 0
+            assert page.get_by_role("link", name="资料导入", exact=True).count() == 0
             assert page.locator(".ui-page-header-main #add").count() == 0
-            assert page.locator(".ui-page-header-main .req-ai-link").count() == 0
             assert page.locator("#count").count() == 0
             expect(page.locator("#sync")).to_be_visible()
 
@@ -649,6 +649,7 @@ def test_standalone_pages_back_link_contract(server, page, runtime_errors) -> No
                     centerDelta: Math.abs((b.top + b.height / 2) - (t.top + t.height / 2)),
                     shellLeft: bar.closest('.ui-page-header-shell').getBoundingClientRect().left,
                     shellWidth: bar.closest('.ui-page-header-shell').getBoundingClientRect().width,
+                    rootW: document.documentElement.getBoundingClientRect().width,
                     shellPos: getComputedStyle(bar.closest('.ui-page-header-shell')).position,
                     iconOk: (() => { const i = bar.querySelector('.ui-page-header-icon'); return !!i && i.getAttribute('aria-hidden') === 'true' && Math.abs(i.getBoundingClientRect().width - 30) <= 1; })(),
                   };
@@ -658,7 +659,7 @@ def test_standalone_pages_back_link_contract(server, page, runtime_errors) -> No
             assert abs(metrics["backRight"] - metrics["barRight"]) <= 2.5, (path, w, metrics)
             assert metrics["backLeft"] >= 0, (path, w, metrics)
             assert metrics["docScrollW"] <= metrics["innerW"], (path, w, metrics)
-            assert abs(metrics["shellLeft"]) <= 1 and abs(metrics["shellWidth"] - w) <= 1, (path, w, metrics)
+            assert abs(metrics["shellLeft"]) <= 1 and abs(metrics["shellWidth"] - metrics["rootW"]) <= 1, (path, w, metrics)
             assert metrics["shellPos"] == "sticky" and metrics["iconOk"], (path, w, metrics)
             if w >= 1024:
                 assert metrics["sameRow"] and metrics["centerDelta"] <= 2, (path, w, metrics)
@@ -699,12 +700,12 @@ def test_four_pages_header_horizontal_geometry_aligned(server, page) -> None:
                   const wide = Array.from(document.querySelectorAll('body *'))
                     .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 1; })
                     .slice(0, 6).map((el) => el.tagName + '.' + String(el.className).split(' ')[0] + ':' + Math.round(el.getBoundingClientRect().right));
-                  return { iconX: i.x, h1X: t.x, backRight: b.right, headerLeft: hr.left, headerW: hr.width, scrollW: document.documentElement.scrollWidth, wide };
+                  return { iconX: i.x, h1X: t.x, backRight: b.right, headerLeft: hr.left, headerW: hr.width, docW: document.documentElement.getBoundingClientRect().width, scrollW: document.documentElement.scrollWidth, wide };
                 }""",
                 bar_sel,
             )
-            assert abs(m["headerLeft"]) <= 1 and abs(m["headerW"] - w) <= 1, (path, w, m)
-            assert abs(m["iconX"] - pad_x) <= 1 and abs(m["backRight"] - (w - pad_x)) <= 1, (path, w, m)
+            assert abs(m["headerLeft"]) <= 1 and abs(m["headerW"] - m["docW"]) <= 1, (path, w, m)
+            assert abs(m["iconX"] - pad_x) <= 1 and abs(m["backRight"] - (m["docW"] - pad_x)) <= 1, (path, w, m)
             assert m["scrollW"] <= w, (path, w, m)
             coords.append((m["iconX"], m["h1X"], m["backRight"]))
         for idx in range(3):

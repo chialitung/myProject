@@ -10,6 +10,7 @@ from typing import Any
 
 from app.domain_common import valid_date
 from app.errors import AppError
+from app.modules.records.domain.validators import AGENDA_TYPES
 from app.modules.records.infrastructure.repository import (
     DETAIL_SELECT,
     RECORD_KINDS,
@@ -76,6 +77,17 @@ def build_filters(params: dict[str, Any]) -> tuple[str, list[Any]]:
         else:
             clauses.append("r.kind = ?")
             values.append(str(kind))
+
+    agenda_type = params.get("agenda_type")
+    if agenda_type is not None and str(agenda_type).strip() != "":
+        parts = [p.strip() for p in str(agenda_type).split(",") if p.strip()]
+        valid = [p for p in parts if p in AGENDA_TYPES]
+        if valid:
+            marks = ",".join("?" for _ in valid)
+            clauses.append(f"r.id IN (SELECT record_id FROM agenda_details WHERE agenda_type IN ({marks}))")
+            values.extend(valid)
+        else:
+            clauses.append("1 = 0")
 
     status = params.get("status")
     if status is not None and str(status).strip() != "":

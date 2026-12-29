@@ -1,0 +1,448 @@
+{
+  "list_1440": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 1401,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 1,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-sidebar surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 200
+      },
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 238,
+        "w": 400
+      },
+      {
+        "cls": "lib-detail-pane",
+        "top": 121,
+        "left": 652,
+        "w": 749
+      },
+      {
+        "cls": "ui-empty is-default surface-card lib-det",
+        "top": 121,
+        "left": 652,
+        "w": 749
+      }
+    ]
+  },
+  "detail_1440": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 1401,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 1,
+    "visible_detail_panes": 2,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-sidebar surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 200
+      },
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 238,
+        "w": 400
+      },
+      {
+        "cls": "lib-detail-pane",
+        "top": 121,
+        "left": 652,
+        "w": 749
+      },
+      {
+        "cls": "surface-card lib-detail",
+        "top": 121,
+        "left": 652,
+        "w": 749
+      },
+      {
+        "cls": "lib-detail-head",
+        "top": 128,
+        "left": 661,
+        "w": 731
+      }
+    ]
+  },
+  "list_1280": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 1241,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 1,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-sidebar surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 200
+      },
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 238,
+        "w": 400
+      },
+      {
+        "cls": "lib-detail-pane",
+        "top": 121,
+        "left": 652,
+        "w": 589
+      },
+      {
+        "cls": "ui-empty is-default surface-card lib-det",
+        "top": 121,
+        "left": 652,
+        "w": 589
+      }
+    ]
+  },
+  "detail_1280": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 1241,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 1,
+    "visible_detail_panes": 2,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-sidebar surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 200
+      },
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 238,
+        "w": 400
+      },
+      {
+        "cls": "lib-detail-pane",
+        "top": 121,
+        "left": 652,
+        "w": 589
+      },
+      {
+        "cls": "surface-card lib-detail",
+        "top": 121,
+        "left": 652,
+        "w": 589
+      },
+      {
+        "cls": "lib-detail-head",
+        "top": 128,
+        "left": 661,
+        "w": 571
+      }
+    ]
+  },
+  "list_1024": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 985,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 0,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 961
+      }
+    ]
+  },
+  "detail_1024": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 985,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 1,
+    "visible_detail_panes": 1,
+    "version_truncated": [],
+    "drawer_open": true,
+    "panels": [
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 121,
+        "left": 24,
+        "w": 961
+      },
+      {
+        "cls": "surface-card lib-detail",
+        "top": 76,
+        "left": 306,
+        "w": 687
+      },
+      {
+        "cls": "lib-detail-head",
+        "top": 80,
+        "left": 310,
+        "w": 679
+      }
+    ]
+  },
+  "list_390": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 54,
+    "icon_left": 16,
+    "back_right": 359,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 0,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 147,
+        "left": 16,
+        "w": 343
+      }
+    ]
+  },
+  "detail_390": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 54,
+    "icon_left": 16,
+    "back_right": 359,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 1,
+    "visible_detail_panes": 1,
+    "version_truncated": [],
+    "drawer_open": true,
+    "panels": [
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 147,
+        "left": 16,
+        "w": 343
+      },
+      {
+        "cls": "surface-card lib-detail",
+        "top": 76,
+        "left": 17,
+        "w": 342
+      },
+      {
+        "cls": "lib-detail-head",
+        "top": 80,
+        "left": 21,
+        "w": 334
+      }
+    ]
+  },
+  "narrow_filter_initially_expanded": false,
+  "narrow_filter_after_click_expanded": "true",
+  "narrow_filter_controls_after_expand": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 54,
+    "icon_left": 16,
+    "back_right": 359,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 0,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": [
+      {
+        "cls": "lib-list-pane surface-card",
+        "top": 147,
+        "left": 16,
+        "w": 343
+      }
+    ]
+  },
+  "qa_1440": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 62,
+    "icon_left": 24,
+    "back_right": 1401,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 0,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": []
+  },
+  "qa_390": {
+    "h1_count": 1,
+    "has_shell": true,
+    "shell_position": "sticky",
+    "shell_top": "0px",
+    "h1_font": "20px / 28px",
+    "h1_left": 54,
+    "icon_left": 16,
+    "back_right": 359,
+    "back_is_last_in_main": true,
+    "back_href": "/",
+    "back_text": "返回",
+    "body_overflow_x": false,
+    "raw_text_inputs": 0,
+    "raw_selects": 0,
+    "raw_checkboxes": 0,
+    "raw_textareas": 0,
+    "small_targets": [],
+    "detail_form_count": 0,
+    "visible_detail_panes": 0,
+    "version_truncated": [],
+    "drawer_open": false,
+    "panels": []
+  },
+  "zoom200_1440_overflow": false,
+  "real_prod_page": {
+    "h1": [
+      "资料库"
+    ],
+    "shell": 1,
+    "back": 1
+  },
+  "page_errors": []
+}

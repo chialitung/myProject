@@ -7,6 +7,8 @@ import { useHomeBoardStore, recordKey } from '../stores/homeBoard';
 import { UiSkeleton } from '../components/ui';
 import { useHomeBackground } from '../features/settings/homeBackground';
 import V1Gantt from '../features/home-v1/V1Gantt.vue';
+import DocManagementMenu from '../features/home/DocManagementMenu.vue';
+import HomeFuzzySearchDialog from '../features/home/HomeFuzzySearchDialog.vue';
 import V1RecordEditor from '../features/home-v1/V1RecordEditor.vue';
 import V1RecordListView from '../features/home-v1/V1RecordListView.vue';
 import V1StageEditor from '../features/home-v1/V1StageEditor.vue';
@@ -44,6 +46,14 @@ interface StackEntry {
 const store = useHomeBoardStore();
 const route = useRoute();
 const router = useRouter();
+const homeSearchOpen = ref(false);
+
+function onHomeSearchSubmit(q: string) {
+  const query = q.trim();
+  if (!query) return;
+  homeSearchOpen.value = false;
+  void router.push({ path: '/library', query: { q: query } });
+}
 
 const { background, src: wallpaper } = useHomeBackground();
 const mainRef = ref<HTMLElement | null>(null);
@@ -752,6 +762,7 @@ async function moveModuleOrder(index: number, j: number) {
 // Global events and deep link
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || (event as KeyboardEvent & { keyCode?: number }).keyCode === 229) return;
+  if (homeSearchOpen.value) return;
   if (messagesOpen.value) {
     event.preventDefault();
     dismissMessages();
@@ -920,10 +931,7 @@ void mdText;
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
             需求管理
           </RouterLink>
-          <RouterLink id="ai-material" class="action-toggle action-direct" to="/ai/material">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
-            资料导入
-          </RouterLink>
+          <DocManagementMenu />
           <a href="/reports" target="_blank" rel="noopener" id="report-center" class="action-toggle action-direct" title="在新标签页打开周报中心">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
             周报中心
@@ -932,9 +940,25 @@ void mdText;
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="2" /><circle cx="15" cy="12" r="2" /><circle cx="10" cy="18" r="2" /></svg>
             配置
           </RouterLink>
+          <div class="home-search-zone" data-testid="home-search-zone">
+          <button
+            id="home-search-trigger"
+            type="button"
+            class="action-toggle action-direct home-search-trigger"
+            aria-haspopup="dialog"
+            :aria-expanded="homeSearchOpen ? 'true' : 'false'"
+            data-testid="home-search-trigger"
+            @click="homeSearchOpen = true"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16.5 16.5 4 4" /></svg>
+            搜索
+          </button>
+          </div>
         </nav>
       </div>
     </header>
+
+    <HomeFuzzySearchDialog v-model:open="homeSearchOpen" @search="onHomeSearchSubmit" />
 
     <V1Gantt
       @open-stage="openStageDrawer($event)"
@@ -1363,4 +1387,46 @@ void mdText;
 .markers { position: absolute; top: 10px; left: 12px; line-height: 28px; pointer-events: none; }
 .feature-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .v1-main :deep(.stat .v small) { letter-spacing: 0; }
+.board-actions { justify-content: flex-start; }
+.home-search-zone {
+  position: relative;
+  margin-left: auto;
+  flex: none;
+  width: calc(108px + 1cm);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-search-zone::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 20px;
+  background: var(--line, var(--text-3, currentColor));
+  opacity: 0.65;
+  pointer-events: none;
+}
+@media (min-width: 1000px) {
+  .board-actions > :first-child { margin-left: auto; }
+}
+@media (min-width: 1080px) {
+  .page-meta { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
+  .board-actions :deep(.action-toggle) { padding-inline: 7px; }
+}
+@media (min-width: 921px) and (max-width: 1079px) {
+  .page-meta { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); }
+  .board-actions :deep(.action-toggle) { padding-inline: 5px; gap: 4px; font-size: 13px; }
+  .home-search-zone { width: calc(84px + 1cm); }
+}
+@media (max-width: 760px) {
+  .board-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .board-actions .action-toggle { padding-inline: 2px; gap: 3px; font-size: 12px; }
+  .board-actions :deep(.doc-mgmt-trigger) { padding-inline: 2px; font-size: 12px; }
+  .home-search-zone { grid-row: 2; grid-column: 4; margin-left: 0; width: 100%; }
+  .home-search-zone::before { height: 18px; left: -4px; }
+}
 </style>

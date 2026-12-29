@@ -18,6 +18,7 @@ import httpx
 from app.modules.ai.config import (
     AI_SCRIPT_ENV,
     DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
     is_loopback_url,
     load_ai_config,
     validate_base_url,
@@ -390,6 +391,8 @@ class AiGateway:
         cache_key = compute_cache_key(canonical_json([
             model, self._target_base_url(provider, cfg), getattr(provider, "temperature", None),
             getattr(provider, "top_p", None), getattr(provider, "provider_name", type(provider).__name__),
+            bool(getattr(provider, "native_json_schema", False)),
+            *(provider.local_cache_identity() if isinstance(provider, OpenAICompatibleLocalProvider) else []),
         ]), req)
         cached = self._cache_get(cache_key)
         if cached is None and req.job_id and req.prompt_version.startswith("layered."):

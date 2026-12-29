@@ -167,6 +167,8 @@ describe('V1Gantt G-10 键盘、缩放与分区状态', () => {
     expect(bar.attributes('tabindex')).not.toBe('-1');
     const aria = bar.attributes('aria-label') || '';
     for (const part of ['研发模块甲', '开发实施', '2026-12-01', '2026-12-20', '进行中']) expect(aria).toContain(part);
+    expect(bar.attributes('title')).toBe('从 2026-12-01 到 2026-12-20，持续 20 天');
+    expect(w.find('.g-row.mod .bar[data-stage="11"]').attributes('title')).toBe('从 2026-12-01 到 2026-12-20，持续 20 天');
 
     await bar.trigger('click');
     expect(w.emitted('open-stage')?.[0]).toEqual([11]);

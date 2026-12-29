@@ -25,8 +25,8 @@
       "measured": {
         "width": 400,
         "height": 900,
-        "maxWidth": 1440,
-        "maxWIsVw": "1440px",
+        "maxWidth": 100,
+        "maxWIsVw": "100%",
         "headerMinH": "60px",
         "headerActualH": 60,
         "headerPadL": "20px",
@@ -60,32 +60,32 @@
         "bodyAboveFooter": true,
         "buttons": [
           {
-            "x": 1061,
+            "x": 1046,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1115,
+            "right": 1100,
             "bottom": 885.5,
             "testid": "drawer-danger-btn"
           },
           {
-            "x": 1304,
+            "x": 1289,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1358,
+            "right": 1343,
             "bottom": 885.5,
             "testid": "drawer-cancel-btn"
           },
           {
-            "x": 1366,
+            "x": 1351,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1420,
+            "right": 1405,
             "bottom": 885.5,
             "testid": "drawer-primary-btn"
           }
@@ -117,10 +117,10 @@
       },
       "measured": {
         "x": 0,
-        "w": 390,
-        "right": 390,
+        "w": 375,
+        "right": 375,
         "innerW": 390,
-        "scrollW": 390
+        "scrollW": 375
       },
       "conditions": {
         "fits_width": true,
@@ -139,8 +139,8 @@
       "measured": {
         "width": 560,
         "height": 900,
-        "maxWidth": 1440,
-        "maxWIsVw": "1440px",
+        "maxWidth": 100,
+        "maxWIsVw": "100%",
         "headerMinH": "60px",
         "headerActualH": 60,
         "headerPadL": "20px",
@@ -174,32 +174,32 @@
         "bodyAboveFooter": true,
         "buttons": [
           {
-            "x": 901,
+            "x": 886,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 955,
+            "right": 940,
             "bottom": 885.5,
             "testid": "drawer-danger-btn"
           },
           {
-            "x": 1304,
+            "x": 1289,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1358,
+            "right": 1343,
             "bottom": 885.5,
             "testid": "drawer-cancel-btn"
           },
           {
-            "x": 1366,
+            "x": 1351,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1420,
+            "right": 1405,
             "bottom": 885.5,
             "testid": "drawer-primary-btn"
           }
@@ -231,10 +231,10 @@
       },
       "measured": {
         "x": 0,
-        "w": 390,
-        "right": 390,
+        "w": 375,
+        "right": 375,
         "innerW": 390,
-        "scrollW": 390
+        "scrollW": 375
       },
       "conditions": {
         "fits_width": true,
@@ -253,8 +253,8 @@
       "measured": {
         "width": 720,
         "height": 900,
-        "maxWidth": 1440,
-        "maxWIsVw": "1440px",
+        "maxWidth": 100,
+        "maxWIsVw": "100%",
         "headerMinH": "60px",
         "headerActualH": 60,
         "headerPadL": "20px",
@@ -288,32 +288,32 @@
         "bodyAboveFooter": true,
         "buttons": [
           {
-            "x": 741,
+            "x": 726,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 795,
+            "right": 780,
             "bottom": 885.5,
             "testid": "drawer-danger-btn"
           },
           {
-            "x": 1304,
+            "x": 1289,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1358,
+            "right": 1343,
             "bottom": 885.5,
             "testid": "drawer-cancel-btn"
           },
           {
-            "x": 1366,
+            "x": 1351,
             "y": 851.5,
             "top": 851.5,
             "w": 54,
             "h": 34,
-            "right": 1420,
+            "right": 1405,
             "bottom": 885.5,
             "testid": "drawer-primary-btn"
           }
@@ -345,10 +345,10 @@
       },
       "measured": {
         "x": 0,
-        "w": 390,
-        "right": 390,
+        "w": 375,
+        "right": 375,
         "innerW": 390,
-        "scrollW": 390
+        "scrollW": 375
       },
       "conditions": {
         "fits_width": true,
@@ -408,10 +408,11 @@
       },
       "measured": {
         "x": 16,
-        "right": 374,
-        "w": 358,
+        "right": 359,
+        "w": 343,
         "innerW": 390,
-        "scrollW": 390
+        "layoutW": 375,
+        "scrollW": 375
       },
       "conditions": {
         "left_margin_16": true,
@@ -472,10 +473,11 @@
       },
       "measured": {
         "x": 16,
-        "right": 374,
-        "w": 358,
+        "right": 359,
+        "w": 343,
         "innerW": 390,
-        "scrollW": 390
+        "layoutW": 375,
+        "scrollW": 375
       },
       "conditions": {
         "left_margin_16": true,
@@ -536,10 +538,11 @@
       },
       "measured": {
         "x": 16,
-        "right": 374,
-        "w": 358,
+        "right": 359,
+        "w": 343,
         "innerW": 390,
-        "scrollW": 390
+        "layoutW": 375,
+        "scrollW": 375
       },
       "conditions": {
         "left_margin_16": true,
@@ -600,10 +603,11 @@
       },
       "measured": {
         "x": 16,
-        "right": 374,
-        "w": 358,
+        "right": 359,
+        "w": 343,
         "innerW": 390,
-        "scrollW": 390
+        "layoutW": 375,
+        "scrollW": 375
       },
       "conditions": {
         "left_margin_16": true,

@@ -179,6 +179,9 @@ def register_ai_jobs(ctx: Any) -> None:
     ctx.job_runner.register("ai.copilot", handle_copilot_plan)
     ctx.job_runner.register("knowledge.incr", handle_knowledge_incr)
     ctx.job_runner.register("knowledge.reindex", handle_knowledge_reindex)
+    from app.modules.knowledge.qa_jobs import register_qa_jobs
+
+    register_qa_jobs(ctx)
 
     try:
         recover_stale_reservations(ctx.db_path)

@@ -1,0 +1,64 @@
+{
+  "checks": {
+    "trigger_label": "搜索",
+    "empty_error_text": true,
+    "empty_no_navigation": true,
+    "escape_focus_returned_to_trigger": true,
+    "enter_key_landing_q_value": "口头同意走什么审批"
+  },
+  "metrics": {
+    "toolbar": {
+      "1440": {
+        "count": 7,
+        "rows": 2,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "1280": {
+        "count": 7,
+        "rows": 1,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "1024": {
+        "count": 7,
+        "rows": 1,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      },
+      "390": {
+        "count": 7,
+        "rows": 2,
+        "overlaps": 0,
+        "text_overflow": 0,
+        "page_overflow": false
+      }
+    },
+    "dialog_desktop": {
+      "top": 117.1,
+      "left": 422.5,
+      "width": 580,
+      "vh": 900,
+      "activeId": ""
+    },
+    "landing_from_home": {
+      "q_value": "不能准时上线",
+      "url": "http://127.0.0.1:18765/library?q=%E4%B8%8D%E8%83%BD%E5%87%86%E6%97%B6%E4%B8%8A%E7%BA%BF",
+      "result_count": 2,
+      "results_text": "找到 2 条相关结果\n160 ms\n混合检索\nOllama 已筛选\n语义关键词\n不能准时上线\n延期上线\n上线延迟\n按时上线\n进展\nPEEL与IDP原型初稿、Hogan测评流程设计汇报\ndone\n来源：进展 · agenda:40\n进展 2026-12-19\n所属：PEEL与IDP原型初稿、Hogan测评流程设计汇报 当前状态：done 进展日期：2026-12-19 进展内容：汇报周例会延期到12月23日\n展开原文\n风险\n定义评估开发有",
+      "internal_error": false,
+      "qa_tab_present": false
+    },
+    "dialog_mobile_390": {
+      "top": 109.7,
+      "left": 16,
+      "width": 343,
+      "overflow": false,
+      "activeId": ""
+    }
+  },
+  "page_errors": []
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 import uuid
@@ -28,6 +29,11 @@ from app.modules.ai.jsonutil import canonical_json, sha256_hex
 
 if TYPE_CHECKING:
     from app.modules.ai.gateway import LlmRequest
+
+
+QWEN_4B = "qwen3.5:4b"
+QWEN_7B = "qwen2.5:7b-instruct-q4_k_m"
+LOCAL_MODEL_DEFAULT = os.environ.get("TM_BOARD2_LOCAL_MODEL", "").strip() or QWEN_4B
 
 
 def estimate_tokens(text: str) -> int:
@@ -173,9 +179,8 @@ class DeepSeekProvider:
         use_response_format: bool = True,
         temperature: float | None = None,
         top_p: float | None = None,
+        num_ctx: int | None = None,
     ) -> None:
-        import os
-
         if temperature is not None and (
             isinstance(temperature, bool) or not isinstance(temperature, (int, float))
             or not math.isfinite(float(temperature)) or not 0.0 <= float(temperature) <= 2.0
@@ -188,6 +193,7 @@ class DeepSeekProvider:
             raise ValueError("top_p 必须是 0..1 之间的有限数值")
         self.temperature = float(temperature) if temperature is not None else None
         self.top_p = float(top_p) if top_p is not None else None
+        self.num_ctx = int(num_ctx) if num_ctx is not None else None
         self.api_key = api_key if api_key is not None else (os.environ.get(KEY_ENV_VAR) or "")
         self.base_url = base_url or DEFAULT_BASE_URL
         self.model = model or DEFAULT_MODEL
@@ -226,17 +232,32 @@ class DeepSeekProvider:
             "max_tokens": int(req.max_tokens),
             "stream": False,
         }
+        effort = getattr(self, "reasoning_effort", None)
+        if effort is not None:
+            body["reasoning_effort"] = effort
         if self.model == "deepseek-flash" and (
             req.prompt_version.startswith("material_events.")
             or (req.prompt_version.startswith("layered.") and not req.prompt_version.startswith("layered.1."))
         ):
             body["thinking"] = {"type": "disabled"}
         if self.use_response_format:
-            body["response_format"] = {"type": "json_object"}
+            if getattr(self, "native_json_schema", False):
+                body["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "tm_structured_response",
+                        "strict": True,
+                        "schema": req.response_schema,
+                    },
+                }
+            else:
+                body["response_format"] = {"type": "json_object"}
         if self.temperature is not None:
             body["temperature"] = self.temperature
         if self.top_p is not None:
             body["top_p"] = self.top_p
+        if self.num_ctx is not None:
+            body["options"] = {"num_ctx": int(self.num_ctx)}
 
         timeout = max(1.0, float(req.timeout_s))
         try:
@@ -262,6 +283,10 @@ class DeepSeekProvider:
             data = resp.json()
             choices = data["choices"]
             first = choices[0]
+            if effort == "none" and any(
+                first["message"].get(key) for key in ("reasoning", "reasoning_content", "thinking")
+            ):
+                raise AiProviderError("本地模型未按要求关闭思考", retryable=False)
             text = first["message"]["content"]
             if isinstance(text, list):
                 text = "".join(
@@ -295,11 +320,13 @@ class OpenAICompatibleLocalProvider(DeepSeekProvider):
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:11434/v1",
-        model: str = "qwen2.5",
+        model: str = LOCAL_MODEL_DEFAULT,
         api_key: str = "",
         *,
         transport: httpx.BaseTransport | None = None,
         use_response_format: bool = False,
+        temperature: float | None = None,
+        num_ctx: int | None = None,
     ) -> None:
         if not is_loopback_url(base_url):
             raise AppError("ssrf_blocked", "本地模型 base_url 必须为回环地址", 422)
@@ -310,9 +337,31 @@ class OpenAICompatibleLocalProvider(DeepSeekProvider):
             allowed_hosts=[],
             transport=transport,
             use_response_format=use_response_format,
+            temperature=temperature,
+            num_ctx=num_ctx,
         )
         self.is_external = False
         self.provider_name = "local"
+        self.reasoning_effort = "none" if model == QWEN_4B else None
+
+    def local_cache_identity(self) -> list[Any]:
+        """Resolve mutable Ollama tags before reading a cached answer."""
+        identity = [self.reasoning_effort, self.num_ctx, self.use_response_format]
+        if self.model not in (QWEN_4B, QWEN_7B):
+            return identity
+        root = self.base_url.rstrip("/").removesuffix("/v1")
+        if not is_loopback_url(root):
+            raise AppError("ssrf_blocked", "本地模型 base_url 必须为回环地址", 422)
+        try:
+            resp = httpx.get(f"{root}/api/tags", timeout=0.8, trust_env=False)
+            resp.raise_for_status()
+            for item in resp.json()["models"]:
+                if item.get("name") == self.model and item.get("digest"):
+                    return [*identity, item["digest"]]
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
+            pass
+        # Never reuse a stale answer when the installed version is unknown.
+        return [*identity, uuid.uuid4().hex]
 
     def complete(self, req: LlmRequest) -> RawProviderResponse:
         if not is_loopback_url(self.base_url):

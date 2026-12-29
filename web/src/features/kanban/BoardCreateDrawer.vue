@@ -76,11 +76,13 @@ function lockBodyScroll() {
     overflow: body.style.overflow,
     paddingRight: body.style.paddingRight,
   };
-  const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-  const currentPadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+  const bodyWidthBefore = body.getBoundingClientRect().width;
   lockSharedScroll();
-  if (scrollbarWidth > 0) {
-    body.style.paddingRight = `${currentPadding + scrollbarWidth}px`;
+  const bodyWidthAfter = body.getBoundingClientRect().width;
+  const widthDelta = bodyWidthAfter - bodyWidthBefore;
+  if (widthDelta > 0) {
+    const currentPadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+    body.style.paddingRight = `${currentPadding + widthDelta}px`;
   }
 }
 

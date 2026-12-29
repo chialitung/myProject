@@ -29,8 +29,8 @@ body:not(.v1-home-body) h3 { font-size: 15px; }
 /* Ensure v1 native dialogs stay above non-top-layer workspace overlays and M5 toast. */
 .board-dialog { z-index: var(--theme-z-dialog); }
 
-/* 抽屉锁定背景滚动时，保留首页滚动条占用的宽度。 */
-html:has(> body.v1-home-page) {
+/* 全站预留纵向滚动条槽位，避免标签切换、抽屉锁滚与路由切换时视口内容宽度跳动。 */
+html {
   scrollbar-gutter: stable;
 }
 

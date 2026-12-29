@@ -10,6 +10,23 @@ export function defaultKanbanDateRange(today: string = localToday()): { date_fro
 
 export type KanbanGroupBy = 'status' | 'module';
 
+export interface KanbanTypeTab {
+  key: string;
+  label: string;
+  kind: RecordKind;
+  agendaType?: string;
+}
+
+export const KANBAN_TYPE_TABS: KanbanTypeTab[] = [
+  { key: 'task', label: '工作', kind: 'task' },
+  { key: 'risk', label: '风险', kind: 'risk' },
+  { key: 'report', label: '汇报', kind: 'agenda', agendaType: 'report' },
+  { key: 'communicate', label: '沟通', kind: 'agenda', agendaType: 'communicate' },
+  { key: 'decide', label: '决策', kind: 'agenda', agendaType: 'decide' },
+];
+
+export type KanbanTypeTabKey = 'task' | 'risk' | 'report' | 'communicate' | 'decide';
+
 export interface KanbanColumnSpec {
   key: string;
   label: string;
@@ -107,7 +124,7 @@ export function buildKanbanMovePlan(
   if (currentStageInTarget) return { ok: true, changes: { module_id: mid } };
   return {
     ok: false,
-    reason: '该工作项所属阶段不在目标模块，请选择目标阶段',
+    reason: '该工作所属阶段不在目标模块，请选择目标阶段',
     needsStagePick: { moduleId: mid, stages },
   };
 }

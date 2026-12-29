@@ -262,3 +262,55 @@ def test_get_ai_gateway_and_script_env_and_provider_override(db_path, tmp_path, 
     p = get_ai_provider(ctx, "unit_test")
     assert p is fp_override
     ctx.close_services()
+
+
+def test_local_ollama_mode_digest_and_context_cache(db_path, monkeypatch):
+    from app.modules.ai.providers import QWEN_4B, QWEN_7B
+
+    bodies = []
+    tags = [{"name": QWEN_4B, "digest": "first"}, {"name": QWEN_7B, "digest": "old"}]
+
+    def tags_response(url, **kwargs):
+        assert url == "http://127.0.0.1:11434/api/tags"
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"models": tags})
+
+    def respond(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [
+            {"message": {"content": '{"value":7}'}, "finish_reason": "stop"}
+        ]})
+
+    monkeypatch.setattr(httpx, "get", tags_response)
+    p = OpenAICompatibleLocalProvider(model=QWEN_4B, transport=httpx.MockTransport(respond), num_ctx=4096)
+    p.is_network_provider = False
+    gw = AiGateway(db_path, db_path.parent, provider=p)
+    req = make_req()
+    assert not gw.complete_structured(req).cache_hit
+    assert bodies[-1]["reasoning_effort"] == "none"
+    assert gw.complete_structured(req).cache_hit
+    p.reasoning_effort = "high"
+    assert not gw.complete_structured(req).cache_hit
+    assert bodies[-1]["reasoning_effort"] == "high"
+    p.reasoning_effort = "none"
+    assert gw.complete_structured(req).cache_hit
+    p.num_ctx = 2048
+    assert not gw.complete_structured(req).cache_hit
+    tags[0]["digest"] = "second"
+    assert not gw.complete_structured(req).cache_hit
+    tags.pop(0)
+    assert not gw.complete_structured(req).cache_hit
+    assert not gw.complete_structured(req).cache_hit
+    old = OpenAICompatibleLocalProvider(model=QWEN_7B, transport=httpx.MockTransport(respond))
+    old.is_network_provider = False
+    AiGateway(db_path, db_path.parent, provider=old).complete_structured(req)
+    assert "reasoning_effort" not in bodies[-1]
+
+
+def test_qwen_disabled_thinking_rejects_unexpected_reasoning():
+    def respond(request):
+        message = {"content": '{"value":7}', "reasoning": "unexpected"}
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    provider = OpenAICompatibleLocalProvider(model="qwen3.5:4b", transport=httpx.MockTransport(respond))
+    with pytest.raises(AiProviderError, match="未按要求关闭思考"):
+        provider.complete(make_req())

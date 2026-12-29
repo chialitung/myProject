@@ -164,6 +164,28 @@ const isSidebarCollapsedVisual = computed(() => props.collapsed && !props.mobile
         <span v-if="showLabels" class="nav-label">资料导入</span>
       </RouterLink>
       <RouterLink
+        to="/meetings"
+        class="nav-row link-row"
+        :class="{ 'is-active': route.path === '/meetings' }"
+        aria-label="会议记录"
+        :title="!showLabels ? '会议记录' : undefined"
+        @click="emit('navigate')"
+      >
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"/></svg>
+        <span v-if="showLabels" class="nav-label">会议记录</span>
+      </RouterLink>
+      <RouterLink
+        to="/library"
+        class="nav-row link-row"
+        :class="{ 'is-active': route.path === '/library' }"
+        aria-label="资料库"
+        :title="!showLabels ? '资料库' : undefined"
+        @click="emit('navigate')"
+      >
+        <svg class="view-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg>
+        <span v-if="showLabels" class="nav-label">资料库</span>
+      </RouterLink>
+      <RouterLink
         to="/requirements"
         class="nav-row link-row"
         :class="{ 'is-active': route.path === '/requirements' }"

@@ -257,3 +257,43 @@ def test_record_stats(workspace_db):
         assert stats["overdue_count"] == 2  # task 1 (not done) and risk 3 (open); done ones excluded
     finally:
         conn.close()
+
+
+def test_agenda_type_filter_supports_subtypes_pagination_and_facets(workspace_db):
+    with UnitOfWork(workspace_db) as uow:
+        create_record(uow, "task", task_payload(title="普通工作任务"))
+        create_record(uow, "risk", {"title": "普通风险", "desc": "风险描述"})
+        create_record(uow, "agenda", {"title": "周报汇报", "agenda_type": "report"})
+        create_record(uow, "agenda", {"title": "跨组沟通", "agenda_type": "communicate"})
+        create_record(uow, "agenda", {"title": "方案决策", "agenda_type": "decide"})
+
+    conn = engine.connect(workspace_db)
+    try:
+        report_only = query_records(conn, {"kind": "agenda", "agenda_type": "report"})
+        assert [it["title"] for it in report_only["items"]] == ["周报汇报"]
+
+        multi = query_records(conn, {
+            "kind": "agenda",
+            "agenda_type": "report,communicate",
+            "include_facets": 1,
+            "group_by": "status",
+        })
+        assert {it["title"] for it in multi["items"]} == {"周报汇报", "跨组沟通"}
+        assert multi["facets"]["kind"] == {"agenda": 2}
+        assert sum(g["count"] for g in multi["groups"]) == 2
+
+        page1 = query_records(conn, {"kind": "agenda", "agenda_type": "report,communicate", "limit": 1})
+        assert len(page1["items"]) == 1 and page1["page"]["has_more"] is True
+        page2 = query_records(conn, {
+            "kind": "agenda",
+            "agenda_type": "report,communicate",
+            "limit": 1,
+            "cursor": page1["page"]["next_cursor"],
+        })
+        assert len(page2["items"]) == 1
+        assert page2["items"][0]["id"] != page1["items"][0]["id"]
+
+        bad = query_records(conn, {"kind": "agenda", "agenda_type": "report'); DROP TABLE records;--"})
+        assert bad["items"] == []
+    finally:
+        conn.close()

@@ -1007,13 +1007,20 @@ def run_incremental_once(ctx: Any, *, batch_limit: int = 500) -> int:
     if not rows:
         return 0
 
+    from app.modules.knowledge import entity_sync, file_indexer
+
     target_entities: dict[tuple[str, Any], bool] = {}
+    req_ids: set[str] = set()
+    req_full_resync = False
+    lib_version_ids: set[int] = set()
+    lib_material_ids: set[int] = set()
+    lib_changed = False
     max_seq = cursor
     relevant_events = 0
     for row in rows:
         seq, topic, payload_json = int(row[0]), str(row[1]), str(row[2])
         max_seq = max(max_seq, seq)
-        if topic not in ("record.changed", "module.changed", "stage.changed"):
+        if topic not in ("record.changed", "module.changed", "stage.changed", "requirement.changed", "library.version.changed"):
             continue
         relevant_events += 1
         try:
@@ -1023,7 +1030,9 @@ def run_incremental_once(ctx: Any, *, batch_limit: int = 500) -> int:
         if not isinstance(payload, dict):
             continue
         if topic == "record.changed":
-            for d in payload.get("deleted") or []:
+            deleted_payload = payload.get("deleted")
+            deleted_iter = deleted_payload if isinstance(deleted_payload, list) else []
+            for d in deleted_iter:
                 if isinstance(d, dict) and d.get("kind") and d.get("id") is not None:
                     try:
                         target_entities[(str(d["kind"]), int(d["id"]))] = True
@@ -1036,71 +1045,67 @@ def run_incremental_once(ctx: Any, *, batch_limit: int = 500) -> int:
             for i in payload.get("ids") or []:
                 ids.append(i)
             for raw_id in ids:
-                if isinstance(raw_id, str) and raw_id.isdigit():
+                if isinstance(raw_id, str) and raw_id.isdigit() and kind in ("task", "risk", "agenda"):
                     raw_id = int(raw_id)
                 if kind in ("task", "risk", "agenda") and type(raw_id) is int:
                     target_entities[(kind, raw_id)] = True
+                elif kind is None and type(raw_id) is int:
+                    with engine.connection(db_path, readonly=True) as conn:
+                        krow = conn.execute("SELECT kind FROM records WHERE id = ?", (raw_id,)).fetchone()
+                    if krow is not None and krow[0] in ("task", "risk", "agenda"):
+                        target_entities[(str(krow[0]), raw_id)] = True
                 elif isinstance(raw_id, str) and raw_id.startswith(("task:", "risk:", "agenda:")):
                     p = parse_entity_ref(raw_id)
                     if p:
                         target_entities[p] = True
         elif topic == "module.changed":
             for mid in payload.get("ids") or []:
+                if isinstance(mid, str) and mid.isdigit():
+                    mid = int(mid)
                 if isinstance(mid, int) and not isinstance(mid, bool):
                     target_entities[("module", mid)] = True
+        elif topic == "requirement.changed":
+            raw_ids = payload.get("ids") or []
+            for raw_id in raw_ids:
+                if raw_id is not None and str(raw_id).strip():
+                    req_ids.add(str(raw_id).strip())
+            if not raw_ids and not payload.get("deleted"):
+                req_full_resync = True
+        elif topic == "library.version.changed":
+            lib_changed = True
+            for vid in payload.get("version_ids") or []:
+                try:
+                    lib_version_ids.add(int(vid))
+                except (TypeError, ValueError):
+                    pass
+            for mid in payload.get("material_ids") or []:
+                try:
+                    lib_material_ids.add(int(mid))
+                except (TypeError, ValueError):
+                    pass
 
-    updated_or_deleted = 0
-    for kind, rid in target_entities:
-        source_ref = f"{kind}:{rid}" if kind != "module" else f"module:{rid}"
-        doc_id = f"kb-{kind}-{rid}"
-        with engine.connection(db_path, readonly=True) as conn:
-            text = _render_source_text(conn, source_ref)
-        if text is None:
-            # Deleted source entity -> remove synthetic doc & chunks & FTS
-            with engine.connection(db_path, readonly=True) as conn:
-                cids = [r[0] for r in conn.execute("SELECT id FROM knowledge_chunks WHERE doc_id = ?", (doc_id,)).fetchall()]
-            conn = engine.connect(db_path)
-            try:
-                for cid in cids:
-                    for fr in conn.execute("SELECT rowid FROM knowledge_fts WHERE chunk_id = ?", (cid,)).fetchall():
-                        conn.execute("DELETE FROM knowledge_fts WHERE rowid = ?", (fr[0],))
-                conn.execute("DELETE FROM knowledge_docs WHERE id = ?", (doc_id,))
-                conn.commit()
-            finally:
-                conn.close()
-            updated_or_deleted += 1
-            continue
+    import logging
 
-        content_sha = sha256_text(text)
-        title = text.splitlines()[0][:120] or source_ref
-        with engine.connection(db_path, readonly=True) as conn:
-            existing = conn.execute("SELECT sha256 FROM knowledge_docs WHERE id = ?", (doc_id,)).fetchone()
-            active_gen = int(get_meta(conn, "active_generation", "1") or 1)
-            active_chunks_cnt = int(conn.execute(
-                "SELECT COUNT(*) FROM knowledge_chunks WHERE doc_id = ? AND generation = ?",
-                (doc_id, active_gen),
-            ).fetchone()[0])
-
-        if existing and existing[0] == content_sha and active_chunks_cnt > 0:
-            # Unchanged content hash: skip re-encoding and skip chunk rewrites
-            continue
-
-        now = _utc_now()
-        module_id = rid if kind == "module" else None
-        conn = engine.connect(db_path)
+    log = logging.getLogger(__name__)
+    if target_entities or req_ids or req_full_resync:
         try:
-            conn.execute(
-                "INSERT INTO knowledge_docs (id, title, source_type, source_ref, sha256, byte_size, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
-                "title = excluded.title, sha256 = excluded.sha256, byte_size = excluded.byte_size",
-                (doc_id, title, "record" if kind != "module" else "module", source_ref, content_sha, len(text.encode("utf-8")), now),
+            if target_entities:
+                entity_sync.sync_entities(ctx, list(target_entities.keys()))
+            if req_ids:
+                entity_sync.sync_entities(ctx, [("requirement", rid) for rid in sorted(req_ids)])
+            if req_full_resync:
+                entity_sync.sync_all_entities(ctx)
+        except Exception:
+            log.exception("knowledge entity incremental sync failed")
+    if lib_changed:
+        try:
+            file_indexer.sync_versions(
+                ctx,
+                version_ids=sorted(lib_version_ids) or None,
+                material_ids=sorted(lib_material_ids) or None,
             )
-            conn.commit()
-        finally:
-            conn.close()
-        new_chunks = _replace_active_doc_chunks(db_path, doc_id, text, module_id=module_id)
-        _try_encode_chunks(ctx, new_chunks, None)
-        updated_or_deleted += 1
+        except Exception:
+            log.exception("knowledge library version incremental sync failed")
 
     set_meta(db_path, "outbox_cursor", str(max_seq))
     return relevant_events

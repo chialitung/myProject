@@ -8,7 +8,7 @@
 
 ### 5.1 看板（Kanban）
 
-- 分组仅支持 `status`（默认）或 `module`（未实现按 stage/owner 分组列）。默认只查 `task`，隐藏归档（`archived=0`），默认日期窗为本周一 -7 天至 +13 天，列内按 `order_no asc` 每次加载 100 条。
+- 分组仅支持 `status`（默认）或 `module`（未实现按 stage/owner 分组列）。类型筛选为「工作 / 风险 / 汇报 / 沟通 / 决策」五个单选标签，默认选中「工作」只查 `task`，隐藏归档（`archived=0`），默认日期窗为本周一 -7 天至 +13 天，列内按 `order_no asc` 每次加载 100 条。「汇报 / 沟通 / 决策」分别查询 `kind=agenda` 且 `agenda_type=report / communicate / decide`，由后端按子类过滤后分页返回。
 - 状态列归类：`risk` 的 `resolved/ignored` 归 done 列、`open` 归 todo 列；其余 kind 的 `done` 归 done 列，非 done 按 `doing` 或 `todo/open` 归类。
 - 拖入 done 列先弹补全框（task 填 `actual_date+result`；agenda 填 `done_date+conclusion`；risk 选 `resolved/ignored`），提交确认前不写库；非 done 跨列先乐观移动再 PATCH，失败还原快照。跨模块列若原阶段不在目标模块（只列未归档阶段）须先选阶段，确认后提交 `module_id + stage_id`。
 
@@ -46,5 +46,16 @@
 - **三栏队列**：均排除归档模块，按到期日升序（空日期排最后）：工作项为 `task status!='done'`，风险与事项均为 `status in (open, doing)`；初始各显示 12 条。
 - **预警 task**（模块可见）：逾期=`status!='done' 且 dueDate<today`（`lateDays` 为逾期天数）；应开工=`status='todo' 且 planStart<=today`；待补信息=`status!='done' 且 (sourceProgress 或 needInfo 真值) 且 (!owner 或 !dueDate)`。排序按 `lateDays` 降序、`planStart` 升序（空值最后）、`id` 升序；all/late/start/pending 计数分别按各条件计算，一条任务可同时计入多类。
 - **看板偏好**：存独立 JSON 配置，`workScope` 限 `all/late/week/next`（默认 `all`），`agendaOrder` 限 `new/due`（默认 `new`），时区 `Asia/Shanghai`；PUT 可选校验 `If-Match` 或 body revision（传了且不符返回 412），成功后配置自身 revision +1。
+
+### 5.6 首页右上「文档管理」下拉菜单
+
+- 首页 `/` 右上 `.board-actions` 工具栏中，原单独的「资料导入」直达按钮归入「文档管理」下拉菜单；菜单组位于「需求管理」之后、「周报中心」之前。触发器为原生 `<button>`「文档管理」（`id="doc-management-trigger"`，`aria-haspopup="menu"`，`aria-expanded` 与展开状态同步）。
+- 子菜单固定包含三项路由链接：`资料导入`（`/ai/material`，`id="ai-material"`）、`档案仓库`（`/library`，`id="archive-warehouse-link"`）和 `会议记录`（`/meetings`，`id="meeting-link"`），均为 `<a>`/`RouterLink` 渲染的 `role="menuitem"`。
+- 悬停展开与收起：鼠标进入菜单组（触发按钮或下拉面板）立即展开并取消待执行的收起定时器；鼠标移出菜单组后不立即收起，等待 **200ms** 后在定时器回调里再次判断指针是否已回到菜单组区域内（或处于固定展开态），确认不在区域且未固定展开才收起；200ms 内移回则取消收起。
+- 点击与键盘补充：点击触发按钮切换固定展开/关闭（固定展开时鼠标移出不自动收起，点击外部区域关闭）；Escape 关闭并把焦点交回「文档管理」触发按钮；触发按钮上按 ArrowDown 展开并把焦点移到首个子菜单项；Tab 焦点离开菜单组即关闭；点击任一子菜单链接立即关闭并跳转对应路由。
+
+- **首页工具栏「搜索」入口**：「搜索」按钮（`id="home-search-trigger"`）放在独立分区 `.home-search-zone` 内并**水平居中**（桌面分区宽 `calc(108px + 1cm)` 使分区左缘分隔线较原位置左移 1cm，921–1079px 区间宽 `calc(84px + 1cm)` 并沿用紧凑按钮内边距与 40% 左栏宽保持单行，`margin-left: auto` 推到菜单栏最右侧），左侧菜单组（工作项提醒至配置）在分隔线左侧区域内**水平居中**：桌面 ≥1000px 时首个菜单项与 `.home-search-zone` 各设 `margin-left: auto` 平分剩余空间（容器 `justify-content: flex-start`）；<1000px 区间及窄屏 4 列网格首项取消自动左外边距，保持左对齐或网格对齐。分区左侧用 `::before` 渲染一条宽 1px、高约 20px、半透明淡色（`opacity: 0.65`）的垂直居中分隔线，把菜单栏视觉上分成两部分但**不上下顶边贯通隔断**；窄屏 4 列网格中分区放在 `grid-row: 2; grid-column: 4`（宽 100%），按钮仍在分区内水平居中。点击后用 `UiDialog` 在屏幕上方（顶部间距 `clamp(60px, 13vh, 132px)`）弹出 Spotlight 风格半透明毛玻璃搜索框（宽 `calc(560px + 4cm)`、18px macOS 圆角、常态面板总高约 58px（40px 输入行高 + 8px 上下内边距），面板带 1px 灰色细边 `1px solid var(--line-strong)`、接入弹窗材质不透明度/模糊令牌并加饱和度与纸面补偿衬底及轻量柔和阴影，无可见标题栏但保留 `aria-labelledby` 标题；左侧放大镜 + 20px 无边框输入框（提示文字字号减小 4pt，为 `calc(20px - 4pt)`）+ 非空时清空圆钮 + 右侧**主题色填充**胶囊「搜索」按钮（`--primary` 填充、`--on-primary` 文字），**无底部键帽提示栏**，空输入错误显示在输入行下方，输入自动带品牌色光标与选区色；减少透明/高对比/强制颜色回退实底）并聚焦输入；空输入点击「搜索」或回车只在输入框显示「请输入要搜索的内容」错误且不跳转；非空输入点击「搜索」或回车后关闭弹窗、`router.push` 跳转到 `/library?q=<trim后的关键词>`，资料库页挂载时自动以该词执行模糊搜索并直接展示搜索结果。弹窗打开期间按 Escape 只关闭该弹窗（不触发首页下层抽屉返回）。
+
+源码依据：`web/src/features/home/DocManagementMenu.vue`、`web/src/pages/V1HomePage.vue`（`.board-actions` 内 `<DocManagementMenu />`）。
 
 源码依据：`app/modules/views/queries.py`（`gantt_data`/`graph_data`/`neighborhood_data`/`search_data`/`dashboard_summary`）、`app/modules/views/application/saved_views.py`、`app/modules/views/application/home_board.py`（`home_board_data`）、`web/src/router.ts`、`web/src/features/kanban/kanbanLogic.ts` 与 `KanbanView.vue`、`web/src/features/records/useCompletionDialog.ts`、`web/src/features/gantt/GanttView.vue` 与 `ganttLogic.ts`、`web/src/features/table/filterCodec.ts`、`web/src/stores/homeBoard.ts`、`web/src/features/home-v1/v1Utils.ts`、`web/src/pages/V1HomePage.vue`、`app/api/board_extras.py`。

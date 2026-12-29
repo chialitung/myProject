@@ -1,0 +1,67 @@
+{
+  "1440": {
+    "rows": 1,
+    "lineX": 1243.921875,
+    "lineFromNavRight": 145.28125,
+    "zoneWidth": 145.78125,
+    "btnCenterOffset": 0,
+    "leftCenterOffset": -0.9921875,
+    "zoneRightDelta": 0,
+    "overlaps": 0,
+    "pageOverflow": false,
+    "statsOverflow": false,
+    "trRight": 1396.203125
+  },
+  "1280": {
+    "rows": 1,
+    "lineX": 1096.71875,
+    "lineFromNavRight": 145.28125,
+    "zoneWidth": 145.78125,
+    "btnCenterOffset": -0.0078125,
+    "leftCenterOffset": -1,
+    "zoneRightDelta": 0,
+    "overlaps": 0,
+    "pageOverflow": false,
+    "statsOverflow": false,
+    "trRight": 1249
+  },
+  "1080": {
+    "rows": 1,
+    "lineX": 896.71875,
+    "lineFromNavRight": 145.28125,
+    "zoneWidth": 145.78125,
+    "btnCenterOffset": -0.0078125,
+    "leftCenterOffset": -1,
+    "zoneRightDelta": 0,
+    "overlaps": 0,
+    "pageOverflow": false,
+    "statsOverflow": false,
+    "trRight": 1049
+  },
+  "1024": {
+    "rows": 1,
+    "lineX": 864.71875,
+    "lineFromNavRight": 121.28125,
+    "zoneWidth": 121.78125,
+    "btnCenterOffset": -0.0078125,
+    "leftCenterOffset": -0.9921875,
+    "zoneRightDelta": 0,
+    "overlaps": 0,
+    "pageOverflow": false,
+    "statsOverflow": false,
+    "trRight": 993
+  },
+  "390": {
+    "rows": 2,
+    "lineX": 268.75,
+    "lineFromNavRight": 85.25,
+    "zoneWidth": 81.75,
+    "btnCenterOffset": 0,
+    "leftCenterOffset": -40.875,
+    "zoneRightDelta": 0,
+    "overlaps": 0,
+    "pageOverflow": false,
+    "statsOverflow": false,
+    "trRight": 365
+  }
+}

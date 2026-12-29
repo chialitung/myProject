@@ -5,7 +5,7 @@ import MaterialVirtualRows from './MaterialVirtualRows.vue';
 import ConfirmAnalysis from './ConfirmAnalysis.vue';
 import ImportHistory from './ImportHistory.vue';
 import { jobLabel, materialReviewStoragePrefix, isProgressClue, draftDiffersFromCandidate } from './materialDecision';
-import { ApiError } from '../../api/client';
+import { ApiError, apiClient } from '../../api/client';
 import {
   applyMaterial,
   cancelAiJob,
@@ -111,6 +111,7 @@ function newImport(reuse = false) {
   composing.value = true;
   studioError.value = '';
   aiStateError.value = null;
+  meetingNotice.value = '';
   if (reuse) rememberInput();
   if (!reuse) {
     restoreInput();
@@ -120,6 +121,65 @@ function newImport(reuse = false) {
   }
 }
 let loadedFile: { name: string; text: string } | undefined;
+type MeetingDraft = { text: string; filename: string };
+const incoming = ref<MeetingDraft>();
+const meetingError = ref('');
+const meetingNotice = ref('');
+const importBlocked = computed(() => reading.value || !!incoming.value || !!meetingError.value);
+function restoreFailedSource() {
+  const source = text.value;
+  const name = filename.value;
+  newImport(false);
+  if (text.value.trim() && text.value !== source) {
+    incoming.value = {text:source, filename:name};
+    return;
+  }
+  text.value = source;
+  filename.value = name;
+  loadedFile = name ? {name, text:source} : undefined;
+  rememberInput();
+}
+function finishHandoff() {
+  incoming.value = undefined;
+  meetingError.value = '';
+  const { meeting, ...query } = router.currentRoute.value.query;
+  if (meeting !== undefined) void router.replace({ query });
+}
+function useMeeting(action: 'append' | 'replace' | 'keep') {
+  const input = incoming.value;
+  if (action !== 'keep' && input) {
+    const append = action === 'append' && !!text.value.trim();
+    text.value = append ? text.value + '\n\n' + input.text : input.text;
+    filename.value = append ? '' : input.filename;
+    loadedFile = filename.value ? {name:filename.value, text:input.text} : undefined;
+    rememberInput();
+    meetingNotice.value = append ? '已追加到原草稿。' : '已填入正文，可编辑后再确认分析。';
+  }
+  finishHandoff();
+}
+async function loadMeetingDraft() {
+  const id = router.currentRoute.value.query.meeting;
+  if (id === undefined) return;
+  const scope = draftKey();
+  reading.value = true;
+  meetingError.value = '';
+  try {
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/i.test(id)) throw Error('会议编号无效');
+    const { data } = await apiClient.get<MeetingDraft>('/meetings/' + id + '/material');
+    if (stopped) return;
+    if (draftKey() !== scope) throw Error('运行环境已变化，请重新打开会议');
+    if (!data.text?.trim()) throw Error('会议转录为空');
+    if (text.value.includes(data.text)) {
+      meetingNotice.value = '草稿已包含这份会议转录，未重复追加。';
+      finishHandoff();
+    } else {
+      incoming.value = data;
+      if (!text.value.trim()) useMeeting('replace');
+    }
+  } catch (err) {
+    meetingError.value = err instanceof Error ? err.message : '读取会议转录失败';
+  } finally { reading.value = false; }
+}
 let reviewQueue = Promise.resolve();
 
 // Order rapid decisions without making navigation or a committed write wait on telemetry.
@@ -679,7 +739,7 @@ async function pollJob() {
 
 async function startJob(forceOverride?: boolean) {
   const content = text.value.trim();
-  if (!content || starting.value) return;
+  if (!content || starting.value || importBlocked.value) return;
   if (!selectedKinds.value.length) {
     studioError.value = '请至少选择一种候选类型';
     return;
@@ -797,6 +857,7 @@ async function onFileChange(ev: Event) {
     const content = await readMaterialFile(file);
     if (stopped) return;
     text.value = content;
+    meetingNotice.value = '';
     filename.value = file.name;
     loadedFile = { name: file.name, text: content };
     rememberInput();
@@ -1168,11 +1229,11 @@ function onDetailConflictPick(field: string, value: string) {
 
 onMounted(async () => {
   restoreInput();
+  void loadMeetingDraft();
   lastReviewPointer.value = loadLastMaterialReview();
   window.addEventListener('pagehide', saveReviewNow);
   if (!workspace.modules.length) {
     try {
-      const { apiClient } = await import('../../api/client');
       const res = await apiClient.bootstrap();
       workspace.applyBootstrap(res.data, res.revision ?? undefined);
     } catch (err) {
@@ -1230,23 +1291,37 @@ defineExpose({
             上次审阅<span v-if="resumeTimeText"> · {{ resumeTimeText }}</span>
           </span>
           <div class="resume-review-actions">
-            <UiButton size="sm" variant="secondary" :loading="resumingLast" data-testid="resume-last-review" @click="resumeLastReview()" :disabled="reading || starting || resumingLast">继续上次审阅</UiButton>
+            <UiButton size="sm" variant="secondary" :loading="resumingLast" data-testid="resume-last-review" @click="resumeLastReview()" :disabled="importBlocked || starting || resumingLast">继续上次审阅</UiButton>
             <UiButton size="sm" variant="ghost" data-testid="dismiss-resume-review" aria-label="关闭上次审阅提示" @click="dismissedResumeBar = true">关闭</UiButton>
           </div>
         </div>
 
         <section class="studio-toolbar surface-card" aria-label="导入资料">
+          <div v-if="incoming" class="resume-review-bar" role="region" aria-label="处理已有草稿">
+            <span>已有未提交的正文。如何导入「{{ incoming.filename || '上次任务原文' }}」？</span>
+            <div class="resume-review-actions">
+              <UiButton size="sm" variant="secondary" @click="useMeeting('keep')">保留原草稿</UiButton>
+              <UiButton size="sm" @click="useMeeting('append')">追加到正文</UiButton>
+              <UiButton size="sm" variant="danger" @click="useMeeting('replace')">替换原草稿</UiButton>
+            </div>
+          </div>
+          <div v-else-if="meetingError" class="resume-review-bar" role="alert">
+            <span>会议转录未导入。{{ meetingError }}</span>
+            <UiButton size="sm" @click="loadMeetingDraft">重试导入</UiButton>
+            <UiButton size="sm" variant="secondary" @click="finishHandoff">取消导入</UiButton>
+          </div>
+          <span v-else-if="reading || meetingNotice" role="status">{{ reading ? '正在读取正文…' : meetingNotice }}</span>
           <div class="input-title">
             <h2 class="panel-heading">资料正文</h2>
             <span>{{ filename || 'TXT · Word · Markdown' }}</span>
             <label class="file-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6V4h7l2 3h9v13H3ZM3 10h18"/></svg>
               {{ reading ? '读取中…' : '选择文件' }}
-              <input type="file" accept=".txt,.md,.doc,.docx" :disabled="reading || starting || resumingLast" class="sr-only-file" data-testid="material-file-input" @change="onFileChange" />
+              <input type="file" accept=".txt,.md,.doc,.docx" :disabled="importBlocked || starting || resumingLast" class="sr-only-file" data-testid="material-file-input" @change="onFileChange" />
             </label>
           </div>
-          <textarea v-model="text" class="source-textarea" rows="12" :disabled="reading || starting || resumingLast"
-            @input="filename = ''; nextTick(rememberInput)" aria-label="材料原文输入"
+          <textarea v-model="text" class="source-textarea" rows="12" :disabled="importBlocked || starting || resumingLast"
+            @input="filename = ''; meetingNotice = ''; nextTick(rememberInput)" aria-label="材料原文输入"
             placeholder="粘贴会议纪要、聊天记录或工作简报…" data-testid="material-text" />
           <details class="advanced"><summary>更多选项</summary>
           <div class="toolbar-grid">
@@ -1271,13 +1346,13 @@ defineExpose({
           </details>
           <div class="toolbar-bottom">
             <span class="input-count tabular">{{ text.trim().length }} 字</span>
-            <ConfirmAnalysis :loading="starting" :disabled="!text.trim() || reading || resumingLast || isJobActive" @confirm="startJob()" />
+            <ConfirmAnalysis :loading="starting" :disabled="!text.trim() || importBlocked || resumingLast || isJobActive" @confirm="startJob()" />
           </div>
           <p v-if="bootstrapError" class="error-text" role="alert">{{ bootstrapError }}</p>
         </section>
 
       </div>
-      <ImportHistory :disabled="reading || starting || resumingLast" @select="resumeLastReview" />
+      <ImportHistory :disabled="importBlocked || starting || resumingLast" @select="resumeLastReview" />
     </div>
     <div v-else-if="(!job && !studioError) || (studioError && !polling && !initializedJobId)" class="result-tools">
       <UiButton v-if="studioError && !polling && !initializedJobId" @click="resumeLastReview(jobId)">重新查询</UiButton>
@@ -1296,6 +1371,7 @@ defineExpose({
           <span v-if="isJobActive || !['succeeded', 'done'].includes(job.status)" class="job-step-text">{{ isJobActive ? Math.round((job.progress || 0) * 100) + '%' : '' }} {{ job.progress_message }}</span>
         </div>
         <div class="job-actions">
+          <UiButton v-if="['failed','cancelled','canceled'].includes(job.status) && text.trim()" size="sm" variant="secondary" @click="restoreFailedSource">恢复正文</UiButton>
           <UiButton v-if="isJobActive" size="sm" variant="secondary" data-testid="material-cancel" @click="onCancelJob">取消任务</UiButton>
         </div>
       </div>
