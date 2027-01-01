@@ -12,16 +12,16 @@ import {
 } from '../../api/modules';
 import type { ProgressEntry, RecordDetail, RecordKind, RecordSummary } from '../../api/types';
 import { useToast } from '../../composables/useToast';
-import { AGENDA_TYPE_LABELS, localToday, STATUS_LABELS, statusesForKind } from '../../features/records/format';
-import { cacheRecordDetail, notifyRecordsChanged } from '../../features/records/recordCache';
+import { AGENDA_TYPE_LABELS, localToday, STATUS_LABELS, statusesForKind } from './format';
+import { cacheRecordDetail, notifyRecordsChanged } from './recordCache';
 import { useDraftStore } from '../../stores/draft';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiButton, UiDialog, UiInput, UiSwitch, UiTag } from '../ui';
-import ConflictDialog from './ConflictDialog.vue';
-import PrecheckPanel from './PrecheckPanel.vue';
-import { findFirstInvalidControl, revealAndFocusField } from './formFocusUtils';
+import { UiButton, UiDialog, UiInput, UiSwitch, UiTag } from '../../components/ui';
+import ConflictDialog from '../../components/record/ConflictDialog.vue';
+import PrecheckPanel from '../../components/record/PrecheckPanel.vue';
+import { findFirstInvalidControl, revealAndFocusField } from '../../components/record/formFocusUtils';
 
-const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));
+const RichTextEditor = defineAsyncComponent(() => import('../../components/record/RichTextEditor.vue'));
 
 const props = defineProps<{
   item?: RecordDetail | null;

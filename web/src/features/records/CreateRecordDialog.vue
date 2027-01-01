@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { KIND_LABELS } from '../../features/records/format';
-import { createDialogState } from '../../features/records/createBus';
+import { KIND_LABELS } from './format';
+import { createDialogState } from './createBus';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useToast } from '../../composables/useToast';
-import { UiDialog } from '../ui';
+import { UiDialog } from '../../components/ui';
 import RecordForm from './RecordForm.vue';
 
 const router = useRouter();

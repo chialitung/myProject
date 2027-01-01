@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ModuleNode, StageNode } from '../../api/types';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { moduleTotalCount, stageTotalCount } from './sidebarUtils';
-import { PAGE_NAMES } from './commandPaletteLogic';
+import { moduleTotalCount, stageTotalCount } from '../../components/layout/sidebarUtils';
+import { PAGE_NAMES } from '../../components/layout/commandPaletteLogic';
 
 const props = withDefaults(
   defineProps<{

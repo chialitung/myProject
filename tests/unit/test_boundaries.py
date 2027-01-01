@@ -93,3 +93,65 @@ def test_domain_packages_have_no_forbidden_ast_imports():
                     if m:
                         top = m.split(".")[0]
                         assert top not in ("sqlite3", "fastapi", "httpx", "starlette"), f"{f}: {m}"
+
+
+@pytest.mark.parametrize("source", [
+    "from app import bootstrap",
+    "from ...api import core",
+    "def f():\n    import app.main",
+    "from app.bootstrap.context import AppContext",
+])
+def test_modules_cannot_import_entry_points(source):
+    assert check_boundaries.check_source(source, Path("app/modules/workspace/service.py"))
+
+
+def test_context_cycle_includes_local_and_package_imports(tmp_path, capsys):
+    _write(tmp_path, "app/modules/a/x.py", "from app.modules import b")
+    _write(tmp_path, "app/modules/b/y.py", "def f():\n    from ..c import helper")
+    args = ["--root", str(tmp_path)]
+    assert check_boundaries.main(args) == 0
+    _write(tmp_path, "app/modules/c/z.py", "import app.modules.a.x")
+    assert check_boundaries.main(args) == 1
+    output = capsys.readouterr().out
+    assert output.count("业务模块循环依赖") == 3
+    assert "b/y.py:2:" in output
+
+
+@pytest.mark.parametrize(("module", "source"), [
+    ("knowledge/index_store", "from . import service"),
+    ("knowledge/entity_sync", "from app.modules.knowledge.file_indexer import sync_versions"),
+    ("knowledge/queries", "def f():\n    from . import entity_sync"),
+    ("ai/model_contracts", "from . import providers"),
+    ("ai/providers", "from app.modules.ai.gateway import LlmRequest"),
+    ("ai/calls", "from .providers import DeepSeekProvider"),
+])
+def test_index_and_model_layers_reject_reverse_dependencies(module, source):
+    issues = check_boundaries.check_source(source, Path(f"app/modules/{module}.py"))
+    assert any("跨层" in issue for issue in issues)
+
+
+def test_knowledge_internal_cycle_includes_local_imports(tmp_path, capsys):
+    _write(tmp_path, "app/modules/knowledge/a.py", "from . import b")
+    _write(tmp_path, "app/modules/knowledge/b.py", "def work():\n    from .a import query")
+    assert check_boundaries.main(["--root", str(tmp_path)]) == 1
+    assert capsys.readouterr().out.count("业务模块循环依赖") == 2
+
+
+@pytest.mark.parametrize("source", [
+    "from app.modules.ai.pipeline.material import split_in_half_with_pos",
+    "def run():\n    from . import material",
+])
+def test_material_stages_do_not_import_orchestration(source):
+    issues = check_boundaries.check_source(source, Path("app/modules/ai/pipeline/layered.py"))
+    assert any("流程入口" in issue for issue in issues)
+
+
+@pytest.mark.parametrize(("module", "source"), [
+    ("connections", "from . import schema"),
+    ("engine", "def probe():\n    from app.platform.db.migrate import latest_version"),
+    ("migrate", "from app.platform.db import engine"),
+    ("schema", "import app.platform.db.connections"),
+])
+def test_db_connection_and_migration_import_directions(module, source):
+    issues = check_boundaries.check_source(source, Path(f"app/platform/db/{module}.py"))
+    assert any("跨层" in issue for issue in issues)

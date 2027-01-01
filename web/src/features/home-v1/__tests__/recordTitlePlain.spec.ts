@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import V1RecordListView from '../V1RecordListView.vue';
 import { useHomeBoardStore } from '../../../stores/homeBoard';
-import type { HomeBoardData } from '../types';
+import type { HomeBoardData } from '../../../models/home/types';
 
 function boardWithMarkupTitles(): HomeBoardData {
   return {

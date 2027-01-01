@@ -367,20 +367,29 @@ describe('base UI components seven states and interactions', () => {
     }
   });
 
-  it('UiTabs supports ArrowLeft/ArrowRight roving keyboard and sliding indicator transform', async () => {
+  it('UiTabs supports ArrowLeft/ArrowRight roving keyboard and fractional tab edges', async () => {
     const wrapper = mount(UiTabs, {
       props: {
         modelValue: 'board',
         tabs: [{ key: 'board', label: '看板' }, { key: 'table', label: '表格' }, { key: 'gantt', label: '甘特', disabled: true }],
       },
     });
-    expect(wrapper.find('.ui-tabs-indicator').attributes('style')).toContain('translateX(0%)');
+    const track = wrapper.get('.ui-tab-track').element as HTMLElement;
+    const tabs = wrapper.findAll('[role="tab"]');
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(new DOMRect(8.5, 0, 300.75, 32));
+    vi.spyOn(tabs[0].element, 'getBoundingClientRect').mockReturnValue(new DOMRect(18.5, 0, 80.25, 32));
+    vi.spyOn(tabs[1].element, 'getBoundingClientRect').mockReturnValue(new DOMRect(98.75, 0, 120.125, 32));
+    const css = (key: string) => track.style.getPropertyValue('--' + key);
     await wrapper.findAll('[role="tab"]')[0].trigger('keydown', { key: 'ArrowRight' });
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['table']);
     await wrapper.setProps({ modelValue: 'table' });
-    expect(wrapper.find('.ui-tabs-indicator').attributes('style')).toContain('translateX(100%)');
+    expect(['left-width', 'right-width', 'left-time', 'right-time'].map(css))
+      .toEqual(['90.25px', '90.375px', '420ms', '240ms']);
     await wrapper.findAll('[role="tab"]')[1].trigger('keydown', { key: 'ArrowRight' });
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['board']);
+    await wrapper.setProps({ modelValue: 'board' });
+    expect(['left-width', 'right-width', 'left-time', 'right-time'].map(css))
+      .toEqual(['10px', '210.5px', '240ms', '420ms']);
   });
 
   it('UiSkeleton renders configured bar count with aria-busy', () => {

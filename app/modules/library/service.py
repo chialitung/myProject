@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.domain_common import field_error, valid_date
+from app.domain_common import decode_tags, field_error, valid_date
 from app.errors import AppError
 from app.modules.knowledge.service import vectors_db_path
 from app.platform.db import engine
@@ -63,16 +63,6 @@ def _normalize_tags(tags: Any) -> list[str]:
         if s and s not in out:
             out.append(s)
     return out
-
-
-def decode_tags(raw: Any) -> list[str]:
-    try:
-        val = json.loads(raw or "[]")
-    except ValueError:
-        return []
-    if not isinstance(val, list):
-        return []
-    return [str(x) for x in val if isinstance(x, str)]
 
 
 def _parse_category_id(conn: sqlite3.Connection, category_id: Any) -> int | None:

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import { apiClient } from '../../../api/client';
 import { vSafeHtml } from '../../../directives/safeHtml';
-import DrawerStack from '../../layout/DrawerStack.vue';
-import RecordDrawerShell from '../RecordDrawerShell.vue';
+import DrawerStack from '../../../features/shell/DrawerStack.vue';
+import RecordDrawerShell from '../../../features/records/RecordDrawerShell.vue';
 
 function apiResult(data: unknown, revision = 1) {
   return {

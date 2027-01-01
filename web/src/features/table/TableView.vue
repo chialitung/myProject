@@ -6,7 +6,7 @@ import { fetchRecords, getWorkspaceRevision, runCommands, updateRecord, type Lis
 import type { RecordSummary } from '../../api/types';
 import { useToast } from '../../composables/useToast';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
-import CompletionDialog from '../../components/record/CompletionDialog.vue';
+import CompletionDialog from '../records/CompletionDialog.vue';
 import { UiButton, UiSkeleton, UiSwitch } from '../../components/ui';
 import { openCreateDialog } from '../records/createBus';
 import { isRecordDone, KIND_LABELS, STATUS_LABELS, statusesForKind } from '../records/format';

@@ -40,7 +40,8 @@ class ReadModeApi:
 
 
 @pytest.fixture(scope="module")
-def read_seed(server) -> dict:
+def read_seed(isolated_server) -> dict:
+    server = isolated_server
     api = ReadModeApi(server["base_url"])
     tag = uuid.uuid4().hex[:6]
     mod = api.post("/api/v2/modules", {"name": f"阅读态模块{tag}"})

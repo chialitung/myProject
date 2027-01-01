@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import array
-import sqlite3
 from pathlib import Path
 
 import pytest
 
 from app.bootstrap.context import AppContext
-from app.modules.knowledge import entity_sync, qa_service
-from app.modules.knowledge import service as kservice
+from app.modules.knowledge import entity_sync, index_store, qa_service
 from app.platform.db import engine
 from app.platform.db.migrate import migrate
 
@@ -53,10 +51,8 @@ def _seed_tasks(ctx: AppContext) -> None:
 
 
 def _write_vec(db_path: Path, chunk_id: str, vals: list[float]) -> None:
-    vp = kservice.vectors_db_path(db_path)
-    conn = sqlite3.connect(str(vp))
+    conn = index_store.vectors_conn(db_path)
     try:
-        conn.execute(kservice._VECTOR_DB_DDL)
         conn.execute(
             "INSERT OR REPLACE INTO chunk_vectors (chunk_id, model, dim, vector, updated_at) VALUES (?, ?, ?, ?, '2025-01-01')",
             (chunk_id, "fake-vector", len(vals), array.array("f", vals).tobytes()),
@@ -97,7 +93,7 @@ def test_exact_title_and_latin_weight_beats_conflicting_vector(tmp_path, monkeyp
         ctx._vector_client = _FixedVectorClient()
 
         with engine.connection(ctx.db_path, readonly=True) as conn:
-            active_gen = int(kservice.get_meta(conn, "active_generation", "1") or 1)
+            active_gen = int(index_store.get_meta(conn, "active_generation", "1") or 1)
             pairs = conn.execute(
                 "SELECT c.id, d.source_ref FROM knowledge_chunks c JOIN knowledge_docs d ON d.id = c.doc_id "
                 "WHERE c.generation = ? AND d.origin_kind = 'task'",

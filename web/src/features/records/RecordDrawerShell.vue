@@ -4,19 +4,19 @@ import { apiClient } from '../../api/client';
 import { getWorkspaceRevision } from '../../api/modules';
 import type { RecordDetail, RecordLink } from '../../api/types';
 import { useToast } from '../../composables/useToast';
-import { AGENDA_TYPE_LABELS, KIND_LABELS, statusBadgeVariant, STATUS_LABELS } from '../../features/records/format';
+import { AGENDA_TYPE_LABELS, KIND_LABELS, statusBadgeVariant, STATUS_LABELS } from './format';
 import {
   cacheRecordDetail,
   getCachedRecord,
   notifyRecordsChanged,
   onRecordsChanged,
-} from '../../features/records/recordCache';
+} from './recordCache';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { UiBadge, UiButton, UiCloseButton, UiDialog, UiSkeleton, UiTag } from '../ui';
-import { parseEndpoint } from '../layout/drawerStackUtils';
-import DeletePreviewDialog from './DeletePreviewDialog.vue';
+import { UiBadge, UiButton, UiCloseButton, UiDialog, UiSkeleton, UiTag } from '../../components/ui';
+import { parseEndpoint } from '../../components/layout/drawerStackUtils';
+import DeletePreviewDialog from '../../components/record/DeletePreviewDialog.vue';
 import RecordForm from './RecordForm.vue';
-import MaterialSourcePanel from '../../features/ai/MaterialSourcePanel.vue';
+import MaterialSourcePanel from '../ai/MaterialSourcePanel.vue';
 
 const props = defineProps<{
   endpoint: string;

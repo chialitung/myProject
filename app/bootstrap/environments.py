@@ -190,14 +190,10 @@ class EnvironmentManager:
             migrate(target_db)
 
             candidate = AppContext(target_db, **self.config_params)
-            from app.modules.ai.integration import register_ai_jobs
-            from app.modules.reminders.integration import register_reminder_jobs
-
             if enable_jobs:
-                register_ai_jobs(candidate)
-                register_reminder_jobs(
-                    candidate, start_scheduler=start_background and target == "production"
-                )
+                from app.bootstrap.jobs import register_jobs
+
+                register_jobs(candidate, start_reminder_scheduler=start_background and target == "production")
             if start_background:
                 candidate.outbox_publisher.start()
                 if enable_jobs:

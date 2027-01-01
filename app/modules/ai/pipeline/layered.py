@@ -14,6 +14,8 @@ from app.modules.ai.gateway import LlmRequest
 from app.modules.ai.jsonutil import canonical_json, sha256_hex
 from app.modules.ai.material_claims import annotate, restore_bound
 from app.modules.ai.material_links import validate_material_relations
+from app.modules.ai.pipeline.material_chunks import split_in_half_with_pos
+from app.modules.ai.pipeline.material_steps import _save_job_result_json
 from app.modules.ai.prompts import material_layered as prompt
 from app.platform.db import engine
 
@@ -2541,8 +2543,6 @@ def run_layered(
     links,
     on_progress,
 ):
-    from app.modules.ai.pipeline.material import _save_job_result_json, split_in_half_with_pos
-
     start = time.perf_counter()
     facts, topics, cards, errors, calls, quarantine = {}, [], [], [], [], []
     budget, relations = None, {}

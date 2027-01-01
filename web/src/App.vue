@@ -2,8 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watchEffect, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { apiClient } from './api/client';
-import AppShell from './components/layout/AppShell.vue';
-import CommandPalette from './components/layout/CommandPalette.vue';
+import AppShell from './features/shell/AppShell.vue';
+import CommandPalette from './features/shell/CommandPalette.vue';
 import { UiButton, UiToast } from './components/ui';
 import { hasOpenDrawerOrModal } from './components/ui/shared';
 import { useEnvironment } from './composables/useEnvironment';

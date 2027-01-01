@@ -7,7 +7,7 @@ import unicodedata
 
 from app.domain_common import field_error
 from app.modules.ai.jsonutil import canonical_json, sha256_hex
-from app.modules.ai.pipeline.material import prepare_candidate_for_apply, title_similarity
+from app.modules.ai.pipeline.material_candidates import prepare_candidate_for_apply, title_similarity
 from app.modules.records.queries import get_record_detail
 
 UPDATE = {

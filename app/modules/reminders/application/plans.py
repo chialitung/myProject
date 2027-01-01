@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from app.domain_common import field_error
 from app.errors import AppError
+from app.modules.reminders.application.delivery_meta import read_delivery_meta
 from app.modules.reminders.application.schedule import validate_schedule
 from app.platform.db import engine
 from app.platform.mail.mailer import (
@@ -285,8 +286,6 @@ def list_deliveries(
     plan_id: str | None = None,
     status: str | None = None,
 ) -> tuple[dict, int]:
-    from app.modules.reminders.application.delivery import read_delivery_meta
-
     limit = max(1, min(int(limit), 200))
     offset = max(0, int(offset))
     clauses: list[str] = []

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiTabTrack from './UiTabTrack.vue';
 import { computed, ref } from 'vue';
 
 export interface TabItem {
@@ -23,10 +24,6 @@ const props = withDefaults(
 const emit = defineEmits<{ 'update:modelValue': [key: string]; change: [item: TabItem] }>();
 const tabRefs = ref<Array<HTMLButtonElement | null>>([]);
 const currentIndex = computed(() => Math.max(0, props.tabs.findIndex((t) => t.key === props.modelValue)));
-const indicatorStyle = computed(() => ({
-  width: `calc((100% - 4px) / ${Math.max(1, props.tabs.length)})`,
-  transform: `translateX(${currentIndex.value * 100}%)`,
-}));
 const rootState = computed(() => props.state ?? (props.disabled ? 'disabled' : props.loading ? 'loading' : props.error ? 'error' : 'default'));
 
 function select(index: number) {
@@ -67,23 +64,24 @@ function onKeydown(event: KeyboardEvent, index: number) {
     :class="[`is-${rootState}`, { 'is-disabled': disabled, 'is-loading': loading, 'is-error': error }]"
     :data-state="rootState"
   >
-    <span class="ui-tabs-indicator" aria-hidden="true" :style="indicatorStyle" />
-    <button
-      v-for="(tab, index) in tabs"
-      :key="tab.key"
-      :ref="(el) => { tabRefs[index] = el as HTMLButtonElement | null }"
-      type="button"
-      role="tab"
-      class="ui-tab"
-      :class="{ 'is-active': tab.key === modelValue, 'is-disabled': tab.disabled }"
-      :aria-selected="tab.key === modelValue"
-      :aria-disabled="tab.disabled || disabled || undefined"
-      :tabindex="tab.key === modelValue ? 0 : -1"
-      :disabled="disabled || tab.disabled"
-      @click="select(index)"
-      @keydown="onKeydown($event, index)"
-    >
-      {{ tab.label }}
-    </button>
+    <UiTabTrack>
+      <button
+        v-for="(tab, index) in tabs"
+        :key="tab.key"
+        :ref="(el) => { tabRefs[index] = el as HTMLButtonElement | null }"
+        type="button"
+        role="tab"
+        class="ui-tab"
+        :class="{ 'is-active': tab.key === modelValue, 'is-disabled': tab.disabled }"
+        :aria-selected="tab.key === modelValue"
+        :aria-disabled="tab.disabled || disabled || undefined"
+        :tabindex="tab.key === modelValue ? 0 : -1"
+        :disabled="disabled || tab.disabled"
+        @click="select(index)"
+        @keydown="onKeydown($event, index)"
+      >
+        {{ tab.label }}
+      </button>
+    </UiTabTrack>
   </div>
 </template>

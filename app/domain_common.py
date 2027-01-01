@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime
 from typing import Any
@@ -207,3 +208,13 @@ def confirm_deletions(items: list[dict], acknowledgements: list | None) -> list[
             {"confirmations": missing, "fields": missing},
         )
     return accepted
+
+
+def decode_tags(raw: Any) -> list[str]:
+    try:
+        val = json.loads(raw or "[]")
+    except ValueError:
+        return []
+    if not isinstance(val, list):
+        return []
+    return [str(x) for x in val if isinstance(x, str)]

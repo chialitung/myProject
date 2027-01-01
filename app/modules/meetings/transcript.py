@@ -27,10 +27,12 @@ def markdown(item):
 
     created = datetime.fromtimestamp(item['created']/1000, ZoneInfo('Asia/Shanghai'))
     turns, marks = item['turns'], item['marks']
-    lines = [f"# {clean(item['title'])}", '', f'会议时间 {created:%Y-%m-%d %H:%M:%S}（北京时间）  ',
+    date_label = '录音导入时间' if item.get('time_is_import') else '会议时间'
+    lines = [f"# {clean(item['title'])}", '', f'{date_label} {created:%Y-%m-%d %H:%M:%S}（北京时间）  ',
              f"录音时长 {clock(item['length'])} · {len(turns)} 段发言 · {len(marks)} 个标记", '']
     if not item['finished']:
-        lines += ['> 录制中断，仅包含已保存的发言和标记。', '']
+        status = '转写未完成' if item.get('source') == 'import' else '录制中断'
+        lines += [f'> {status}，仅包含已保存的发言和标记。', '']
     lines += ['## 发言人', '']
     for number in sorted({t['speaker'] for t in turns}):
         p = people.get(str(number), {})
@@ -67,9 +69,11 @@ def markdown(item):
 def material_text(item):
     """Only send the dated transcript and speaker labels to the editable material draft."""
     created = datetime.fromtimestamp(item['created']/1000, ZoneInfo('Asia/Shanghai'))
-    lines = [f"会议转录　{item['title']}", f"会议时间　{created:%Y-%m-%d %H:%M:%S}（北京时间）"]
+    date_label = '录音导入时间' if item.get('time_is_import') else '会议时间'
+    lines = [f"会议转录　{item['title']}", f"{date_label}　{created:%Y-%m-%d %H:%M:%S}（北京时间）"]
     if not item['finished']:
-        lines.append('录制中断，仅包含已保存的发言。')
+        status = '转写未完成' if item.get('source') == 'import' else '录制中断'
+        lines.append(f'{status}，仅包含已保存的发言。')
     lines.append('')
     people = item.get('people', {})
     for turn in item['turns']:

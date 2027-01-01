@@ -364,10 +364,10 @@ def run_pf9(browser, base: str) -> dict:
     allowed_props = {"transform", "opacity", "background-color"}
     bad: list[str] = []
     files = list((ROOT / "web/src/features").rglob("*.vue")) + [
-        ROOT / "web/src/components/record/RecordForm.vue",
-        ROOT / "web/src/components/record/RecordDrawerShell.vue",
+        ROOT / "web/src/features/records/RecordForm.vue",
+        ROOT / "web/src/features/records/RecordDrawerShell.vue",
         ROOT / "web/src/components/record/PrecheckPanel.vue",
-        ROOT / "web/src/components/record/CompletionDialog.vue",
+        ROOT / "web/src/features/records/CompletionDialog.vue",
         ROOT / "web/src/components/record/ConflictDialog.vue",
         ROOT / "web/src/components/record/DeletePreviewDialog.vue",
     ]

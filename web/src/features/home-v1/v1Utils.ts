@@ -1,8 +1,10 @@
 import { Marked, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
-import type { HomeRisk, HomeTask, HomeStage } from './types';
+import type { HomeRisk, HomeTask, HomeStage } from '../../models/home/types';
 
-export const DAY = 86400000;
+import { DAY, addDays, taskAlerts } from '../../models/home/schedule';
+
+export { DAY, addDays, dstr, metricStage, taskAlerts } from '../../models/home/schedule';
 
 export const STAGE_DEF = [
   { key: 'product', name: '产品设计', abbr: 'PD', color: 'var(--stage-product)', group: 'req', seq: 1 },
@@ -27,17 +29,6 @@ export const RISK_STATUS: Record<string, string> = { open: '待解决', doing: '
 
 export const TICK_SVG = '<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.4l3.3 3.3L13 4.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-export function dstr(dt: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
-}
-
-export function addDays(iso: string, n: number): string {
-  const d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
-  d.setDate(d.getDate() + n);
-  return dstr(d);
-}
-
 export const fmtMD = (v?: string | null) => (v ? String(v).slice(5).replace('-', '/') : '—');
 export const fmtFull = (v?: string | null) => (v ? String(v).slice(0, 10) : '—');
 
@@ -53,8 +44,6 @@ export const stageDays = (s: Pick<HomeStage, 'planStart' | 'planEnd'>) =>
 
 export const stageName = (s?: Pick<HomeStage, 'name' | 'stageKey'> | null) =>
   s ? (s.name || STAGE_MAP[s.stageKey]?.name || s.stageKey) : '';
-
-export const metricStage = (stage: HomeStage) => Boolean(stage.planEnd) && stage.status !== 'na';
 
 export function riskTitle(r?: HomeRisk | null): string {
   if (!r) return '';
@@ -191,15 +180,6 @@ export function mdText(value: unknown): string {
   const el = document.createElement('textarea');
   el.innerHTML = text;
   return el.value;
-}
-
-export function taskAlerts(task: HomeTask, today: string) {
-  const done = task.status === 'done';
-  const overdue = !done && Boolean(task.dueDate) && (task.dueDate || '') < today;
-  const shouldStart = task.status === 'todo' && Boolean(task.planStart) && (task.planStart || '') <= today;
-  const pending = !done && Boolean(task.sourceProgress || task.needInfo) && (!task.owner || !task.dueDate);
-  const lateDays = overdue ? (Date.parse(today) - Date.parse(task.dueDate || '')) / DAY : 0;
-  return { lateDays, shouldStart, pending };
 }
 
 export function taskAlertLabels(task: HomeTask, today: string): string[] {

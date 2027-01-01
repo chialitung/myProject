@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { apiClient } from '../../api/client';
 import { useHomeBoardStore } from '../homeBoard';
 import { mdBlock, mdInline, mdText, riskTitle } from '../../features/home-v1/v1Utils';
-import type { HomeBoardData } from '../../features/home-v1/types';
+import type { HomeBoardData } from '../../models/home/types';
 
 function sampleBoard(revTitle = '甲'): HomeBoardData {
   return {

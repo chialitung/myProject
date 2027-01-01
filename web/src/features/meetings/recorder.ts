@@ -5,14 +5,18 @@ export const base = '/api/v2/meetings';
 export type Span = { start: number; end: number };
 export type Turn = Span & { text: string; speaker: number; final: boolean; manual?: boolean };
 export type Mark = Span & { id?: string; comment: string };
-export type RecordInfo = { id: string; title: string; length: number; created: number; finished: boolean };
+export type RecordInfo = { recognized?: number; source?: "live"|"import"; time_is_import?: boolean; id: string; title: string; length: number; created: number; finished: boolean; active?: boolean; pending?: boolean; audio_state?: "available"|"missing"|"removed"; analysis?: string; has_turns?: boolean };
 export type Person = { name: string; org: string; role: string; note: string; stakeholder_id: number | null; stakeholder_name?: string };
-export type Meeting = RecordInfo & { recognized?: number; people?: Record<number, Person>; turns: Turn[]; marks: Mark[] };
+export type Meeting = RecordInfo & { revision?: number; note?: string; insights?: {items: {category:string; text:string; speaker:number}[]}; people?: Record<number, Person>; turns: Turn[]; marks: Mark[] };
 
 export function clock(sample: number) {
   const seconds = Math.floor(sample / 16000);
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
+}
+
+export class MeetingRequestError extends Error {
+  constructor(readonly code: string, message: string) { super(message); }
 }
 
 export function connection() {
@@ -30,7 +34,7 @@ export function connection() {
       body: body instanceof ArrayBuffer ? body : JSON.stringify(body),
     });
     const data = await response.json();
-    if (!response.ok) throw Error(data.error?.message || '会议请求失败，请重试');
+    if (!response.ok) throw new MeetingRequestError(data.error?.code, data.error?.message || '会议请求失败，请重试');
     return data;
   };
 }

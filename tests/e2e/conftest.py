@@ -38,6 +38,16 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def server():
+    yield from _test_server()
+
+
+@pytest.fixture(scope="module")
+def isolated_server():
+    """A fresh database for geometry tests whose content must be deterministic."""
+    yield from _test_server()
+
+
+def _test_server():
     state_root = ROOT / ".runtime" / "e2e-state" / uuid.uuid4().hex
     tmp_dir = state_root / "tmp"
     db_path = state_root / "db" / "board.sqlite3"

@@ -56,8 +56,8 @@ def test_meeting_to_material_review_receipt(meeting_import):
         ),
     )
     page.goto(base + "/meetings")
-    page.get_by_role("combobox", name="历史录音").click()
-    page.get_by_role("option", name="交付会议").click()
+    page.get_by_role('button',name='历史会议',exact=True).click()
+    page.get_by_role('button', name='交付会议').click()
     with page.expect_response("**/session/close") as closing:
         page.get_by_test_id("meeting-import").click()
     assert closing.value.ok
@@ -162,8 +162,8 @@ def test_recover_interrupted_then_import(meeting_import, m7_server):  # noqa: F8
         out.setparams((1, 2, 16000, 0, "NONE", ""))
         out.writeframes(bytes(96000) + src.readframes(56000))
     page.goto(base + "/meetings")
-    page.get_by_role("combobox", name="历史录音").click()
-    page.get_by_role("option", name="交付会议").click()
+    page.get_by_role('button',name='历史会议',exact=True).click()
+    page.get_by_role('button', name='交付会议').click()
     page.get_by_role("button", name="补转中断尾段").click()
     expect(page.get_by_text("已补转已保存的尾段", exact=False)).to_be_visible(timeout=15000)
     with page.expect_response("**/session/close") as closing:
@@ -172,3 +172,15 @@ def test_recover_interrupted_then_import(meeting_import, m7_server):  # noqa: F8
     expect(page).to_have_url(base + "/ai/material")
     text = page.get_by_test_id("material-text").input_value()
     assert "录制中断" in text and "说话人待确认" in text and text.count(MAT_QUOTE_1) == 1
+
+
+def test_return_from_material_to_same_meeting(meeting_import):
+    page, base, key = meeting_import
+    page.goto(base + '/meetings')
+    page.get_by_role('button',name='历史会议',exact=True).click()
+    page.get_by_role('button', name='交付会议').click()
+    page.get_by_test_id('meeting-import').click()
+    expect(page).to_have_url(base + '/ai/material')
+    page.get_by_role('link', name='返回会议记录').click()
+    expect(page.get_by_role('heading', name='交付会议')).to_be_visible()
+    expect(page.locator('audio')).to_have_attribute('src', '/api/v2/meetings/' + key + '/audio')

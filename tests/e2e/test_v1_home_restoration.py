@@ -713,7 +713,8 @@ def check_stationary_hover(page, label, tip):
     expect(tip).to_be_visible()
 
 
-def test_module_features_and_order(api, real_page):
+def test_module_features_and_order(isolated_server, real_page):
+    api = V1Api(isolated_server["base_url"])
     page = real_page
     a = api.create_module()
     b = api.create_module()
@@ -778,6 +779,9 @@ def test_module_features_and_order(api, real_page):
     drawer.get_by_text("保存", exact=True).click()
     expect(drawer).to_be_hidden()
     page.keyboard.press("Escape")
+    expect(manager).to_be_hidden()
+    if page.locator("#gantt-toggle").get_attribute("aria-expanded") == "true":
+        page.locator("#gantt-toggle").click()
     name.hover()
     expect(page.locator("#module-features")).to_have_count(0)
     modules = api.get("/api/v2/home-board")["data"]["modules"]

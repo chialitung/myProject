@@ -4,15 +4,15 @@ import { useRouter } from 'vue-router';
 import { apiClient } from '../../api/client';
 import { commandPaletteOpen } from '../../composables/useHotkeys';
 import { useSessionStore } from '../../stores/session';
-import { UiEmptyState, UiSkeleton } from '../ui';
-import { getFocusable, lockBodyScroll, managedModalCount, unlockBodyScroll } from '../ui/shared';
+import { UiEmptyState, UiSkeleton } from '../../components/ui';
+import { getFocusable, lockBodyScroll, managedModalCount, unlockBodyScroll } from '../../components/ui/shared';
 import {
   buildPaletteItems,
   moveSelection,
   type PaletteItem,
   type SearchResponseData,
-} from './commandPaletteLogic';
-import { useDrawerStack } from './useDrawerStack';
+} from '../../components/layout/commandPaletteLogic';
+import { useDrawerStack } from '../../components/layout/useDrawerStack';
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: [] }>();

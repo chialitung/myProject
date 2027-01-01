@@ -2,10 +2,10 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { commandPaletteOpen } from '../../composables/useHotkeys';
-import RecordDrawerShell from '../record/RecordDrawerShell.vue';
-import { getFocusable, lockBodyScroll, unlockBodyScroll } from '../ui/shared';
-import { buildDrawerQuery } from './drawerStackUtils';
-import { useDrawerStack } from './useDrawerStack';
+import RecordDrawerShell from '../records/RecordDrawerShell.vue';
+import { getFocusable, lockBodyScroll, unlockBodyScroll } from '../../components/ui/shared';
+import { buildDrawerQuery } from '../../components/layout/drawerStackUtils';
+import { useDrawerStack } from '../../components/layout/useDrawerStack';
 
 const route = useRoute();
 const router = useRouter();

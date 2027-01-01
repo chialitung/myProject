@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { useHomeBoardStore } from '../../stores/homeBoard';
-import type { HomeStage, HomeTask } from './types';
+import type { HomeStage, HomeTask } from '../../models/home/types';
 import { STAGE_DEF, STAGE_MAP, STATUS_TEXT, addDays, fmtFull, mdText, stageDays, stageName, taskAlertLabels, taskScheduleText } from './v1Utils';
 import { createStage, updateStage } from './boardApi';
 

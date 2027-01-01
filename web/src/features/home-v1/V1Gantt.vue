@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSPro
 import { useHomeBoardStore } from '../../stores/homeBoard';
 import { UiSkeleton } from '../../components/ui';
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue';
-import type { HomeModule, HomeStage } from './types';
+import type { HomeModule, HomeStage } from '../../models/home/types';
 import { STAGE_MAP, STATUS_TEXT, addDays, fmtMD, mdInline, mdText, metricStage, stageDays, stageName } from './v1Utils';
 
 const emit = defineEmits<{

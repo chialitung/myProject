@@ -3,7 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { autoUpdate, offset, shift, size, useFloating } from '@floating-ui/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api/client';
-import { useHomeBoardStore, recordKey } from '../stores/homeBoard';
+import { useHomeBoardStore } from '../stores/homeBoard';
+import { recordKey } from '../models/home/board';
+import { useHomePaths } from '../features/home-v1/useHomePaths';
 import { UiSkeleton } from '../components/ui';
 import { useHomeBackground } from '../features/settings/homeBackground';
 import V1Gantt from '../features/home-v1/V1Gantt.vue';
@@ -12,7 +14,7 @@ import HomeFuzzySearchDialog from '../features/home/HomeFuzzySearchDialog.vue';
 import V1RecordEditor from '../features/home-v1/V1RecordEditor.vue';
 import V1RecordListView from '../features/home-v1/V1RecordListView.vue';
 import V1StageEditor from '../features/home-v1/V1StageEditor.vue';
-import type { HomeModule, HomeRisk, HomeStage, HomeTask } from '../features/home-v1/types';
+import type { HomeModule, HomeRisk, HomeStage, HomeTask } from '../models/home/types';
 
 
 import {
@@ -44,6 +46,7 @@ interface StackEntry {
 }
 
 const store = useHomeBoardStore();
+const { homePathHtml, taskPath, riskPath } = useHomePaths(store);
 const route = useRoute();
 const router = useRouter();
 const homeSearchOpen = ref(false);
@@ -256,7 +259,7 @@ function onMiniRowClick(event: MouseEvent, kind: RecordKind, id: number) {
 }
 function agendaMetaHtml(x: { id: number; moduleId?: number | null; stageId?: number | null; owner?: string }) {
   const peers = store.relatedCount(recordKey('agenda', x.id));
-  const parts = [x.moduleId || x.stageId || x.owner ? store.homePathHtml(x) : '', peers ? '关联 ' + peers + ' 条记录' : ''].filter(Boolean);
+  const parts = [x.moduleId || x.stageId || x.owner ? homePathHtml(x) : '', peers ? '关联 ' + peers + ' 条记录' : ''].filter(Boolean);
   return parts.join(' · ');
 }
 
@@ -464,7 +467,7 @@ const metricViewRows = computed(() => {
       name: riskTitle(r),
       tagClass: 'tag risk',
       tagText: '风险',
-      meta: [store.riskPath(r), r.owner || '', RISK_STATUS[r.status] || r.status, r.due || ''].filter(Boolean).join(' · '),
+      meta: [riskPath(r), r.owner || '', RISK_STATUS[r.status] || r.status, r.due || ''].filter(Boolean).join(' · '),
     };
   });
 });
@@ -917,7 +920,7 @@ void mdText;
                   <span class="task-alerts">
                     <span v-for="r in taskAlertTags(task)" :key="r" class="task-alert" :class="{ pending: r === '待补信息' }">{{ r }}</span>
                   </span>
-                  <small class="small muted">{{ [alerts.shouldStart ? '计划开始 ' + fmtFull(task.planStart) : '', store.taskPath(task), task.owner || ''].filter(Boolean).join(' · ') }}</small>
+                  <small class="small muted">{{ [alerts.shouldStart ? '计划开始 ' + fmtFull(task.planStart) : '', taskPath(task), task.owner || ''].filter(Boolean).join(' · ') }}</small>
                 </button>
                 <p v-if="!msgShown.length" class="empty-mini">当前筛选下没有提醒。</p>
               </div>
@@ -996,7 +999,7 @@ void mdText;
             <span class="tag task mini-tag" :class="x.status">{{ TASK_TEXT[x.status] || '待开始' }}</span>
             <div class="mini-main">
               <button type="button" class="mini-title entry-heading" @click.stop="openRecordDrawer('task', x.id)">{{ x.title }}</button>
-              <div class="mini-meta" v-html="store.homePathHtml(x)"></div>
+              <div class="mini-meta" v-html="homePathHtml(x)"></div>
               <div v-if="taskFlags(x) || taskAlertTags(x).length" class="mini-flags">
                 <span v-if="taskFlags(x)" class="task-plan">{{ taskFlags(x) }}</span>
                 <span v-for="t in taskAlertTags(x)" :key="t" class="task-alert" :class="{ pending: t === '待补信息' }">{{ t }}</span>
@@ -1039,7 +1042,7 @@ void mdText;
             <div class="mini-main">
               <button type="button" class="mini-title entry-heading" @click.stop="openRecordDrawer('risk', r.id)">{{ riskTitle(r) }}</button>
               <div v-if="riskDescriptionHtml(r)" class="mini-meta risk-description md-content" v-html="riskDescriptionHtml(r)"></div>
-              <div class="mini-meta" v-html="store.homePathHtml(r)"></div>
+              <div class="mini-meta" v-html="homePathHtml(r)"></div>
               <div v-if="overdueLabel(r.due)" class="mini-flags">
                 <span class="task-alert">{{ overdueLabel(r.due) }}</span>
               </div>

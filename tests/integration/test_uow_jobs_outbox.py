@@ -316,3 +316,38 @@ def test_outbox_publish_pending_helper_marks_rows(tmp_path):
     assert sub.queue.qsize() == 1
     text = sub.queue.get_nowait()
     assert '"ids":[3]' in text and '"scopes":["module"]' in text
+
+
+def test_worker_losing_lease_cannot_cancel_budget_pause(db_path):
+    def pause(ctx):
+        with engine.connection(db_path) as conn:
+            conn.execute(
+                "UPDATE job_queue SET status='paused_budget', lease_token=NULL, lease_until=NULL WHERE id=?",
+                (ctx.job_id,),
+            )
+            conn.commit()
+        # Simulate the heartbeat detecting the released lease before the worker exits.
+        ctx.cancel_event.set()
+        ctx.check_cancelled()
+
+    runner = JobRunner(db_path, {"pause": pause})
+    job_id = runner.queue.enqueue("pause")
+    try:
+        assert runner.run_until_idle()
+        assert runner.queue.get(job_id)["status"] == "paused_budget"
+        assert runner.cancel(job_id)
+        assert runner.queue.get(job_id)["status"] == "cancelled"
+    finally:
+        runner.stop()
+
+
+def test_cancel_from_stale_worker_does_not_touch_new_lease(db_path):
+    queue = JobQueue(db_path)
+    job_id = queue.enqueue("work")
+    old = queue.claim(job_id)["lease_token"]
+    queue.release_lease(job_id, old)
+    assert not queue.cancel(job_id, lease_token=old)
+    current = queue.claim(job_id)["lease_token"]
+    assert not queue.cancel(job_id, lease_token=old)
+    assert queue.get(job_id)["status"] == "running"
+    assert queue.cancel(job_id, lease_token=current)

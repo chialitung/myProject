@@ -13,7 +13,7 @@ from app.errors import AppError
 from app.modules.ai.config import public_ai_config
 from app.modules.ai.gateway import AiGateway, LlmRequest, get_ai_gateway
 from app.modules.ai.providers import QWEN_4B, OpenAICompatibleLocalProvider
-from app.modules.meetings import insights
+from app.modules.meetings import enhancement, insights, service as meeting_service
 from app.modules.meetings.review import speaker_ids
 from app.modules.meetings.service import load, save
 from app.modules.meetings.transcript import markdown, material_text
@@ -65,6 +65,43 @@ async def start(request: Request, owner: Owner, body: NewMeeting):
         return await service.start(body.title)
 
 
+class ImportAudio(NewMeeting):
+    created: int | None = Field(default=None, strict=True, ge=0, le=253402271999000)
+    samples: int = Field(strict=True, gt=0, le=16000 * 3600 * 4)
+
+
+@router.post("/import")
+async def import_audio(request: Request, owner: Owner, body: ImportAudio):
+    service = request.app.state.meetings
+    async with service.lock:
+        service.check(folder(request), owner)
+        return dict(id=service.begin_upload(body.title, body.samples, body.created))
+
+
+@router.post("/{key}/upload")
+async def upload_audio(request: Request, owner: Owner, key: UUID, offset: int):
+    data = await request.body()
+    service = request.app.state.meetings
+    async with service.lock:
+        service.check(folder(request), owner)
+        return dict(offset=service.upload_chunk(key.hex, offset, data))
+
+
+@router.post("/{key}/transcribe")
+async def transcribe_audio(request: Request, owner: Owner, key: UUID, offset: int | None = None):
+    service = request.app.state.meetings
+    async with service.lock:
+        root = folder(request)
+        service.check(root, owner)
+        if offset is None:
+            item = load(root, key.hex)
+            if service.insight_status.get((root, key.hex), {}).get('state') == 'running':
+                raise AppError('busy', '请先等待本场会议分析结束', 409)
+            await service.begin_transcription(item)
+            return dict(offset=service.import_offset)
+        return await service.transcribe_chunk(key.hex, offset)
+
+
 @router.post("/{key}/audio")
 async def push(request: Request, owner: Owner, key: UUID, offset: int, finish: bool = False):
     data = await request.body()
@@ -76,30 +113,193 @@ async def push(request: Request, owner: Owner, key: UUID, offset: int, finish: b
         return await service.feed(key.hex, offset, data)
 
 
+def pending_tail(item):
+    end = max(item['recognized'], max((t['end'] for t in item['turns']), default=0))
+    return not item['finished'] and item['audio_state'] == 'available' and end < item['length']
+
+
+def describe(service, root, item):
+    current = service.current
+    active = bool(service.root == root and current and current['id'] == item['id'])
+    analysis = service.insight_status.get((root, item['id']), {}).get('state')
+    return dict(source=item.get('source', 'live'), time_is_import=item.get('time_is_import', False),
+                active=active, pending=not active and pending_tail(item),
+                analysis=analysis or ('done' if item.get('insights') else 'idle'),
+                recognized=item['recognized'], has_turns=bool(item['turns']))
+
+
 @router.get("")
 def history(request: Request):
     root = folder(request)
+    service = request.app.state.meetings
     items = []
     for path in root.glob("*.json"):
-        item = load(root, path.stem)
-        if item['length']:
-            items.append({k: item[k] for k in ('id', 'title', 'created', 'length', 'finished')})
+        try:
+            item = load(root, path.stem)
+        except AppError as exc:
+            if exc.code == 'missing_meeting':
+                continue  # Another window removed this record during directory enumeration.
+            raise
+        flags = describe(service, root, item)
+        if item['length'] or item.get('audio_removed') or item['turns'] or flags['active'] or item['finished']:
+            row = {k: item[k] for k in ('id', 'title', 'created', 'length', 'finished', 'audio_state')}
+            items.append(dict(row, **flags))
     return sorted(items, key=lambda row: -row['created'])
 
 
 @router.get("/{key}")
-def detail(request: Request, key: UUID):
-    return load(folder(request), key.hex)
+async def detail(request: Request, key: UUID):
+    root = folder(request)
+    item = load(root, key.hex)
+    return dict(item, **describe(request.app.state.meetings, root, item))
 
 
 @router.get("/{key}/audio")
-def audio(request: Request, key: UUID):
-    path = folder(request) / (key.hex + '.wav')
-    if not path.is_file():
+def audio(request: Request, key: UUID, download: bool = False, enhanced: bool = False):
+    root, item = recorded(request, key)
+    path = root / (key.hex + ('.clean.wav' if enhanced else '.wav'))
+    if item['audio_state'] != 'available' or not path.is_file():
         raise AppError("no_audio", "暂无录音", 404)
-    return FileResponse(path, media_type="audio/wav", headers={
+    title = re.sub(r'[^\w .-]', '_', item['title'])[:48]
+    if enhanced:
+        title += "-降噪"
+    return FileResponse(path, media_type="audio/wav",
+                        filename=f"{title}-{key.hex[:8]}.wav" if download else None, headers={
         "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin",
     })
+
+
+def local_cleanup(ctx, payload, schema):
+    provider = OpenAICompatibleLocalProvider(base_url='http://127.0.0.1:11434/v1', model=QWEN_4B,
+                                             use_response_format=True, temperature=0)
+    provider.native_json_schema = True
+    gateway = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
+    result = gateway.complete_structured(LlmRequest(
+        purpose='meeting_cleanup', prompt_version='meeting-fillers.3',
+        system_prompt=enhancement.PROMPT, user_payload=payload, response_schema=schema,
+        max_tokens=1024, timeout_s=180, allow_external=False), max_attempts=1)
+    return result.data
+
+
+def enhancement_status(service, root, item):
+    key = item['id']
+    return dict(**service.enhancements.get((root, key), {'state': 'idle'}),
+                audio=item['audio_state'] == 'available' and (root / (key + '.clean.wav')).is_file(),
+                edits=item.get('clean_text'))
+
+
+@router.get("/{key}/enhancement")
+async def enhancement_state(request: Request, key: UUID):
+    root, item = recorded(request, key)
+    return enhancement_status(request.app.state.meetings, root, item)
+
+
+@router.post("/{key}/enhancement/{kind}")
+async def enhance_meeting(request: Request, key: UUID, kind: Literal['audio', 'text']):
+    service = request.app.state.meetings
+    ctx = request.app.state.ctx
+    async with service.lock:
+        root, item = recorded(request, key)
+        if not item['finished']:
+            raise AppError('unfinished', '请先完成录制或导入转写', 409)
+        if service.enhancement_task and not service.enhancement_task.done():
+            raise AppError('busy', '已有会后处理任务，请等待完成后再试', 409)
+        if kind == 'audio' and item['audio_state'] != 'available':
+            raise AppError('no_audio', '暂无可降噪的录音', 409)
+        if kind == 'text' and not item['turns']:
+            raise AppError('no_turns', '暂无可处理的发言', 409)
+        state = dict(state='running', kind=kind, progress=0)
+        service.enhancements[root, key.hex] = state
+
+        async def run():
+            try:
+                if kind == 'audio':
+                    await enhancement.denoise(meeting_service.MODELS, root / (key.hex + '.wav'),
+                                              root / (key.hex + '.clean.wav'), item['length'], state)
+                else:
+                    edits = {}
+                    batches = list(enhancement.batches(item['turns']))
+                    for i, rows in enumerate(batches):
+                        if request.app.state.ctx is not ctx:
+                            raise AppError('environment_changed', '环境已切换，已停止高级转写', 409)
+                        edits.update(await asyncio.to_thread(enhancement.clean_batch, rows,
+                                                             lambda payload, schema: local_cleanup(ctx, payload, schema)))
+                        state['progress'] = min(99, (i+1)*100//len(batches))
+                    async with service.lock:
+                        current = load(root, key.hex)
+                        if request.app.state.ctx is not ctx or current['turns'] != item['turns']:
+                            raise AppError('changed', '环境或发言已变化，请重新打开会议后重试', 409)
+                        current['clean_text'] = edits
+                        save(root, current)
+                service.enhancements.pop((root, key.hex), None)
+            except Exception as exc:
+                message = ('降噪失败，请检查本机 GTCRN 模型和磁盘空间后重试' if kind == 'audio'
+                           else '高级转写失败，请检查本机 Ollama、qwen3.5:4b 和 AI 设置后重试')
+                if isinstance(exc, AppError) and exc.code in ('invalid_cleanup', 'changed', 'environment_changed', 'ai_not_configured'):
+                    message = exc.message
+                state.update(state='failed', error=message)
+
+        service.enhancement_task = asyncio.create_task(run())
+        return enhancement_status(service, root, item)
+
+
+class Metadata(NewMeeting):
+    note: str = Field(max_length=4000)
+    revision: int = Field(ge=0)
+
+
+@router.post("/{key}/metadata")
+async def edit_metadata(request: Request, key: UUID, body: Metadata):
+    async with request.app.state.meetings.lock:
+        root, item = recorded(request, key)
+        if not body.title.strip():
+            raise AppError('invalid_title', '请输入会议名称')
+        if body.revision != item.get('revision', 0):
+            raise AppError('stale_edit', '会议资料已更新，请重新打开后编辑', 409)
+        item.update(title=body.title.strip(), note=body.note.strip(), revision=body.revision + 1)
+        save(root, item)
+        return item
+
+
+class Removal(BaseModel):
+    scope: Literal['audio', 'meeting']
+    discard_tail: StrictBool = False
+    revision: int = Field(ge=0)
+
+
+@router.post("/{key}/remove")
+async def remove(request: Request, key: UUID, body: Removal):
+    service = request.app.state.meetings
+    if service.recovering == (folder(request), key.hex):
+        raise AppError('busy', '正在补转，请稍后再删除', 409)
+    async with service.lock:
+        root, item = recorded(request, key)
+        flags = describe(service, root, item)
+        if service.enhancements.get((root, key.hex), {}).get('state') == 'running':
+            raise AppError('busy', '请等待会后处理完成再删除', 409)
+        if (service.root == root and service.review and service.review['key'] == key.hex
+                or flags['analysis'] == 'running'):
+            raise AppError('busy', '请先结束复核或等待分析完成', 409)
+        if body.revision != item.get('revision', 0):
+            raise AppError('stale_edit', '会议资料已更新，请重新打开后确认', 409)
+        if flags['pending'] and not body.discard_tail:
+            raise AppError('pending_audio', '还有未转写的录音，请先补转或确认放弃补转', 409)
+        wav = root / (key.hex + '.wav')
+        try:
+            if item['audio_state'] == 'available':
+                # Persist the duration before unlinking. A surviving WAV still takes precedence on retry.
+                item.update(audio_removed=True, audio_state='removed')
+                save(root, item)
+            (root / (key.hex + '.clean.wav')).unlink(missing_ok=True)
+            (root / (key.hex + '.clean.partial')).unlink(missing_ok=True)
+            service.enhancements.pop((root, key.hex), None)
+            wav.unlink(missing_ok=True)
+            if body.scope == 'meeting':
+                (root / (key.hex + '.json')).unlink()
+                service.insight_status.pop((root, key.hex), None)
+        except OSError as exc:
+            raise AppError('remove_failed', '删除未完成，请检查文件权限并刷新后重试', 500) from exc
+        return {'ok': True}
 
 
 @router.post("/{key}/marks")
@@ -108,6 +308,8 @@ async def annotate(request: Request, key: UUID, body: Annotation):
     async with service.lock:
         root = folder(request)
         active = service.current if root == service.root else None
+        if active and active['id'] == key.hex and active.get('source') == 'import':
+            raise AppError('busy', '请先暂停转写再添加标记', 409)
         item = active if active and active['id'] == key.hex else load(root, key.hex)
         if not body.start < body.end <= item['length']:
             raise AppError("invalid_interval", "标记区间超出已保存录音")
@@ -193,6 +395,8 @@ async def review(request: Request, owner: Owner, key: UUID):
     async with service.lock:
         root, item = recorded(request, key)
         service.check(root, owner)
+        if item['audio_state'] != 'available':
+            raise AppError('no_audio', '没有可复核的录音', 409)
         return dict(id=service.start_review(item))
 
 
@@ -234,9 +438,15 @@ async def review_action(request: Request, owner: Owner, key: UUID, job_id: UUID,
 
 
 @router.get("/{key}/transcript")
-def transcript(request: Request, key: UUID):
+def transcript(request: Request, key: UUID, enhanced: bool = False):
     _, item = recorded(request, key)
     title = re.sub(r'[^\w .-]', '_', item['title'])[:48]
+    if enhanced:
+        if 'clean_text' not in item:
+            raise AppError('no_cleanup', '请先完成高级转写', 409)
+        for turn in item['turns']:
+            turn['text'] = item['clean_text'].get(str(turn['start']), turn['text'])
+        title += '-高级转写'
     filename = quote(f"{title}-会议转录-{key.hex[:8]}.md")
     return Response(markdown(item), media_type="text/markdown", headers={
         'Cache-Control': 'no-store',
@@ -352,4 +562,10 @@ async def recover_tail(request: Request, key: UUID, owner: Owner):
     async with service.lock:
         root, item = recorded(request, key)
         service.check(root, owner)
-        return await service.recover(item)
+        if item.get('source') == 'import':
+            raise AppError('invalid_import', '导入的录音请使用继续转写', 409)
+        service.recovering = (root, key.hex)
+        try:
+            return await service.recover(item)
+        finally:
+            service.recovering = None

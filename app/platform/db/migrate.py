@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
-import hashlib
-import importlib.util
 import sqlite3
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from app.platform import sandbox
-from app.platform.db import engine
+from app.platform.db.connections import connect
+from app.platform.db.schema import (
+    DEFAULT_MIGRATIONS_DIR,
+    ROOT,
+    Migration,
+    MigrationError,
+    current_version,
+    discover,
+    latest_version,
+)
 
-ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_MIGRATIONS_DIR = ROOT / "migrations" / "versions"
+__all__ = [
+    "DEFAULT_MIGRATIONS_DIR", "ROOT", "Migration", "MigrationError", "SCHEMA_MIGRATIONS_DDL",
+    "backup_database", "current_version", "default_backup_dir", "discover", "latest_version",
+    "migrate", "verify_database",
+]
 
 SCHEMA_MIGRATIONS_DDL = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -24,65 +33,6 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     applied_at TEXT NOT NULL
 )
 """
-
-
-class MigrationError(RuntimeError):
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class Migration:
-    version: int
-    name: str
-    checksum: str
-    path: Path
-    module: Any
-
-
-def discover(migrations_dir: str | Path | None = None) -> list[Migration]:
-    directory = Path(migrations_dir) if migrations_dir is not None else DEFAULT_MIGRATIONS_DIR
-    result: list[Migration] = []
-    for path in sorted(directory.glob("v*.py")):
-        stem = path.stem
-        prefix = stem.split("_", 1)[0]
-        if not (prefix.startswith("v") and prefix[1:].isdigit()):
-            continue
-        spec = importlib.util.spec_from_file_location(f"tm2_migration_{stem}", path)
-        if spec is None or spec.loader is None:
-            raise MigrationError(f"无法加载迁移文件: {path}")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        ver = getattr(mod, "version", None)
-        if type(ver) is not int or ver <= 0 or not callable(getattr(mod, "up", None)):
-            raise MigrationError(f"迁移文件缺少合法 version/up: {path}")
-        result.append(
-            Migration(
-                version=ver,
-                name=str(getattr(mod, "name", stem)),
-                checksum=hashlib.sha256(path.read_bytes()).hexdigest(),
-                path=path,
-                module=mod,
-            )
-        )
-    result.sort(key=lambda m: m.version)
-    if len({m.version for m in result}) != len(result):
-        raise MigrationError("迁移版本号重复")
-    return result
-
-
-def latest_version(migrations_dir: str | Path | None = None) -> int:
-    items = discover(migrations_dir)
-    return items[-1].version if items else 0
-
-
-def current_version(conn: sqlite3.Connection) -> int:
-    row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
-    ).fetchone()
-    if not row:
-        return 0
-    val = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()[0]
-    return int(val or 0)
 
 
 def default_backup_dir(db_path: str | Path) -> Path:
@@ -108,7 +58,7 @@ def backup_database(
         target_path = sandbox.assert_not_blacklisted(dest)
         target_path.parent.mkdir(parents=True, exist_ok=True)
     sandbox.resolve_checked(target_path)
-    src = engine.connect(src_path, readonly=True)
+    src = connect(src_path, readonly=True)
     try:
         dst = sqlite3.connect(str(target_path))
         try:
@@ -150,7 +100,7 @@ def migrate(
     p.parent.mkdir(parents=True, exist_ok=True)
     sandbox.ensure_private(p.parent, is_dir=True)
     migrations = discover(migrations_dir)
-    conn = engine.connect(p)
+    conn = connect(p)
     try:
         conn.execute(SCHEMA_MIGRATIONS_DDL)
         applied = {

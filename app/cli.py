@@ -188,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if report["ok"] else 1
 
     if args.command == "jobs-tick":
-        from app.modules.reminders.integration import run_jobs_tick
+        from app.bootstrap.jobs import run_jobs_tick
         from app.platform.db.migrate import migrate
 
         migrate(db_path)

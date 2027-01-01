@@ -2,30 +2,14 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import type { ApiError } from '../../api/client';
 import type { RecordDetail } from '../../api/types';
-import { localToday } from '../../features/records/format';
-import { useFieldAiReview } from '../../features/ai/useFieldAiReview';
-import FieldAiReviewDialog from '../../features/ai/FieldAiReviewDialog.vue';
-import V1MdField from '../../features/home-v1/V1MdField.vue';
+import { KIND_LABELS, localToday } from './format';
+import { useFieldAiReview } from '../ai/useFieldAiReview';
+import FieldAiReviewDialog from '../ai/FieldAiReviewDialog.vue';
+import V1MdField from '../home-v1/V1MdField.vue';
 import { useToast } from '../../composables/useToast';
-import { KIND_LABELS } from '../../features/records/format';
-import { UiButton, UiDialog, UiInput } from '../ui';
+import { UiButton, UiDialog, UiInput } from '../../components/ui';
 
-export interface CompletionItemLite {
-  kind: string;
-  id: number;
-  title: string;
-  detail?: string | null;
-  desc?: string | null;
-  description?: string | null;
-  action?: string | null;
-  due_date?: string | null;
-  actual_date?: string | null;
-  result?: string | null;
-  done_date?: string | null;
-  conclusion?: string | null;
-  resolved_at?: string | null;
-  note?: string | null;
-}
+import type { CompletionItemLite } from './completion';
 
 const props = defineProps<{
   open: boolean;

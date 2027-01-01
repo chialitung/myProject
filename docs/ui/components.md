@@ -96,6 +96,9 @@
 - **Escape**：焦点在浮层内或触发器上按 Escape，关闭浮层，`preventDefault()` 并 `stopPropagation()`（不连带关闭下层抽屉或弹窗），焦点返回触发按钮。
 - **焦点返回**：只有以下关闭路径把焦点送回**该浮层对应的触发按钮本身**：键盘或再次激活触发器关闭（Enter/Space 或触发器按钮上的激活点击）、按 Escape 关闭、键盘选中选项后关闭（Enter/Space），以及从浮层首项 Shift+Tab 返回触发器。执行回焦时目标必须是触发按钮本身，不得返回包装 `<span>` 或包装器内其他按钮；若触发按钮已移除或不可见，回退到其所属工具栏或最近的 `main` landmark。以下两条路径**不得主动把焦点拉回触发器**：Tab 顺序自然离开（焦点交给触发器之后的下一个页面元素）；**指针点击外部关闭**（点击外部输入框、按钮、链接时，焦点按浏览器对点击目标的自然处理放置在被点击目标或文档默认焦点上，组件代码不得调用 `focus()` 把焦点抢回触发器或包装元素）。`UiDropdownMenu` 与 `UiSelect` 保持方向键上下移动、Home/End（如支持）、Enter 选中、Escape 关闭返回触发器，跳过禁用项；`UiDropdownMenu` 触发器提供 `aria-expanded` 与 `aria-controls`，`UiSelect` 高亮项通过 `aria-activedescendant` 关联。
 
+- `UiSelect` 选项可用 `selectedLabel` 指定选中后的简短显示文字。展开列表仍使用 `label`，未指定简短文字时两处均使用 `label`。
+- `UiSelect` 通过鼠标或键盘展开时触发一次 `open` 事件。移动高亮、选中和关闭不触发。
+
 ### 表单与校验
 
 - **标签与必填**：每个表单控件有程序化关联标签（优先可见 `<label for="...">` 与控件 `id` 对应，其次 `aria-label` 或 `aria-labelledby`）。必填项同时有可见必填标识与 `aria-required="true"` 或原生 `required`。占位符不能替代标签。

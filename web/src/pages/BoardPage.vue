@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { RecordKind } from '../api/types';
-import DrawerStack from '../components/layout/DrawerStack.vue';
+import DrawerStack from '../features/shell/DrawerStack.vue';
 import { useDrawerStack } from '../components/layout/useDrawerStack';
 import KanbanView from '../features/kanban/KanbanView.vue';
 import BoardCreateDrawer from '../features/kanban/BoardCreateDrawer.vue';

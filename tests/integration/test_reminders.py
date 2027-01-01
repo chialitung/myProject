@@ -213,7 +213,12 @@ def test_crash_with_sending_placeholder_marks_unknown_without_sending(ctx):
 
 
 def test_scheduler_thread_lifecycle_and_cleanup(ctx):
-    make_plan(ctx, scope={"recipients": ["a@example.com"]})
+    # The scheduler uses the real clock. Make the plan due even before 08:00.
+    make_plan(
+        ctx,
+        schedule={"kind": "daily", "time": "00:00", "timezone": "Asia/Shanghai"},
+        scope={"recipients": ["a@example.com"]},
+    )
     fake = RecordingMailer()
     set_mailer_factory(ctx.db_path, lambda cfg: fake)
 

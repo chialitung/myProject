@@ -32,15 +32,15 @@
 
 | 能力 / 页面 | 目标实现入口与约束 |
 |---|---|
-| 裸页与壳路由判定 | `web/src/App.vue` 读取 `router.ts` 路由 `meta.bare`；`components/layout/AppShell.vue` 承载非裸页 |
+| 裸页与壳路由判定 | `web/src/App.vue` 读取 `router.ts` 路由 `meta.bare`；`features/shell/AppShell.vue` 承载非裸页 |
 | 二级独立页页头 | `components/ui/UiPageHeader.vue`（`.ui-page-header`、`.ui-page-header-main`、`.ui-page-header-icon`、`.ui-page-header-shell` 位于 `ui.css`）；`UiBackLink.vue` |
 | 看板 `/board` | `pages/BoardPage.vue` + `features/kanban/KanbanView.vue`：`UiPageHeader` `main-class="kanban-topbar kanban-title-row"`，H1「工作看板」，context `.group-switch`；`.kanban-filters` 在玻璃壳外，左侧 `.kind-toggles` 为五个单选笔记本标签（`role="tablist"` / `role="tab"`，默认「工作」），右侧搜索与按钮组右对齐；搜索 `[data-testid="board-search"]`（类名 `.board-search`），新建 `[data-testid="kanban-new-btn"]`。抽屉由 `DrawerStack.vue`、`RecordDrawerShell.vue` 与 `BoardCreateDrawer.vue` 承载 |
 | 需求 `/requirements` | `pages/RequirementsPage.vue`：`.ui-page-header-shell.req-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="heading"`，仅 icon+H1+back；`.panel` 内 `.req-tabs-bar` 含 `nav#tabs` 与 `.req-header-actions`（仅 `#add` / `req-new-btn`） |
 | 周报 `/reports` | `features/reports/ReportsCenter.vue`：`.ui-page-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="rep-titlebar"`，H1「周报中心」；正文 `<main class="rep-shell rep-main">` |
 | 配置 `/settings` | `pages/SettingsPage.vue`：`.ui-page-header-shell.settings-header`，`main-class="settings-header-inner"`，图标 `.ui-page-header-icon.settings-brand-mark`，`actions` 为 `#environment-switch`（外框高 32 px，保留 `settings-env-switch`、`env-btn-production`、`env-btn-test` testid）；正文 `.settings-width` |
 | 抽屉与弹窗 | `components/ui/UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`ui.css`、`styles/motion.css`；共享焦点与锁逻辑在 `components/ui/shared.ts`（`useOverlayFocus`、`lockBodyScroll`、`unlockBodyScroll`、`hasOpenModal`、`hasOpenDrawerOrModal`、`getFocusable`） |
-| 记录抽屉栈 | `components/layout/DrawerStack.vue` 与 `useDrawerStack.ts`：自管栈、引用计数 `lockBodyScroll`、下层 `inert`、栈顶 `aria-modal` 与焦点回退 |
-| 自绘业务抽屉结构 | `components/record/RecordDrawerShell.vue`、`pages/RequirementsPage.vue` 需求抽屉、`features/kanban/BoardCreateDrawer.vue` 复用 `.ui-drawer-panel` 尺寸类、`.ui-drawer-header`、`.ui-drawer-title`、`.ui-drawer-body`、`.ui-drawer-footer`、左上关闭与底栏尺寸；同时保留各自外层栈/表单/生命周期管理（见例外表） |
+| 记录抽屉栈 | `features/shell/DrawerStack.vue` 与 `useDrawerStack.ts`：自管栈、引用计数 `lockBodyScroll`、下层 `inert`、栈顶 `aria-modal` 与焦点回退 |
+| 自绘业务抽屉结构 | `features/records/RecordDrawerShell.vue`、`pages/RequirementsPage.vue` 需求抽屉、`features/kanban/BoardCreateDrawer.vue` 复用 `.ui-drawer-panel` 尺寸类、`.ui-drawer-header`、`.ui-drawer-title`、`.ui-drawer-body`、`.ui-drawer-footer`、左上关闭与底栏尺寸；同时保留各自外层栈/表单/生命周期管理（见例外表） |
 | 首页工作区抽屉 | `pages/V1HomePage.vue`（`#workspace` 与 `stack` 栈、未保存三选 `#leave-dialog`）+ `features/home-v1/V1RecordEditor.vue`（阅读/编辑双态、`.record-base[data-mode]`、`.read-field[data-read-field]`、底栏 `[data-ws-edit]`/`[data-form-cancel]`/`[data-ws-save]`）；详情阅读默认规则见上文「记录详情抽屉阅读 / 编辑双态」 |
 | 状态与通知 | `components/ui/UiSyncStatus.vue`、`components/ui/UiToast.vue`、`composables/useToast.ts`、`components/ui/UiSkeleton.vue`、`UiEmptyState.vue` |
 | 材质与偏好 | `stores/materials.ts`、`styles/materials.css`、`stores/session.ts`、`composables/useMotion.ts`、`styles/tokens.css`、`themes.css`、`motion.css` |

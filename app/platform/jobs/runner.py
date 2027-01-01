@@ -190,7 +190,8 @@ class JobRunner:
             result = self._call_handler(handler, ctx)
             self.queue.complete(jid, active.lease_token, result if isinstance(result, (dict, list)) else ({"value": result} if result is not None else None))
         except JobCancelled:
-            self.queue.cancel(jid)
+            # A heartbeat also signals cancellation when the worker loses its lease.
+            self.queue.cancel(jid, lease_token=active.lease_token)
         except Exception as exc:
             self.queue.fail_or_retry(
                 jid,

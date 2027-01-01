@@ -65,8 +65,8 @@ body.v1-home-page main:not(:has(#stats:empty)) {
   }
 }
 
-/* The same muted underlay sits behind navigation on standalone routes. */
-body .settings-v1, body .rep-v1-page, #app .board-standalone {
+/* Muted underlay for settings and reports. */
+body .settings-v1, body .rep-v1-page {
   background: linear-gradient(transparent, var(--bg) 160px), var(--chrome-base);
   font-family: var(--font-sans);
 }

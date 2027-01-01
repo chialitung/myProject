@@ -2,7 +2,7 @@ import { nextTick, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import CompletionDialog from '../CompletionDialog.vue';
+import CompletionDialog from '../../../features/records/CompletionDialog.vue';
 import { updateRecord } from '../../../api/modules';
 import { aiFieldReview } from '../../../api/ai';
 import type { RecordDetail } from '../../../api/types';

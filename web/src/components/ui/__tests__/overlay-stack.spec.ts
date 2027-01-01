@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
-import CommandPalette from '../../layout/CommandPalette.vue';
+import CommandPalette from '../../../features/shell/CommandPalette.vue';
 import { UiDialog, UiDrawer } from '../index';
 import { managedModalCount } from '../shared';
 

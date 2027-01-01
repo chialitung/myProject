@@ -314,3 +314,33 @@ def test_qwen_disabled_thinking_rejects_unexpected_reasoning():
     provider = OpenAICompatibleLocalProvider(model="qwen3.5:4b", transport=httpx.MockTransport(respond))
     with pytest.raises(AiProviderError, match="未按要求关闭思考"):
         provider.complete(make_req())
+
+
+def test_provider_selection_uses_the_checked_configuration(db_path, monkeypatch):
+    from app.modules.ai import calls, provider_factory
+
+    cfg = {"provider": "local", "model": "local-test", "base_url": "http://127.0.0.1:11434/v1"}
+    monkeypatch.setattr(calls, "load_ai_config", lambda path: cfg)
+    monkeypatch.setattr(provider_factory, "load_ai_config", lambda path: pytest.fail("read config twice"))
+    gw = AiGateway(db_path, db_path.parent)
+    gw.preflight(allow_external=False)
+    assert not gw.external_target()
+
+
+def test_model_contracts_and_qa_gateway_compatibility(db_path):
+    from types import SimpleNamespace
+
+    from app.modules.ai import gateway, model_contracts, providers
+    from app.modules.knowledge import qa_service
+
+    assert gateway.LlmRequest is model_contracts.LlmRequest
+    assert gateway.LlmResult is model_contracts.LlmResult
+    assert gateway.ProviderPort is providers.ProviderPort is model_contracts.ProviderPort
+    assert gateway.RawProviderResponse is providers.RawProviderResponse is model_contracts.RawProviderResponse
+    ctx = SimpleNamespace(db_path=db_path, _qa_provider_override=FakeProvider())
+    explicit = FakeProvider()
+    assert qa_service.get_qa_gateway(ctx)._provider is ctx._qa_provider_override
+    assert gateway.get_qa_gateway(ctx, explicit)._provider is explicit
+    local = qa_service.get_qa_provider(db_path)
+    assert local.model == qa_service.QA_MODEL_DEFAULT
+    assert local.base_url == qa_service.QA_BASE_URL_DEFAULT

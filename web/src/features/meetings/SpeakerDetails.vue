@@ -18,9 +18,13 @@ const email = ref('');
 const create = ref(false);
 const contacts = ref<Stakeholder[]>([]);
 const options = computed(() => {
-  const list = contacts.value.map(s => ({value:s.id, label:[s.name, s.role, s.email, '#' + s.id].filter(Boolean).join(' · ')}));
+  const list = contacts.value.map(s => ({
+    value: s.id, selectedLabel: s.name,
+    label: [s.name, s.role, s.email, '#' + s.id].filter(Boolean).join(' · '),
+  }));
   if (draft.value.stakeholder_id && !list.some(s => s.value === draft.value.stakeholder_id)) {
-    list.unshift({value:draft.value.stakeholder_id, label:(draft.value.stakeholder_name || '') + '（当前列表不可用）'});
+    const name = draft.value.stakeholder_name || draft.value.name;
+    list.unshift({value:draft.value.stakeholder_id, selectedLabel:name, label:name + '（当前列表不可用）'});
   }
   return [{value:0,label:'仅本场使用'}, ...list];
 });

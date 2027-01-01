@@ -7,7 +7,7 @@ import json
 import sqlite3
 from typing import Any
 
-from app.modules.knowledge import file_indexer, service
+from app.modules.knowledge import index_store, index_writer
 from app.modules.records.queries import get_record_detail
 from app.platform.db import engine
 
@@ -90,7 +90,7 @@ def render_record_spec(conn: sqlite3.Connection, kind: str, rid: Any, flags: dic
         "origin_kind": kind,
         "module_id": d.get("module_id"),
         "stage_id": d.get("stage_id"),
-        "sha256": service.sha256_text(text),
+        "sha256": index_store.sha256_text(text),
         "byte_size": len(text.encode("utf-8")),
         "in_qa_scope": 1 if flags.get(kind, True) else 0,
         "index_status": "ready",
@@ -105,7 +105,7 @@ def render_record_spec(conn: sqlite3.Connection, kind: str, rid: Any, flags: dic
             "stage_id": d.get("stage_id"),
             "record_key": ref,
         }
-        for i, p in enumerate(service.split_chunks(text, 700))
+        for i, p in enumerate(index_store.split_chunks(text, 700))
     ]
     return meta, text, items
 
@@ -150,7 +150,7 @@ def render_requirement_spec(conn: sqlite3.Connection, rid: str, flags: dict[str,
         "origin_kind": "requirement",
         "module_id": row[1],
         "stage_id": None,
-        "sha256": service.sha256_text(text),
+        "sha256": index_store.sha256_text(text),
         "byte_size": len(text.encode("utf-8")),
         "in_qa_scope": 1 if flags.get("requirement", True) else 0,
         "index_status": "ready",
@@ -165,7 +165,7 @@ def render_requirement_spec(conn: sqlite3.Connection, rid: str, flags: dict[str,
             "stage_id": None,
             "record_key": ref,
         }
-        for i, p in enumerate(service.split_chunks(text, 700))
+        for i, p in enumerate(index_store.split_chunks(text, 700))
     ]
     return meta, text, items
 
@@ -191,13 +191,13 @@ def _progress_spec(
         "origin_kind": "progress",
         "module_id": module_id,
         "stage_id": stage_id,
-        "sha256": service.sha256_text(text),
+        "sha256": index_store.sha256_text(text),
         "byte_size": len(text.encode("utf-8")),
         "in_qa_scope": 1 if flags.get("progress", True) else 0,
         "index_status": "ready",
         "index_error": "",
     }
-    parts = [text] if len(text) < 2000 else service.split_chunks(text, 1500)
+    parts = [text] if len(text) < 2000 else index_store.split_chunks(text, 1500)
     items = [
         {
             "text": p,
@@ -227,7 +227,7 @@ def _module_spec(conn: sqlite3.Connection, mid: int) -> tuple[dict, str, list[di
         "origin_kind": "module",
         "module_id": int(mid),
         "stage_id": None,
-        "sha256": service.sha256_text(text),
+        "sha256": index_store.sha256_text(text),
         "byte_size": len(text.encode("utf-8")),
         "in_qa_scope": 0,
         "index_status": "ready",
@@ -235,7 +235,7 @@ def _module_spec(conn: sqlite3.Connection, mid: int) -> tuple[dict, str, list[di
     }
     items = [
         {"text": p, "heading_path": str(row[1] or ""), "locator": "", "module_id": int(mid), "stage_id": None, "record_key": ref}
-        for p in service.split_chunks(text, 700)
+        for p in index_store.split_chunks(text, 700)
     ]
     return meta, text, items
 
@@ -255,19 +255,19 @@ def _apply_spec(
     try:
         conn.execute("BEGIN IMMEDIATE")
         erow = conn.execute("SELECT sha256 FROM knowledge_docs WHERE id = ?", (doc_id,)).fetchone()
-        active_gen = int(service.get_meta(conn, "active_generation", "1") or 1)
+        active_gen = int(index_store.get_meta(conn, "active_generation", "1") or 1)
         cnt = int(conn.execute(
             "SELECT COUNT(*) FROM knowledge_chunks WHERE doc_id = ? AND generation = ?",
             (doc_id, active_gen),
         ).fetchone()[0])
         changed = erow is None or erow[0] != meta["sha256"] or cnt == 0
-        file_indexer.upsert_doc_row_tx(conn, meta)
+        index_writer.upsert_doc_row_tx(conn, meta)
         conn.execute(
             "INSERT OR REPLACE INTO knowledge_doc_texts (doc_id, text) VALUES (?, ?)",
             (doc_id, text),
         )
         if changed:
-            new_chunks, old_ids = file_indexer.write_doc_chunks_tx(conn, doc_id, items, active_gen)
+            new_chunks, old_ids = index_writer.write_doc_chunks_tx(conn, doc_id, items, active_gen)
         conn.commit()
     except BaseException:
         if conn.in_transaction:
@@ -276,17 +276,17 @@ def _apply_spec(
     finally:
         conn.close()
 
-    file_indexer.delete_vectors_for_chunks(db_path, old_ids)
+    index_writer.delete_vectors_for_chunks(db_path, old_ids)
     enc_n = 0
     deg = None
     if new_chunks and encode_vectors and vclient is not None:
-        enc_n, deg = file_indexer.encode_chunks_to_store(db_path, new_chunks, vclient)
+        enc_n, deg = index_writer.encode_chunks_to_store(db_path, new_chunks, vclient)
     return changed, enc_n, deg
 
 
 def _get_vclient(ctx: Any) -> Any:
     try:
-        return service.get_vector_client(ctx)
+        return index_store.get_vector_client(ctx)
     except Exception:
         return None
 
@@ -395,7 +395,7 @@ def sync_entities(ctx: Any, entity_refs: Any, encode_vectors: bool = True) -> di
         except Exception:
             updated += 0
 
-    removed = file_indexer.delete_docs_by_ids(db_path, stale_doc_ids)
+    removed = index_writer.delete_docs_by_ids(db_path, stale_doc_ids)
     return {"synced": updated + skipped, "updated": updated, "skipped": skipped, "removed": removed, "encoded_vectors": enc_total, "degradation_reason": deg}
 
 
@@ -460,13 +460,13 @@ def sync_all_entities(ctx: Any, encode_vectors: bool = True) -> dict[str, Any]:
             meta["index_error"] = f"{type(exc).__name__}: {exc}"[:500]
             conn = engine.connect(db_path)
             try:
-                file_indexer.upsert_doc_row_tx(conn, meta)
+                index_writer.upsert_doc_row_tx(conn, meta)
                 conn.commit()
             finally:
                 conn.close()
 
     orphans = [did for did in existing_ids if did not in valid_ids]
-    removed = file_indexer.delete_docs_by_ids(db_path, orphans)
+    removed = index_writer.delete_docs_by_ids(db_path, orphans)
     return {
         "synced": updated + skipped,
         "updated": updated,

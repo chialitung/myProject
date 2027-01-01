@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiTabTrack from '../components/ui/UiTabTrack.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../api/client';
@@ -1171,16 +1172,27 @@ onBeforeUnmount(() => {
     <main :inert="drawerOpen || undefined">
       <UiSyncStatus id="sync" :text="syncText" :status="syncStatusKind" :busy="loading || saving" @retry="onSyncRetry" />
       <section class="panel">
-        <div class="req-tabs-bar">
+        <div class="req-tabs-bar ui-tab-bar">
           <nav aria-label="按状态筛选" id="tabs">
-            <button
-              v-for="t in statusTabs"
-              :key="t.key"
-              type="button"
-              :data-tab="t.key"
-              :aria-pressed="filterStatus === t.key"
-              @click="filterStatus = t.key"
-            >{{ t.label }}<span>{{ statusCount(t.key) }}</span></button>
+            <UiTabTrack>
+              <button
+                v-for="t in statusTabs"
+                :key="t.key"
+                type="button"
+                :data-tab="t.key"
+                :aria-pressed="filterStatus === t.key"
+                @click="filterStatus = t.key"
+              >
+                <svg class="req-tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path v-if="!t.key" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                  <path v-else-if="t.key === 'review'" d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6" />
+                  <path v-else-if="t.key === 'deferred'" d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 9v6m4-6v6" />
+                  <path v-else-if="t.key === 'scheduled'" d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M9 15l2 2 4-4" />
+                  <path v-else d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM6 6l12 12" />
+                </svg>
+                {{ t.label }}<span>{{ statusCount(t.key) }}</span>
+              </button>
+            </UiTabTrack>
           </nav>
           <div class="req-header-actions">
             <button class="btn primary" id="add" type="button" data-testid="req-new-btn" @click="startCreateAndOpen">＋ 新增需求</button>

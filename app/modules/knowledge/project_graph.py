@@ -5,12 +5,11 @@ from collections import defaultdict, deque
 from datetime import date
 from typing import Any
 
-from app.domain_common import field_error
+from app.domain_common import decode_tags, field_error
 from app.errors import AppError
-from app.modules.knowledge import entity_sync, service
+from app.modules.knowledge import entity_sync, index_store
 from app.modules.knowledge.effectivity import parse_day, timeline
-from app.modules.knowledge.file_indexer import version_in_scope
-from app.modules.library.service import decode_tags
+from app.modules.knowledge.version_index import version_in_scope
 from app.modules.records.domain.validators import DONE_PREREQ_STATUSES
 from app.modules.requirements.queries import list_requirement_links
 from app.platform.db import engine
@@ -31,7 +30,7 @@ def _material_links(conn, versions, bindings):
 
 def _objects(conn, allowed):
     flags = entity_sync.get_entity_flags(conn)
-    generation = int(service.get_meta(conn, "active_generation", "1"))
+    generation = int(index_store.get_meta(conn, "active_generation", "1"))
     visible = {r[0] for r in conn.execute(
         "SELECT d.source_ref FROM knowledge_docs d WHERE d.in_qa_scope=1 AND d.index_status='ready' "
         "AND EXISTS (SELECT 1 FROM knowledge_chunks c WHERE c.doc_id=d.id AND c.generation=?)",
@@ -203,7 +202,7 @@ def effective_passages(db_path, material_id: int, as_of: str | None):
             outcome.update(state="unknown", effective_ref=None)
         if not outcome["effective_ref"]:
             return outcome, []
-        generation = int(service.get_meta(conn, "active_generation", "1"))
+        generation = int(index_store.get_meta(conn, "active_generation", "1"))
         chunks = conn.execute(
             "SELECT c.id AS chunk_id,c.seq,c.text,c.locator,c.heading_path,d.id AS doc_id,"
             "d.source_ref AS ref,d.version_id,d.version_seq,d.version_label,d.is_final,d.origin_kind,"

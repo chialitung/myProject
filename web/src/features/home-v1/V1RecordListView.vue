@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { runCommands } from '../../api/modules';
-import { useHomeBoardStore, recordKey } from '../../stores/homeBoard';
-import type { HomeRisk, HomeTask } from './types';
+import { useHomeBoardStore } from '../../stores/homeBoard';
+import { recordKey } from '../../models/home/board';
+import { useHomePaths } from './useHomePaths';
+import type { HomeRisk, HomeTask } from '../../models/home/types';
 import {
   AGENDA_STATUS, AGENDA_TYPE, RISK_STATUS, TASK_TEXT,
   fmtFull, mdText, riskTitle, stageName, taskAlertLabels, taskScheduleText,
@@ -52,6 +54,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useHomeBoardStore();
+const { taskPath, riskPath } = useHomePaths(store);
 const scrollRef = ref<HTMLElement | null>(null);
 const moreRef = ref<HTMLButtonElement | null>(null);
 
@@ -141,10 +144,10 @@ const sourceItems = computed<SourceItem[]>(() => {
     const parts = [titleRaw, ...[String(r.detail || ''), String(r.owner || '')].map((x) => mdText(x))];
     if (props.kind === 'task') {
       const t = r as unknown as HomeTask;
-      parts.push(store.taskPath(t), mdText(t.result || ''));
+      parts.push(taskPath(t), mdText(t.result || ''));
       for (const p of r.progress || []) parts.push(String(p.date || ''), mdText(p.body || ''));
     } else if (props.kind === 'risk') {
-      parts.push(mdText(r.desc || ''), mdText(r.action || ''), mdText(r.note || ''), store.riskPath(r as unknown as HomeRisk));
+      parts.push(mdText(r.desc || ''), mdText(r.action || ''), mdText(r.note || ''), riskPath(r as unknown as HomeRisk));
     } else {
       parts.push(mdText(r.conclusion || ''), AGENDA_TYPE[r.type || ''] || '');
     }

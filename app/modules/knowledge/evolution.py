@@ -8,7 +8,7 @@ import re
 import sqlite3
 from typing import Any
 
-from app.modules.knowledge import service
+from app.modules.knowledge import index_store
 
 _SENT_SPLIT_RE = re.compile(r"[^。！？；;\n]+[。！？；;]?")
 _WORD_CHARS_RE = re.compile(r"[一-鿿A-Za-z0-9]")
@@ -95,7 +95,7 @@ def compute_file_evolution(
     if not docs:
         return None
     docs.sort(key=lambda d: (int(d.get("version_seq") or 0), str(d.get("version_date") or ""), int(d.get("version_id") or 0)))
-    active_gen = int(service.get_meta(conn, "active_generation", "1") or 1)
+    active_gen = int(index_store.get_meta(conn, "active_generation", "1") or 1)
     doc_ids = [d["id"] for d in docs]
     marks = ",".join("?" for _ in doc_ids)
     chunks_by_doc: dict[str, list[dict[str, Any]]] = {d: [] for d in doc_ids}

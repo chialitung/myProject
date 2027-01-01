@@ -145,3 +145,11 @@ export interface MetricItem {
   tone: string;
   icon: string;
 }
+
+export interface RelationEdge {
+  from: string;
+  to: string;
+  type: string;
+  progressId: string | number | null;
+  origin: string;
+}

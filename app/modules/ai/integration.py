@@ -1,8 +1,7 @@
-"""JobRunner integration for AI pipelines and knowledge background jobs."""
+"""JobRunner integration for AI pipelines."""
 
 from __future__ import annotations
 
-import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,15 +10,10 @@ from app.modules.ai.gateway import get_ai_gateway, recover_stale_reservations
 from app.modules.ai.pipeline.copilot import generate_action_plan
 from app.modules.ai.pipeline.material import emit_job_progress, run_material_pipeline
 from app.modules.ai.pipeline.precheck import batch_precheck_with_local_first, deep_precheck_one
-from app.modules.knowledge.service import (
-    build_full_index,
-    cleanup_stale_generations,
-    run_incremental_once,
-)
 
 
 def register_ai_jobs(ctx: Any) -> None:
-    """Idempotently register AI and knowledge handlers on ctx.job_runner."""
+    """Idempotently register AI handlers on ctx.job_runner."""
     if getattr(ctx, "_ai_jobs_registered", False):
         return
     ctx._ai_jobs_registered = True
@@ -153,16 +147,6 @@ def register_ai_jobs(ctx: Any) -> None:
             allow_external=bool(payload.get("allow_external", False)),
         )
 
-    def handle_knowledge_incr(job_ctx: Any) -> dict:
-        job_ctx.check_cancelled()
-        n = run_incremental_once(ctx)
-        return {"processed_events": n}
-
-    def handle_knowledge_reindex(job_ctx: Any) -> dict:
-        job_ctx.check_cancelled()
-        run_incremental_once(ctx)
-        return build_full_index(ctx, encode_vectors=bool(job_ctx.payload.get("encode_vectors", True)))
-
     def handle_copilot_plan(job_ctx: Any) -> dict:
         job_ctx.check_cancelled()
         payload = job_ctx.payload if isinstance(job_ctx.payload, dict) else {}
@@ -177,38 +161,8 @@ def register_ai_jobs(ctx: Any) -> None:
     ctx.job_runner.register("ai.material", handle_material)
     ctx.job_runner.register("ai.precheck", handle_precheck)
     ctx.job_runner.register("ai.copilot", handle_copilot_plan)
-    ctx.job_runner.register("knowledge.incr", handle_knowledge_incr)
-    ctx.job_runner.register("knowledge.reindex", handle_knowledge_reindex)
-    from app.modules.knowledge.qa_jobs import register_qa_jobs
-
-    register_qa_jobs(ctx)
 
     try:
         recover_stale_reservations(ctx.db_path)
-        cleanup_stale_generations(ctx.db_path)
     except Exception:
         pass
-
-    stop_event = threading.Event()
-    thread_ref: list[threading.Thread | None] = [None]
-
-    def incremental_loop() -> None:
-        while not stop_event.wait(5.0):
-            try:
-                run_incremental_once(ctx)
-            except Exception:
-                pass
-
-    t = threading.Thread(target=incremental_loop, name="tm2-knowledge-incr", daemon=True)
-    thread_ref[0] = t
-    t.start()
-
-    def cleanup() -> None:
-        stop_event.set()
-        th = thread_ref[0]
-        if th is not None and th is not threading.current_thread():
-            th.join(timeout=2.0)
-
-    add_cleanup = getattr(ctx, "add_cleanup", None)
-    if callable(add_cleanup):
-        add_cleanup(cleanup)

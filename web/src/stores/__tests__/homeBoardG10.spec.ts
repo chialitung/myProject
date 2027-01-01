@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { ApiError, apiClient } from '../../api/client';
 import { useHomeBoardStore } from '../homeBoard';
-import type { HomeBoardData } from '../../features/home-v1/types';
+import type { HomeBoardData } from '../../models/home/types';
 
 function coreBoard(): HomeBoardData {
   return {

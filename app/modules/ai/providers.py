@@ -1,4 +1,4 @@
-"""Model provider ports: HTTP DeepSeek/local adapters, FakeProvider and ReplayProvider."""
+"""Model adapters: HTTP DeepSeek/local adapters, FakeProvider and ReplayProvider."""
 
 from __future__ import annotations
 
@@ -8,9 +8,8 @@ import os
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Any
 
 import httpx
 
@@ -26,35 +25,16 @@ from app.modules.ai.config import (
 )
 from app.modules.ai.errors import AiProviderError
 from app.modules.ai.jsonutil import canonical_json, sha256_hex
-
-if TYPE_CHECKING:
-    from app.modules.ai.gateway import LlmRequest
-
+from app.modules.ai.model_contracts import (
+    LlmRequest,
+    RawProviderResponse,
+    estimate_tokens,
+)
+from app.modules.ai.model_contracts import ProviderPort as ProviderPort
 
 QWEN_4B = "qwen3.5:4b"
 QWEN_7B = "qwen2.5:7b-instruct-q4_k_m"
 LOCAL_MODEL_DEFAULT = os.environ.get("TM_BOARD2_LOCAL_MODEL", "").strip() or QWEN_4B
-
-
-def estimate_tokens(text: str) -> int:
-    return max(1, math.ceil(len(text or "") / 1.5))
-
-
-@dataclass(frozen=True)
-class RawProviderResponse:
-    text: str = ""
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    model: str = ""
-    finish_reason: str = "stop"
-    usage_raw: dict[str, Any] = field(default_factory=dict)
-
-
-class ProviderPort(Protocol):
-    is_network_provider: bool = False
-
-    def complete(self, req: LlmRequest) -> RawProviderResponse:
-        ...
 
 
 def _endpoint_url(base_url: str) -> str:

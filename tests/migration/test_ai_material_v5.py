@@ -10,8 +10,10 @@ from app.platform.db.migrate import latest_version, migrate
 
 def test_v5_tables_columns_fk_and_constraints(tmp_path):
     db = tmp_path / "db" / "board.sqlite3"
-    assert migrate(db) == 7 and latest_version() == 7
-    assert migrate(db) == 7
+    expected_version = latest_version()
+    assert expected_version >= 8
+    assert migrate(db) == expected_version
+    assert migrate(db) == expected_version
 
     conn = engine.connect(db)
     try:

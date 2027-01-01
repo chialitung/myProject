@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useRoute } from 'vue-router';
 import MaterialStudio from '../features/ai/MaterialStudio.vue';
-import DrawerStack from '../components/layout/DrawerStack.vue';
+import DrawerStack from '../features/shell/DrawerStack.vue';
 import { UiBackLink, UiButton, UiPageHeader } from '../components/ui';
 
+// The studio removes the handoff query once the text is loaded.
+const sourceMeeting = useRoute().query.meeting;
+const fromMeeting = typeof sourceMeeting==='string' && sourceMeeting===sessionStorage.getItem('meeting-return');
 const studio = ref<InstanceType<typeof MaterialStudio>>();
 function backToImport(event: MouseEvent) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -25,7 +29,8 @@ function backToImport(event: MouseEvent) {
             @click="studio.openOriginal()">查看原文</UiButton>
         </template>
         <template #back>
-          <UiBackLink v-if="!studio || studio.composing" />
+          <UiBackLink v-if="fromMeeting && (!studio || studio.composing)" to="/meetings" label="会议记录" />
+          <UiBackLink v-else-if="!studio || studio.composing" />
           <UiButton v-else-if="studio.busy" disabled variant="secondary">返回</UiButton>
           <UiBackLink v-else to="/ai/material" label="" data-testid="back-to-import" @click="backToImport" />
         </template>

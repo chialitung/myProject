@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ThemeName } from '../../api/types';
-import SavedViewsBar from '../../features/views/SavedViewsBar.vue';
+import SavedViewsBar from '../views/SavedViewsBar.vue';
 import { useDraftStore } from '../../stores/draft';
 import { useSessionStore } from '../../stores/session';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { PAGE_NAMES } from './commandPaletteLogic';
+import { PAGE_NAMES } from '../../components/layout/commandPaletteLogic';
 
 withDefaults(defineProps<{ mobileOpen?: boolean }>(), { mobileOpen: false });
 

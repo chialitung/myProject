@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sqlite3
 from pathlib import Path
-
-LEGACY_MIGRATIONS = Path("/media/chialitung/数据盘/Project/项目管理/migrations/versions")
 
 MAP = {
     "project": "name description startDate endDate status",
@@ -41,20 +38,30 @@ def pack(kind: str, r: dict) -> dict:
     return {**values, "shape": json.dumps(shape, ensure_ascii=False), "legacy_extra": json.dumps({k: v for k, v in r.items() if k not in skip}, ensure_ascii=False)}
 
 
-def extract_v1_ddl() -> tuple[str, list[str]]:
-    tree = ast.parse((LEGACY_MIGRATIONS / "v001_board.py").read_text(encoding="utf-8"))
-    ddl = next(
-        ast.literal_eval(n.value)
-        for n in tree.body
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "DDL"
-    )
-    t2 = ast.parse((LEGACY_MIGRATIONS / "v002_requirements.py").read_text(encoding="utf-8"))
-    req_sqls = [
-        ast.literal_eval(n.args[0])
-        for n in ast.walk(t2)
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "execute"
-    ]
-    return ddl, req_sqls
+def create_synthetic_schema(conn: sqlite3.Connection) -> None:
+    """Only the offline snapshot columns exercised by the 2.0 importer."""
+    for table, kind, keys in (
+        ("projects", "project", "id PRIMARY KEY, board_revision, timezone, envelope"),
+        ("modules", "module", "project_id, legacy_id, position"),
+        ("stages", "stage", "project_id, legacy_id, position"),
+        ("tasks", "task", "project_id, legacy_id, position"),
+        ("risks", "risk", "project_id, legacy_id, position"),
+        ("agenda", "agenda", "project_id, legacy_id, position"),
+        ("progress_entries", "progress", "project_id, kind, owner_id, progress_id, position"),
+    ):
+        columns = ", ".join(pack(kind, {}))
+        conn.execute(f"CREATE TABLE {table} ({keys}, {columns})")
+    conn.executescript("""
+        CREATE TABLE records (project_id, kind, legacy_id, title, revision, modified_at);
+        CREATE TABLE progress_record_links (project_id, kind, legacy_id, source_kind, source_id, progress_id, legacy_extra);
+        CREATE TABLE agenda_tasks (project_id, agenda_id, task_id, position);
+        CREATE TABLE agenda_risks (project_id, agenda_id, risk_id, position);
+        CREATE TABLE record_links (project_id, from_kind, from_id, to_kind, to_id, position, type, progress_id, signature, legacy_extra);
+        CREATE TABLE requirements (id PRIMARY KEY, project_id, module_id, title, requester, proposed_at, description, status, target_version, reason);
+        CREATE TABLE requirement_progress (owner, id, date, body);
+        CREATE TABLE requirement_links (source, target, type);
+        CREATE TABLE sequences (kind PRIMARY KEY, next_id);
+    """)
 
 
 def sample_v1_json() -> dict:
@@ -136,13 +143,10 @@ def sample_v1_json() -> dict:
 
 def build_v1_sqlite(path: Path, board: dict | None = None) -> Path:
     board = board or sample_v1_json()
-    ddl, req_sqls = extract_v1_ddl()
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     try:
-        conn.executescript(ddl)
-        for s in req_sqls:
-            conn.execute(s)
+        create_synthetic_schema(conn)
         conn.execute("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)")
         conn.execute("INSERT INTO alembic_version (version_num) VALUES ('0002_requirements')")
 
@@ -163,9 +167,9 @@ def build_v1_sqlite(path: Path, board: dict | None = None) -> Path:
         for pos, s in enumerate(board["stages"]):
             row = pack("stage", s)
             conn.execute(
-                f"INSERT INTO stages (project_id, legacy_id, position, module_id, stage_key, {', '.join(row.keys())}) "
-                f"VALUES (1, ?, ?, ?, ?, {', '.join('?' * len(row))})",
-                (s["id"], pos, s["moduleId"], s["stageKey"], *row.values()),
+                f"INSERT INTO stages (project_id, legacy_id, position, {', '.join(row.keys())}) "
+                f"VALUES (1, ?, ?, {', '.join('?' * len(row))})",
+                (s["id"], pos, *row.values()),
             )
         for kind, table in (("task", "tasks"), ("risk", "risks"), ("agenda", "agenda")):
             for pos, r in enumerate(board.get(table) or []):

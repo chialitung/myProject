@@ -19,6 +19,7 @@
 ### 9.3 预算、并发、限流、暂停/恢复/取消与账本
 
 - **预算预估与超支**：任务级 `max_tokens`、`max_cost_yuan` 可空（不限）。预检按字符数 `ceil(len/1.5)` 估输入 token，加 `req.max_tokens` 与配置费率估费用；已用量含 `settled` 实际值与 `reserved/unsettled` 的预留/估算值。预估超 token 上限，或费用超上限/已用费用已达上限时：在事务内将任务改为 `paused_budget`、清租约、发 `job.changed`，抛 409 `budget_exceeded`，不发本次 HTTP。
+- 工作线程退出时只能取消仍由本次租约持有的运行中任务。预算暂停释放租约后，旧线程的退出信号不得覆盖暂停状态。用户仍可主动取消暂停任务。
 - **恢复与取消**：`resume` 对任何非 `running` 状态（运行中返回 409）重新置 `queued`、`attempts=0`、清租约和错误；可累加 `extra_budget_yuan/extra_tokens`，也可重设 `max_cost_yuan/max_tokens`。`cancel` 可将 `queued/running/paused_budget` 置 `cancelled` 并触发取消事件；重试前发现已取消/暂停即停止。
 - **并发、限流与重试**：`JobRunner` 总线程默认 8，`ai.*` 并发限 1～4（默认 4）；材料分块 asyncio 信号量 4、补漏信号量 2。外部模型令牌桶容量 30、每秒补 0.5（持续 30 次/分钟），超限视为可重试错误。材料任务创建接口限流容量 20、每秒补 1。网关默认可重试错误（429、5xx、超时）最多尝试 2 次；分层分析遇网络/超时错误直接把预占改 `unsettled` 且不自动重试。
 - **账本与缓存**：每次 HTTP 前先提交 `reserved` 账本；成功按实际 token 结算并写 `ai_cache`；失败最终释放为 `released`。`finish_reason=length` 或根结构非法仍结算账本但不写正常响应缓存。启动恢复把非运行任务的 `reserved` 改为 `unsettled`、对应 `running` 步骤改为 `needs_review`，不自动重复发起付费调用。缓存命中不发 HTTP、不记新预占；缓存键包含模型、地址、采样参数、prompt 版本与正文、Schema、输入和 `max_tokens`，任一变化即失效。已完成块 `ai_job_steps` 按块哈希复用。

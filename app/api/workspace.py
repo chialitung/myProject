@@ -6,6 +6,7 @@ from fastapi import APIRouter, Body, Depends, Header
 from fastapi.responses import JSONResponse
 
 from app.api.deps import get_context
+from app.bootstrap.capabilities import current_capabilities
 from app.bootstrap.context import AppContext
 from app.modules.workspace.application.bootstrap import bootstrap_data
 from app.modules.workspace.application.handlers import (
@@ -60,6 +61,7 @@ def get_bootstrap(ctx: AppContext = Depends(get_context)):
     with engine.connection(ctx.db_path, readonly=True) as conn:
         data = bootstrap_data(conn)
         rev = engine.current_revision(conn)
+    data["capabilities"] = current_capabilities(ctx.db_path)
     return _json(data, rev)
 
 

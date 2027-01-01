@@ -1,7 +1,7 @@
 {
   "meta": {
-    "base_url": "http://127.0.0.1:33239",
-    "db_path": "/media/chialitung/数据盘/Project/项目管理/.runtime/e2e-state/a9dedb2de3434d03bbff8fd5b44f365a/db/board.sqlite3",
+    "base_url": "http://127.0.0.1:47503",
+    "db_path": "/media/chialitung/数据盘/Project/项目管理/.runtime/e2e-state/f1aa117e03ff48e4a7936b2cd1fd1ae7/db/board.sqlite3",
     "db_isolation": "tests/e2e/conftest.py 独立临时库 .runtime/e2e-state/<uuid>/db/board.sqlite3，随机端口子进程",
     "baseline_reference_paths_only": [
       "UI验收/macOS-HIG/before/",
@@ -2764,8 +2764,8 @@
         "backBg": "rgb(255, 255, 255)",
         "backVisible": true,
         "mainActionSelector": "kanban-new-btn",
-        "mainActionColor": "rgb(255, 255, 255)",
-        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionColor": "color(srgb 0.0837647 0.366588 0.332549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/board-jade-light-1440x900.png"
       },
@@ -2791,8 +2791,8 @@
         "backBg": "rgb(255, 255, 255)",
         "backVisible": true,
         "mainActionSelector": "req-new-btn",
-        "mainActionColor": "rgb(255, 255, 255)",
-        "mainActionBg": "rgb(18, 111, 98)",
+        "mainActionColor": "color(srgb 0.0837647 0.366588 0.332549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/requirements-jade-light-1440x900.png"
       },
@@ -3000,8 +3000,8 @@
         "backBg": "rgb(37, 39, 41)",
         "backVisible": true,
         "mainActionSelector": "kanban-new-btn",
-        "mainActionColor": "rgb(25, 36, 32)",
-        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionColor": "color(srgb 0.246275 0.417176 0.380549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-jade-dark-1440x900.png"
       },
@@ -3027,8 +3027,8 @@
         "backBg": "rgb(37, 39, 41)",
         "backVisible": true,
         "mainActionSelector": "req-new-btn",
-        "mainActionColor": "rgb(25, 36, 32)",
-        "mainActionBg": "rgb(115, 216, 191)",
+        "mainActionColor": "color(srgb 0.246275 0.417176 0.380549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-jade-dark-1440x900.png"
       },
@@ -3236,8 +3236,8 @@
         "backBg": "rgb(255, 255, 255)",
         "backVisible": true,
         "mainActionSelector": "kanban-new-btn",
-        "mainActionColor": "rgb(255, 255, 255)",
-        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionColor": "color(srgb 0.536784 0.223529 0.332549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-cranberry-light-1440x900.png"
       },
@@ -3263,8 +3263,8 @@
         "backBg": "rgb(255, 255, 255)",
         "backVisible": true,
         "mainActionSelector": "req-new-btn",
-        "mainActionColor": "rgb(255, 255, 255)",
-        "mainActionBg": "rgb(170, 63, 98)",
+        "mainActionColor": "color(srgb 0.536784 0.223529 0.332549)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-light-1440x900.png"
       },
@@ -3472,8 +3472,8 @@
         "backBg": "rgb(37, 39, 41)",
         "backVisible": true,
         "mainActionSelector": "kanban-new-btn",
-        "mainActionColor": "rgb(25, 36, 32)",
-        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionColor": "color(srgb 0.460392 0.310118 0.364078)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-board-cranberry-dark-1440x900.png"
       },
@@ -3499,8 +3499,8 @@
         "backBg": "rgb(37, 39, 41)",
         "backVisible": true,
         "mainActionSelector": "req-new-btn",
-        "mainActionColor": "rgb(25, 36, 32)",
-        "mainActionBg": "rgb(245, 151, 181)",
+        "mainActionColor": "color(srgb 0.460392 0.310118 0.364078)",
+        "mainActionBg": "rgb(255, 255, 255)",
         "mainActionVisible": true,
         "screenshot": "UI验收/macOS-HIG/page-shell/brand-requirements-cranberry-dark-1440x900.png"
       },

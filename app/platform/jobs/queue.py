@@ -288,13 +288,14 @@ class JobQueue:
         finally:
             conn.close()
 
-    def cancel(self, job_id: str) -> bool:
+    def cancel(self, job_id: str, *, lease_token: str | None = None) -> bool:
         now = to_iso()
         with self._txn() as conn:
             cur = conn.execute(
                 "UPDATE job_queue SET status = 'cancelled', lease_token = NULL, lease_until = NULL, "
-                "updated_at = ? WHERE id = ? AND status IN ('queued','running','paused_budget')",
-                (now, job_id),
+                "updated_at = ? WHERE id = ? AND status IN ('queued','running','paused_budget') "
+                "AND (? IS NULL OR (status = 'running' AND lease_token = ?))",
+                (now, job_id, lease_token, lease_token),
             )
             if cur.rowcount == 1:
                 self._emit_event(conn, job_id, "cancelled")

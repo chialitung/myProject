@@ -117,7 +117,8 @@ def test_settings_glass_header_shell_without_project_label(server, page):
     expect(shell.locator("#environment-switch")).to_be_visible()
     assert page.locator("#settings-project").count() == 0
     box = shell.bounding_box()
-    assert abs(box["width"] - 1440) <= 1
+    assert page.evaluate("window.innerWidth") == 1440
+    assert abs(box["width"] - page.evaluate("document.documentElement.getBoundingClientRect().width")) <= 1
 
 
 def test_material_controls_sync_and_reset(server, page):

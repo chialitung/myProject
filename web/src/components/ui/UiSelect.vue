@@ -6,6 +6,7 @@ import { useSevenState, type SevenState } from './shared';
 export interface SelectOption {
   value: string | number;
   label: string;
+  selectedLabel?: string;
   disabled?: boolean;
 }
 
@@ -28,6 +29,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   'update:modelValue': [value: string | number];
   change: [option: SelectOption];
+  open: [];
 }>();
 
 const autoId = useId();
@@ -48,7 +50,7 @@ const { floatingStyles } = useFloating(triggerRef, menuRef, {
 
 const { rootProps, interactionHandlers, isDisabled, isLoading, isError, errorText } = useSevenState(props);
 const selectedOption = computed(() => props.options.find((o) => o.value === props.modelValue) ?? null);
-const displayLabel = computed(() => selectedOption.value?.label ?? props.placeholder);
+const displayLabel = computed(() => selectedOption.value?.selectedLabel ?? selectedOption.value?.label ?? props.placeholder);
 
 function enabledIndexes(): number[] {
   return props.options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
@@ -65,6 +67,7 @@ function moveHighlight(step: number) {
 function openMenu(initial?: 'first' | 'last') {
   if (isDisabled.value) return;
   open.value = true;
+  emit('open');
   const selectedIdx = props.options.findIndex((o) => o.value === props.modelValue && !o.disabled);
   highlighted.value = selectedIdx >= 0 ? selectedIdx : initial === 'last' ? enabledIndexes().at(-1) ?? -1 : enabledIndexes()[0] ?? -1;
 }

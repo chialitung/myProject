@@ -60,8 +60,11 @@ def _assert_req_drawer_chrome(page, viewport_w: int) -> None:
     drawer = page.get_by_test_id("req-drawer")
     expect(drawer).to_be_visible()
     box = drawer.bounding_box()
-    assert box and abs(box["width"] - min(720, viewport_w)) <= 1, box
-    assert abs(box["x"] + box["width"] - viewport_w) <= 1, box
+    # The stable scrollbar gutter is outside the fixed-position layout area.
+    assert page.evaluate("window.innerWidth") == viewport_w
+    layout_width = page.evaluate("document.documentElement.getBoundingClientRect().width")
+    assert box and abs(box["width"] - min(720, layout_width)) <= 1, box
+    assert abs(box["x"] + box["width"] - layout_width) <= 1, box
 
     m = drawer.evaluate(
         """el => {
@@ -235,7 +238,7 @@ def test_requirements_sync_status_pill_contract_motion_and_banner(browser, serve
               const r = el.getBoundingClientRect();
               const h1Last = document.querySelector('.req-v1-page .heading').lastElementChild;
               return {
-                position: cs.position, centerDelta: Math.abs((r.left + r.width / 2) - window.innerWidth / 2),
+                position: cs.position, centerDelta: Math.abs((r.left + r.width / 2) - document.documentElement.getBoundingClientRect().width / 2),
                 top: r.top, height: r.height, radius: cs.borderRadius, pl: cs.paddingLeft, pr: cs.paddingRight,
                 fontSize: cs.fontSize, pe: cs.pointerEvents, bg: cs.backgroundColor, z: parseInt(cs.zIndex, 10),
                 inBody: el.parentElement === document.body, outsideHeading: !el.closest('.heading'),
@@ -306,7 +309,7 @@ def test_requirements_sync_status_pill_contract_motion_and_banner(browser, serve
         b_box = banner.bounding_box()
         p_box = pill.bounding_box()
         assert p_box["y"] >= b_box["y"] + b_box["height"] - 1, (b_box, p_box)
-        assert abs(p_box["x"] + p_box["width"] / 2 - 720) <= 2, p_box
+        assert abs(p_box["x"] + p_box["width"] / 2 - banner_page.evaluate("document.documentElement.getBoundingClientRect().width") / 2) <= 2, p_box
         for r in held_banner:
             r.fulfill(status=200, json={"data": {"items": [], "links": []}, "revision": 1})
     finally:
@@ -411,6 +414,10 @@ def test_requirements_header_shell_outside_main_and_tabs_actions(req_page, serve
                 panelGapFromShell: panel.getBoundingClientRect().top - sr.bottom,
                 headingTopInShell: hr.top - sr.top, h1TopInHeading: tr.top - hr.top,
                 h1MarginTop: hcs.marginTop, barMarginTop: bcs.marginTop, barMarginBottom: bcs.marginBottom,
+                tabFill: getComputedStyle(tabsBar).backgroundColor,
+                sides: [...tabsNav.querySelectorAll('.tab-left, .tab-right')].map(el => getComputedStyle(el).backgroundColor),
+                paper: getComputedStyle(tabsNav.querySelector('.ui-tab-track')).backgroundColor,
+                panelFill: getComputedStyle(panel).backgroundColor,
                 tabsSameRow: Math.abs(navR.top - actR.top) <= 4,
                 actionsBelowTabs: actR.top >= navR.bottom - 1,
                 actionsRightDelta: Math.abs(addR.right - (actR.right - parseFloat(getComputedStyle(actions).paddingRight))),
@@ -429,6 +436,8 @@ def test_requirements_header_shell_outside_main_and_tabs_actions(req_page, serve
         assert abs(m["headingTopInShell"] - pad) <= 1, (w, m)
         assert 0 <= m["h1TopInHeading"] <= 2.5, (w, m)
         assert m["scrollW"] <= m["innerW"], (w, m)
+        assert m["sides"] == [m["tabFill"], m["tabFill"]], m
+        assert m["paper"] == m["panelFill"] != m["tabFill"], m
         if w > 800:
             assert m["tabsSameRow"] and m["actionsRightDelta"] <= 1.5, m
         else:

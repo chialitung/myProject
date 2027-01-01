@@ -21,6 +21,26 @@ from app.platform.sandbox import ensure_private
 
 LOG = logging.getLogger(__name__)
 CHANGES = {
+    "meeting-8": [
+        "纪要对照同一发言人的明确承诺核对期限、转交和完成状态，按相同原话拆分涉及多个地点的背景归纳。",
+        "保留原有生成次数，回放旧样本并用全新模拟会议做本地配对测试。见会议纪要期限与事实核验报告。",
+    ],
+    "meeting-7": [
+        "跨段复核优先纳入承诺、决定及未引用的更正，按事项核对撤销和改口。保留首轮证据，复核不再整批覆盖。",
+        "按原话补充明确承诺、时间、相邻异议和批量进度，恢复推断理由中的临时编号。仅做本地回归及独立验证，见会议纪要跨段复核与独立验证。",
+    ],
+    "meeting-6": [
+        "会议纪要按发言 id 提醒复核承诺、时间状态、双方立场及明确答复，跨段复核沿用同一提示，不增加请求。",
+        "纪要结构约束 speaker 为零，单独表述未定日期的议题改归待确认。仅用本地模拟发言对照，详见会议纪要完整性复测。",
+    ],
+    "meeting-5": [
+        "会议纪要按最终状态区分决议、承诺、已完成事项及待确认请求，分歧需引用双方，保留数字、范围和时间限定。",
+        "纪要校验识别相对周次和未知说话人。仅以本地模拟发言对比 meeting-4，详见会议纪要提示词对比与本地验证。",
+    ],
+    "material_pipeline.refactor.v1": [
+        "P1 将分块、提取与召回、批处理、候选处理和任务存储从流程入口拆出。保留原算法、提示词和模型参数。",
+        "使用隔离测试库比较均衡、高召回和分层路径的候选与证据，检查预算、恢复、取消和历史归档。",
+    ],
     "material_apply.v7": [
         "旧回执中73项新需求缺模块被拒。导入预检和写入延后归类，允许空提出人，更新保留归属。",
         "提取提示词与模型不变。用测试库副本检查旧候选重试、已入库记录及关联完整性。",
@@ -241,12 +261,13 @@ def current_revision(db, version):
     sources = [
         *(p for p in sorted(root.glob("material_*.py")) if p.stem != "material_history"),
         root / "providers.py",
-        root / "pipeline/material.py",
+        *sorted((root / "pipeline").glob("material*.py")),
         root / "pipeline/layered.py",
         root / "adjudicator.py",
     ]
     fingerprint = sha256_hex(encode([sha256_hex(p.read_text(encoding="utf8")) for p in sources]))
-    return revision(db, version, [*CHANGES.get(version, []), *CHANGES["material_apply.v7"]], prompts, fingerprint)
+    changes = [*CHANGES.get(version, []), *CHANGES["material_apply.v7"], *CHANGES["material_pipeline.refactor.v1"]]
+    return revision(db, version, changes, prompts, fingerprint)
 
 
 def observe(db, run_id, kind, detail):

@@ -14,9 +14,14 @@ from typing import Any, Iterator
 import httpx
 
 from app.errors import AppError
-from app.modules.ai.gateway import AiGateway, LlmRequest
-from app.modules.ai.providers import LOCAL_MODEL_DEFAULT, OpenAICompatibleLocalProvider
-from app.modules.knowledge import entity_sync, evolution, file_indexer, service
+from app.modules.ai.gateway import (
+    QA_BASE_URL_DEFAULT as QA_BASE_URL_DEFAULT,
+    QA_MODEL_DEFAULT,
+    LlmRequest,
+    get_qa_gateway,
+    get_qa_provider as get_qa_provider,
+)
+from app.modules.knowledge import entity_sync, evolution, file_indexer, index_store
 from app.modules.knowledge.project_graph import effective_passages
 from app.modules.knowledge.qa_calculation import calculate
 from app.modules.knowledge.structured_qa import structured_events
@@ -28,11 +33,8 @@ from app.modules.knowledge.prompts.rule_qa import (
     CONCLUSIONS, CONTEXT_PROMPT, CONTEXT_VERSION, EXCEPTION_PROMPT, EXCEPTION_SCHEMA,
     EXCEPTION_VERSION, PROMPT_VERSION, REASONING_PROMPT, REASONING_VERSION, SCHEMA, SYSTEM_PROMPT,
 )
-from app.platform.config import paths_for_db
 from app.platform.db import engine
 
-QA_MODEL_DEFAULT = LOCAL_MODEL_DEFAULT
-QA_BASE_URL_DEFAULT = "http://127.0.0.1:11434/v1"
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 VALID_ORIGIN_TYPES = ("file", "task", "risk", "agenda", "requirement", "progress")
 
@@ -43,27 +45,6 @@ _STOPWORDS = [
 ]
 
 _REF_RE = re.compile(r"\[ref:([^\]]*)\]")
-
-
-def get_qa_provider(db_path: Any, overrides: dict[str, Any] | None = None) -> OpenAICompatibleLocalProvider:
-    ov = overrides or {}
-    provider = OpenAICompatibleLocalProvider(
-        base_url=str(ov.get("base_url") or QA_BASE_URL_DEFAULT),
-        model=str(ov.get("model") or QA_MODEL_DEFAULT),
-        api_key="",
-        use_response_format=bool(ov.get("use_response_format", True)),
-        temperature=float(ov.get("temperature", 0.1)),
-        num_ctx=int(ov["num_ctx"]) if ov.get("num_ctx") is not None else 4096,
-    )
-    provider.is_network_provider = False
-    return provider
-
-
-def get_qa_gateway(ctx: Any, provider_override: Any = None) -> AiGateway:
-    provider = provider_override if provider_override is not None else getattr(ctx, "_qa_provider_override", None)
-    if provider is None:
-        provider = get_qa_provider(ctx.db_path)
-    return AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
 
 
 def build_bm25_terms(query: str) -> tuple[list[str], list[str]]:
@@ -246,8 +227,8 @@ def search_scoped(
         else:
             types = [t for t in include_types if isinstance(t, str)]
         origin_types = [t for t in types if t in VALID_ORIGIN_TYPES]
-        active_gen = int(service.get_meta(conn, "active_generation", "1") or 1)
-        semantic_user = (service.get_meta(conn, "semantic_user_enabled", "1") or "1") != "0"
+        active_gen = int(index_store.get_meta(conn, "active_generation", "1") or 1)
+        semantic_user = (index_store.get_meta(conn, "semantic_user_enabled", "1") or "1") != "0"
 
         if not origin_types and "document" not in types:
             return {
@@ -321,7 +302,7 @@ def search_scoped(
             degradation_reason = "语义检索已停用，当前使用关键词检索（BM25）"
         else:
             try:
-                vclient = service.get_vector_client(ctx)
+                vclient = index_store.get_vector_client(ctx)
                 vstatus = vclient.status()
             except Exception as exc:
                 vclient = None
@@ -341,7 +322,7 @@ def search_scoped(
                 except Exception as exc:
                     degradation_reason = f"向量服务暂不可用，已回退关键词检索（{type(exc).__name__}）"
                 else:
-                    vpath = service.vectors_db_path(ctx.db_path)
+                    vpath = index_store.vectors_db_path(ctx.db_path)
                     scored_vec: list[tuple[float, str]] = []
                     if vpath.is_file():
                         vconn = sqlite3.connect(str(vpath), timeout=5.0)
@@ -1076,7 +1057,7 @@ def build_qa_status(ctx: Any) -> dict[str, Any]:
         entity_docs = int(conn.execute(
             "SELECT COUNT(*) FROM knowledge_docs WHERE origin_kind != 'file' AND in_qa_scope = 1"
         ).fetchone()[0])
-        active_gen = int(service.get_meta(conn, "active_generation", "1") or 1)
+        active_gen = int(index_store.get_meta(conn, "active_generation", "1") or 1)
         scoped_doc_ids = [
             str(r[0])
             for r in conn.execute(
@@ -1111,10 +1092,10 @@ def build_qa_status(ctx: Any) -> dict[str, Any]:
         index_errors = int(conn.execute(
             "SELECT COUNT(*) FROM knowledge_docs WHERE index_status = 'error'"
         ).fetchone()[0])
-        semantic_user = (service.get_meta(conn, "semantic_user_enabled", "1") or "1") != "0"
+        semantic_user = (index_store.get_meta(conn, "semantic_user_enabled", "1") or "1") != "0"
 
     vectorized_count = 0
-    vpath = service.vectors_db_path(db_path)
+    vpath = index_store.vectors_db_path(db_path)
     if vpath.is_file() and chunk_ids:
         valid_cids = set(chunk_ids)
         vconn = sqlite3.connect(str(vpath), timeout=5.0)
@@ -1124,7 +1105,7 @@ def build_qa_status(ctx: Any) -> dict[str, Any]:
             vconn.close()
 
     try:
-        vclient = service.get_vector_client(ctx)
+        vclient = index_store.get_vector_client(ctx)
         vstatus = vclient.status()
     except Exception:
         vstatus = {"state": "not_installed"}

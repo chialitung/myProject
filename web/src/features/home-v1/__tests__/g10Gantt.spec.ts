@@ -4,7 +4,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import { apiClient } from '../../../api/client';
 import { useHomeBoardStore } from '../../../stores/homeBoard';
 import V1Gantt from '../V1Gantt.vue';
-import type { HomeBoardData } from '../types';
+import type { HomeBoardData } from '../../../models/home/types';
 
 function boardFixture(): HomeBoardData {
   return {

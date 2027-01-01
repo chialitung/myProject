@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import CreateRecordDialog from '../record/CreateRecordDialog.vue';
-import { openCreateDialog } from '../../features/records/createBus';
+import CreateRecordDialog from '../records/CreateRecordDialog.vue';
+import { openCreateDialog } from '../records/createBus';
 import type { RecordKind } from '../../api/types';
-import { getFocusable } from '../ui/shared';
+import { getFocusable } from '../../components/ui/shared';
 import DrawerStack from './DrawerStack.vue';
 import SidebarNav from './SidebarNav.vue';
 import TopContextBar from './TopContextBar.vue';

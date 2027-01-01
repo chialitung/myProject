@@ -200,3 +200,103 @@ def test_recover_tail_after_worker_exit(client, app, csrf_headers):
     assert worker.returncode is not None
     assert post('/session/close').is_success
     assert app.state.meetings.worker is None and app.state.meetings.timer is None
+
+
+def test_history_management(client, csrf_headers, db_path, app):
+    root = db_path.parent.parent / 'meetings' / db_path.name
+    root.mkdir(parents=True)
+    key = uuid4().hex
+    url = API + '/' + key
+    service.save(root, dict(id=key, title='样例', created=1, finished=False, marks=[],
+                            turns=[dict(start=0, end=8000, speaker=1, text='已保存')]))
+    service.append_audio(root / (key + '.wav'), 0, bytes(32000))
+
+    def post(action, **body):
+        return client.post(url + '/' + action, headers=csrf_headers, json=body)
+
+    assert client.get(API).json()[0]['pending']
+    assert 'attachment' in client.get(url + '/audio?download=true').headers['content-disposition']
+    for title in ('  ', 'x' * 121):
+        assert post('metadata', title=title, note='', revision=0).status_code == 422
+    assert post('metadata', title='正式', note='个人备注', revision=0).is_success
+    assert post('metadata', title='覆盖', note='', revision=0).status_code == 409
+    assert '个人备注' not in client.get(url + '/material').text
+    assert post('remove', scope='unknown', revision=1).status_code == 422
+    assert post('remove', scope='audio', revision=1).status_code == 409
+    assert post('remove', scope='audio', discard_tail='true', revision=1).status_code == 422
+    svc = app.state.meetings
+    svc.root, svc.current = root, {'id': key}
+    assert client.get(API).json()[0]['active']
+    assert post('remove', scope='meeting', revision=1, discard_tail=True).status_code == 409
+    svc.current = None
+    svc.insight_status[root, key] = {'state': 'running'}
+    assert post('remove', scope='meeting', revision=1, discard_tail=True).status_code == 409
+    svc.insight_status.clear()
+    assert post('remove', scope='audio', revision=1, discard_tail=True).is_success
+    item = client.get(url).json()
+    assert item['note'] == '个人备注' and item['length'] == 16000 and not item['pending']
+    assert client.get(API).json()[0]['audio_state'] == 'removed'
+    assert client.get(url + '/audio').status_code == 404
+    assert post('marks', start=1, end=16000, comment='保留').is_success
+    assert '保留' in client.get(url + '/transcript').text
+    assert post('remove', scope='meeting', revision=1).is_success
+    assert client.get(url).status_code == 404
+    assert client.get(API).json() == []
+
+
+@pytest.mark.skipif(not (service.MODELS/'speaker.onnx').exists(), reason='requires local speech model')
+def test_import_audio_chunks_and_resume(client, csrf_headers, db_path):
+    headers = {**csrf_headers, 'X-Meeting-Session': str(uuid4())}
+    def post(path, **kwargs):
+        return client.post(API+path, headers=headers, **kwargs)
+    def session(action):
+        assert post('/session/'+action).is_success
+
+    root = db_path.parent.parent / 'meetings' / db_path.name
+    meta = dict(title='历史录音', samples=16000*10, created=1704067200000)
+    assert post('/import',json=meta).status_code == 409
+    session('open')
+    for length in (0, -1, 16000*3600*4+1, True, '12'):
+        assert post('/import',json=dict(meta,samples=length)).status_code == 422
+    assert post('/import',json=dict(meta,created=-1)).status_code==422
+    assert post('/import',json=dict(meta,title='x'*121)).status_code==422
+    key = post('/import', json=meta).json()['id']
+    assert post('/start',json={'title':'冲突'}).status_code == 409
+    assert post('/'+key+'/upload?offset=0',content=bytes(32000)).is_success
+    assert client.get(API).json() == []
+    session('close')
+    assert not list(root.glob(key+'.*'))
+    session('open')
+    key = post('/import', json=meta).json()['id']
+    url = '/'+key
+    upload = url+'/upload?offset='
+    assert post(upload+'0',content=b'x').status_code == 422
+    assert post(upload+'0',content=bytes(320002)).status_code == 422
+    assert post(upload+'1',content=bytes(2)).status_code == 409
+    assert post(upload+'0',content=bytes(32000)).json()['offset']==16000
+    assert post(upload+'16000',content=bytes(288000)).is_success
+    assert client.get(API).json()[0]['source']=='import'
+    assert post(url+'/recover').status_code==409
+    assert post(url+'/remove',json=dict(scope='audio',revision=0)).status_code==409
+    assert '转写未完成' in client.get(API+url+'/transcript').text
+    assert post(url+'/transcribe').json()['offset']==0
+    assert post(url+'/audio?offset=160000',content=bytes(40)).status_code==409
+    assert post(url+'/remove',json=dict(scope='meeting',revision=0)).status_code==409
+    assert post(url+'/transcribe?offset=1').status_code==409
+    assert post(url+'/marks',json=dict(start=0,end=8000)).status_code==409
+    assert client.get(API).json()[0]['active']
+    step = post(url+'/transcribe?offset=0').json()
+    assert step['offset']==128000 and not step['finished']
+    session('close')
+    item = client.get(API+url).json()
+    assert item['pending'] and item['recognized']>0 and item['length']==160000
+    assert client.get(API).json()[0]['recognized'] == item['recognized'] == step['recognized'] <= step['offset']
+    session('open')
+    offset = post(url+'/transcribe').json()['offset']
+    assert offset==item['recognized']
+    assert post(url+f'/transcribe?offset={offset}').json()['finished']
+    assert post(url+'/transcribe').status_code==409
+    session('close')
+    result = client.get(API+url).json()
+    assert result['created']==meta['created'] and result['finished'] and result['recognized']==160000
+    assert client.get(API+url+'/audio').content[44:]==bytes(320000)

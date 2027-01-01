@@ -941,10 +941,22 @@ def test_kanban_notebook_type_tabs_and_right_aligned_filters(live_page, api, ser
     style = live_page.locator('[data-tab="task"]').evaluate(
         """el => {
           const cs = getComputedStyle(el);
-          return { tl: cs.borderTopLeftRadius, bl: cs.borderBottomLeftRadius, shadow: cs.boxShadow };
+          const left = getComputedStyle(el.parentElement.querySelector('.tab-left'));
+          const right = getComputedStyle(el.parentElement.querySelector('.tab-right'));
+          return { tl: cs.borderTopLeftRadius, bl: cs.borderBottomLeftRadius,
+                   left: left.borderBottomRightRadius, right: right.borderBottomLeftRadius,
+                   strip: getComputedStyle(el.closest('.kanban-filters'), '::before').backgroundColor,
+                   panels: [left.backgroundColor, right.backgroundColor],
+                   paper: getComputedStyle(el.parentElement).backgroundColor,
+                   board: getComputedStyle(el.closest('.kanban-view')).backgroundColor,
+                   transitions: [left.transitionProperty, right.transitionProperty] };
         }"""
     )
-    assert style["tl"] != "0px" and style["bl"] == "0px" and style["shadow"] != "none", style
+    assert style["tl"] != "0px" and style["bl"] == "0px", style
+    assert style["left"] == style["right"] == style["tl"], style
+    assert style["panels"] == [style["strip"], style["strip"]], style
+    assert style["paper"] == style["board"] != style["strip"], style
+    assert style["transitions"] == ["width", "width"], style
     gutter = live_page.evaluate("() => getComputedStyle(document.documentElement).scrollbarGutter")
     assert "stable" in gutter, gutter
 
@@ -962,6 +974,8 @@ def test_kanban_notebook_type_tabs_and_right_aligned_filters(live_page, api, ser
     assert abs(align["create"]["right"] - align["filters"]["right"]) <= 1, align
     assert align["search"]["left"] - align["tabs"]["right"] > 40, align
 
+    tab_positions = "els => els.map(el => el.getBoundingClientRect().left)"
+    initial_positions = tablist.get_by_role("tab").evaluate_all(tab_positions)
     cases = [
         ("risk", "risk", None, f'risk:{r["id"]}'),
         ("report", "agenda", "report", f'agenda:{agendas["report"]["id"]}'),
@@ -976,6 +990,10 @@ def test_kanban_notebook_type_tabs_and_right_aligned_filters(live_page, api, ser
             and (f"agenda_type={atype}" in req.url if atype else "agenda_type=" not in req.url)
         ):
             live_page.locator(f'button.kind-chip[data-tab="{tab_key}"]').click()
+        assert tablist.get_by_role("tab").evaluate_all(tab_positions) == initial_positions
+        assert tablist.locator(".tab-left, .tab-right").evaluate_all(
+            "els => els.map(el => getComputedStyle(el).transitionDuration)"
+        ) == ["0.42s", "0.24s"]
         live_page.locator(f'[data-card-key="{visible_key}"]').first.wait_for(timeout=10000)
         expect(live_page.locator(f'[data-card-key="{visible_key}"] .kind-badge')).to_have_text(
             {"risk": "风险项", "report": "汇报", "communicate": "沟通", "decide": "决策"}[tab_key]
@@ -995,7 +1013,9 @@ def test_kanban_notebook_type_tabs_and_right_aligned_filters(live_page, api, ser
     assert live_page.evaluate("() => document.documentElement.scrollWidth <= 390")
 
 
-def test_kanban_group_column_width_and_scroll_rules(live_page, api, server) -> None:
+def test_kanban_group_column_width_and_scroll_rules(live_page, isolated_server) -> None:
+    server = isolated_server
+    api = RealApi(server["base_url"])
     seed_module = api.create_module("列宽状态卡片模块")
     seed_stage = api.create_stage(seed_module["id"], "列宽测量阶段")
     api.create_task(seed_module["id"], seed_stage["id"], "列宽测量卡片")

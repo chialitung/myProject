@@ -335,3 +335,55 @@ def test_hypothesis_create_delete_200_steps_ids_monotonic_never_reuse(tmp_path_f
     assert tstone_ids == retired
     assert live.keys().isdisjoint(retired)
     assert max(list(live) + list(retired)) < next_expected
+
+
+def test_readiness_does_not_create_or_upgrade_database(tmp_path):
+    db = tmp_path / "db" / "board.sqlite3"
+    assert not engine.readiness_report(db)[0]
+    assert not db.exists()
+
+    scripts = tmp_path / "versions"
+    scripts.mkdir()
+    shutil.copy2(Path(__file__).resolve().parents[2] / "migrations/versions/v001_init.py", scripts)
+    assert migrate(db, migrations_dir=scripts) == 1
+    before = db.read_bytes()
+    ready, info = engine.readiness_report(db)
+    assert not ready and info["schema_version"] == 1
+    assert info["required_version"] == latest_version() > 1
+    assert db.read_bytes() == before
+    assert not (tmp_path / "backups").exists()
+
+
+def test_failed_migration_rolls_back_ddl_and_keeps_version(tmp_path):
+    db = tmp_path / "db" / "board.sqlite3"
+    scripts = tmp_path / "versions"
+    scripts.mkdir()
+    shutil.copy2(Path(__file__).resolve().parents[2] / "migrations/versions/v001_init.py", scripts)
+    assert migrate(db, migrations_dir=scripts) == 1
+    (scripts / "v002_broken.py").write_text(
+        "version = 2\n"
+        "def up(conn):\n"
+        "    conn.execute('CREATE TABLE partial_write (id INTEGER)')\n"
+        "    raise RuntimeError('test failure')\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="test failure"):
+        migrate(db, migrations_dir=scripts)
+    with engine.connection(db, readonly=True) as conn:
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='partial_write'").fetchone()
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 1
+    backup, = (tmp_path / "backups").glob("pre-migrate-*.sqlite3")
+    assert verify_database(backup)["schema_version"] == 1
+
+
+def test_catalogue_rejects_ambiguous_versions_before_database_open(tmp_path):
+    scripts = tmp_path / "versions"
+    scripts.mkdir()
+    db = tmp_path / "db" / "board.sqlite3"
+    assert discover(scripts) == [] and latest_version(scripts) == 0
+    source = "version = 1\ndef up(conn):\n    pass\n"
+    (scripts / "v001_a.py").write_text(source, encoding="utf-8")
+    (scripts / "v001_b.py").write_text(source, encoding="utf-8")
+    with pytest.raises(MigrationError, match="迁移版本号重复"):
+        migrate(db, migrations_dir=scripts)
+    assert not db.exists()

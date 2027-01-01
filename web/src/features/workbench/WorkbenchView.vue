@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchDashboardSummary, fetchRecords, type DashboardSummaryData } from '../../api/modules';
 import type { RecordSummary } from '../../api/types';
-import CompletionDialog from '../../components/record/CompletionDialog.vue';
+import CompletionDialog from '../records/CompletionDialog.vue';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { UiBadge, UiButton } from '../../components/ui';

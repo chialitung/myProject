@@ -42,7 +42,7 @@ def test_minutes_ui_with_loopback_provider(browser, server):
                     ),
                 ]
             else:
-                rows = [dict(speaker=0, category="议题", kind="明确表达", text="版本上线时间", refs=[1])]
+                rows = [dict(speaker=0, category="议题", kind="明确表达", text="版本上线时间", refs=[json.loads(data["messages"][1]["content"])["turns"][0]["id"]])]
             raw = json.dumps(
                 dict(
                     model="ui-test",
@@ -72,14 +72,41 @@ def test_minutes_ui_with_loopback_provider(browser, server):
         )
         p = ctx.new_page()
         p.goto(server["base_url"] + "/meetings")
-        p.get_by_role("combobox", name="历史录音").click()
-        p.get_by_role("option", name="分析演示").click()
-        p.get_by_role("button", name="生成会议分析").click()
+        p.get_by_role('button',name='历史会议',exact=True).click()
+        p.get_by_role('button', name='分析演示').click()
+        p.get_by_role('tab',name='会议纪要').click()
+        trigger = p.get_by_role("button", name="会议纪要与分析")
+        expect(trigger).to_be_enabled()
+        popup = p.get_by_role("dialog", name="生成会议纪要与分析？", exact=True)
+        trigger.press("Enter")
+        expect(popup.get_by_role("button", name="取消")).to_be_focused()
+        p.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        for width in [1440, 1280, 1024, 800, 390]:
+            p.set_viewport_size({"width": width, "height": 844})
+            trigger.click()
+            expect(popup).to_be_in_viewport(ratio=1)
+            expect(popup).not_to_contain_text("本地服务")
+            expect(popup).not_to_contain_text("ui-test")
+            popup.get_by_role("button", name="取消").click()
+            expect(popup).to_have_count(0)
+        trigger.click()
+        p.get_by_role("heading", name="会议纪要",exact=True).click()
+        expect(popup).to_have_count(0)
         assert not calls
-        p.get_by_text("确认生成", exact=True).click()
+        trigger.click()
+        with p.expect_request(lambda r: r.url.endswith('/analysis') and r.method=='POST') as req:
+            popup.get_by_text("确认生成", exact=True).click()
+        assert req.value.post_data_json['allow_external'] is False
         area = p.get_by_role("region", name="会议分析")
         expect(area.get_by_text("版本上线时间")).to_be_visible(timeout=15000)
-        area.get_by_role("combobox", name="查看分析").click()
+        p.get_by_role("tab", name="转录文字").click()
+        p.get_by_role("tab", name="会议纪要").click()
+        expect(area.get_by_text("版本上线时间")).to_be_visible()
+        area.get_by_role("button", name="重新分析").click()
+        p.get_by_role("dialog", name="重新生成会议纪要与分析？").get_by_role("button", name="取消").click()
+        p.get_by_role('tab',name='参会人分析').click()
+        area.get_by_role("combobox", name="参会人").click()
         p.get_by_role("option", name="说话人 1").click()
         expect(area.get_by_text("AI推断")).to_be_visible()
         expect(area.get_by_text("明确表达")).to_be_visible()
@@ -103,3 +130,45 @@ def test_minutes_ui_with_loopback_provider(browser, server):
             cfg.unlink(missing_ok=True)
         else:
             cfg.write_bytes(previous)
+
+
+def test_external_minutes_confirmation(browser, isolated_server):
+    db = isolated_server['db_path']
+    root = db.parent.parent / 'meetings' / db.name
+    root.mkdir(parents=True, exist_ok=True)
+    key = uuid4().hex
+    item = dict(id=key, title='外发确认样例', created=1, finished=True, marks=[],
+                turns=[dict(start=0, end=16000, text='模拟发言', speaker=1)])
+    (root/(key+'.json')).write_text(json.dumps(item))
+    page = browser.new_page(locale='zh-CN')
+    sent = []
+
+    def intercept(route):
+        if route.request.method == 'POST':
+            sent.append(route.request.post_data_json)
+            route.fulfill(status=409, json={'error': {'message': '模拟提交失败'}})
+        else:
+            route.fulfill(json=dict(state='idle', external=True, target='api.deepseek.com',
+                                    model='deepseek-flash', result=None))
+
+    try:
+        page.route('**/meetings/'+key+'/analysis', intercept)
+        page.goto(isolated_server['base_url']+'/meetings')
+        page.get_by_role('button',name='历史会议',exact=True).click()
+        page.get_by_role('button', name='外发确认样例').click()
+        page.get_by_role('tab',name='参会人分析').click()
+        trigger = page.get_by_role('button', name='会议纪要与分析')
+        trigger.click()
+        popup = page.get_by_role('dialog', name='生成会议纪要与分析？')
+        expect(popup).not_to_contain_text('api.deepseek.com')
+        expect(popup).not_to_contain_text('发言原文')
+        popup.get_by_role('button', name='取消').click()
+        assert not sent
+        trigger.click()
+        popup.get_by_role('button', name='同意外发并生成').click()
+        expect(page.get_by_text('模拟提交失败')).to_be_visible()
+        assert sent == [dict(allow_external=True, target='api.deepseek.com', model='deepseek-flash')]
+        trigger.click()
+        expect(popup).to_be_visible()
+    finally:
+        page.close()

@@ -6,7 +6,7 @@ import { ApiError, apiClient } from '../../api/client';
 import { vSafeHtml } from '../../directives/safeHtml';
 import { useHomeBoardStore } from '../../stores/homeBoard';
 import V1HomePage from '../V1HomePage.vue';
-import type { HomeBoardData } from '../../features/home-v1/types';
+import type { HomeBoardData } from '../../models/home/types';
 
 const MdFieldStub = {
   name: 'V1MdField',

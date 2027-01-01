@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -76,11 +77,9 @@ def create_app(
         parent.mkdir(parents=True, exist_ok=True)
         migrate(active_db)
         if enable_jobs:
-            from app.modules.ai.integration import register_ai_jobs
-            from app.modules.reminders.integration import register_reminder_jobs
+            from app.bootstrap.jobs import register_jobs
 
-            register_ai_jobs(ctx)
-            register_reminder_jobs(ctx, start_scheduler=start_background)
+            register_jobs(ctx, start_reminder_scheduler=start_background)
         app.state.sse_heartbeat_seconds = sse_heartbeat_seconds
         if start_background:
             ctx.outbox_publisher.start()
@@ -90,6 +89,10 @@ def create_app(
         try:
             yield
         finally:
+            task = app.state.meetings.enhancement_task
+            if task and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
             await app.state.meetings.close()
             active = app.state.ctx
             active.close_services()

@@ -14,7 +14,7 @@ from app.modules.ai.material_store import (
     build_requirement_link_target,
     find_application_mapping,
 )
-from app.modules.ai.pipeline.material import prepare_candidate_for_apply
+from app.modules.ai.pipeline.material_candidates import prepare_candidate_for_apply
 from app.modules.records.application.precheck_local import precheck_import
 from app.modules.records.domain import validate_record
 from app.modules.records.infrastructure.repository import (

@@ -1,7 +1,7 @@
 import { reactive } from 'vue';
 import { updateRecord } from '../../api/modules';
 import type { RecordDetail } from '../../api/types';
-import type { CompletionItemLite } from '../../components/record/CompletionDialog.vue';
+import type { CompletionItemLite } from './completion';
 import { notifyRecordsChanged } from './recordCache';
 
 export function useCompletionDialog(options: { onApplied?: (item: RecordDetail) => void } = {}) {

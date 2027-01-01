@@ -5,7 +5,7 @@ import { nextTick } from 'vue';
 import { ApiError, apiClient } from '../../../api/client';
 import { vSafeHtml } from '../../../directives/safeHtml';
 import { useWorkspaceStore } from '../../../stores/workspace';
-import RecordForm from '../RecordForm.vue';
+import RecordForm from '../../../features/records/RecordForm.vue';
 
 function apiResult(data: unknown, revision = 1) {
   return {

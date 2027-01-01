@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from hypothesis import given, settings, strategies as st
 
+from app.domain_common import clean_title
 from app.errors import AppError
 from app.modules.records.domain import (
     LINK_TYPES,
@@ -264,8 +265,12 @@ def test_deletion_confirmation_helper():
     assert ei.value.http_status == 409 and ei.value.code == "confirm_deletion"
 
 
+def test_task_rejects_formatting_only_title():
+    expect_422(lambda: validate_task(valid_task_data(title="~"), ctx=base_ctx()), field="title")
+
+
 @given(
-    title=st.text(min_size=1, max_size=20).filter(str.strip),
+    title=st.text(min_size=1, max_size=20).filter(clean_title),
     owner=st.text(min_size=1, max_size=10).filter(str.strip),
     due=st.dates().map(lambda d: d.isoformat()),
     result=st.text(min_size=1, max_size=15).filter(str.strip),

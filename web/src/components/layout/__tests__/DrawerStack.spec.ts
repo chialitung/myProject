@@ -8,9 +8,9 @@ import { vSafeHtml } from '../../../directives/safeHtml';
 import { createDialogState, openCreateDialog } from '../../../features/records/createBus';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { ref } from 'vue';
-import DrawerStack from '../DrawerStack.vue';
-import CommandPalette from '../CommandPalette.vue';
-import CreateRecordDialog from '../../record/CreateRecordDialog.vue';
+import DrawerStack from '../../../features/shell/DrawerStack.vue';
+import CommandPalette from '../../../features/shell/CommandPalette.vue';
+import CreateRecordDialog from '../../../features/records/CreateRecordDialog.vue';
 
 const RichTextStub = { props: ['modelValue'], emits: ['update:modelValue'], template: '<div />' };
 

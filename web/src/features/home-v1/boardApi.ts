@@ -1,5 +1,5 @@
 import { apiClient, createUuid, formatIfMatch } from '../../api/client';
-import type { RelationEdge } from '../../stores/homeBoard';
+import type { RelationEdge } from '../../models/home/types';
 
 export interface FieldErrorItem {
   field: string;

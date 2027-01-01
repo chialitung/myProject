@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.errors import AppError
-from app.modules.ai.gateway import AiGateway, LlmRequest
+from app.modules.ai.gateway import AiGateway, LlmRequest, get_qa_gateway, get_qa_provider
 from app.modules.knowledge import file_indexer, qa_service
 from app.platform.config import paths_for_db
 from app.platform.db import engine
@@ -230,8 +230,8 @@ def _resolve_llm_gateway(ctx: Any, llm_override: Any = None) -> Any:
             return gw
         raise TypeError("llm_override 须为 AiGateway 或 Provider")
     if getattr(ctx, "_qa_provider_override", None) is not None:
-        return qa_service.get_qa_gateway(ctx)
-    provider = qa_service.get_qa_provider(ctx.db_path, overrides={"temperature": 0.0})
+        return get_qa_gateway(ctx)
+    provider = get_qa_provider(ctx.db_path, overrides={"temperature": 0.0})
     provider.native_json_schema = True
     gw = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
     gw.max_attempts = 1
