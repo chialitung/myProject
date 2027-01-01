@@ -13,7 +13,7 @@ from app.errors import AppError
 from app.modules.ai.config import public_ai_config
 from app.modules.ai.gateway import AiGateway, LlmRequest, get_ai_gateway
 from app.modules.ai.providers import QWEN_4B, OpenAICompatibleLocalProvider
-from app.modules.meetings import enhancement, insights, service as meeting_service
+from app.modules.meetings import enhancement, insights, service as meeting_service, summary_tiers
 from app.modules.meetings.review import speaker_ids
 from app.modules.meetings.service import load, save
 from app.modules.meetings.transcript import markdown, material_text
@@ -458,6 +458,7 @@ class AnalysisRequest(BaseModel):
     allow_external: StrictBool = False
     model: str
     target: str
+    tier: str | None = None
 
 
 def analysis_target(ctx):
@@ -468,9 +469,11 @@ def analysis_target(ctx):
 
 @router.get("/{key}/analysis")
 async def analysis_status(request: Request, key: UUID):
+    ctx = request.app.state.ctx
     root, item = recorded(request, key)
     service = request.app.state.meetings
-    return dict(**analysis_target(request.app.state.ctx),
+    return dict(**analysis_target(ctx),
+                tiers=summary_tiers.public_tiers(ctx),
                 **service.insight_status.get((root, key.hex), {'state': 'idle'}),
                 result=item.get('insights'))
 
@@ -479,15 +482,32 @@ async def analysis_status(request: Request, key: UUID):
 async def generate_analysis(request: Request, key: UUID, body: AnalysisRequest):
     ctx = request.app.state.ctx
     service = request.app.state.meetings
-    gateway = get_ai_gateway(ctx)
-    config = public_ai_config(ctx.db_path)
-    if config['provider'] == 'local' and config['model'] == QWEN_4B:
-        # Limit structured decoding to this meeting request; keep shared gateway settings intact.
-        provider = OpenAICompatibleLocalProvider(base_url=config['base_url'], model=QWEN_4B,
-                                                 use_response_format=True, temperature=0)
-        provider.native_json_schema = True
-        gateway = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
-    target = analysis_target(ctx)
+    explicit_tier = body.tier is not None
+    if explicit_tier:
+        # Explicit tier choice: normal uses local Qwen 4B; advanced uses DeepSeek
+        # V4.1 Flash with its dedicated prompt and light post-processing.
+        spec = summary_tiers.resolve_tier(ctx, body.tier)
+        target = summary_tiers.public_target(ctx, body.tier)
+        gateway = summary_tiers.make_gateway(ctx, spec)
+        run_tier = spec["tier"]
+        purpose = spec["purpose"]
+        prompt_version = spec["prompt_version"]
+        current_target = lambda: summary_tiers.public_target(ctx, run_tier)
+    else:
+        # Legacy callers without a tier keep the global AI config target.
+        gateway = get_ai_gateway(ctx)
+        config = public_ai_config(ctx.db_path)
+        if config['provider'] == 'local' and config['model'] == QWEN_4B:
+            # Limit structured decoding to this meeting request; keep shared gateway settings intact.
+            provider = OpenAICompatibleLocalProvider(base_url=config['base_url'], model=QWEN_4B,
+                                                     use_response_format=True, temperature=0)
+            provider.native_json_schema = True
+            gateway = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
+        target = analysis_target(ctx)
+        run_tier = 'normal'
+        purpose = 'meeting_insights'
+        prompt_version = insights.VERSION
+        current_target = lambda: analysis_target(ctx)
     if body.model != target['model'] or body.target != target['target']:
         raise AppError('model_changed', 'AI 配置已变化，请重新打开会议并确认服务', 409)
     allow = target['external'] and body.allow_external
@@ -498,24 +518,35 @@ async def generate_analysis(request: Request, key: UUID, body: AnalysisRequest):
             raise AppError('no_turns', '暂无可分析的发言')
         if service.insight_task and not service.insight_task.done():
             raise AppError('analysis_busy', '已有会议正在分析，请稍后重试', 409)
-        await asyncio.to_thread(gateway.preflight, allow_external=allow, purpose='meeting_insights')
-        state = dict(state='running', part=1, total=len(list(insights.plan(rows))))
+        await asyncio.to_thread(gateway.preflight, allow_external=allow, purpose=purpose)
+        multi_pass = bool(getattr(getattr(gateway, '_provider', None), 'multipass_capable', False))
+        batch_chars = 6000 if multi_pass else 2100
+        planned_requests = list(insights.plan(rows, tier=run_tier, batch_chars=batch_chars))
+        # Personal self-review round was removed in meeting-15; the only extra step in
+        # normal multi-pass is the optional single-context cross-batch minute review.
+        minute_part_count = sum(1 for _, kinds, _ in planned_requests if kinds == insights.MINUTES)
+        extra_steps = 1 if (multi_pass and run_tier == 'normal' and minute_part_count > 1) else 0
+        state = dict(state='running', part=1, total=len(planned_requests) + extra_steps)
         service.insight_status[root, key.hex] = state
 
         def progress(part, total):
             state.update(part=part, total=total)
 
         def complete(system, payload, schema):
-            if ctx is not request.app.state.ctx or analysis_target(ctx) != target:
+            if ctx is not request.app.state.ctx or current_target() != target:
                 raise AppError('target_changed', '运行环境或 AI 配置已变化，已停止分析', 409)
             return gateway.complete_structured(LlmRequest(
-                purpose='meeting_insights', prompt_version=insights.VERSION,
+                purpose=purpose, prompt_version=prompt_version,
                 system_prompt=system, user_payload=payload, response_schema=schema,
-                max_tokens=4096, timeout_s=240, allow_external=allow))
+                max_tokens=32768 if multi_pass else 4096,
+                timeout_s=600 if multi_pass else 240,
+                allow_external=allow))
 
         async def run():
             try:
-                result = await asyncio.to_thread(insights.analyze, rows, complete, progress)
+                result = await asyncio.to_thread(
+                    insights.analyze, rows, complete, progress, tier=run_tier, multi_pass=multi_pass
+                )
                 async with service.lock:
                     current = load(root, key.hex)
                     if insights.source(current) != rows:

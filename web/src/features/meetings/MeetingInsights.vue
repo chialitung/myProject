@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { UiButton, UiSelect } from '../../components/ui';
 import MeetingActionIcon from './MeetingActionIcon.vue';
-import MeetingAnalysisConfirm from './MeetingAnalysisConfirm.vue';
+import MeetingAnalysisConfirm, { type SummaryTierOption } from './MeetingAnalysisConfirm.vue';
 import { base, clock, connection, type Meeting, type Turn } from './recorder';
 
 type Claim = {
@@ -11,9 +11,11 @@ type Claim = {
 };
 type Analysis = {
   items: Claim[]; model: string; generated: string; rejected: number; parts: number;
+  tier?: string; version?: string;
 };
 type Status = {
   model: string; target: string; external: boolean;
+  tiers?: SummaryTierOption[];
   state: 'running' | 'idle' | 'failed'; part?: number; total?: number;
   error?: string; result?: Analysis | null;
 };
@@ -26,6 +28,7 @@ const error = ref('');
 const submitting = ref(false);
 const current = ref(0);
 const checking = ref(true);
+const tier = ref('');
 const result = computed(() => info.value?.result);
 const running = computed(() => submitting.value || info.value?.state === 'running');
 const options = computed(() => [
@@ -53,6 +56,12 @@ async function refresh() {
     if (closed || version !== revision) return;
     if (info.value?.state !== status.state && (info.value || status.state==='running')) emit('status');
     info.value = status;
+    if (status.tiers?.length && !status.tiers.some(t => t.key === tier.value)) {
+      const fromResult = status.result?.tier;
+      tier.value = status.tiers.find(t => t.key === fromResult)?.key
+        || status.tiers.find(t => t.available)?.key
+        || status.tiers[0].key;
+    }
     error.value = status.error || '';
     if (status.state === 'running') timer = window.setTimeout(refresh, 1600);
   } catch (e) {
@@ -66,7 +75,20 @@ async function generate() {
   error.value = '';
   submitting.value = true;
   try {
-    await request(path, { allow_external: external, model, target });
+    if (info.value.tiers?.length) {
+      const chosen = info.value.tiers.find(t => t.key === tier.value)
+        || info.value.tiers.find(t => t.available)
+        || info.value.tiers[0];
+      if (!chosen.available) {
+        error.value = chosen.hint || '当前总结档位不可用';
+        return;
+      }
+      await request(path, {
+        allow_external: chosen.external, model: chosen.model, target: chosen.target, tier: chosen.key,
+      });
+    } else {
+      await request(path, { allow_external: external, model, target });
+    }
     await refresh();
   } catch (e) {
     error.value = e instanceof Error ? e.message : '提交失败，请重试';
@@ -82,7 +104,7 @@ onBeforeUnmount(() => { closed = true; window.clearTimeout(timer); });
 
 <template>
   <Teleport defer to="#meeting-analysis-tools">
-    <MeetingAnalysisConfirm v-if="info && !running && !result" :external="info.external" :disabled="locked" @confirm="generate">
+    <MeetingAnalysisConfirm v-if="info && !running && !result" v-model:tier="tier" :tiers="info.tiers" :external="info.external" :disabled="locked" @confirm="generate">
       <MeetingActionIcon name="analysis"/>
     </MeetingAnalysisConfirm>
     <UiButton v-else variant="secondary" :disabled="locked || checking" @click="emit('show')">
@@ -94,7 +116,7 @@ onBeforeUnmount(() => { closed = true; window.clearTimeout(timer); });
       <h2>{{ personal ? '参会人分析' : '会议纪要' }}</h2>
       <a v-if="result" class="ui-btn ui-btn--secondary" :href="base+'/'+meeting.id+'/minutes'" download>导出纪要与分析</a>
       <div v-if="info && !running" :class="{ 'compact-analysis': !result }">
-        <MeetingAnalysisConfirm :repeat="!!result" :external="info.external" :disabled="locked" @confirm="generate"/>
+        <MeetingAnalysisConfirm v-model:tier="tier" :tiers="info.tiers" :repeat="!!result" :external="info.external" :disabled="locked" @confirm="generate"/>
       </div>
     </div>
     <p v-if="!result && !running && info && !error" class="reason">{{ personal ? '生成后可按参会人查看观点、态度、要求和目的。' : '生成后可查看议题、决议、行动项和待确认事项。' }}</p>
@@ -111,7 +133,7 @@ onBeforeUnmount(() => { closed = true; window.clearTimeout(timer); });
     <template v-if="result">
       <div class="actions">
         <UiSelect v-if="personal && options.length" v-model="current" label="参会人" :options="options" />
-        <small>{{ result.model }} · {{ new Date(result.generated).toLocaleString('zh-CN') }}</small>
+        <small>{{ result.tier === 'advanced' ? '高级总结 · ' : result.tier === 'normal' ? '普通总结 · ' : '' }}{{ result.model }} · {{ new Date(result.generated).toLocaleString('zh-CN') }}</small>
       </div>
       <small v-if="result.rejected">已排除 {{ result.rejected }} 条未通过校验的结果。</small>
       <small v-if="result.parts>1">会议按时间分段整理，请核对后续发言是否修订早先结论。</small>

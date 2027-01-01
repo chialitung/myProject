@@ -49,9 +49,9 @@ def test_contract_dataclasses_and_exceptions():
     names = [n for n, _ in req_fields]
     assert names == [
         "purpose", "prompt_version", "system_prompt", "user_payload", "response_schema",
-        "max_tokens", "timeout_s", "job_id", "step_key", "allow_external",
+        "max_tokens", "timeout_s", "job_id", "step_key", "allow_external", "presence_penalty",
     ]
-    assert [d for n, d in req_fields[5:]] == [4096, 60.0, None, None, False]
+    assert [d for n, d in req_fields[5:]] == [4096, 60.0, None, None, False, None]
     res_names = [f.name for f in dataclasses.fields(LlmResult)]
     assert res_names == [
         "data", "raw_text", "prompt_tokens", "completion_tokens", "model",

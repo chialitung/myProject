@@ -48,6 +48,7 @@ def _site_facts(rows):
     groups = defaultdict(list)
     for r in rows:
         name, sep, detail = r["text"].partition("，")
+        name = re.sub(r"(?:这边|这一处|这里)$", "", name)
         if (
             sep
             and re.fullmatch(r"[一-龥A-Za-z·]{2,12}", name)
@@ -100,20 +101,9 @@ def _restore_time(item, rows, actions):
 def check(rows, items):
     sources = {r["id"]: r for r in rows}
     sites = _site_facts(rows)
-    grouped = {ref for item in sites for ref in item["refs"]}
-    # Rebuild only the observations implicated by a cross-site summary.
-    cited = {
-        i
-        for x in items
-        if x["category"] == "议题" and len(x["refs"]) > 1 and set(x["refs"]) <= grouped
-        for i in x["refs"]
-    }
-    # Include the other repeated attributes of the same places too: a
-    # multi-clause summary can cite just one of several supporting turns.
-    named = {sources[ref]["text"].partition("，")[0] for ref in cited}
-    sites = [
-        x for x in sites if any(sources[ref]["text"].partition("，")[0] in named for ref in x["refs"])
-    ]
+    # Verbatim site groups are evidence-bound on their own. Keep them even when
+    # the model omitted the cross-site summary or summarized it loosely, and
+    # replace model summaries that only cite those grouped observations.
     grouped = {i for x in sites for i in x["refs"]}
     actions = {r["id"]: task for r in rows if (task := _timed_action(r))}
     changes = [
@@ -132,6 +122,53 @@ def check(rows, items):
         refs = item["refs"]
         evidence = [sources[ref] for ref in refs]
         text = item["text"]
+        if item["category"] == "分歧" and evidence:
+            head = (
+                re.match(r"^关于([^，。；]{2,20})[，,](.+)$", text)
+                or re.match(r"^关于([^，。；:：]{2,20})(?:的分歧|存在分歧)[:：](.+)$", text)
+                or re.match(r"^([^，。；:：]{2,18}?)(?:有分歧|存在分歧)[，,：:](.+)$", text)
+            )
+            if head:
+                head_terms = _topics(head[1])
+                src_terms = set().union(*(_topics(r["text"]) for r in evidence))
+                if head_terms and head_terms.isdisjoint(src_terms) and re.search(
+                    r"材质|颜色|尺寸|用途|价格|型号|规格|形状|面料|口味", head[1]
+                ):
+                    item = dict(item, text=head[2].strip())
+                    text = item["text"]
+            # Verify speaker-tagged stance segments against original words.
+            inverted = False
+            for m in re.finditer(r"说话人\s*(\d+)[：:]?[^，。；]*?反对([^，。；]{1,12})", text):
+                k = int(m[1])
+                obj_core = m[2].lstrip("仅只").strip("，。 ")[:4]
+                own_turns = [r for r in rows if r["speaker"] == k and r["id"] in refs]
+                for t in own_turns:
+                    pos = re.search(rf"(?:建议|主张|希望)[^，。；]{{0,5}}{re.escape(obj_core)}", t["text"])
+                    neg = re.search(rf"反对[^，。；]{{0,6}}{re.escape(obj_core)}", t["text"])
+                    if pos and not neg:
+                        inverted = True
+            fixed_parts = []
+            for part in re.split(r"(?=\s*说话人\s*\d+)", text):
+                sm = re.match(r"^(\s*说话人\s*)(\d+)(.*)$", part)
+                if sm and evidence:
+                    body_s = sm[3]
+                    def _score(r):
+                        neg_s = ("反对" in body_s) or ("不同意" in body_s)
+                        neg_r = ("反对" in r["text"]) or ("不同意" in r["text"])
+                        return len(_topics(body_s) & _topics(r["text"])) + (2 if neg_s == neg_r else 0)
+                    best = max(evidence, key=_score)
+                    if len(_topics(body_s) & _topics(best["text"])) >= 1 and best["speaker"] and best["speaker"] != int(sm[2]):
+                        part = f"{sm[1]}{best['speaker']}{sm[3]}"
+                fixed_parts.append(part)
+            new_text = "".join(fixed_parts).strip() if fixed_parts else text
+            if inverted and len(evidence) <= 4:
+                rebuilt = "；".join(f"说话人{r['speaker']}：{r['text'].rstrip('。')}" for r in evidence)
+                if len(rebuilt) <= 700:
+                    item = dict(item, text=rebuilt)
+                    text = rebuilt
+            elif new_text != text:
+                item = dict(item, text=new_text)
+                text = new_text
         if item["category"] == "议题":
             if len(refs) == 1 and not _SPECULATIVE.search(evidence[0]["text"]):
                 source = evidence[0]["text"]
@@ -143,6 +180,13 @@ def check(rows, items):
                     and not re.search(r"昨天|上周|上月|前天", text)
                 ):
                     item = _fact("议题", source, refs[0])
+                    text = item["text"]
+                if (
+                    len(source) <= 120 and not _SPECULATIVE.search(source)
+                    and "只" in source and "只" not in text and "仅" not in text
+                ):
+                    item = _fact("议题", source, refs[0])
+                    text = item["text"]
             if (tuple(refs), re.sub(r"最终|决定|改为|。", "", text)) in decisions:
                 continue
             if set(refs) <= grouped:
@@ -152,7 +196,6 @@ def check(rows, items):
                 and any(ref in actions for ref in refs)
                 and all(len(r["text"]) <= 400 and not _DONE.search(r["text"]) for r in evidence)
             ):
-                # Keep the count/background and the future commitment separately.
                 for r in evidence:
                     if r["id"] not in actions and len(r["text"]) <= 400:
                         result.append(_fact("议题", r["text"], r["id"]))
@@ -171,7 +214,6 @@ def check(rows, items):
                     and match[1] in r["text"]
                 ]
                 if any(_superseded(actions[r["id"]], changes) for r in confirmations):
-                    # Assignment and other decisions (e.g. a changed venue) have different scopes.
                     rest = original[match.end() :].strip("，。； ")
                     if len(rest) > 300 or (rest and not re.search("改在|定在|定为|改为|确定", rest)):
                         result.append(item)
@@ -179,7 +221,22 @@ def check(rows, items):
                     if rest:
                         result.append(_fact("决议", rest, *refs))
                     continue
-        result.append(_restore_time(item, evidence, actions))
+        item = _restore_time(item, evidence, actions)
+        text = item["text"]
+        if item["category"] == "行动项" and len(refs) == 1 and not _TIME.search(text):
+            st = evidence[0]["text"]
+            st_times = _TIME.findall(st)
+            own = re.search(r"^说话人\s*(\d+)", text)
+            if st_times and "我" in st and own and int(own[1]) == evidence[0]["speaker"]:
+                t0 = st_times[0]
+                item = dict(item, text=re.sub(r"^(说话人\s*\d+)", lambda m: m[1] + t0, text))
+                text = item["text"]
+        if item["category"] == "行动项" and (
+            (re.search(r"^(?:说话人\s*(?:\d+|待确认)\s*)?(?:不再|不用|不联系)", text) and not re.search(r"负责取消|办理取消", text))
+            or ("暂不决定" in text and not re.search(r"负责|我来", text))
+        ):
+            continue
+        result.append(item)
     covered = {ref for x in result if x["category"] == "行动项" for ref in x["refs"]}
     for ref, task in actions.items():
         if ref not in covered and _superseded(task, changes):
@@ -198,3 +255,13 @@ def check(rows, items):
     ]
     unique = {(x["category"], x["text"], tuple(x["refs"])): x for x in result}
     return sorted(unique.values(), key=lambda x: min(x["refs"]))
+
+
+def check_light(rows, items):
+    """Light validation for advanced summaries: keep model wording and refs as-is.
+
+    Full schema/id validity and original-id restoration are handled by
+    insights.validate and insights.analyze. No regex rewriting, owner override,
+    time insertion or verbatim site-group injection is applied here.
+    """
+    return [dict(item, refs=list(item["refs"])) for item in items if item.get("refs")]

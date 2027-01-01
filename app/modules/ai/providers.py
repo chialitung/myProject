@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 import threading
 import time
@@ -160,6 +161,7 @@ class DeepSeekProvider:
         temperature: float | None = None,
         top_p: float | None = None,
         num_ctx: int | None = None,
+        disable_thinking: bool = False,
     ) -> None:
         if temperature is not None and (
             isinstance(temperature, bool) or not isinstance(temperature, (int, float))
@@ -174,6 +176,7 @@ class DeepSeekProvider:
         self.temperature = float(temperature) if temperature is not None else None
         self.top_p = float(top_p) if top_p is not None else None
         self.num_ctx = int(num_ctx) if num_ctx is not None else None
+        self.disable_thinking = bool(disable_thinking)
         self.api_key = api_key if api_key is not None else (os.environ.get(KEY_ENV_VAR) or "")
         self.base_url = base_url or DEFAULT_BASE_URL
         self.model = model or DEFAULT_MODEL
@@ -216,7 +219,8 @@ class DeepSeekProvider:
         if effort is not None:
             body["reasoning_effort"] = effort
         if self.model == "deepseek-flash" and (
-            req.prompt_version.startswith("material_events.")
+            self.disable_thinking
+            or req.prompt_version.startswith("material_events.")
             or (req.prompt_version.startswith("layered.") and not req.prompt_version.startswith("layered.1."))
         ):
             body["thinking"] = {"type": "disabled"}
@@ -343,10 +347,221 @@ class OpenAICompatibleLocalProvider(DeepSeekProvider):
         # Never reuse a stale answer when the installed version is unknown.
         return [*identity, uuid.uuid4().hex]
 
+    multipass_capable = False
+
     def complete(self, req: LlmRequest) -> RawProviderResponse:
         if not is_loopback_url(self.base_url):
             raise AppError("ssrf_blocked", "本地模型 base_url 必须为回环地址", 422)
         return super().complete(req)
+
+
+def _ollama_chat_url(base_url: str) -> str:
+    base = (base_url or "http://127.0.0.1:11434/v1").strip().rstrip("/")
+    if base.endswith("/api/chat"):
+        return base
+    if base.endswith("/api"):
+        return base + "/chat"
+    if base.endswith("/v1"):
+        base = base[:-3]
+    return base + "/api/chat"
+
+
+_LOOP_CJK_ALNUM = re.compile(r"[0-9A-Za-z\u4e00-\u9fff]")
+
+
+def _looks_like_loop(text: str) -> bool:
+    """Detect runaway generation loops across whitespace, punctuation or numbering."""
+    tail = text[-1200:]
+    if len(tail) < 120:
+        return False
+    last = text[-240:]
+    # 1. Tail consisting purely of whitespace / JSON punctuation (grammar allows endless whitespace).
+    if not _LOOP_CJK_ALNUM.search(last):
+        return True
+    # 2. Exact block period repetition (p from 2..200 repeated >=4 times at tail).
+    end = text[-800:]
+    n = len(end)
+    for p in range(2, 201):
+        if p * 4 > n:
+            break
+        unit = end[-p:]
+        if end[-2 * p:-p] == unit and end[-3 * p:-2 * p] == unit and end[-4 * p:-3 * p] == unit:
+            return True
+    # 3. Number-normalized exact period repetition (catches loops incrementing only indices).
+    norm = re.sub(r"\d+", "#", tail)
+    for p in range(4, 220):
+        if p * 5 > len(norm):
+            break
+        unit = norm[-p:]
+        if _LOOP_CJK_ALNUM.search(unit) and all(norm[-(k + 1) * p:-k * p] == unit for k in range(1, 5)):
+            return True
+    return False
+
+
+class OllamaNativeLocalProvider(OpenAICompatibleLocalProvider):
+    """Ollama native /api/chat adapter with uncapped output and per-request num_ctx."""
+
+    multipass_capable = True
+
+    def __init__(
+        self,
+        base_url: str = "http://127.0.0.1:11434/v1",
+        model: str = QWEN_4B,
+        api_key: str = "",
+        *,
+        transport: httpx.BaseTransport | None = None,
+        temperature: float | None = 0.0,
+        num_ctx: int | None = 32768,
+        unlimited_output: bool = True,
+        repeat_penalty: float = 1.0,
+        presence_penalty: float = 1.5,
+    ) -> None:
+        super().__init__(
+            base_url=base_url,
+            model=model,
+            api_key=api_key,
+            transport=transport,
+            use_response_format=False,
+            temperature=temperature,
+            num_ctx=num_ctx or 32768,
+        )
+        self.num_ctx = max(4096, int(self.num_ctx or 32768))
+        self.unlimited_output = bool(unlimited_output)
+        self.repeat_penalty = float(repeat_penalty)
+        self.presence_penalty = float(presence_penalty)
+        self.native_json_schema = True
+
+    def local_cache_identity(self) -> list[Any]:
+        return [
+            *super().local_cache_identity(),
+            "ollama-native-v2",
+            self.num_ctx,
+            self.unlimited_output,
+            self.repeat_penalty,
+            self.presence_penalty,
+        ]
+
+    def complete(self, req: LlmRequest) -> RawProviderResponse:
+        if not is_loopback_url(self.base_url):
+            raise AppError("ssrf_blocked", "本地模型 base_url 必须为回环地址", 422)
+        user_content = (
+            req.user_payload
+            if isinstance(req.user_payload, str)
+            else json.dumps(req.user_payload, ensure_ascii=False)
+        )
+        system_content = (
+            req.system_prompt
+            + "\n仅输出一个 JSON 对象，符合 JSON Schema："
+            + canonical_json(req.response_schema)
+        )
+        num_ctx = self.num_ctx
+        est_tokens = estimate_tokens(system_content + user_content)
+        if est_tokens * 2 + 8192 > num_ctx:
+            num_ctx = int((est_tokens * 2 + 8192 + 4095) // 4096) * 4096
+
+        url = _ollama_chat_url(self.base_url)
+        timeout = max(1.0, float(req.timeout_s))
+
+        attempts = []
+        if self.unlimited_output:
+            attempts.append({"num_predict": -1, "repeat_penalty": self.repeat_penalty})
+            attempts.append({"num_predict": 8192, "repeat_penalty": max(1.25, self.repeat_penalty + 0.15)})
+        else:
+            attempts.append({"num_predict": int(req.max_tokens), "repeat_penalty": self.repeat_penalty})
+
+        last_err: Exception | None = None
+        for attempt_i, plan in enumerate(attempts):
+            options: dict[str, Any] = {
+                "num_ctx": int(num_ctx),
+                "num_predict": int(plan["num_predict"]),
+                "repeat_penalty": float(plan["repeat_penalty"]),
+                "repeat_last_n": 64,
+                "presence_penalty": (float(req.presence_penalty) if req.presence_penalty is not None else self.presence_penalty),
+                "frequency_penalty": 0.0,
+            }
+            if self.temperature is not None:
+                options["temperature"] = float(self.temperature)
+            body = {
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": system_content},
+                    {"role": "user", "content": user_content},
+                ],
+                "think": False,
+                "stream": True,
+                "format": req.response_schema,
+                "options": options,
+            }
+            try:
+                text_parts: list[str] = []
+                text_len = 0
+                last_data: dict[str, Any] = {}
+                next_check = 400
+                looped = False
+                first_token_at = None
+                with httpx.Client(timeout=timeout, transport=self._transport) as client:
+                    with client.stream("POST", url, headers=self._headers(), json=body) as resp:
+                        status = int(resp.status_code)
+                        if status == 429 or status >= 500:
+                            raise AiProviderError(f"模型服务限流或不可用（HTTP {status}）", retryable=True, details={"http_status": status})
+                        if status >= 400:
+                            raise AiProviderError(f"模型服务拒绝请求（HTTP {status}）", retryable=False, details={"http_status": status})
+                        for line in resp.iter_lines():
+                            if not line or not line.strip():
+                                continue
+                            chunk = json.loads(line)
+                            last_data = chunk
+                            msg = chunk.get("message") or {}
+                            if msg.get("thinking"):
+                                raise AiProviderError("本地模型未按要求关闭思考", retryable=False)
+                            piece = msg.get("content") or ""
+                            if piece:
+                                if first_token_at is None:
+                                    first_token_at = time.monotonic()
+                                text_parts.append(str(piece))
+                                text_len += len(str(piece))
+                            if self.unlimited_output and (text_len >= next_check or (first_token_at and time.monotonic() - first_token_at > 75)):
+                                next_check = text_len + 64
+                                current = "".join(text_parts)
+                                timed_out_gen = bool(first_token_at and time.monotonic() - first_token_at > 75)
+                                if timed_out_gen or _looks_like_loop(current) or len(current) > 60000:
+                                    looped = True
+                                    break
+                            if chunk.get("done"):
+                                break
+                if looped:
+                    last_err = AiProviderError("模型输出出现重复循环，已中止", retryable=True)
+                    if attempt_i + 1 >= len(attempts):
+                        raise last_err
+                    continue
+                text = "".join(text_parts)
+                done_reason = str(last_data.get("done_reason") or "stop")
+                finish_reason = "length" if done_reason == "length" else "stop"
+                prompt_tokens = int(last_data.get("prompt_eval_count") or estimate_tokens(system_content + user_content))
+                completion_tokens = int(last_data.get("eval_count") or estimate_tokens(text))
+                return RawProviderResponse(
+                    text=text,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    model=str(last_data.get("model") or self.model),
+                    finish_reason=finish_reason,
+                    usage_raw={},
+                )
+            except AiProviderError as exc:
+                last_err = exc
+                if not exc.retryable or attempt_i + 1 >= len(attempts):
+                    raise
+            except (httpx.TimeoutException, TimeoutError) as exc:
+                last_err = AiProviderError("模型服务请求超时", retryable=True)
+                if attempt_i + 1 >= len(attempts):
+                    raise last_err from exc
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+                last_err = AiProviderError(f"模型输出或网络异常：{str(exc)[:100]}", retryable=True)
+                if attempt_i + 1 >= len(attempts):
+                    raise last_err from exc
+        if last_err is not None:
+            raise last_err
+        raise AiProviderError("模型调用失败", retryable=True)
 
 
 def _extract_error_from_dict(item: dict[str, Any]) -> Exception | None:

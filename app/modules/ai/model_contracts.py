@@ -19,6 +19,7 @@ class LlmRequest:
     job_id: str | None = None
     step_key: str | None = None
     allow_external: bool = False
+    presence_penalty: float | None = None
 
 
 @dataclass(frozen=True)

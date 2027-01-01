@@ -73,7 +73,7 @@ def test_cold_start_spawns_and_stops_owned_process(tmp_path, monkeypatch):
         assert env["OLLAMA_MODELS"] == str(mdir)
         assert env["OLLAMA_HOST"].endswith(":11434")
         assert env["LLAMA_ARG_CACHE_RAM"] == "512"
-        assert env["OLLAMA_CONTEXT_LENGTH"] == "4096"
+        assert env["OLLAMA_CONTEXT_LENGTH"] == "32768"
         assert env["OLLAMA_MAX_LOADED_MODELS"] == "1"
         assert kw.get("start_new_session") is True or sys.platform == "win32"
         proc = _FakeProc()

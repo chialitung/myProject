@@ -225,7 +225,7 @@ class OllamaSupervisor:
         env["OLLAMA_HOST"] = self.base_url.replace("http://", "").replace("https://", "").split("/")[0]
         env["OLLAMA_NUM_PARALLEL"] = env.get("OLLAMA_NUM_PARALLEL") or "1"
         env["LLAMA_ARG_CACHE_RAM"] = "512"
-        env["OLLAMA_CONTEXT_LENGTH"] = "4096"
+        env["OLLAMA_CONTEXT_LENGTH"] = str(env.get("OLLAMA_CONTEXT_LENGTH") or "32768")
         env["OLLAMA_MAX_LOADED_MODELS"] = "1"
         if self.models_dir is not None:
             env["OLLAMA_MODELS"] = str(self.models_dir)
