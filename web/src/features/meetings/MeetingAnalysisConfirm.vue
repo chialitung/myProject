@@ -18,6 +18,7 @@ const props = defineProps<{
   repeat?: boolean;
   active?: boolean;
   tiers?: SummaryTierOption[];
+  hideTierSelect?: boolean;
 }>();
 const selectedTier = defineModel<string>('tier', { default: '' });
 const emit = defineEmits<{ confirm: [] }>();
@@ -48,7 +49,7 @@ function confirm() {
 <template>
   <div class="tier-confirm">
     <UiSelect
-      v-if="tiers?.length"
+      v-if="tiers?.length && !hideTierSelect"
       v-model="selectedTier"
       label="总结档位"
       :options="tierOptions"

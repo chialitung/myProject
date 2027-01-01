@@ -18,6 +18,7 @@ import {
   type QaStreamEvent,
 } from '../../api/qa';
 import { UiBadge, UiButton, UiDialog, UiEmptyState, UiSelect, UiSwitch, UiTextarea, useToast, type SelectOption } from '../../components/ui';
+import { endAiBusy, startAiBusy } from '../../composables/aiBusyOverlay';
 import { useWorkspaceStore } from '../../stores/workspace';
 import QaEvolutionTimeline from './QaEvolutionTimeline.vue';
 import QaSourceCards from './QaSourceCards.vue';
@@ -210,6 +211,10 @@ async function submitQuestion() {
   done.value = null;
 
   const context = moduleId.value ? { module_id: Number(moduleId.value) } : undefined;
+  const qaBusyToken = startAiBusy({
+    title: 'AI 正在检索并生成规则问答',
+    description: '模型正在分析资料依据并生成结论，完成后自动展示回答',
+  });
   try {
     await askQaStream(
       {
@@ -217,7 +222,10 @@ async function submitQuestion() {
         context,
         include_types: selectedTypes.value.length ? [...selectedTypes.value] : undefined,
       },
-      handleStreamEvent,
+      (ev) => {
+        handleStreamEvent(ev);
+        if (ev.event === 'done') endAiBusy(qaBusyToken);
+      },
       ac.signal,
     );
   } catch (err) {
@@ -227,6 +235,7 @@ async function submitQuestion() {
       errorMsg.value = err instanceof Error ? err.message : '提问失败，请稍后重试';
     }
   } finally {
+    endAiBusy(qaBusyToken);
     if (abortController === ac) {
       asking.value = false;
       abortController = null;

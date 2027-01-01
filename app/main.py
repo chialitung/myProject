@@ -24,6 +24,7 @@ from app.api.home_board import router as home_board_router
 from app.api.knowledge import router as knowledge_router
 from app.api.library import router as library_router
 from app.api.meetings import router as meetings_router
+from app.api.minutes_v2 import router as minutes_v2_router
 from app.modules.meetings.service import MeetingService
 from app.api.qa import router as qa_router
 from app.api.records import router as records_router
@@ -126,6 +127,7 @@ def create_app(
     app.include_router(knowledge_router)
     app.include_router(library_router)
     app.include_router(meetings_router)
+    app.include_router(minutes_v2_router)
     app.include_router(qa_router)
     app.include_router(reports_router)
     app.include_router(reminders_router)

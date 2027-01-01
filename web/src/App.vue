@@ -4,7 +4,8 @@ import { RouterView, useRoute } from 'vue-router';
 import { apiClient } from './api/client';
 import AppShell from './features/shell/AppShell.vue';
 import CommandPalette from './features/shell/CommandPalette.vue';
-import { UiButton, UiToast } from './components/ui';
+import { UiAiLoadingOverlay, UiButton, UiToast } from './components/ui';
+import { aiBusyCurrentInfo, aiBusyElapsedSeconds, aiBusyVisible, clearAllAiBusyTasks } from './composables/aiBusyOverlay';
 import { hasOpenDrawerOrModal } from './components/ui/shared';
 import { useEnvironment } from './composables/useEnvironment';
 import { useHotkeys } from './composables/useHotkeys';
@@ -60,6 +61,7 @@ onUnmounted(() => {
 });
 const { isTest, loadEnvironment } = useEnvironment();
 const route = useRoute();
+watch(() => route.path, () => clearAllAiBusyTasks());
 const isBare = computed(() => Boolean(route.meta.bare));
 
 const paletteOpen = ref(false);
@@ -195,6 +197,13 @@ onMounted(() => {
     </AppShell>
   </div>
   <CommandPalette v-model:open="paletteOpen" />
+  <UiAiLoadingOverlay
+    v-if="aiBusyVisible"
+    :title="aiBusyCurrentInfo.title"
+    :description="aiBusyCurrentInfo.description"
+    :detail="aiBusyCurrentInfo.detail"
+    :elapsed-seconds="aiBusyElapsedSeconds"
+  />
   <UiToast />
 </template>
 

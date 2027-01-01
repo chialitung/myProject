@@ -10,7 +10,7 @@ def claim(category, speaker, refs, text, kind="明确表达", reason=""):
 
 
 def test_versions_and_minutes_prompts_unchanged():
-    assert insights.VERSION == "meeting-15"
+    assert insights.VERSION == "meeting-16"
     assert insights.FLASH_VERSION == "meeting-flash-5"
 
 

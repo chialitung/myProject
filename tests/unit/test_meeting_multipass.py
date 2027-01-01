@@ -219,7 +219,7 @@ def test_analyze_multi_pass_skips_model_review_and_applies_deterministic_filter(
     assert "对纸箱库存清点无异议" not in texts
     assert ("主张换五层瓦楞纸箱", [2]) in [(x["text"], x["refs"]) for x in personal]
     assert ("预算不能超过两千元", [3]) in [(x["text"], x["refs"]) for x in personal]
-    assert result["version"] == "meeting-15"
+    assert result["version"] == "meeting-16"
     # Progress denominator is uniform and reaches 100%.
     assert {b for _, b in prog} == {3}
     assert prog[-1] == (3, 3)
@@ -302,3 +302,65 @@ def test_looks_like_loop_handles_variants_and_preserves_normal_lists():
         for i in range(1, 60)
     ) + ']}'
     assert not _looks_like_loop(normal_numbered)
+
+
+def test_stance_markers_no_false_women_exemption_and_keep_true_modal_views():
+    rows = [
+        {"id": 1, "speaker": 1, "text": "我们的库存已经领了八十公斤。"},
+        {"id": 2, "speaker": 1, "text": "夜班司机应改为两班倒，已经拖了三天。"},
+        {"id": 3, "speaker": 1, "text": "货车已经换了新轮胎，三天搭完所有展台不现实。"},
+        {"id": 4, "speaker": 1, "text": "供应商昨天已经送齐四十箱物料。"},
+    ]
+    sources = {r["id"]: r for r in rows}
+    pure_view = {"category": "观点", "text": "我们的库存已经领了八十公斤", "refs": [1]}
+    assert insights._is_pure_fact_claim(pure_view, sources) is True
+    # Real modal views that contain "已经" elsewhere in the same utterance must stay protected.
+    for txt, ref in [("夜班司机应改为两班倒", [2]), ("三天搭完所有展台不现实", [3])]:
+        claim = {"category": "观点", "text": txt, "refs": ref}
+        assert insights._is_pure_fact_claim(claim, sources) is False
+    for s in ("夜班司机应改为两班倒", "不同意增加夜班编制", "猫咪和狗狗的寄养房间要彻底分开",
+              "展台主通道必须留够三米宽", "没必要换全新货架，加固一下就行", "对延期方案保留意见"):
+        assert insights._STANCE_MARKERS.search(s), s
+    for s in ("我们的库存还有八十公斤", "供应商已经完成供货", "主要物料已经到货", "这批货昨天已经发完了吧"):
+        assert not insights._STANCE_MARKERS.search(s), s
+
+
+def test_filter_personal_stance_expanded_meta_and_pseudo_attitude_variants():
+    rows = [
+        {"id": 1, "speaker": 1, "text": "卖品部的爆米花桶已经补货五百个了。"},
+        {"id": 2, "speaker": 1, "text": "我没意见，就按这个方案办。"},
+        {"id": 3, "speaker": 1, "text": "这件事我无所谓。"},
+    ]
+    items = [
+        dict(category="态度", speaker=1, kind="明确表达", text="对排班未表态", reason="", refs=[1]),
+        dict(category="态度", speaker=1, kind="明确表达", text="对该方案没有表态", reason="", refs=[1]),
+        dict(category="观点", speaker=1, kind="明确表达", text="对班次安排无明确态度", reason="", refs=[1]),
+        dict(category="态度", speaker=1, kind="明确表达", text="对补货没有反对意见", reason="", refs=[1]),
+        dict(category="态度", speaker=1, kind="明确表达", text="对该方案不持异议", reason="", refs=[1]),
+        dict(category="态度", speaker=1, kind="明确表达", text="对该方案无异议", reason="", refs=[2]),
+        dict(category="态度", speaker=1, kind="明确表达", text="对方案不持异议", reason="", refs=[3]),
+    ]
+    out = insights.filter_personal_stance(items, rows)
+    kept = {c["text"] for c in out}
+    assert kept == {"对该方案无异议", "对方案不持异议"}, kept
+
+
+def test_production_personal_has_no_model_review_guardrail_or_topic_nameerror_swallow():
+    import ast
+    from pathlib import Path
+
+    assert not hasattr(insights, "_personal_review_pass")
+    assert not hasattr(insights, "_is_suspect_personal")
+    src = Path(insights.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    # No broad `except Exception:` handler that could silently swallow a NameError.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ExceptHandler) and node.type is not None:
+            names = []
+            if isinstance(node.type, ast.Name):
+                names = [node.type.id]
+            elif isinstance(node.type, ast.Tuple):
+                names = [e.id for e in node.type.elts if isinstance(e, ast.Name)]
+            assert "Exception" not in names and "BaseException" not in names
+    # _topics is not referenced anywhere in insights.py anymore.
+    assert "_topics" not in src

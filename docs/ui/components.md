@@ -13,7 +13,7 @@
 
 ### 浮层类型、尺寸与结构
 
-共享组件为 `UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`UiPopover.vue`、`UiDropdownMenu.vue`，从 `components/ui/index.ts` 导出，样式在 `ui.css`，过渡在 `styles/motion.css`。业务调用只传 `size` 档位，不得传像素 `width`（组件不提供 `width` prop）。
+共享组件为 `UiDrawer.vue`、`UiDialog.vue`、`UiCloseButton.vue`、`UiPopover.vue`、`UiDropdownMenu.vue`、`UiAiLoadingOverlay.vue`（AI 模型等待遮罩，见下文专节），从 `components/ui/index.ts` 导出，样式在 `ui.css`，过渡在 `styles/motion.css`。业务调用只传 `size` 档位，不得传像素 `width`（组件不提供 `width` prop）。
 
 | 类型 | 组件与参数 | 适用任务 | 尺寸与关闭规则（项目定制像素） |
 |---|---|---|---|
@@ -60,6 +60,7 @@
 | 抽屉或普通 Dialog（含记录抽屉栈顶层、需求抽屉、看板新建抽屉） | 未保存修改/放弃草稿确认：`UiDialog` `variant="alert"`；看板新建抽屉的三选未保存确认为原生 `<dialog>`（继续编辑 / 放弃修改 / 保存并关闭） | 模态总层数 ≤2；Alert 的 Escape 只关闭 Alert 并返回原抽屉触发控件；Alert 遮罩不关闭 |
 | 记录抽屉栈顶层抽屉（`DrawerStack`） | 由该抽屉直接发起的删除/冲突确认（`DeletePreviewDialog` `size="sm"`、删除进展 `Alert`、`ConflictDialog`） | 只允许一层确认浮层；结果只返回原抽屉；不得再叠第三层模态 |
 | 页面或任意模态/非模态层 | 非模态锚点浮层：`UiPopover`、`UiDropdownMenu`、`UiSelect` 菜单 | 不计入模态叠放；z-index 必须高于所在抽屉/弹层面板且不被裁切；Escape 只关最上层锚点浮层，不穿透关闭下层模态 |
+| 页面、抽屉、普通 Dialog 或内联 AI 审查浮层 | AI 模型调用等待遮罩：`UiAiLoadingOverlay`（`[data-ai-busy-overlay]`） | 临时阻塞态，同一时刻全局只渲染一个实例；可盖在已打开的抽屉/弹窗/内联审查层之上且不计入表单模态叠放层数；不提供关闭按钮，Escape 被拦截且不关闭底层浮层，Tab 焦点保持在遮罩容器；所有任务结束后立即从 DOM 移除（不走离场过渡），不遮挡随后自动打开的结果弹窗 |
 | 记录抽屉栈（下钻查看下一记录） | `DrawerStack` 内部下一层记录抽屉 | 属于同栈推进；下层抽屉设 `inert`、移出 Tab 顺序，`aria-modal="true"` 仅栈顶保留 |
 
 - **命令面板互斥**：任何可见模态或抽屉打开时按 Mod+K（Mac `⌘K`，其他平台 `Ctrl K`）不叠开命令面板；命令面板自身已打开时 Mod+K 只关闭命令面板。命令面板关闭后焦点返回触发按钮或 `[data-palette-trigger]`。
@@ -81,6 +82,15 @@
 - 焦点回退链：触发元素已失效（如卡片被筛选移除或删除）时，记录抽屉栈优先按 `data-card-key` 找回原卡片的 `.card-open` 按钮，再回退到 `[data-palette-trigger]`、`[data-testid="kanban-new-btn"]`、`.app-main` 或 `main`。自绘业务抽屉复用同一回退优先级，不与 `DrawerStack` 或 `useOverlayFocus` 双重抢焦点。
 - 过渡参数（位于 `motion.css`）：Drawer 面板 `.drawer-panel-*` enter 200 ms、leave 160 ms，位移 `translateX(16px)` + 透明度，仅动画 `transform` 与 `opacity`；遮罩 `.drawer-overlay-*` opacity 200 ms / 160 ms。Dialog `.ui-dialog-*` 面板 enter 200 ms、leave 160 ms，位移 `translateY(4px)` + 透明度，遮罩 opacity 200 ms / 160 ms。菜单与 Popover 淡入 180 ms（`--motion-slide`），悬停过渡 150 ms（`--motion-fast`）。展开与关闭不改变周围正文布局宽高。
 - Reduce Motion：根元素 `.reduce-motion` 或属性 `data-reduced-motion="1"`（由 `useMotion` 同步设置）或系统 `prefers-reduced-motion: reduce` 命中时，过渡时长压至 ≤1 ms，Drawer/Dialog 出入场位移与叠层位移为 `transform: none !important`；居中胶囊保留水平居中所需的 `translateX(-50%)`。打开、关闭、焦点约束、锁释放和焦点返回仍完整执行。
+
+### AI 模型调用等待遮罩（UiAiLoadingOverlay）
+
+- **组件与挂载**：`components/ui/UiAiLoadingOverlay.vue`（从 `components/ui/index.ts` 导出），状态与任务计数在 `composables/aiBusyOverlay.ts`（`startAiBusy`/`updateAiBusy`/`endAiBusy`/`withAiBusy`/`clearAllAiBusyTasks`）。统一由 `App.vue` 在根层按 `aiBusyVisible` 挂载一次，Teleport 到 `body`，因此裸页与壳路由均覆盖，业务组件不各自重复挂载实例。
+- **动画与视觉**：采用方案 H「神经网络自绘」纯 SMIL SVG（3→5→3 节点拓扑、连线逐层生长消退、信号粒子跨层传递），不使用 `<style>` 内嵌关键帧；描边与填充全部引用 `var(--primary)`、`var(--surface)` 令牌，自动跟随青绿/莓红与深浅色。遮罩底色使用玻璃令牌 `rgba(var(--glass-rgb), 0.72)` + `blur(32px) saturate(120%)`，层级为 `calc(var(--z-toast) + 100)`，高于抽屉、弹窗与通知。文案区显示标题（`--fs-lg`、字重 600）、说明（`--fs-md`、`--secondary`）、可选进度胶囊（`--accent-soft`/`--primary`）与等宽数字「已等待 N 秒」。
+- **出现与消失时序**：默认延迟 350 ms 才显示遮罩，短于 350 ms 完成的调用不出现遮罩（防闪烁）；显示期间新任务并入现有实例并更新文案；最后一个任务结束时立即卸载（无离场动画延迟）。并发任务按 `Symbol` 令牌引用计数，任一任务结束不会提前关闭其他仍在进行的任务；路由路径变化与组件卸载会清理对应令牌。遮罩本身不提供关闭或取消按钮，也不中断后端请求。
+- **键盘、焦点与可访问性**：外层为 `role="dialog"`、`aria-modal="true"`、`aria-busy="true"`、`tabindex="-1"`，绑定标题与说明 `id`。挂载时给 `body` 下除遮罩自身外的顶层元素补设 `inert`（卸载时只移除本次新增的 `inert`，保留原有 `inert`），并锁定 `body` 滚动。`window` 捕获阶段拦截 Escape 与 Tab（`stopImmediatePropagation`），不穿透关闭底层抽屉、Dialog 或内联 AI 审查浮层；Tab 焦点保持在遮罩容器。卸载后恢复 `body` 原 `overflow`；仅当当前无其他可见模态且原触发控件仍连接且无 `inert` 时才把焦点还给触发控件。辅助显示：`effectiveReducedMotion`（系统 `prefers-reduced-motion` 或手动减少动态）为真时调用 SVG `pauseAnimations()` 静止全部 SMIL 动画；`prefers-reduced-transparency: reduce` 回退实底 `--bg` 去模糊；`forced-colors: active` 回退 Canvas/CanvasText。
+- **接入的模型推理场景**：会议分析（普通/高级档提交与分析轮询期间，含个人发言分析，显示 `part/total` 进度）、会议高级转写文本清理（`enhancement/text` 运行期间，显示百分比）、资料导入材料提取后台任务（`queued`/`running`/`pending` 或提交中，显示百分比与 `progress_message`；预算暂停 `paused_budget` 即关闭遮罩以便用户调整预算续跑；离开页面只关遮罩不取消任务）、AI 深度预检（`/ai/precheck`）、AI 字段优化与审查（`/ai/field-review`，含内联浮层模式）、AI Copilot 操作计划（`/ai/copilot/plan`）与流式问答（`/ai/copilot` 聊天流在首段正文 delta 到达即关闭遮罩露出流式文本，无正文时持续至流结束）、周报生成中的 AI 叙述生成（`generateReportRun`）。组件卸载、弹窗关闭或请求结束/报错/中止时均释放任务令牌。
+- **明确不接入的场景**：纯本地处理接口（字段级预览 `/ai/material/review-preview`、本地预检、音频降噪等）；获取模型列表 `/settings/ai/models`（非模型推理调用）；资料库自动防抖模糊搜索 `/library/search`（业务规则 `library-qa.md` 要求 300 ms 防抖加载期间「返回资料浏览」按钮仍可点击，全屏模态会违反该规则，沿用其页面内加载态）；未在路由页面挂载的 `QaPanel.vue` 内部逻辑虽已预留兼容处理但不产生可见遮罩；`/dev/components` 仅提供 3 秒本地状态预览按钮，不发起真实模型请求。
 
 ### Popover 与菜单键盘模型
 

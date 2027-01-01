@@ -4,14 +4,14 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, RouterVie
 import { UiBadge, UiButton, UiDrawer, UiTag, UiTabs, UiInput, UiPageHeader, UiSelect, UiTextarea, UiTooltip } from '../components/ui';
 import { base, Capture, clock, connection, MeetingRequestError, type Meeting, type Person, type Mark, type RecordInfo, type Span, type Turn } from '../features/meetings/recorder';
 
-import { useEnhancement } from '../features/meetings/enhancement';
+import { enhancementSummary, useEnhancement } from '../features/meetings/enhancement';
 import { importStorageKey, percent, useAudioImport } from '../features/meetings/audioImport';
 import MeetingActionIcon from '../features/meetings/MeetingActionIcon.vue';
 import VirtualTranscript from '../features/meetings/VirtualTranscript.vue';
 import MeetingHistory from '../features/meetings/MeetingHistory.vue';
 import MeetingPlayer from '../features/meetings/MeetingPlayer.vue';
 import MeetingManage from '../features/meetings/MeetingManage.vue';
-import MeetingInsights from '../features/meetings/MeetingInsights.vue';
+import MeetingMinutesV2 from '../features/meetings/MeetingMinutesV2.vue';
 import SpeakerDetails from '../features/meetings/SpeakerDetails.vue';
 
 const request = connection();
@@ -51,6 +51,16 @@ const startingTest = ref(false);
 const history = ref<RecordInfo[]>([]);
 const meeting = ref<Meeting>();
 const enhanced = useEnhancement(meeting, request);
+const expandedDrops = ref<Set<number>>(new Set());
+function isDropped(start: number) {
+  return enhanced.text && enhanced.status?.edits?.[start] === '';
+}
+function toggleDrop(start: number) {
+  const next = new Set(expandedDrops.value);
+  if (next.has(start)) next.delete(start); else next.add(start);
+  expandedDrops.value = next;
+}
+watch(() => [enhanced.text, meeting.value?.id], () => { expandedDrops.value = new Set(); });
 const audioQuery = computed(() => enhanced.audio ? '?enhanced=true' : '');
 const textQuery = computed(() => enhanced.text ? '?enhanced=true' : '');
 const partial = ref<Turn>();
@@ -212,11 +222,14 @@ onBeforeRouteUpdate(async to => {
   if (meeting.value?.id !== (key || undefined)) return false;
   editor.value = undefined;
 });
+// v1 analysis tabs ("参会人分析", v1 五栏纪要) are hidden, code & APIs retained for rollback.
 const tabs = computed(() => [
   { key:'transcript', label:'转录文字' },
-  { key:'people', label:'参会人分析', disabled:locked.value || !meeting.value?.turns.length },
   { key:'minutes', label:'会议纪要', disabled:locked.value || !meeting.value?.turns.length },
 ]);
+watch(section, value => {
+  if (value === 'people') section.value = 'transcript';
+});
 const toolsOpen = ref(false);
 const toolsRequired = computed(() => !!editor.value || !!editingPerson.value || canRecover.value);
 watch(() => meeting.value?.id, () => { toolsOpen.value = false; });
@@ -848,9 +861,6 @@ onBeforeUnmount(() => {
             <h2>{{peek.title}}</h2>
             <small>{{new Date(peek.created).toLocaleString('zh-CN')}} · {{clock(peek.length)}}</small>
             <p v-if="peek.note">{{peek.note}}</p>
-            <h3>会议纪要</h3>
-            <p v-if="!peekClaims.length">暂无纪要</p>
-            <p v-for="(claim,i) in peekClaims" :key="i">{{claim.category}} · {{claim.text}}</p>
             <h3>标记与评论</h3>
             <p v-if="!peek.marks.length">暂无标记</p>
             <p v-for="m in peek.marks" :key="m.id">{{markTime(m.start,m.end)}}　{{m.comment}}</p>
@@ -1033,23 +1043,23 @@ onBeforeUnmount(() => {
                     :href="base+'/'+meeting.id+'/audio?download=true'+(enhanced.audio ? '&enhanced=true' : '')"><MeetingActionIcon name="download"/>{{ enhanced.audio ? '下载降噪录音' : '下载录音' }}</a>
                   <UiButton v-else variant="secondary" disabled><MeetingActionIcon name="download"/>下载录音</UiButton>
                   <div id="meeting-analysis-tools">
-                    <UiButton v-if="!meeting.turns.length" variant="secondary" disabled><MeetingActionIcon name="analysis"/>会议纪要与分析</UiButton>
+                    <UiButton v-if="!meeting.turns.length" variant="secondary" disabled><MeetingActionIcon name="analysis"/>会议纪要</UiButton>
                   </div>
                 </div>
                 <small v-if="!canExport">{{ selected.length ? '采纳或取消所选建议后可导出' : '保存或取消编辑后可导出' }}</small>
                 <div v-if="!meeting.turns.length || enhanced.running || enhanced.error || enhanced.status?.edits || canRecover" class="row feedback">
                   <small v-if="!meeting.turns.length && !canRecover">未识别到发言，无法生成纪要或导入项目。{{playable ? '可回听录音核对。' : ''}}</small>
                   <template v-if="meeting.finished">
-                    <small v-if="enhanced.running" role="status" aria-busy="true">{{ enhanced.status?.kind==='audio' ? '正在生成降噪录音' : '本机 Ollama 正在清理口头语' }} · {{ enhanced.status?.progress }}%</small>
+                    <small v-if="enhanced.running" role="status" aria-busy="true">{{ enhanced.status?.kind==='audio' ? '正在生成降噪录音' : '本机 Ollama 正在清理口头语和无意义短句' }} · {{ enhanced.status?.progress }}%</small>
                     <template v-else-if="enhanced.error">
                       <small role="alert" class="notice">{{ enhanced.error }}</small>
                       <UiButton v-if="!enhanced.status" variant="ghost" @click="enhanced.update()">刷新状态</UiButton>
                     </template>
-                    <small v-else-if="enhanced.status?.edits" role="status">{{ enhanced.count ? '已清理 '+enhanced.count+' 段发言中的口头语' : '未发现可删除的口头语，已保留原稿' }}</small>
+                    <small v-else-if="enhanced.status?.edits" role="status">{{ enhancementSummary(enhanced.count, enhanced.droppedCount) }}</small>
 
                   </template>
                   <small v-if="canRecover && meeting.source==='import'">转写未完成，导出、分析和导入项目仅使用已保存的内容。</small>
-                  <small v-else-if="enhanced.text && enhanced.count">纪要分析和资料导入仍使用原稿。</small>
+                  <small v-else-if="enhanced.text && enhanced.count">纪要分析和资料导入仍使用原稿；导出高级转写稿不含已折叠短句。</small>
                 </div>
                 <section v-if="identities.length" class="rail-block controls" aria-label="会后整理">
                   <h2>说话人资料</h2>
@@ -1068,9 +1078,9 @@ onBeforeUnmount(() => {
           <template #reading>
             <template v-if="meeting">
               <UiTabs v-model="section" :tabs="tabs" aria-label="会后工作区" />
-              <MeetingInsights v-if="meeting.turns.length" :key="meeting.id"
+              <MeetingMinutesV2 v-if="meeting.turns.length" :key="meeting.id"
                 :section="section" :meeting="meeting" :label="label" :locked="locked"
-                @status="refresh" @replay="replay" @show="section='minutes'"/>
+                @replay="replay" @show="section='minutes'"/>
             </template>
           </template>
           <template #transcript>
@@ -1105,7 +1115,7 @@ onBeforeUnmount(() => {
               <VirtualTranscript ref="transcript" :turns="visibleTurns || []" :live="live" :active="section==='transcript'"
                 :edits="enhanced.text ? enhanced.status?.edits : null">
                 <template #default="{turn:t}">
-                  <article :class="{active: !busy && playPosition>=t.start && playPosition<t.end && playPosition>0}">
+                  <article :class="{active: !busy && playPosition>=t.start && playPosition<t.end && playPosition>0, dropped: isDropped(t.start)}">
                     <div class="row byline">
                       <UiSelect v-if="correcting===t" class="identity" label="更正说话人" :options="speakers" :model-value="t.speaker" :disabled="saving" @update:model-value="assign(t, Number($event))" />
                       <strong v-else>{{ label(t.speaker) }}</strong>
@@ -1127,7 +1137,16 @@ onBeforeUnmount(() => {
                         </UiButton>
                       </div>
                     </div>
-                    <p>{{ enhanced.text ? (enhanced.status?.edits?.[t.start] ?? t.text) : t.text }}</p>
+                    <div v-if="isDropped(t.start)" class="dropped-turn">
+                      <button type="button" class="dropped-toggle" :aria-expanded="expandedDrops.has(t.start)"
+                        :aria-controls="'drop-text-'+t.start"
+                        title="仅高级转写稿折叠，录音和原稿未改动" @click="toggleDrop(t.start)">
+                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" :class="{open: expandedDrops.has(t.start)}"><path d="M9 6l6 6-6 6"/></svg>
+                        <span>{{ expandedDrops.has(t.start) ? '收起无意义发言' : '已折叠无意义发言：'+t.text }}</span>
+                      </button>
+                      <p v-if="expandedDrops.has(t.start)" :id="'drop-text-'+t.start" class="dropped-text">{{ t.text }}</p>
+                    </div>
+                    <p v-else>{{ enhanced.text ? (enhanced.status?.edits?.[t.start] ?? t.text) : t.text }}</p>
                     <template v-if="changes.has(t.start)">
                       <label v-if="changes.get(t.start)" class="suggestion"><input v-model="selected" :value="t.start" type="checkbox" :disabled="saving" /> 建议改为 {{ label(changes.get(t.start)!) }}</label>
                       <small v-else>语音重叠或证据不足，请回听后手动更正。</small>

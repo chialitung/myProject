@@ -6,6 +6,7 @@ import type { AiSettings } from '../../api/ai';
 import { precheckLocal } from '../../api/modules';
 import type { PrecheckResult, RecordKind } from '../../api/types';
 import { UiBadge, UiButton, UiDialog } from '../ui';
+import { endAiBusy, startAiBusy } from '../../composables/aiBusyOverlay';
 
 const props = defineProps<{
   kind: RecordKind;
@@ -24,6 +25,7 @@ const loading = ref(false);
 let timer: ReturnType<typeof setTimeout> | null = null;
 let controller: AbortController | null = null;
 let seq = 0;
+let precheckBusyToken: symbol | null = null;
 
 const FIELD_NAMES: Record<string, string> = {
   title: '标题', detail: '详情', status: '状态', owner: '负责人', module_id: '模块', stage_id: '阶段',
@@ -111,6 +113,7 @@ async function runAiPrecheck(allowExternal: boolean) {
   aiError.value = '';
   aiAppliedNotice.value = false;
   try {
+    precheckBusyToken = startAiBusy({ title: '正在进行 AI 智能预检', description: '模型正在核对内容冲突、重复风险与字段完整性，请稍候' });
     const res = await aiPrecheck({
       kind: props.kind,
       candidate: cleanCandidate(props.candidate),
@@ -126,6 +129,10 @@ async function runAiPrecheck(allowExternal: boolean) {
     aiResult.value = null;
     aiError.value = err instanceof ApiError ? err.message : 'AI 深度核对失败';
   } finally {
+    if (precheckBusyToken !== null) {
+      endAiBusy(precheckBusyToken);
+      precheckBusyToken = null;
+    }
     aiLoading.value = false;
   }
 }
@@ -175,6 +182,7 @@ watch(
 onBeforeUnmount(() => {
   if (timer !== null) clearTimeout(timer);
   controller?.abort();
+  if (precheckBusyToken !== null) { endAiBusy(precheckBusyToken); precheckBusyToken = null; }
 });
 
 const errorIssues = () => result.value?.issues.filter((i) => i.severity === 'error') ?? [];

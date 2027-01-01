@@ -102,6 +102,11 @@
 .meetings .meeting-action-icon {flex:none;color:var(--primary)}
 .meetings .handoff [aria-checked=true] {background:var(--accent-soft);color:var(--primary);border-color:var(--primary)}
 .meetings .compact-analysis {display:none}
+#meeting-analysis-tools {min-width:0;display:grid;}
+#meeting-analysis-tools .tier-confirm {display:contents;}
+.meetings .meeting-tier-tools {margin-top:var(--space-3);min-width:0}
+.meetings .meeting-tier-tools:empty {display:none;margin-top:0}
+.meetings .meeting-tier-tools .ui-field {width:100%}
 .meetings .people .ui-btn:hover {background:var(--accent-soft)}
 .meetings .meeting-name {display:flex;align-items:center;gap:var(--space-2);min-width:0;flex:1}
 .meetings .meeting-name h2 {min-width:0}
@@ -155,6 +160,18 @@
   grid-column:2;margin:var(--space-2) 0 0;line-height:1.85;font-size:var(--fs-lg);
   max-width:72ch;white-space:pre-wrap;overflow-wrap:anywhere;
 }
+.meetings .transcript article.dropped .byline strong {color:var(--muted)}
+.meetings .dropped-turn {grid-column:2;margin:var(--space-1) 0 0;color:var(--muted)}
+.meetings .dropped-toggle {
+  display:inline-flex;align-items:center;gap:var(--space-1);min-height:28px;max-width:100%;padding:0;
+  border:0;background:transparent;color:var(--muted);font-size:var(--fs-md);line-height:1.6;
+  cursor:pointer;text-align:left;overflow-wrap:anywhere;
+}
+.meetings .dropped-toggle:hover {color:var(--text)}
+.meetings .dropped-toggle:focus-visible {outline:2px solid var(--primary);outline-offset:2px;border-radius:var(--radius-sm)}
+.meetings .dropped-toggle svg {flex:none;stroke:currentColor;stroke-width:2;fill:none;transition:transform var(--motion-fast)}
+.meetings .dropped-toggle svg.open {transform:rotate(90deg)}
+.meetings .transcript article p.dropped-text {color:var(--muted);font-size:var(--fs-md);margin-top:var(--space-1)}
 .meetings .review {margin-top:var(--space-4);padding:var(--space-5);background:var(--bg);border-radius:var(--radius-md)}
 .meetings .suggestion {grid-column:2;cursor:pointer;color:var(--primary);margin-top:var(--space-4)}
 .meetings .empty {text-align:center;margin:var(--space-9) auto}

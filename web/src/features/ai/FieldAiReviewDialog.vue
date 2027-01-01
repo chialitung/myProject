@@ -3,6 +3,7 @@ import { Teleport, computed, defineComponent, h, nextTick, onBeforeUnmount, ref,
 import { UiButton, UiCloseButton, UiDialog } from '../../components/ui';
 import { aiFieldReview } from '../../api/ai';
 import { ApiError } from '../../api/client';
+import { endAiBusy, startAiBusy } from '../../composables/aiBusyOverlay';
 import {
   buildAfterSegments,
   buildReviewCandidate,
@@ -37,6 +38,13 @@ const notes = ref<FieldReviewItem[]>([]);
 const selected = ref<boolean[]>([]);
 
 let seq = 0;
+let reviewBusyToken: symbol | null = null;
+function clearReviewBusy() {
+  if (reviewBusyToken !== null) {
+    endAiBusy(reviewBusyToken);
+    reviewBusyToken = null;
+  }
+}
 
 const isTitle = computed(() => props.field === 'title');
 const selectedCount = computed(() => changes.value.reduce((sum, _, idx) => sum + (selected.value[idx] ? 1 : 0), 0));
@@ -172,6 +180,10 @@ async function runAnalysis() {
   view.value = 'loading';
   errorMsg.value = '';
   try {
+    reviewBusyToken = startAiBusy({
+      title: 'AI 正在优化与审查文本',
+      description: `模型正在分析${props.label || '文本'}的措辞与表达，完成后展示修改建议`,
+    });
     const res = await aiFieldReview({
       kind: props.kind,
       field: props.field,
@@ -193,8 +205,15 @@ async function runAnalysis() {
       return;
     }
     view.value = 'error';
+  } finally {
+    clearReviewBusy();
   }
 }
+
+watch(() => props.open, (open) => {
+  if (!open) clearReviewBusy();
+});
+onBeforeUnmount(clearReviewBusy);
 
 function startFlow() {
   changes.value = [];

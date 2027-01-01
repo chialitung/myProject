@@ -33,6 +33,7 @@
 | 能力 / 页面 | 目标实现入口与约束 |
 |---|---|
 | 裸页与壳路由判定 | `web/src/App.vue` 读取 `router.ts` 路由 `meta.bare`；`features/shell/AppShell.vue` 承载非裸页 |
+| AI 模型调用等待遮罩 | `components/ui/UiAiLoadingOverlay.vue` + `composables/aiBusyOverlay.ts`，在 `App.vue` 根层挂载一次；`role="dialog" aria-modal="true" aria-busy="true"`，背景 `inert`、Tab 困于遮罩容器、Escape 不穿透底层浮层、Reduce Motion 下 SMIL `pauseAnimations()`，详见 [components.md](components.md)「AI 模型调用等待遮罩」 |
 | 二级独立页页头 | `components/ui/UiPageHeader.vue`（`.ui-page-header`、`.ui-page-header-main`、`.ui-page-header-icon`、`.ui-page-header-shell` 位于 `ui.css`）；`UiBackLink.vue` |
 | 看板 `/board` | `pages/BoardPage.vue` + `features/kanban/KanbanView.vue`：`UiPageHeader` `main-class="kanban-topbar kanban-title-row"`，H1「工作看板」，context `.group-switch`；`.kanban-filters` 在玻璃壳外，左侧 `.kind-toggles` 为五个单选笔记本标签（`role="tablist"` / `role="tab"`，默认「工作」），右侧搜索与按钮组右对齐；搜索 `[data-testid="board-search"]`（类名 `.board-search`），新建 `[data-testid="kanban-new-btn"]`。抽屉由 `DrawerStack.vue`、`RecordDrawerShell.vue` 与 `BoardCreateDrawer.vue` 承载 |
 | 需求 `/requirements` | `pages/RequirementsPage.vue`：`.ui-page-header-shell.req-header-shell` 在 `<main>` 外，`UiPageHeader` `main-class="heading"`，仅 icon+H1+back；`.panel` 内 `.req-tabs-bar` 含 `nav#tabs` 与 `.req-header-actions`（仅 `#add` / `req-new-btn`） |

@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, reactive, ref, watch, type Ref } from 'vue';
 import { connection, type Meeting } from './recorder';
+import { endAiBusy, startAiBusy, updateAiBusy } from '../../composables/aiBusyOverlay';
 
 type Kind = 'audio' | 'text';
 type Status = {
@@ -11,6 +12,13 @@ type Status = {
   edits: Record<string, string> | null;
 };
 
+export function enhancementSummary(count: number, droppedCount: number): string {
+  const parts: string[] = [];
+  if (count - droppedCount > 0) parts.push(`已清理 ${count - droppedCount} 段发言中的口头语`);
+  if (droppedCount > 0) parts.push(`折叠 ${droppedCount} 段无意义短句`);
+  return parts.length ? parts.join('，') : '未发现可删除的口头语，已保留原稿';
+}
+
 export function useEnhancement(meeting: Ref<Meeting | undefined>, request: ReturnType<typeof connection>) {
   const id = computed(() => meeting.value?.finished ? meeting.value.id : '');
   const status = ref<Status>();
@@ -20,6 +28,7 @@ export function useEnhancement(meeting: Ref<Meeting | undefined>, request: Retur
   const text = ref(false);
   const running = computed(() => status.value?.state === 'running');
   const count = computed(() => Object.keys(status.value?.edits ?? {}).length);
+  const droppedCount = computed(() => Object.values(status.value?.edits ?? {}).filter(value => value === '').length);
   let timer = 0;
   let version = 0;
 
@@ -56,13 +65,40 @@ export function useEnhancement(meeting: Ref<Meeting | undefined>, request: Retur
     }
   }
 
+  let busyToken: symbol | null = null;
+  const clearBusy = () => {
+    if (busyToken !== null) {
+      endAiBusy(busyToken);
+      busyToken = null;
+    }
+  };
+  watch([() => running.value && status.value?.kind === 'text', () => status.value?.progress ?? 0, id], ([active, progress]) => {
+    if (!active) {
+      clearBusy();
+      return;
+    }
+    const detail = `已处理 ${Math.round(Number(progress) || 0)}%`;
+    if (busyToken === null) {
+      busyToken = startAiBusy({
+        title: '正在进行高级转写',
+        description: '模型正在清理口头语与识别错误，期间请勿修改发言归属',
+        detail,
+      });
+    } else {
+      updateAiBusy(busyToken, { detail });
+    }
+  });
   watch(id, () => {
+    clearBusy();
     clear();
     status.value = undefined;
     pending.value = audio.value = text.value = false;
     error.value = '';
     void update();
   }, { immediate: true });
-  onBeforeUnmount(clear);
-  return reactive({ status, audio, text, count, pending, running, error, update });
+  onBeforeUnmount(() => {
+    clear();
+    clearBusy();
+  });
+  return reactive({ status, audio, text, count, droppedCount, pending, running, error, update });
 }

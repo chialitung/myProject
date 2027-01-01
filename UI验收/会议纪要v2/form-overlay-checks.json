@@ -1,0 +1,20 @@
+{
+  "R-D2_sm_desktop": {
+    "width": 400,
+    "isLastChild": true,
+    "closeCls": "ui-close-btn",
+    "cw": 28,
+    "ch": 28,
+    "closeType": "button",
+    "aria": "关闭"
+  },
+  "R-D_focus_return_after_escape": "mv2-external-btn",
+  "R-D2_sm_390": {
+    "left": 16,
+    "rightGap": 31,
+    "cw": 28
+  },
+  "I2_save_calls": 2,
+  "I2_disabled_during_save": true,
+  "R-I_save_500_kept_input_and_retried": true
+}

@@ -3,7 +3,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import uuid4
 
+import pytest
 from playwright.sync_api import expect
+
+# v1 UI entry is hidden in v2 (code and endpoints kept intact). Skip UI-driven v1 tests
+# without deleting them; API-level v1 tests in tests/integration remain active.
+pytestmark = pytest.mark.skip(reason="v1 会议纪要界面已隐藏（代码与接口保留）；v2 UI 见 test_meeting_minutes_v2.py")
 
 from app.modules.ai.config import ai_config_path, save_ai_config
 

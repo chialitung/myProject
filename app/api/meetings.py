@@ -13,7 +13,7 @@ from app.errors import AppError
 from app.modules.ai.config import public_ai_config
 from app.modules.ai.gateway import AiGateway, LlmRequest, get_ai_gateway
 from app.modules.ai.providers import QWEN_4B, OpenAICompatibleLocalProvider
-from app.modules.meetings import enhancement, insights, service as meeting_service, summary_tiers
+from app.modules.meetings import enhancement, insights, service as meeting_service, strain as meeting_strain, summary_tiers
 from app.modules.meetings.review import speaker_ids
 from app.modules.meetings.service import load, save
 from app.modules.meetings.transcript import markdown, material_text
@@ -171,11 +171,11 @@ def audio(request: Request, key: UUID, download: bool = False, enhanced: bool = 
 
 def local_cleanup(ctx, payload, schema):
     provider = OpenAICompatibleLocalProvider(base_url='http://127.0.0.1:11434/v1', model=QWEN_4B,
-                                             use_response_format=True, temperature=0)
+                                             use_response_format=True, temperature=0, num_ctx=8192)
     provider.native_json_schema = True
     gateway = AiGateway(ctx.db_path, paths_for_db(ctx.db_path).config_dir, provider=provider)
     result = gateway.complete_structured(LlmRequest(
-        purpose='meeting_cleanup', prompt_version='meeting-fillers.3',
+        purpose='meeting_cleanup', prompt_version='meeting-fillers.4',
         system_prompt=enhancement.PROMPT, user_payload=payload, response_schema=schema,
         max_tokens=1024, timeout_s=180, allow_external=False), max_attempts=1)
     return result.data
@@ -219,11 +219,12 @@ async def enhance_meeting(request: Request, key: UUID, kind: Literal['audio', 't
                 else:
                     edits = {}
                     batches = list(enhancement.batches(item['turns']))
-                    for i, rows in enumerate(batches):
+                    for i, (rows, context) in enumerate(batches):
                         if request.app.state.ctx is not ctx:
                             raise AppError('environment_changed', '环境已切换，已停止高级转写', 409)
-                        edits.update(await asyncio.to_thread(enhancement.clean_batch, rows,
-                                                             lambda payload, schema: local_cleanup(ctx, payload, schema)))
+                        edits.update(await asyncio.to_thread(
+                            enhancement.clean_batch, rows, context,
+                            lambda payload, schema: local_cleanup(ctx, payload, schema)))
                         state['progress'] = min(99, (i+1)*100//len(batches))
                     async with service.lock:
                         current = load(root, key.hex)
@@ -444,8 +445,12 @@ def transcript(request: Request, key: UUID, enhanced: bool = False):
     if enhanced:
         if 'clean_text' not in item:
             raise AppError('no_cleanup', '请先完成高级转写', 409)
+        turns = []
         for turn in item['turns']:
-            turn['text'] = item['clean_text'].get(str(turn['start']), turn['text'])
+            text = item['clean_text'].get(str(turn['start']), turn['text'])
+            if text != '':
+                turns.append(dict(turn, text=text))
+        item = dict(item, turns=turns)
         title += '-高级转写'
     filename = quote(f"{title}-会议转录-{key.hex[:8]}.md")
     return Response(markdown(item), media_type="text/markdown", headers={
@@ -472,10 +477,12 @@ async def analysis_status(request: Request, key: UUID):
     ctx = request.app.state.ctx
     root, item = recorded(request, key)
     service = request.app.state.meetings
+    result = item.get('insights')
     return dict(**analysis_target(ctx),
                 tiers=summary_tiers.public_tiers(ctx),
                 **service.insight_status.get((root, key.hex), {'state': 'idle'}),
-                result=item.get('insights'))
+                result=result,
+                strain=meeting_strain.compute_strain(result, insights.source(item)))
 
 
 @router.post("/{key}/analysis")

@@ -12,7 +12,7 @@ def claim(category, refs, text):
 
 
 def test_shipped_versions_and_normal_baseline_invariance():
-    assert insights.VERSION == "meeting-15"
+    assert insights.VERSION == "meeting-16"
     assert insights.FLASH_VERSION == "meeting-flash-5"
     # Normal 4B keeps the source-grounded pending gate (opinion-only sentences not kept as pending).
     rows = [

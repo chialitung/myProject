@@ -934,3 +934,102 @@ html[data-reduced-motion="1"] .ui-sync-status-leave-to {
     row-gap: var(--space-3);
   }
 }
+
+@keyframes ai-loading-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ai-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast) + 100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-5);
+  box-sizing: border-box;
+  background-color: rgba(var(--glass-rgb), 0.72);
+  -webkit-backdrop-filter: blur(32px) saturate(120%);
+  backdrop-filter: blur(32px) saturate(120%);
+  color: var(--text);
+  outline: none;
+  animation: ai-loading-enter var(--motion-slide) var(--ease-enter);
+}
+
+.ai-loading-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 560px;
+}
+
+.ai-loading-svg {
+  display: block;
+  width: 230px;
+  height: 200px;
+  max-width: 80vw;
+}
+
+.ai-loading-title {
+  margin: var(--space-5) 0 var(--space-4);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.ai-loading-desc {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--secondary);
+}
+
+.ai-loading-meta {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4) var(--space-5);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-loading-detail {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-soft);
+  color: var(--primary);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ai-loading-overlay {
+    background-color: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html.reduce-transparency .ai-loading-overlay {
+  background-color: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (forced-colors: active) {
+  .ai-loading-overlay {
+    background: Canvas;
+    color: CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ai-loading-title, .ai-loading-desc, .ai-loading-elapsed { color: CanvasText; }
+  .ai-loading-detail { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+}

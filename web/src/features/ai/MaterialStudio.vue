@@ -27,6 +27,7 @@ import type {
   MaterialReviewRelation,
 } from '../../api/ai';
 import { UiBadge, UiButton, UiDrawer, UiEmptyState, UiTag } from '../../components/ui';
+import { endAiBusy, startAiBusy, updateAiBusy } from '../../composables/aiBusyOverlay';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { notifyRecordsChanged } from '../records/recordCache';
@@ -373,6 +374,30 @@ const decisionCounts = computed(() => {
 const activeJobStatus = computed(() => job.value?.status ?? '');
 const isJobActive = computed(() => activeJobStatus.value === 'queued' || activeJobStatus.value === 'running' || activeJobStatus.value === 'pending');
 const canPollStatus = computed(() => isJobActive.value);
+let studioBusyToken: symbol | null = null;
+function clearStudioBusy() {
+  if (studioBusyToken !== null) {
+    endAiBusy(studioBusyToken);
+    studioBusyToken = null;
+  }
+}
+watch([isJobActive, starting, () => job.value?.progress, () => job.value?.progress_message], ([active, submittingJob, progress, message]) => {
+  if (!active) {
+    clearStudioBusy();
+    return;
+  }
+  const pct = progress != null ? `${Math.round(Number(progress) * 100)}%` : '';
+  const detail = message ? [pct, message].filter(Boolean).join(' · ') : (pct || '正在提交整理任务');
+  if (studioBusyToken === null) {
+    studioBusyToken = startAiBusy({
+      title: '正在提取项目材料',
+      description: '模型正在分批识别任务、风险、决策与进展，完成后自动展示结果',
+      detail,
+    });
+  } else {
+    updateAiBusy(studioBusyToken, { detail });
+  }
+});
 
 const sourceText = computed(() => job.value?.result?.text || text.value);
 
@@ -1244,6 +1269,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopped = true;
+  clearStudioBusy();
   stopPolling();
   clearSinglePreviewTimers();
   if (saveTimer) {

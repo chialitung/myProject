@@ -16,6 +16,7 @@ import {
 import type { ReportRunDetail, ReportRunSummary } from '../../api/reports';
 import { getSmtpSettings } from '../../api/settings';
 import { UiButton, UiDialog, UiPageHeader, useToast } from '../../components/ui';
+import { withAiBusy } from '../../composables/aiBusyOverlay';
 import '../../styles/v1/reports.css';
 
 function localToday(): string {
@@ -158,10 +159,13 @@ async function runGenerate() {
   try {
     const created = await createReportRun(targetDate);
     const runId = created.data.id;
-    const generated = await generateReportRun(
-      runId,
-      { use_ai: true, approve_external: true },
-      created.data.revision,
+    const generated = await withAiBusy(
+      { title: 'AI 正在撰写周报叙述', description: '模型正在根据本周事实数据生成周报各栏目内容，完成后自动打开周报' },
+      () => generateReportRun(
+        runId,
+        { use_ai: true, approve_external: true },
+        created.data.revision,
+      ),
     );
     await finalizeReportRun(runId, generated.data.revision, { scope_hash: generated.data.scope_hash });
     await loadRunList();

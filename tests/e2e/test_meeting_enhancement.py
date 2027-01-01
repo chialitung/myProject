@@ -47,7 +47,7 @@ def test_after_meeting(browser, isolated_server):
         expect(p.get_by_text('API 网关的超时设置为 30 秒。', exact=True)).to_be_visible()
         expect(p.get_by_text('嗯。', exact=True)).to_be_visible()
         with p.expect_download() as download:
-            p.get_by_text('导出高级转写稿').click()
+            p.get_by_role('link', name='导出高级转写稿').click()
         assert '呃，' not in download.value.path().read_text()
         text.press('Space')
         expect(p.get_by_text(turns[0]['text'],exact=True)).to_be_visible()

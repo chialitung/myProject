@@ -42,30 +42,69 @@ def test_cleanup(client, csrf_headers, sample, monkeypatch):
         assert client.post(path+'/enhancement/'+kind, headers=csrf_headers).status_code == 409
     item['finished'] = True
     service.save(root, item)
-    monkeypatch.setattr(meetings, 'local_cleanup', lambda *_: {'1': '改成下周'})
+    monkeypatch.setattr(meetings, 'local_cleanup', lambda *_: {'fillers': {'1': '改成下周'}})
     assert client.post(path+'/enhancement/text', headers=csrf_headers).is_success
     assert wait(client, path)['state'] == 'failed'
     assert 'clean_text' not in service.load(root, item['id'])
-    monkeypatch.setattr(meetings, 'local_cleanup', lambda *_: {'1': True, '2': True, '3': True})
+    monkeypatch.setattr(meetings, 'local_cleanup', lambda *_: {'fillers': {'1': True, '2': True, '3': True}, 'drop': {'1': True}})
     assert client.post(path+'/enhancement/text', headers=csrf_headers).is_success
     status = wait(client, path)
-    assert status['edits'] == {'0': 'API 3.1 不能回退，周五交付。'}
+    assert status['edits'] == {'0': 'API 3.1 不能回退，周五交付。', '12000': ''}
     assert status['audio'] is False
     assert service.load(root, item['id'])['turns'] == item['turns']
     assert '呃，API' in client.get(path+'/transcript').text
     assert '呃，API' in client.get(path+'/material').json()['text']
     cleaned = client.get(path+'/transcript?enhanced=true').text
-    assert '呃，API' not in cleaned and '不能回退，周五交付。' in cleaned and '嗯。' in cleaned
+    assert '呃，API' not in cleaned and '不能回退，周五交付。' in cleaned and '嗯。' not in cleaned
+
+
+def test_cleanup_keep_short_turn(client, csrf_headers, sample, monkeypatch):
+    root, item, path = sample
+    monkeypatch.setattr(meetings, 'local_cleanup',
+                        lambda *_: {'fillers': {'1': True, '2': True, '3': True}, 'drop': {'1': False}})
+    assert client.post(path+'/enhancement/text', headers=csrf_headers).is_success
+    status = wait(client, path)
+    assert status['state'] == 'idle'
+    assert status['edits'] == {'0': 'API 3.1 不能回退，周五交付。'}
+    assert '嗯。' in client.get(path+'/transcript?enhanced=true').text
 
 
 def test_candidates():
     for text in ('嗯？','啊！','嗯。','呃逆的定义是“呃”','嗯哼','版本 3.1 不能回退','输出「啊」'):
         assert not enhancement.candidates(text)
-    batch = next(enhancement.batches([{'start': 0, 'text': '嗯，我们呃明天确认'}]))
-    assert enhancement.clean_batch(batch, lambda *_: {'1':False, '2':True}) == {'0':'嗯，我们明天确认'}
-    for invalid in (None, {}, {'1':True}, {'1':True,'2':1}, {'1':True,'2':True,'3':False}):
+    for text in ('嗯。', '呃，嗯', '喂喂'):
+        assert enhancement.turn_drop_candidate(text)
+    for text in ('嗯？', '嗯哼', '好', '同意', '谢谢', '听得到吗？', '那个方案', '啊！'):
+        assert not enhancement.turn_drop_candidate(text)
+    turns = [
+        {'start': 0, 'end': 15000, 'speaker': 1, 'text': '超出一分钟窗口的旧发言。'},
+        {'start': 25000, 'end': 30000, 'speaker': 1, 'text': '窗口内的前文。'},
+        {'start': 80000, 'end': 82000, 'speaker': 2, 'text': '嗯。'},
+        {'start': 85000, 'end': 88000, 'speaker': 3, 'text': '窗口内的普通陈述。'},
+        {'start': 90000, 'end': 92000, 'speaker': 1, 'text': '我们呃明天确认一下啊。'},
+    ]
+    batches = list(enhancement.batches(turns))
+    assert len(batches) == 1
+    rows, context = batches[0]
+    assert context == ['说话人1：窗口内的前文。', '说话人3：窗口内的普通陈述。']
+
+    def ok_complete(payload, schema):
+        assert payload['context'] == context
+        assert payload['fillers'] == ['我们[1:呃]明天确认一下[2:啊]。']
+        assert payload['turns'] == [{'id': '1', 'speaker': 2, 'text': '嗯。'}]
+        assert schema['properties']['drop']['required'] == ['1']
+        assert schema['properties']['fillers']['required'] == ['1', '2']
+        return {'fillers': {'1': True, '2': False}, 'drop': {'1': True}}
+
+    assert enhancement.clean_batch(rows, context, ok_complete) == {
+        '80000': '', '90000': '我们明天确认一下啊。'}
+    for invalid in (None, {}, {'1': True}, {'fillers': {'1': True}, 'drop': {}},
+                    {'fillers': {'1': True, '2': False}, 'drop': {}},
+                    {'fillers': {'1': True, '2': 1}, 'drop': {'1': False}},
+                    {'fillers': {'1': True, '2': False}, 'drop': {'1': True, '2': True}},
+                    {'fillers': {'1': True, '2': False}, 'drop': {'1': True}, 'extra': {}}):
         with pytest.raises(AppError):
-            enhancement.clean_batch(batch, lambda *_: invalid)
+            enhancement.clean_batch(rows, context, lambda *_: invalid)
 
 
 @pytest.mark.skipif(not (service.MODELS/'gtcrn_simple.onnx').exists(), reason='requires GTCRN')

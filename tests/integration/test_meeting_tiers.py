@@ -198,7 +198,7 @@ def test_normal_multipass_skips_personal_review_and_aligns_progress_total(
     assert posted.json()["total"] == 3
     final = _status(client, meeting)
     assert final["state"] != "failed", final.get("error")
-    assert final["result"]["version"] == "meeting-15"
+    assert final["result"]["version"] == "meeting-16"
     personal_texts = [c["text"] for c in final["result"]["items"] if c["speaker"]]
     assert "对上线前先压测无异议" not in personal_texts
     assert "反对提前上线" in personal_texts

@@ -14,6 +14,7 @@ import type { ActionPlan, AiSettings, CopilotApplyResponse } from '../../api/ai'
 import { UiBadge, UiButton, UiEmptyState } from '../../components/ui';
 import { useDrawerStack } from '../../components/layout/useDrawerStack';
 import { useSessionStore } from '../../stores/session';
+import { endAiBusy, startAiBusy, withAiBusy } from '../../composables/aiBusyOverlay';
 import { notifyRecordsChanged } from '../records/recordCache';
 import { closeCopilot, copilotMinimized, copilotOpen, openCopilot } from './copilotBus';
 import ActionPlanCard from './ActionPlanCard.vue';
@@ -197,12 +198,17 @@ async function send() {
     .slice(0, -2)
     .slice(-6)
     .map((m) => ({ role: m.role, content: m.text }));
+  const chatBusyToken = startAiBusy({
+    title: 'AI 助手正在思考与检索',
+    description: '模型正在检索相关资料并组织回答，首段内容返回后即可查看',
+  });
   try {
     await streamCopilotChat(
       { message: text, history, allow_external: allowExternal.value },
       (ev) => {
         if (ev.event === 'delta') {
           assistant.text += String(ev.data.text ?? '');
+          if (assistant.text.trim()) endAiBusy(chatBusyToken);
         } else if (ev.event === 'tool') {
           assistant.tools.push({
             tool: String(ev.data.tool ?? ''),
@@ -213,6 +219,7 @@ async function send() {
         } else if (ev.event === 'refs') {
           assistant.refs = Array.isArray(ev.data.refs) ? (ev.data.refs as string[]).filter((r) => typeof r === 'string') : [];
         } else if (ev.event === 'done') {
+          endAiBusy(chatBusyToken);
           if (ev.data.ok === false) {
             const code = String(ev.data.error ?? 'ai_error');
             stateError.value = { code, message: String(ev.data.message ?? 'AI 问答失败') };
@@ -230,6 +237,7 @@ async function send() {
       if (!handleAiError(err)) stateError.value = { code: 'request_failed', message: err instanceof Error ? err.message : '请求失败' };
     }
   } finally {
+    endAiBusy(chatBusyToken);
     assistant.streaming = false;
     sending.value = false;
   }
@@ -242,7 +250,10 @@ async function runPlan(instruction: string) {
   appliedAt.value = 0;
   undoMessage.value = '';
   try {
-    const res = await copilotPlan({ instruction, allow_external: allowExternal.value });
+    const res = await withAiBusy(
+      { title: 'AI 正在生成操作计划', description: '模型正在拆解指令并生成待确认的修改建议，确认后才会写入数据' },
+      () => copilotPlan({ instruction, allow_external: allowExternal.value }),
+    );
     plan.value = res.data;
   } catch (err) {
     if (!handleAiError(err)) stateError.value = { code: 'plan_failed', message: err instanceof Error ? err.message : '生成修改建议失败' };

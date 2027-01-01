@@ -23,6 +23,7 @@ export type { TabItem } from './UiTabs.vue';
 export { default as UiSkeleton } from './UiSkeleton.vue';
 export { default as UiToast } from './UiToast.vue';
 export { default as UiEmptyState } from './UiEmptyState.vue';
+export { default as UiAiLoadingOverlay } from './UiAiLoadingOverlay.vue';
 export { useToast, toastItems } from '../../composables/useToast';
 export type { ToastItem, ToastKind } from '../../composables/useToast';
 export type { SevenState } from './shared';

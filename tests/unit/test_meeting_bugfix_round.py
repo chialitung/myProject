@@ -13,7 +13,7 @@ def claim(category, refs, text, speaker=0):
 
 
 def test_normal_version_and_prompt_unchanged():
-    assert insights.VERSION == "meeting-15"
+    assert insights.VERSION == "meeting-16"
     assert insights.FLASH_VERSION == "meeting-flash-5"
     # Normal 4B prompt must stay identical to meeting-9 (no decor sentence added to prompt).
     assert "纯静态陈设外观" not in insights.MINUTE_PROMPT

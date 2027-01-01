@@ -42,8 +42,8 @@ const list = useVirtualizer<HTMLElement, HTMLElement, number>(computed(() => {
 // Reused elements can change index when a speaker review filters the list.
 const vMeasure = {
   mounted(el: HTMLElement) { list.value.measureElement(el); },
-  updated(el: HTMLElement, binding: {value:number; oldValue?:number|null}) {
-    if (binding.value !== binding.oldValue) list.value.measureElement(el);
+  updated(el: HTMLElement) {
+    list.value.measureElement(el);
   },
   unmounted() { list.value.measureElement(null); },
 };

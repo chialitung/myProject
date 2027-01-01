@@ -1,0 +1,79 @@
+{
+  "checks": {
+    "modal_opened": true,
+    "modal_explanation_le_15_chars": true,
+    "modal_no_horizontal_overflow_5_widths": true,
+    "escape_closes_without_new_post": true,
+    "inline_notice_after_dismiss": true,
+    "manual_reopen_and_cancel_ok": true,
+    "rail_six_tiles_equal_5_widths": true,
+    "header_controls_aligned_800_plus": true,
+    "no_doc_overflow_5_widths": true,
+    "advanced_auto_completed_without_second_confirm": true,
+    "no_extra_confirm_posts": true,
+    "people_tab_updated_same_run_no_extra_post": true,
+    "server_saved_tier_advanced": true,
+    "server_strain_triggered_false": true,
+    "export_contains_advanced_item": true
+  },
+  "posts": [
+    {
+      "url": "http://127.0.0.1:42615/api/v2/meetings/1e1637c7547c495e96f3e96cac5abbef/analysis",
+      "body": {
+        "allow_external": false,
+        "model": "qwen3.5:4b",
+        "target": "127.0.0.1",
+        "tier": "normal"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:42615/api/v2/meetings/863fc24d841e402f923f2b477ca8be36/analysis",
+      "body": {
+        "allow_external": false,
+        "model": "qwen3.5:4b",
+        "target": "127.0.0.1",
+        "tier": "normal"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:42615/api/v2/meetings/863fc24d841e402f923f2b477ca8be36/analysis",
+      "body": {
+        "allow_external": true,
+        "model": "deepseek-flash",
+        "target": "api.deepseek.com",
+        "tier": "advanced"
+      }
+    }
+  ],
+  "errors": [],
+  "modal_summary_text": "普通总结可能有偏差",
+  "modal_summary_len": 9,
+  "header_handoff_geometry": {
+    "1440": {
+      "handoff6Equal": true,
+      "controlsBottomSpread": 0,
+      "docOverflow": false
+    },
+    "1280": {
+      "handoff6Equal": true,
+      "controlsBottomSpread": 0,
+      "docOverflow": false
+    },
+    "1024": {
+      "handoff6Equal": true,
+      "controlsBottomSpread": 0,
+      "docOverflow": false
+    },
+    "800": {
+      "handoff6Equal": true,
+      "controlsBottomSpread": 0,
+      "docOverflow": false
+    },
+    "390": {
+      "handoff6Equal": true,
+      "controlsBottomSpread": 64,
+      "docOverflow": false
+    }
+  },
+  "result": "通过"
+}

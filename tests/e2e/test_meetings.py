@@ -152,7 +152,7 @@ def test_review_people_and_download(browser, server):
         p.get_by_role('button', name='会后校正测试').click()
         group = p.get_by_role('group', name='会后操作')
         expect(group.locator('button,a')).to_have_text([
-            '智能降噪', '高级转写', '导入项目资料', '导出转录稿', '下载录音', '会议纪要与分析'])
+            '智能降噪', '高级转写', '导入项目资料', '导出转录稿', '下载录音', '会议纪要'])
         expect(group.locator('svg')).to_have_count(6)
         for width, height in [(1440,900), (1024,768), (800,600), (390,844), (1280,800)]:
             p.set_viewport_size(dict(width=width, height=height))

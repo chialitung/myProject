@@ -6,6 +6,7 @@ import {
   UiSkeleton, UiSwitch, UiSyncStatus, UiTabs, UiTag, UiTextarea, UiToast, UiTooltip, UiDialog,
 } from '../components/ui';
 import { useToast } from '../composables/useToast';
+import { clearAllAiBusyTasks, withAiBusy } from '../composables/aiBusyOverlay';
 
 const palette = [
   ['画布', '--bg'], ['正文纸面', '--surface'], ['正文', '--text'],
@@ -38,7 +39,18 @@ function previewSyncStatus() {
 
 onBeforeUnmount(() => {
   if (syncPreviewTimer !== null) clearTimeout(syncPreviewTimer);
+  if (aiDemoTimer !== null) clearTimeout(aiDemoTimer);
+  clearAllAiBusyTasks();
 });
+
+let aiDemoTimer: ReturnType<typeof setTimeout> | null = null;
+function previewAiBusyOverlay() {
+  if (aiDemoTimer !== null) clearTimeout(aiDemoTimer);
+  void withAiBusy(
+    { title: '正在生成会议分析', description: '示例仅展示本地遮罩动效，不调用真实模型', detail: '方案 H · 神经网络自绘' },
+    () => new Promise<void>((resolve) => { aiDemoTimer = setTimeout(resolve, 3000); }),
+  );
+}
 
 type DrawerTier = 'sm' | 'md' | 'lg';
 type DialogTier = 'sm' | 'md' | 'lg' | 'xl';
@@ -309,6 +321,10 @@ function onContractClose() {
         >
           <h3 class="dev-item-title">关闭与叠放契约</h3>
           <UiButton size="sm" variant="secondary" data-testid="open-close-contract" @click="openContractDialog">契约示例弹窗</UiButton>
+        </div>
+        <div class="dev-overlay-group">
+          <h3 class="dev-item-title">AI 等待遮罩</h3>
+          <UiButton size="sm" variant="secondary" data-testid="dev-ai-busy-demo" @click="previewAiBusyOverlay">预览 AI 遮罩（3 秒）</UiButton>
         </div>
       </div>
     </section>

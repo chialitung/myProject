@@ -104,12 +104,9 @@ def test_existing_recording_workflow(import_page, isolated_server):
     assert '导入的时间标记' in text and '2024-01-01 08:00:00' in text
     expect(button('复合说话人')).to_be_enabled()
     p.get_by_role('tab',name='会议纪要').click()
-    button('会议纪要与分析').click()
-    popup = p.get_by_role('dialog', name='生成会议纪要与分析？')
-    expect(popup.get_by_role('button',name='同意外发并生成')).to_be_enabled()
-    expect(popup).not_to_contain_text('api.deepseek.com')
-    expect(popup).not_to_contain_text('发言原文')
-    popup.get_by_role('button',name='取消').click()
+    # v1 五栏分析弹窗入口已隐藏（代码保留），此处核验 v2 面板直接可用且不弹 v1 确认框。
+    expect(p.locator('[data-testid="minutes-v2-panel"]')).to_be_visible()
+    expect(p.get_by_role('dialog', name='生成会议纪要与分析？')).to_have_count(0)
     p.get_by_test_id('meeting-import').click()
     expect(p.get_by_test_id('material-text')).to_have_value(re.compile('.*文件导入验收.*', re.S))
     assert item['turns'][0]['text'] in p.get_by_test_id('material-text').input_value()

@@ -1,0 +1,41 @@
+{
+  "desktop": {
+    "width": 400,
+    "maxHeightCss": "852px",
+    "innerHeight": 900,
+    "closeIsLastInHeader": true,
+    "closeTag": "BUTTON",
+    "closeType": "button",
+    "closeAria": "关闭",
+    "closeW": 28,
+    "closeH": 28,
+    "titleBeforeClose": true,
+    "footerMinHeight": "64px",
+    "footerHeight": 64,
+    "footerIsDirectLast": true,
+    "focusInside": true,
+    "role": "dialog",
+    "ariaModal": "true",
+    "labelledbyOk": true
+  },
+  "narrow390": {
+    "left": 16,
+    "rightGap": 31,
+    "width": 343,
+    "fits": true,
+    "noDocOverflow": true
+  },
+  "afterEscapeFocus": {
+    "tag": "BUTTON",
+    "text": "查看并改用高级总结"
+  },
+  "checks": {
+    "sm_width_400": true,
+    "close_last_28px_type_aria": true,
+    "title_before_close": true,
+    "footer_min64_direct_last": true,
+    "role_modal_labelledby": true,
+    "narrow390_margins_ge15_no_overflow": true
+  },
+  "result": "通过"
+}
